@@ -133,11 +133,13 @@ class LockFileTests(unittest.TestCase):
     def test_runtime_lock_covers_the_requirements(self):
         locked = {line.split('==')[0].lower() for line in self.requirements('requirements.lock')[0]}
         for path in ('requirements.txt', 'requirements-transcricao.txt'):
-            for line in (ROOT / path).read_text().splitlines():
+            for line in (ROOT / path).read_text(encoding='utf-8').splitlines():
                 name = re.split(r'[<>=!~ ]', line.strip())[0].lower()
                 if name:
                     self.assertIn(name.replace('_', '-'), locked)
-        self.assertIn('pyinstaller==', (ROOT / 'installer' / 'requirements-build.lock').read_text())
+        self.assertIn(
+            'pyinstaller==', (ROOT / 'installer' / 'requirements-build.lock').read_text(encoding='utf-8')
+        )
 
 
 class WorkflowTests(unittest.TestCase):
@@ -176,7 +178,7 @@ class WorkflowTests(unittest.TestCase):
             ):
                 self.assertIn('vars.SIGNPATH_', step['with'][key])
             self.assertTrue(step['with']['wait-for-completion'])
-        self.assertNotIn('--onefile', (WORKFLOWS / 'package.yml').read_text())
+        self.assertNotIn('--onefile', (WORKFLOWS / 'package.yml').read_text(encoding='utf-8'))
 
     def test_installers_build_on_github_hosted_runners_with_locked_dependencies(self):
         data = workflow('package.yml')
@@ -204,11 +206,11 @@ class OpenSourceFilesTests(unittest.TestCase):
     def test_governance_files_exist(self):
         for name in ('LICENSE', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', 'PRIVACY.md'):
             self.assertTrue((ROOT / name).is_file(), name)
-        license_text = (ROOT / 'LICENSE').read_text()
+        license_text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
         self.assertTrue(license_text.startswith('MIT License'))
         self.assertIn('Copyright (c) 2026 Elly (lkotlarenko)', license_text)
-        self.assertIn('Contributor Covenant', (ROOT / 'CODE_OF_CONDUCT.md').read_text())
-        self.assertIn('security/advisories/new', (ROOT / 'SECURITY.md').read_text())
+        self.assertIn('Contributor Covenant', (ROOT / 'CODE_OF_CONDUCT.md').read_text(encoding='utf-8'))
+        self.assertIn('security/advisories/new', (ROOT / 'SECURITY.md').read_text(encoding='utf-8'))
 
     def test_readme_states_license_and_code_signing_policy(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
