@@ -24,6 +24,7 @@ from receitas.services.drive import (
 )
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
+from receitas.texts import AI_NOTICE, AI_TITLE
 from receitas.ui import feedback
 from receitas.ui.theme import safe_grab
 from receitas.update import installer
@@ -661,6 +662,12 @@ def tab_ai(app, form, page):
         form.choice,
     )
     ai = page
+    notice = app.card(ai, 'Inset.TFrame')
+    notice.pack(fill='x', pady=(0, px(14)))
+    ttk.Label(notice, text=AI_TITLE, style='Inset.TLabel', font=app.smallboldfont).pack(anchor='w')
+    ttk.Label(notice, text=AI_NOTICE, style='Inset.TLabel', wraplength=wrap - px(40), justify='left').pack(
+        anchor='w', pady=(px(4), 0)
+    )
     heading(
         ai,
         'Leitura dos ingredientes',

@@ -11,6 +11,7 @@ from receitas.documents.formatting import recipe_title
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
+from receitas.texts import AI_NOTICE
 from receitas.ui import assets
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
@@ -53,6 +54,12 @@ GUIDE = [
         'Dê dois cliques numa receita para abrir o documento e terminar de escrever o modo de preparo.\n\n'
         'Se o aviso CONFERIR LISTA aparecer no documento, é só um lembrete: corrija a lista no programa e clique em '
         '"Atualizar documento". Somente os ingredientes mudam no Word, e uma cópia de segurança é guardada antes.',
+    ),
+    (
+        'A inteligência artificial',
+        AI_NOTICE + '\n\n'
+        'Por isso toda lista mostra de onde veio cada ingrediente (as linhas pintadas de verde), e a conferência final é '
+        'sempre sua.',
     ),
     (
         'Desfazer e recuperar',
@@ -378,7 +385,10 @@ class Extras:
             text='Seus ajustes e chaves ficam somente neste computador.',
             style='Sub.TLabel',
             justify='center',
-        ).pack(pady=(px(8), px(20)))
+        ).pack(pady=(px(8), px(12)))
+        ttk.Label(frame, text=AI_NOTICE, style='Sub.TLabel', justify='center', wraplength=px(420)).pack(
+            pady=(0, px(20))
+        )
         ttk.Separator(frame).pack(fill='x', pady=(0, px(16)))
         ttk.Label(frame, text='Criado com ❤ por Elly', style='Credit.TLabel').pack()
         ttk.Button(frame, text='Fechar', style='Primary.TButton', command=w.destroy).pack(pady=(px(22), 0))

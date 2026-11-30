@@ -17,6 +17,7 @@ from receitas.services.drive import detect_sync_folders, suggested_folder
 from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
+from receitas.texts import AI_NOTICE
 from receitas.ui import feedback
 from receitas.ui.theme import safe_grab
 
@@ -266,7 +267,8 @@ class SetupWizard:
         else:
             self.text(
                 'A Groq é o serviço de inteligência artificial que lê a descrição e separa os ingredientes. '
-                'Tem plano gratuito, e você não precisa de assinatura de nenhum outro serviço.'
+                'Tem plano gratuito, e você não precisa de assinatura de nenhum outro serviço.\n\n'
+                + AI_NOTICE
             )
             self.diagram(['Entrar', 'Criar a chave', 'Copiar', 'Colar aqui'])
             self.step(1, 'Entre na Groq (ou crie sua conta, é rapidinho).')

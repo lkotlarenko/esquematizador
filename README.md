@@ -23,6 +23,8 @@ Você continua no comando: o programa mostra tudo lado a lado para você conferi
 
 ---
 
+> **Sobre a inteligência artificial:** o Esquematizador nunca inventa nem escreve receitas. A inteligência artificial só lê os vídeos e links que você colou e organiza a lista de ingredientes exatamente como está neles. Quando algo não aparece no vídeo, o programa avisa em vez de completar.
+
 # Guia de uso
 
 ## O que você vai precisar
