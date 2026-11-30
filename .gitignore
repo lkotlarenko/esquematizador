@@ -1,4 +1,5 @@
 # --- Local user configuration and secrets (never commit) ---
+dont-commit/
 config.json
 settings.json
 keys.env
