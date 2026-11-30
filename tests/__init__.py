@@ -30,3 +30,9 @@ if _feedback is not None:
         return escape
 
     _feedback.choose = _auto_choose
+
+    def _auto_compare(app, title, message, left, right, options, changed=(), escape=None):
+        QUESTIONS.append(title)
+        return escape
+
+    _feedback.compare = _auto_compare

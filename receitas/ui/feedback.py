@@ -118,6 +118,78 @@ def ask(app, title, message, confirm='Sim', cancel='Agora não', danger=False, i
     )
 
 
+class CompareDialog:
+    """Two lists side by side with a question, e.g. "Agora no Word" vs "Lista nova".
+
+    ``changed`` lines of the left list are highlighted (the ones she wrote or changed).
+    The answer is the value of the chosen option; closing the window answers ``escape``.
+    """
+
+    def __init__(self, app, title, message, left, right, options, changed=(), escape=None):
+        self.app, self.result, self.escape = app, escape, escape
+        w, outer, buttons = _dialog(app, title)
+        self.window = w
+        w.resizable(True, True)
+        px = app.px
+        ttk.Label(outer, text=title, style='Section.TLabel', wraplength=px(620)).pack(anchor='w')
+        ttk.Label(outer, text=message, wraplength=px(620), justify='left').pack(
+            anchor='w', pady=(px(8), px(12))
+        )
+        columns = ttk.Frame(outer)
+        columns.pack(fill='both', expand=True)
+        self.boxes = []
+        for col, (heading, lines) in enumerate((left, right)):
+            frame = ttk.Frame(columns)
+            frame.grid(row=0, column=col, sticky='nsew', padx=(0, px(10)) if col == 0 else 0)
+            columns.columnconfigure(col, weight=1, uniform='side')
+            ttk.Label(frame, text=heading, style='Small.TLabel').pack(anchor='w', pady=(0, px(4)))
+            box = app.textbox(frame, height=min(14, max(5, len(lines) + 1)), readonly=True)
+            box.configure(width=34, state='normal')
+            box.tag_configure('changed', background=app.colors['look_bg'], foreground=app.colors['look_ink'])
+            for i, line in enumerate(lines):
+                box.insert(
+                    'end',
+                    line + ('\n' if i < len(lines) - 1 else ''),
+                    ('changed',) if col == 0 and i in changed else (),
+                )
+            box.configure(state='disabled')
+            self.boxes.append(box)
+        columns.rowconfigure(0, weight=1)
+        self.buttons = []
+        for label, value, kind in reversed(options):
+            style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
+            b = ttk.Button(buttons, text=label, style=style, command=lambda v=value: self.answer(v))
+            b.pack(side='right', padx=(px(8), 0))
+            self.buttons.append(b)
+        self.buttons.reverse()
+        w.protocol('WM_DELETE_WINDOW', lambda: self.answer(escape))
+        w.bind('<Escape>', lambda e: self.answer(escape))
+        app.last_question = {
+            'title': title,
+            'message': message,
+            'options': [o[0] for o in options],
+            'window': w,
+        }
+        _show_centered(app, w)
+        self.buttons[0].focus_set()
+
+    def answer(self, value):
+        self.result = value
+        if self.window.winfo_exists():
+            self.window.destroy()
+
+
+def compare(app, title, message, left, right, options, changed=(), escape=None):
+    """Show a CompareDialog and wait for the answer."""
+    dialog = CompareDialog(app, title, message, left, right, options, changed, escape)
+    try:
+        dialog.window.grab_set()
+    except tk.TclError:
+        pass
+    app.root.wait_window(dialog.window)
+    return dialog.result
+
+
 def show_error(app, error, actions=None, title=None):
     """The calm three-part error window. ``error`` is an AppError or a kind string.
 

@@ -26,7 +26,7 @@ from receitas.documents.templates import (
     problems,
     section,
 )
-from receitas.documents.updater import snapshot, update_ingredient_section
+from receitas.documents.updater import ListEdited, list_changes, snapshot, update_ingredient_section
 from receitas.documents.writer import build_document, save_document
 from tests import legacy_engine
 
@@ -326,9 +326,41 @@ class BookmarkUpdates(unittest.TestCase):
         doc.save(path)
         before = path.read_bytes()
         row['ingredients'] = '4 ovos'
-        with self.assertRaisesRegex(ValueError, 'mudou no Word'):
+        with self.assertRaises(ListEdited) as caught:
             update_ingredient_section(path, row, self.root / 'backups')
         self.assertEqual(path.read_bytes(), before)
+        self.assertIn('3 ovos caipiras', caught.exception.found)
+        self.assertIn('3 ovos', caught.exception.expected)
+        self.assertIsInstance(list_changes(path, row), ListEdited)
+
+    def test_edited_list_replaced_only_when_she_chooses(self):
+        row, path = self.make(default_template())
+        doc = Document(path)
+        texts = [p.text for p in doc.paragraphs]
+        prep = texts.index('Modo de preparo')
+        doc.paragraphs[prep + 1].text = 'Bata tudo e asse.'
+        next(p for p in doc.paragraphs if p.text == '3 ovos').runs[0].text = '3 ovos grandes'
+        doc.save(path)
+        row['ingredients'] = '4 ovos'
+        backup = update_ingredient_section(path, row, self.root / 'backups', replace_edits=True)
+        texts = [p.text for p in Document(path).paragraphs]
+        self.assertIn('4 ovos', texts)
+        self.assertNotIn('3 ovos grandes', texts)
+        self.assertIn('Bata tudo e asse.', texts)  # her method is never touched
+        self.assertIn('3 ovos grandes', [p.text for p in Document(backup).paragraphs])
+
+    def test_formatting_she_added_counts_as_an_edit(self):
+        row, path = self.make(default_template())
+        doc = Document(path)
+        next(p for p in doc.paragraphs if p.text == '3 ovos').runs[0].bold = True
+        doc.save(path)
+        edited = list_changes(path, row)
+        self.assertIsInstance(edited, ListEdited)
+        self.assertTrue(edited.formatting)
+
+    def test_untouched_list_has_no_changes(self):
+        row, path = self.make(default_template())
+        self.assertIsNone(list_changes(path, row))
 
     def test_old_documents_without_bookmark_still_update(self):
         r = recipe(approved=False, status='review', extraction_status='review')

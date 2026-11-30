@@ -11,7 +11,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from receitas.documents.templates import ingredient_case, list_style
-from receitas.documents.updater import snapshot, update_ingredient_section
+from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import technical_details
@@ -62,7 +62,12 @@ class WorkersMixin:
             if remote
             else ''
         )
-        if not feedback.ask(
+        edited = list_changes(r['file'], r) if Path(r['file']).is_file() else None
+        if edited is not None:
+            if not self.ask_replace_edited(r, edited):
+                return
+            r['_replace_edits'] = True
+        elif not feedback.ask(
             self,
             'Atualizar o documento?',
             'Vou trocar somente a lista de ingredientes no Word e tirar o aviso "CONFERIR LISTA". '
@@ -79,6 +84,38 @@ class WorkersMixin:
             self.settings['auto_upload'] and self.settings['drive_mode'] != 'off' and not r.get('uploaded')
         )
         self.start([r], self.update_worker)
+        r.pop('_replace_edits', None)  # the choice is for this update only (the worker got its copy)
+
+    def ask_replace_edited(self, r, edited):
+        """She changed the list in Word: show both versions and let her decide (keeping is the default)."""
+        new = block_lines(
+            r['ingredients'],
+            False,
+            r.get('source_kind', 'description'),
+            r.get('document_bullets', False),
+            r.get('document_case', 'original'),
+        )
+        expected = set(edited.expected)
+        changed = [i for i, line in enumerate(edited.found) if line not in expected]
+        message = (
+            'Parece que você mudou a aparência de alguns ingredientes no Word (negrito, cor…).'
+            if edited.formatting and not changed
+            else 'Você mudou a lista de ingredientes no Word. As linhas em destaque são as que você escreveu ou mudou.'
+        )
+        return bool(
+            feedback.compare(
+                self,
+                'Você mudou a lista no Word',
+                message
+                + '\n\nO modo de preparo e o resto do documento nunca são mexidos. Se usar a lista nova, '
+                'só a lista é trocada e uma cópia de segurança é guardada antes.',
+                ('Agora no Word', edited.found),
+                ('Lista nova do programa', new),
+                [('Manter o que está no Word', False, 'primary'), ('Usar a lista nova', True, 'ghost')],
+                changed=changed,
+                escape=False,
+            )
+        )
 
     def update_worker(self, rows, s, k, iso):
         for r in rows:
@@ -87,7 +124,8 @@ class WorkersMixin:
             self.events.put(('working', r['name']))
             try:
                 backup_dir = self.home / 'document-backups' / iso
-                backup = update_ingredient_section(r['file'], r, backup_dir)
+                replace = bool(r.pop('_replace_edits', False))
+                backup = update_ingredient_section(r['file'], r, backup_dir, replace_edits=replace)
             except Exception as exc:
                 diagnostic(self.home, exc, 'atualizar documento')
                 if isinstance(exc, ValueError):
@@ -106,7 +144,7 @@ class WorkersMixin:
                 else:
                     try:
                         if Path(remote).resolve() != Path(r['file']).resolve():
-                            update_ingredient_section(remote, r, backup_dir / 'drive')
+                            update_ingredient_section(remote, r, backup_dir / 'drive', replace_edits=replace)
                     except Exception as exc:
                         diagnostic(self.home, exc, 'atualizar cópia Drive')
                         remote_issue = (

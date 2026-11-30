@@ -81,7 +81,40 @@ def unlisted(p):
     return p
 
 
-def bookmarked_block(doc, before):
+class ListEdited(ValueError):
+    """The list in the document isn't what the program wrote: she changed it in Word.
+
+    ``found`` is the list as it is now in the document, ``expected`` what the program wrote.
+    The update is never done silently in this case; the app asks her first.
+    """
+
+    def __init__(self, found, expected, formatting=False):
+        super().__init__(
+            'Você mudou a lista de ingredientes no Word. Para não perder o que você escreveu, nada foi trocado.'
+        )
+        self.found, self.expected, self.formatting = found, expected, formatting
+
+
+def _signature(p):
+    props = p._p.pPr
+    kept = [
+        el
+        for el in (props if props is not None else [])
+        if el.tag.rsplit('}', 1)[-1] not in ('bookmarkStart', 'bookmarkEnd', 'rPr')
+    ]
+    runs = [r for r in p._p if r.tag == qn('w:r')]
+    looks = {str(r.find(qn('w:rPr')).xml) if r.find(qn('w:rPr')) is not None else '' for r in runs if r.text}
+    return tuple(str(el.xml) for el in kept), tuple(sorted(looks))
+
+
+def formatting_edited(block):
+    """True when items of the list no longer look alike (e.g. she made one bold or red)."""
+    items = [p for p in block if is_ingredient(p.text) and p.text.strip() != TRANSCRIPT_LABEL]
+    signatures = {_signature(p) for p in items}
+    return len(signatures) > 1 or any(len(sig[1]) > 1 for sig in signatures)
+
+
+def bookmarked_block(doc, before, replace_edits=False):
     """The ingredient paragraphs inside the bookmark that 3.2+ documents carry, if any."""
     body = doc.element.body
     starts = [el for el in body.iter(qn('w:bookmarkStart')) if el.get(qn('w:name')) == BOOKMARK]
@@ -97,9 +130,31 @@ def bookmarked_block(doc, before):
     if first not in elements or last not in elements:
         raise ValueError(CHANGED)
     block = paragraphs[elements.index(first) : elements.index(last) + 1]
-    if [p.text for p in block] != before:
-        raise ValueError(CHANGED)
+    found = [p.text for p in block]
+    if not replace_edits:
+        if found != before:
+            raise ListEdited(found, before)
+        if formatting_edited(block):
+            raise ListEdited(found, before, formatting=True)
     return block
+
+
+def list_changes(path, row):
+    """Before updating: None if the list is as the program wrote it, else the ListEdited details.
+
+    Other problems (file missing, open in Word, old document without bookmark) are left to the
+    update itself, which explains them.
+    """
+    from io import BytesIO
+
+    try:
+        doc = Document(BytesIO(Path(path).read_bytes()))
+        bookmarked_block(doc, old_block(row))
+    except ListEdited as exc:
+        return exc
+    except (OSError, ValueError, KeyError):
+        return None
+    return None
 
 
 def heading_block(doc, before):
@@ -184,11 +239,13 @@ def old_block(row):
     )
 
 
-def update_ingredient_section(path, row, backup_dir, bullets=None):
+def update_ingredient_section(path, row, backup_dir, bullets=None, replace_edits=False):
     """Change only the known ingredient block. Refuse ambiguous or externally edited blocks.
 
     The surrounding preparation text, author and formatting are not regenerated.
     Save the original before atomic replacement; verify it has not changed during staging.
+    ``replace_edits`` is only passed after she chose "Usar a lista nova" for a list she
+    had edited in Word; even then only the bookmarked list is replaced, with a backup.
     """
     path = Path(path)
     if not path.is_file() or path.suffix.lower() != '.docx' or path.is_symlink():
@@ -201,7 +258,7 @@ def update_ingredient_section(path, row, backup_dir, bullets=None):
 
     doc = Document(BytesIO(original))
     before = old_block(row)
-    old = bookmarked_block(doc, before)
+    old = bookmarked_block(doc, before, replace_edits=replace_edits)
     if old is None:
         old = heading_block(doc, before)
     # Never delete paragraphs containing tracked edits, fields, pictures or hyperlinks.
