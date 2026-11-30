@@ -761,6 +761,26 @@ class ThemeMixin:
             t.bind('<FocusOut>', lambda e: container.configure(style='Field.TFrame'), add='+')
         return self.polish_text(t)
 
+    TEXT_SIZES = (11, 12, 14, 16, 18)
+
+    def change_text_size(self, step):
+        """Ctrl+ and Ctrl− : bigger or smaller letters right away (saved like in Configurações)."""
+        sizes = self.TEXT_SIZES
+        current = self.settings.get('font_size', 12)
+        index = min(range(len(sizes)), key=lambda i: abs(sizes[i] - current))
+        new = sizes[max(0, min(len(sizes) - 1, index + step))]
+        if new == current:
+            return
+        self.settings['font_size'] = new
+        try:
+            self.store.save(self.settings, self.local_keys)
+        except OSError:
+            pass  # still applied for now; Configurações will try to save again
+        self.style()
+        self.adjust_access_size()
+        labels = {11: 'pequenas', 12: 'normais', 14: 'grandes', 16: 'muito grandes', 18: 'enormes'}
+        self.toast(f'Letras {labels[new]}', 'info')
+
     def adjust_access_size(self):
         size = self.settings.get('font_size', 12)
         if size >= 15:

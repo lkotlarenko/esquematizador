@@ -115,6 +115,10 @@ class LayoutMixin:
         self.root.bind('<Control-s>', lambda e: self.save_review() if not self.busy and self.get() else None)
         self.root.bind('<F1>', lambda e: self.help())
         self.root.bind('<Control-f>', lambda e: self.search_window() if not self.busy else None)
+        for keys, step in (('<Control-plus>', 1), ('<Control-equal>', 1), ('<Control-KP_Add>', 1)):
+            self.root.bind(keys, lambda e, s=step: self.change_text_size(s))
+        for keys in ('<Control-minus>', '<Control-KP_Subtract>'):
+            self.root.bind(keys, lambda e: self.change_text_size(-1))
         self.root.bind('<Configure>', self.adapt_layout, add='+')
         self.apply_icons()
 

@@ -121,6 +121,10 @@ No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que dera
 
 Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
 
+### Receitas esperando de outros dias
+
+Ao abrir o programa, se alguma receita da última semana ainda espera sua conferência, aparece um aviso no cantinho. Clique em **Ver** para ir até aquele dia. O aviso aparece no máximo uma vez por dia.
+
 ### Achar uma receita de outro dia
 
 Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
@@ -143,6 +147,7 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 | Ctrl+Enter | Começa a busca |
 | Ctrl+S | Salva a correção da receita |
 | Ctrl+F | Procura receitas de outros dias (nome, canal ou ingrediente) |
+| Ctrl+ e Ctrl− | Letras maiores ou menores na hora |
 | F1 | Abre o guia "Como usar" |
 
 ### Montar o seu modelo de documento

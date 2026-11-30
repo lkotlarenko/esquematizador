@@ -5,6 +5,7 @@ from datetime import date
 
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.storage.files import atomic_json
+from receitas.storage.search import search_days
 from receitas.ui import feedback
 
 
@@ -168,5 +169,51 @@ class SummaryMixin:
             'info',
             action=retry,
             action_label='Tentar de novo',
+        )
+        return True
+
+    # --- reminder of recipes waiting -------------------------------------------------
+    def waiting_from_earlier_days(self, today=None):
+        """Recipes from the last week that still wait for her review (no document yet)."""
+        today = today or date.today().isoformat()
+        waiting = []
+        for iso, row in search_days(self.home, '', today=today, recent_days=8):
+            if iso >= today or row.get('file') or row.get('approved'):
+                continue
+            if (
+                row.get('status') in ('review', 'grounded', 'error')
+                and row.get('extraction_status') != 'pending'
+            ):
+                waiting.append((iso, row))
+        return waiting
+
+    def remind_waiting(self, today=None):
+        """Once a day, a gentle note about recipes from earlier days still waiting."""
+        today = today or date.today().isoformat()
+        marker = self.home / 'lembrete.json'
+        try:
+            if json.loads(marker.read_text(encoding='utf-8')).get('shown') == today:
+                return False
+        except (OSError, ValueError, AttributeError):
+            pass
+        waiting = self.waiting_from_earlier_days(today)
+        if not waiting:
+            return False
+        try:
+            atomic_json(marker, {'shown': today})
+        except OSError:
+            pass
+        n = len(waiting)
+        newest = waiting[0][0]
+
+        def show():
+            if not self.busy:
+                self.change_day(newest)
+
+        self.toast(
+            f'{n} receita{"s" if n != 1 else ""} de dias anteriores ainda espera{"m" if n != 1 else ""} sua conferência.',
+            'info',
+            action=show,
+            action_label='Ver',
         )
         return True
