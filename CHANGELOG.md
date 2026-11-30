@@ -3,6 +3,18 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.3.0] — 2026-11-30
+
+- **Atualizações mais seguras no Windows.** Se a instalação da versão nova não der certo, o programa volta a abrir sozinho na versão de antes e explica o que aconteceu.
+- **Tentar de novo só as que deram erro.** No fim da busca, um botão busca outra vez apenas as receitas com problema. Se o limite de uso do dia acabou, no dia seguinte o programa oferece tentar de novo.
+- **Procurar receitas (Ctrl+F).** Ache uma receita de outro dia pelo nome, pelo canal ou por um ingrediente, sem se preocupar com acentos.
+- **Salvar em PDF.** No menu ⋯, a receita vira um PDF pronto para enviar.
+- **Um documento por vez.** No menu ⋯, crie o documento só da receita escolhida.
+- **Modelos ainda melhores.** Modelos prontos (Elegante, Simples, Para imprimir), Desfazer e Refazer, arrastar seções para mudar a ordem, listas numeradas que começam do 1 em cada parte, e modelos que podem ser enviados para outra pessoa.
+- **Lembrete gentil.** Ao abrir, o programa avisa se ficou alguma receita de dias anteriores esperando sua conferência.
+- **Letras maiores na hora** com Ctrl+ e Ctrl−.
+- Links colados sem "https://" agora são encontrados, e as mensagens de erro do YouTube e da inteligência artificial ficaram mais certeiras.
+
 ## [3.2.0] — 2026-11-30
 
 - **Instaladores de verdade.** No Windows, baixe um arquivo, dê dois cliques e pronto: o programa ganha atalho na Área de Trabalho e no menu Iniciar. No Mac e no Linux também há um arquivo só, pronto para abrir.
