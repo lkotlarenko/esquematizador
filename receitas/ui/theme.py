@@ -125,6 +125,16 @@ def palette_for(dark, contrast=False):
 BADGE_ICONS = {'ready': 'check', 'look': 'eye', 'attention': 'alert', 'queued': 'clock', 'working': 'spinner'}
 
 
+# Keyboard shortcuts: Ctrl everywhere, and also ⌘ (Command) on a Mac, where people expect it.
+SHORTCUT_MODIFIERS = ('Control', 'Command') if sys.platform == 'darwin' else ('Control',)
+
+
+def bind_shortcut(widget, key, handler, add=None):
+    """Bind Ctrl+key (and ⌘+key on macOS). ``key`` is a Tk key name such as 'f' or 'plus'."""
+    for modifier in SHORTCUT_MODIFIERS:
+        widget.bind(f'<{modifier}-{key}>', handler, add=add)
+
+
 class ThemeMixin:
     def install_icon(self):
         # The image is embedded inside the zipapp, independent of the working directory.

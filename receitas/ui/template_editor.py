@@ -33,6 +33,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.doc_preview import SAMPLES, DocPreview, prune_samples, sample_paragraphs
+from receitas.ui.theme import bind_shortcut
 
 
 def section_title(sec):
@@ -115,13 +116,9 @@ class TemplateEditor:
         self.build_preview(right)
         w.protocol('WM_DELETE_WINDOW', self.close)
         w.bind('<Escape>', lambda e: self.close())
-        for keys, action in (
-            ('<Control-z>', self.undo),
-            ('<Control-y>', self.redo),
-            ('<Control-Z>', self.redo),
-        ):
+        for key, action in (('z', self.undo), ('y', self.redo), ('Z', self.redo)):
             # Inside the text box, Ctrl+Z undoes typing (the box's own undo) instead.
-            w.bind(keys, lambda e, a=action: None if isinstance(e.widget, tk.Text) else a(), add='+')
+            bind_shortcut(w, key, lambda e, a=action: None if isinstance(e.widget, tk.Text) else a(), add='+')
         self.grab()
 
     def grab(self):

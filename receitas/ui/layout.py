@@ -10,6 +10,7 @@ from datetime import date, datetime
 from tkinter import ttk
 
 from receitas.ui.cards import RecipeList
+from receitas.ui.theme import bind_shortcut
 
 WEEKDAYS = ('segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo')
 MONTHS_LOWER = (
@@ -116,14 +117,14 @@ class LayoutMixin:
             self.todaybtn,
             self.more,
         ]
-        self.root.bind('<Control-Return>', lambda e: self.process() if not self.busy else None)
-        self.root.bind('<Control-s>', lambda e: self.save_review() if not self.busy and self.get() else None)
+        bind_shortcut(self.root, 'Return', lambda e: self.process() if not self.busy else None)
+        bind_shortcut(self.root, 's', lambda e: self.save_review() if not self.busy and self.get() else None)
         self.root.bind('<F1>', lambda e: self.help())
-        self.root.bind('<Control-f>', lambda e: self.search_window() if not self.busy else None)
-        for keys, step in (('<Control-plus>', 1), ('<Control-equal>', 1), ('<Control-KP_Add>', 1)):
-            self.root.bind(keys, lambda e, s=step: self.change_text_size(s))
-        for keys in ('<Control-minus>', '<Control-KP_Subtract>'):
-            self.root.bind(keys, lambda e: self.change_text_size(-1))
+        bind_shortcut(self.root, 'f', lambda e: self.search_window() if not self.busy else None)
+        for key in ('plus', 'equal', 'KP_Add'):
+            bind_shortcut(self.root, key, lambda e: self.change_text_size(1))
+        for key in ('minus', 'KP_Subtract'):
+            bind_shortcut(self.root, key, lambda e: self.change_text_size(-1))
         self.root.bind('<Configure>', self.adapt_layout, add='+')
         self.apply_icons()
 

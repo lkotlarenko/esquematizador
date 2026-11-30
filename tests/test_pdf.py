@@ -40,8 +40,10 @@ class Unit(unittest.TestCase):
         self.assertEqual(pdf_path(self.docx).name, 'Bolo de fubá (2).pdf')
 
     def test_word_script_is_quoted_and_closes_word(self):
-        script = word_script(Path("C:/Pasta D'Ávila/a.docx"), Path("C:/Pasta D'Ávila/a.pdf"))
-        self.assertIn("'C:/Pasta D''Ávila/a.docx', $false, $true", script)  # read-only
+        docx = Path("C:/Pasta D'Ávila/a.docx")
+        script = word_script(docx, docx.with_suffix('.pdf'))
+        quoted = str(docx).replace("'", "''")  # Windows writes the path with backslashes
+        self.assertIn(f"'{quoted}', $false, $true", script)  # opened read-only
         self.assertIn('ExportAsFixedFormat', script)
         self.assertIn('$word.Quit()', script.split('finally')[1])
 

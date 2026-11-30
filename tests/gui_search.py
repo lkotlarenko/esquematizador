@@ -28,7 +28,9 @@ def main():
         root = tk.Tk()
         a = App(root, home)
         root.update()
-        root.event_generate('<Control-f>')
+        # Ctrl+F is bound (⌘F too on a Mac); a hidden test window can't receive real key presses everywhere.
+        assert root.bind('<Control-f>')
+        a.search_window()
         root.update()
         assert a.search_dialog.winfo_exists()
         assert a.search_results.size() == 1  # empty search: this week only
