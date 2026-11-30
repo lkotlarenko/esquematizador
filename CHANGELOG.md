@@ -3,6 +3,15 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.5.0] — 2026-11-30
+
+- **Copiou links? O programa avisa.** Ao abrir o programa ou voltar para ele, se houver receitas novas na área de transferência, ele pergunta se você quer colocá-las na lista. Nunca começa a busca sozinho e nunca pergunta duas vezes sobre o mesmo texto.
+- **Google Drive mais fácil.** O programa encontra a pasta do Google Drive no computador sozinho, mostra se está tudo certo e tem o botão **Testar envio**. Os envios tentam de novo quando o Drive está ocupado, e os erros são explicados em português simples.
+- **Leitura mais rápida e mais certeira.** As descrições escritas voltam a ser conferidas pela leitura mais rápida, e a fala dos vídeos continua com uma conferência caprichada, com um ingrediente por linha.
+- **Mensagens mais honestas.** Quando o YouTube bloqueia a leitura dos vídeos por um tempo, o programa diz isso, em vez de dizer que o vídeo não tem legendas.
+- **A inteligência artificial nunca inventa receitas.** Uma explicação clara aparece em Configurações, no guia e na janela Sobre: ela só lê os vídeos que você colou e organiza os ingredientes.
+- **Mais bonito e mais suave.** Avisos que deslizam, cartões que entram e saem com delicadeza, e uma tela inicial que explica os três passos.
+
 ## [3.4.0] — 2026-11-30
 
 - **Vídeos sem a lista na descrição.** O programa procura nas legendas e também pode ouvir o vídeo, escrever o que foi falado, comparar as duas coisas e conferir a lista com uma segunda leitura. Você acompanha tudo no cartão ("Ouvindo o vídeo…", "Conferindo a lista…").

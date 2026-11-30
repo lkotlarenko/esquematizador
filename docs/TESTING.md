@@ -27,6 +27,8 @@ since that is where most path problems appear.
    - [ ] The documents open in Word; "Atualizar documento" works after changing an ingredient (close Word first).
    - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, set *Letras* to TUDO MAIÚSCULO, "Ver no Word" opens a sample with the same capitals.
    - [ ] Paste a video whose description has no ingredient list: answer "Baixar agora" to the one-time question; the card shows "Ouvindo o vídeo…" → "Conferindo a lista…"; the list comes back marked for review; `%APPDATA%\EsquematizadorReceitas\audio-temp` is empty afterwards. If the antivirus complains about `componentes\yt-dlp.exe`, note it.
+   - [ ] Copy an e-mail with recipe links, switch to the app: the "Encontrei N receitas…" card appears once; switching away and back doesn't ask again; "Adicionar à lista" fills the box and nothing starts.
+   - [ ] With Google Drive for desktop installed: Configurações → Google Drive shows "Encontrei o seu Google Drive em G:\Meu Drive"; "Usar esta pasta" then "Testar envio" says "Tudo certo ✓"; created documents appear in Meu Drive › Receitas.
    - [ ] Create a document, change one ingredient in Word, then "Atualizar documento": the side-by-side window appears; "Manter o que está no Word" changes nothing; "Usar a lista nova" replaces only the list and keeps the method.
 3. **Update from the previous release** (install the previous version first)
    - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).

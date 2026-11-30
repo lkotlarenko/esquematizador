@@ -123,6 +123,10 @@ No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que dera
 
 Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Mais opções → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
 
+### Copiou links? O programa avisa
+
+Quando você copia um e-mail ou links de receitas e abre (ou volta para) o programa, aparece um aviso: *"Encontrei 2 receitas na sua área de transferência. Deseja adicioná-las à lista?"*. **Adicionar à lista** coloca os links no quadro; a busca só começa quando você clicar em **Buscar receitas**. O mesmo texto copiado nunca é oferecido duas vezes. Dá para desligar em **Configurações → Rotina**.
+
 ### Receitas esperando de outros dias
 
 Se quiser, o programa pode lembrar você de receitas da última semana que ainda esperam conferência: ligue em **Configurações → Rotina → Avisar quando ficar receita de outro dia esperando conferência**. O aviso aparece no cantinho, no máximo uma vez por dia; clique em **Ver** para ir até aquele dia. Ele vem desligado e nunca aparece no modo automático.
@@ -194,7 +198,7 @@ Clique em **Configurações**, no canto de cima:
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
-- **Google Drive:** copiar os documentos para o Google Drive.
+- **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**.
 - **Atualizações:** verificação automática de versões novas.
 - **Inteligência artificial:** o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 
