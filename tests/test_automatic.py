@@ -3,7 +3,7 @@ import unittest
 
 from docx import Document
 
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import default_template
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import eligible_for_export, needs_warning
@@ -19,7 +19,7 @@ class Automatic(unittest.TestCase):
 
     def render(self, r):
         with tempfile.TemporaryDirectory() as d:
-            f = save_document(r, TEMPLATE, '2026-11-25', d, automatic=True)
+            f = save_document(r, default_template(), '2026-11-25', d, automatic=True)
             return Document(f).paragraphs
 
     def test_grounded_no_warning(self):

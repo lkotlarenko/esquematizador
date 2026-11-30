@@ -11,21 +11,23 @@ from docx.shared import Pt, RGBColor
 
 from receitas.domain.audit import _SECTION
 
-# Placeholders: $SocialHandle$ (profile), $SocialText$ (promo sentence). Everything is
-# empty by default; the setup wizard and Settings fill it in. Lines whose values are
-# empty are left out of the document instead of printing a half sentence.
+# The promo sentence uses {perfil} (3.1 wrote $SocialHandle$) for the profile. Everything is
+# empty by default; the setup wizard and Settings fill it in. Template lines whose
+# values are empty are left out of the document instead of printing a half sentence.
 FORMAT_DEFAULTS = {
-    'ingredient_bullets': True,
-    'video_hyperlinks': True,
-    'channel_on_next_line': True,
-    'social_hyperlink': True,
     'social_handle': '',
     'social_url': '',
-    'social_text': 'Gostou? Siga $SocialHandle$ para mais receitas como essa!',
+    'social_text': 'Gostou? Siga {perfil} para mais receitas como essa!',
 }
 
 
-FORMATTING_KEYS = ('ingredient_bullets', 'video_hyperlinks', 'channel_on_next_line', 'social_hyperlink')
+# 3.1 kept these switches in the settings; since 3.2 they belong to each template.
+LEGACY_FORMATTING_KEYS = (
+    'ingredient_bullets',
+    'video_hyperlinks',
+    'channel_on_next_line',
+    'social_hyperlink',
+)
 
 
 BRAND_KEYS = ('social_handle', 'social_url', 'social_text')
@@ -42,7 +44,7 @@ _RENAMED = {
 _LEGACY_PLACEHOLDER = '$InstagramHandle$'
 
 
-LEGACY_SOCIAL_TEXT = 'Gostou? Siga o $SocialHandle$ no Instagram. Lá tem receitinhas como essa todos os dias!'
+LEGACY_SOCIAL_TEXT = 'Gostou? Siga o {perfil} no Instagram. Lá tem receitinhas como essa todos os dias!'
 
 
 # Generic patterns: they capture whatever name/handle an old template contained.
@@ -78,7 +80,9 @@ def migrate_settings(data, legacy=False):
             value = data.pop(old)
             data.setdefault(new, value)
     if isinstance(data.get('social_text'), str):
-        data['social_text'] = data['social_text'].replace(_LEGACY_PLACEHOLDER, '$SocialHandle$')
+        data['social_text'] = (
+            data['social_text'].replace(_LEGACY_PLACEHOLDER, '{perfil}').replace('$SocialHandle$', '{perfil}')
+        )
     template = data.get('template')
     if isinstance(template, str):
         credit = _LEGACY_CREDIT.search(template)
@@ -95,30 +99,9 @@ def migrate_settings(data, legacy=False):
     return data
 
 
-def omit_empty(template, author, formatting=None):
-    """Drop template lines whose only purpose is an empty credit or promo."""
-    opts = options(formatting)
-    no_author = not (author or '').strip()
-    no_social = not opts['social_handle'].strip()
-    kept = [
-        line
-        for line in template.split('\n')
-        if not (no_author and '$Author$' in line)
-        and not (no_social and ('$SocialText$' in line or '$SocialHandle$' in line))
-    ]
-    return '\n'.join(kept)
-
-
 def recipe_title(name):
     text = unicodedata.normalize('NFC', name).replace('_', ' ')
     return ' '.join(text.split()).strip(' !?.').capitalize()
-
-
-def configured_template(template, formatting=None):
-    template = migrate_template(template).replace('\r\n', '\n')
-    if not options(formatting)['channel_on_next_line']:
-        template = template.replace('$Link$\n$ChannelName$', '$Link$ - $ChannelName$')
-    return template
 
 
 def ingredient_text(line):

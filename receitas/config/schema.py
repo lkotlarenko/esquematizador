@@ -1,7 +1,7 @@
 """Validate and migrate settings loaded from disk."""
 
 from receitas.config.defaults import DEFAULTS
-from receitas.documents.formatting import migrate_settings
+from receitas.documents.formatting import LEGACY_FORMATTING_KEYS, migrate_settings
 
 REQUIRED_TEXT = ('output', 'model', 'cleanup_model', 'prompt')
 CHOICES = {
@@ -49,7 +49,21 @@ def clean_settings(data, legacy=False, problems=None):
         if not result[k].strip():
             problems.append(k)
             result[k] = DEFAULTS[k]
-    if '$IngredientsList$' not in result['template']:
-        problems.append('template')
-        result['template'] = DEFAULTS['template']
+    if not result['active_template'].strip():
+        result['active_template'] = DEFAULTS['active_template']
     return result
+
+
+def legacy_template(data, legacy=False):
+    """The 3.1 text template and its switches, to be turned into a 3.2 template.
+
+    Returns ``(text, flags)``; ``text`` is None when the old default was in use.
+    """
+    if not isinstance(data, dict):
+        return None, {}
+    data = migrate_settings(data, legacy=legacy)
+    text = data.get('template') if isinstance(data.get('template'), str) else None
+    if text is not None and '$IngredientsList$' not in text:
+        text = None  # 3.1 replaced a template without the list by the default, too
+    flags = {k: data[k] for k in LEGACY_FORMATTING_KEYS if type(data.get(k)) is bool}
+    return text, flags

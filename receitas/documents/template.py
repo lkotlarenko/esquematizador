@@ -1,64 +1,152 @@
-"""The default document template and placeholder rendering."""
+"""Fill a template with one recipe: a list of paragraphs with their look.
 
-import re
-from datetime import date
-
-from receitas.documents.formatting import configured_template, omit_empty, options, recipe_title
-from receitas.documents.updater import ingredient_block
-from receitas.storage.files import xml_safe
-
-TEMPLATE = """
-$Link$
-$ChannelName$
-
-$RecipeNameCapitalized$
-
-Como fazer $RecipeName$
-
-Para a receita de $RecipeName$,
-
-Ingredientes da receita de $RecipeName$
-
-$IngredientsList$
-
-Modo de preparo
-
-
-$SocialText$
-
-SUBTITULO
-
-Receita escrita por $Author$ em {date}.
-
-Referência:
-$Link$
+The same paragraphs feed the Word writer, the preview in the template editor and
+the recipe preview window, so what the user sees is what ends up in Word.
 """
 
+import re
+from dataclasses import dataclass, field
+from datetime import date
 
-def render_template(recipe, template, iso, warning=False, author='', formatting=None):
+from receitas.documents.formatting import is_ingredient, options, recipe_title
+from receitas.documents.templates import STYLE_DEFAULTS, WILDCARD_NAMES, default_template
+from receitas.documents.updater import TRANSCRIPT_LABEL, ingredient_block
+from receitas.storage.files import xml_safe
 
-    author = author or ''
-    opts = options(formatting)
-    template = omit_empty(configured_template(template, opts), author, opts)
+BOOKMARK = 'Ingredientes'
+
+
+VIDEO_URL = 'https://www.youtube.com/watch?v='
+
+
+@dataclass
+class Paragraph:
+    text: str
+    style: dict
+    # text: ordinary line · item: one ingredient · listed: a line of a bulleted/numbered
+    # section · warning: CONFERIR LISTA · label: transcript note · blank: empty line
+    role: str = 'text'
+    links: dict = field(default_factory=dict)
+    section: int = -1
+    bookmark_start: bool = False
+    bookmark_end: bool = False
+
+
+SAMPLE_RECIPE = {
+    'id': 'AbCdEfGhIjK',
+    'name': 'Bolo de cenoura com cobertura de chocolate',
+    'channel': 'Cozinha de Exemplo',
+    'ingredients': '3 cenouras médias\n3 ovos\n1 xícara de óleo\n2 xícaras de açúcar\n'
+    '2 xícaras de farinha de trigo\n1 colher (sopa) de fermento em pó',
+    'source_kind': 'description',
+}
+
+
+def values_for(recipe, iso, author='', brand=None):
+    opts = options(brand)
     name = recipe_title(recipe['name']) or f'Receita {recipe["id"]}'
-    link = 'https://www.youtube.com/watch?v=' + recipe['id']
     handle = opts['social_handle'].strip()
-    values = {
-        '$Link$': link,
-        '$ChannelName$': recipe['channel'] or '[Canal não identificado]',
-        '$RecipeNameCapitalized$': name,
-        '$RecipeName$': name.lower(),
-        '$IngredientsList$': '\n'.join(
-            ingredient_block(
-                recipe['ingredients'],
-                warning,
-                recipe.get('source_kind', 'description'),
-                bullets=opts['ingredient_bullets'],
-            )
-        ),
-        '$Author$': author.strip(),
-        '$SocialHandle$': handle,
-        '$SocialText$': opts['social_text'].replace('$SocialHandle$', handle),
-        '{date}': date.fromisoformat(iso).strftime('%d/%m/%Y'),
+    promo = opts['social_text'].replace('$SocialHandle$', handle).replace('{perfil}', handle)
+    return {
+        '{titulo}': name,
+        '{receita}': name.lower(),
+        '{canal}': recipe['channel'] or '[Canal não identificado]',
+        '{link}': VIDEO_URL + recipe['id'],
+        '{data}': date.fromisoformat(iso).strftime('%d/%m/%Y'),
+        '{preparo}': '',
+        '{autor}': (author or '').strip(),
+        '{perfil}': handle,
+        '{divulgacao}': promo if handle else '',
     }
-    return xml_safe(re.sub('|'.join(re.escape(k) for k in values), lambda m: values[m.group()], template))
+
+
+_PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES))
+
+
+def render(recipe, template=None, iso=None, warning=False, author='', brand=None):
+    """Paragraphs for one recipe. ``brand`` holds the social settings (handle, url, text)."""
+    template = template or default_template()
+    iso = iso or date.today().isoformat()
+    opts = options(brand)
+    values = values_for(recipe, iso, author, opts)
+    handle, url = opts['social_handle'].strip(), opts['social_url'].strip()
+    link = values['{link}']
+    sections = template['sections']
+    paragraphs = []
+    marked = False
+    for index, sec in enumerate(sections):
+        style = sec['style']
+        lines = sec['text'].split('\n')
+        has_list = any(line.strip() == '{ingredientes}' for line in lines)
+        for line in lines:
+            if (not values['{autor}'] and '{autor}' in line) or (
+                not handle and ('{perfil}' in line or '{divulgacao}' in line)
+            ):
+                continue
+            if line.strip() == '{ingredientes}':
+                block = ingredient_block(
+                    recipe['ingredients'],
+                    warning,
+                    recipe.get('source_kind', 'description'),
+                    bullets=style['list'] != 'none',
+                )
+                start = len(paragraphs)
+                for item in block:
+                    item = xml_safe(item)
+                    if item == TRANSCRIPT_LABEL:
+                        role = 'label'
+                    elif item.strip() == 'CONFERIR LISTA:':
+                        role = 'warning'
+                    elif is_ingredient(item):
+                        role = 'item'
+                    else:
+                        role = 'text'
+                    paragraphs.append(Paragraph(item, style, role, section=index))
+                if not marked and len(paragraphs) > start:
+                    paragraphs[start].bookmark_start = True
+                    paragraphs[-1].bookmark_end = True
+                    marked = True
+                continue
+            if line.strip() == '{preparo}':
+                paragraphs.append(Paragraph('', style, 'blank', section=index))
+                continue
+            links = {}
+            if template['options']['video_links'] and '{link}' in line:
+                links[link] = link
+            if (
+                template['options']['profile_links']
+                and handle
+                and url
+                and ('{divulgacao}' in line or '{perfil}' in line)
+            ):
+                links[handle] = url
+            if '{ingredientes}' in line:  # beside other words: plain text, as 3.1 did
+                values['{ingredientes}'] = '\n'.join(
+                    ingredient_block(
+                        recipe['ingredients'],
+                        warning,
+                        recipe.get('source_kind', 'description'),
+                        bullets=style['list'] != 'none',
+                    )
+                )
+            text = xml_safe(_PATTERN.sub(lambda m: values[m.group()], line))
+            for part in text.split('\n'):
+                role = 'listed' if style['list'] != 'none' and not has_list and part.strip() else 'text'
+                paragraphs.append(Paragraph(part, style, role, dict(links), section=index))
+        if style['blank_after'] and index < len(sections) - 1:
+            paragraphs.append(Paragraph('', dict(STYLE_DEFAULTS), 'blank', section=index))
+
+    # Like 3.1, blank lines at the very start or end of the document are left out.
+    def blank(p):
+        return not p.text and p.role in ('text', 'blank') and not (p.bookmark_start or p.bookmark_end)
+
+    while paragraphs and blank(paragraphs[-1]):
+        paragraphs.pop()
+    while paragraphs and blank(paragraphs[0]):
+        paragraphs.pop(0)
+    return paragraphs
+
+
+def render_text(recipe, template=None, iso=None, warning=False, author='', brand=None):
+    """The document as plain text, one paragraph per line."""
+    return '\n'.join(p.text for p in render(recipe, template, iso, warning, author, brand))

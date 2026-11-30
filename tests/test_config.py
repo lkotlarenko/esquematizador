@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from receitas.config.defaults import DEFAULTS
 from receitas.config.store import CONFIG_VERSION, ConfigStore, app_home, clean_config, read_env_file
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import BUILTIN_NAME, LEGACY_TEMPLATE
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,7 +41,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(self.store.path.stat().st_mode & 0o777, 0o600)
 
     def test_legacy_files_migrate_once(self):
-        legacy_template = TEMPLATE.replace('$Author$', 'Pessoa Antiga').replace(
+        legacy_template = LEGACY_TEMPLATE.replace('$Author$', 'Pessoa Antiga').replace(
             '$SocialText$',
             'Gostou? Siga o @perfil_antigo no Instagram. Lá tem receitinhas como essa todos os dias.',
         )
@@ -58,8 +58,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings['author'], 'Pessoa Antiga')
         self.assertEqual(settings['social_handle'], '@perfil_antigo')
         self.assertEqual(settings['workers'], 2)
-        self.assertIn('$Author$', settings['template'])
-        self.assertIn('$SocialText$', settings['template'])
+        self.assertEqual(settings['active_template'], BUILTIN_NAME)  # the names moved to settings
+        self.assertFalse((self.home / 'templates').exists())
         self.assertIn('no Instagram', settings['social_text'])
         self.assertEqual(keys, {'YOUTUBE_API_KEY': 'yt-test', 'GROQ_API_KEY': 'gsk-test'})
         self.assertFalse((self.home / 'settings.json').exists())

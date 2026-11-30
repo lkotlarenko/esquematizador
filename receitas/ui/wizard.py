@@ -214,7 +214,7 @@ class SetupWizard:
     def refresh_social(self):
         handle = self.social['social_handle'].get().strip()
         self.social_preview.set(
-            self.social['social_text'].get().replace('$SocialHandle$', handle)
+            self.social['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
             if handle
             else '(sem divulgação nos documentos)'
         )
@@ -408,7 +408,7 @@ class SetupWizard:
             )
             self.field('Perfil (ex.: @seu_perfil)', self.social['social_handle'])
             self.field('Endereço do perfil (opcional, começa com https://)', self.social['social_url'])
-            self.field('Frase de divulgação ($SocialHandle$ vira o seu perfil)', self.social['social_text'])
+            self.field('Frase de divulgação ({perfil} vira o seu perfil)', self.social['social_text'])
             sample = self.app.card(self.body, 'Card.TFrame')
             sample.pack(fill='x', pady=(px(6), 0))
             ttk.Label(sample, textvariable=self.social_preview, style='CardSub.TLabel').pack(anchor='w')

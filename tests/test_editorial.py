@@ -7,8 +7,8 @@ from unittest.mock import patch
 from docx import Document
 
 from receitas.config.defaults import DEFAULTS
-from receitas.config.schema import clean_settings
-from receitas.documents.template import TEMPLATE
+from receitas.config.schema import clean_settings, legacy_template
+from receitas.documents.templates import LEGACY_TEMPLATE, default_template, from_legacy
 from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
@@ -29,7 +29,7 @@ class EditorialTests(unittest.TestCase):
 
     def export(self):
         self.row['file'] = save_document(
-            self.row, TEMPLATE, '2026-11-25', self.root, automatic=True, author='Maria da Silva'
+            self.row, default_template(), '2026-11-25', self.root, automatic=True, author='Maria da Silva'
         )
         self.row['export_warning'] = needs_warning(self.row)
         self.row.update(snapshot(self.row))
@@ -45,17 +45,18 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual(keyword_name('  Bolo  -  FÁCIL  '), 'bolo_fácil')
 
     def test_migration(self):
-        old = clean_settings({'template': TEMPLATE.replace('$Author$', 'Maria Exemplo')})
-        self.assertIn('$Author$', old['template'])
+        data = {'template': LEGACY_TEMPLATE.replace('$Author$', 'Maria Exemplo')}
+        old = clean_settings(data)
         self.assertEqual(old['author'], 'Maria Exemplo')
+        self.assertIsNone(from_legacy(*legacy_template(data)))  # the name moved out; template untouched
         kept = clean_settings(
-            {'author': 'Outra Pessoa', 'template': TEMPLATE.replace('$Author$', 'Maria Exemplo')}
+            {'author': 'Outra Pessoa', 'template': LEGACY_TEMPLATE.replace('$Author$', 'Maria Exemplo')}
         )
         self.assertEqual(kept['author'], 'Outra Pessoa')
 
     def test_empty_author_omits_credit(self):
         self.row['file'] = save_document(
-            self.row, TEMPLATE, '2026-11-25', self.root, automatic=True, author=''
+            self.row, default_template(), '2026-11-25', self.root, automatic=True, author=''
         )
         text = [x.text for x in Document(self.row['file']).paragraphs]
         self.assertFalse(any('Receita escrita por' in x for x in text))

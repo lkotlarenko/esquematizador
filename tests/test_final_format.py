@@ -3,7 +3,8 @@ import unittest
 from unittest.mock import patch
 
 from receitas.config.defaults import DEFAULTS
-from receitas.documents.template import TEMPLATE, render_template
+from receitas.documents.template import render_text
+from receitas.documents.templates import default_template
 from receitas.domain.audit import lowercase_result, shuffle_result
 from receitas.domain.extraction import validate_selection
 from receitas.services.groq import extract
@@ -78,7 +79,7 @@ class FinalFormatTests(unittest.TestCase):
             'channel': 'Canal ABC',
             'ingredients': '2 OVOS\n½ XÍCARA DE AÇÚCAR',
         }
-        out = render_template(recipe, TEMPLATE, '2026-11-25', True)
+        out = render_text(recipe, default_template(), '2026-11-25', True)
         self.assertIn('CONFERIR LISTA:\n2 ovos\n½ xícara de açúcar', out)
         self.assertIn('Canal ABC', out)
         self.assertIn('Modo de preparo', out)

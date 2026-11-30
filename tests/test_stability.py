@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import default_template
 from receitas.documents.writer import save_document
 from receitas.domain.audit import reconcile, shuffle_result
 from receitas.domain.extraction import validate_selection
@@ -160,5 +160,5 @@ class StabilityTests(unittest.TestCase):
         r = parse_email('https://youtu.be/abcdefghijk (Bolo)')[0][0]
         r.update(channel='Canal', ingredients='2\x00 ovos', approved=True)
         with self.assertRaisesRegex(ValueError, 'caracteres inválidos'):
-            save_document(r, TEMPLATE, '2026-11-25', self.root)
+            save_document(r, default_template(), '2026-11-25', self.root)
         self.assertEqual(list(self.root.rglob('*.docx')), [])

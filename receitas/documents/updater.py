@@ -3,15 +3,116 @@
 import hashlib
 import os
 import tempfile
+from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
 from receitas.storage.files import xml_safe
 
 TRANSCRIPT_LABEL = 'Fonte: transcrição do vídeo — confira as quantidades e os ingredientes.'
+
+BOOKMARK = 'Ingredientes'
+
+
+SAFE_TAGS = {
+    'p',
+    'pPr',
+    'r',
+    'rPr',
+    't',
+    'b',
+    'color',
+    'rFonts',
+    'sz',
+    'szCs',
+    'i',
+    'u',
+    'spacing',
+    'jc',
+    'lang',
+    'pStyle',
+    'keepNext',
+    'keepLines',
+    'widowControl',
+    'ind',
+    'numPr',
+    'ilvl',
+    'numId',
+    'proofErr',
+    'shd',
+    'bookmarkStart',
+    'bookmarkEnd',
+}
+
+
+def copy_paragraph(model, text):
+    """A copy of an ingredient line with new text, keeping its look (font, list, colors)."""
+    p = deepcopy(model)
+    runs = [r for r in p if r.tag == qn('w:r')]
+    props = deepcopy(runs[0].find(qn('w:rPr'))) if runs else None
+    for child in list(p):
+        if child.tag != qn('w:pPr'):
+            p.remove(child)
+    run = OxmlElement('w:r')
+    if props is not None:
+        run.append(props)
+    t = OxmlElement('w:t')
+    t.text = text
+    if text != text.strip():
+        t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+    run.append(t)
+    p.append(run)
+    return p
+
+
+def bookmarked_block(doc, before):
+    """The ingredient paragraphs inside the bookmark that 3.2+ documents carry, if any."""
+    body = doc.element.body
+    starts = [el for el in body.iter(qn('w:bookmarkStart')) if el.get(qn('w:name')) == BOOKMARK]
+    if not starts:
+        return None
+    if len(starts) != 1:
+        raise ValueError(CHANGED)
+    ident = starts[0].get(qn('w:id'))
+    end = next((el for el in body.iter(qn('w:bookmarkEnd')) if el.get(qn('w:id')) == ident), None)
+    first, last = starts[0].getparent(), end.getparent() if end is not None else None
+    paragraphs = doc.paragraphs
+    elements = [p._p for p in paragraphs]
+    if first not in elements or last not in elements:
+        raise ValueError(CHANGED)
+    block = paragraphs[elements.index(first) : elements.index(last) + 1]
+    if [p.text for p in block] != before:
+        raise ValueError(CHANGED)
+    return block
+
+
+def heading_block(doc, before):
+    """Documents made before 3.2: an "Ingredientes…" line, the list, then "Modo de preparo"."""
+    paragraphs = doc.paragraphs
+    texts = [p.text for p in paragraphs]
+    starts = []
+    for i in range(1, len(texts) - len(before)):
+        if texts[i : i + len(before)] != before:
+            continue
+        preceding = next((x for x in reversed(texts[:i]) if x.strip()), '')
+        following = next((x for x in texts[i + len(before) :] if x.strip()), '')
+        if preceding.lower().startswith('ingredientes') and following.lower().startswith('modo de preparo'):
+            starts.append(i)
+    if len(starts) != 1:
+        raise ValueError(CHANGED)
+    return paragraphs[starts[0] : starts[0] + len(before)]
+
+
+CHANGED = (
+    'A seção de ingredientes mudou no Word ou o modelo é diferente. Nenhum arquivo foi substituído. '
+    'Abra o documento e copie a lista corrigida manualmente.'
+)
 
 
 def ingredient_block(ingredients, warning, source_kind='description', bullets=False):
@@ -62,74 +163,51 @@ def update_ingredient_section(path, row, backup_dir, bullets=None):
     from io import BytesIO
 
     doc = Document(BytesIO(original))
-    paragraphs = doc.paragraphs
-    texts = [p.text for p in paragraphs]
     before = old_block(row)
-    # Standard generated template has an ingredient heading, blank line, then list.
-    # For customized templates require an unambiguous exact block with both anchors.
-    starts = []
-    for i in range(1, len(texts) - len(before)):
-        if texts[i : i + len(before)] != before:
-            continue
-        preceding = next((x for x in reversed(texts[:i]) if x.strip()), '')
-        following = next((x for x in texts[i + len(before) :] if x.strip()), '')
-        if preceding.lower().startswith('ingredientes') and following.lower().startswith('modo de preparo'):
-            starts.append(i)
-    if len(starts) != 1:
-        raise ValueError(
-            'A seção de ingredientes mudou no Word ou o modelo é diferente. Nenhum arquivo foi substituído. Abra o documento e copie a lista corrigida manualmente.'
-        )
-    i = starts[0]
-    old = paragraphs[i : i + len(before)]
+    old = bookmarked_block(doc, before)
+    if old is None:
+        old = heading_block(doc, before)
     # Never delete paragraphs containing tracked edits, fields, pictures or hyperlinks.
     for p in old:
-        if any(
-            el.tag.rsplit('}', 1)[-1]
-            not in (
-                'p',
-                'pPr',
-                'r',
-                'rPr',
-                't',
-                'b',
-                'color',
-                'rFonts',
-                'sz',
-                'szCs',
-                'i',
-                'u',
-                'spacing',
-                'jc',
-                'lang',
-                'pStyle',
-                'keepNext',
-                'keepLines',
-                'widowControl',
-                'ind',
-                'numPr',
-                'ilvl',
-                'numId',
-                'proofErr',
-            )
-            for el in p._p.iter()
-        ):
+        if any(el.tag.rsplit('}', 1)[-1] not in SAFE_TAGS for el in p._p.iter()):
             raise ValueError(
                 'A lista contém formatação especial ou revisões do Word. Atualize manualmente para preservar o conteúdo.'
             )
     if not row['ingredients'].strip() or xml_safe(row['ingredients']) != row['ingredients']:
         raise ValueError('Preencha uma lista válida antes de atualizar.')
     anchor = old[0]
+    model = next((p for p in old if is_ingredient(p.text) and p.text.strip() != TRANSCRIPT_LABEL), None)
     if bullets is None:
-        bullets = any(p.style.name == 'List Bullet' for p in old)
+        bullets = model is not None and model.style.name in ('List Bullet', 'List Number')
     plain_style = next(
-        (p.style for p in old if p.style.name != 'List Bullet' and is_ingredient(p.text)),
+        (
+            p.style
+            for p in old
+            if p.style.name not in ('List Bullet', 'List Number') and is_ingredient(p.text)
+        ),
         doc.styles['Normal'],
     )
+    marked = any(el.tag == qn('w:bookmarkStart') for el in old[0]._p.iter())
+    new = []
     for line in ingredient_block(row['ingredients'], False, bullets=bullets):
-        p = anchor.insert_paragraph_before(line, style=plain_style)
-        apply_ingredient_style(p, line, bullets)
+        if marked and model is not None and is_ingredient(line):
+            p = Paragraph(copy_paragraph(model._p, line), anchor._parent)
+            anchor._p.addprevious(p._p)
+        else:
+            p = anchor.insert_paragraph_before(line, style=plain_style)
+            apply_ingredient_style(p, line, bullets)
+        new.append(p)
     for p in old:
         p._p.getparent().remove(p._p)
+    if marked:
+        start = OxmlElement('w:bookmarkStart')
+        start.set(qn('w:id'), '0')
+        start.set(qn('w:name'), BOOKMARK)
+        first = new[0]._p
+        first.insert(1 if first.pPr is not None else 0, start)
+        end = OxmlElement('w:bookmarkEnd')
+        end.set(qn('w:id'), '0')
+        new[-1]._p.append(end)
     backup_dir = Path(backup_dir)
     backup_dir.mkdir(parents=True, exist_ok=True)
     backup = backup_dir / (path.stem[:80] + '_' + datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.docx')

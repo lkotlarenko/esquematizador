@@ -1,0 +1,517 @@
+"""Document templates: a list of sections, each with its own text and look.
+
+A template is plain JSON, kept one file per template in the user-data ``templates``
+folder. The built-in "Modelo Padrão" lives only in code, is read-only and produces
+exactly the documents earlier versions made. Users duplicate it to customize.
+
+Section text uses wildcards in braces, replaced for each recipe::
+
+    {titulo} {receita} {canal} {link} {data} {ingredientes} {preparo}
+    {autor} {perfil} {divulgacao}
+
+``{ingredientes}`` must stand alone on its line and becomes the ingredient list.
+``{preparo}`` alone on its line leaves an empty line to write the method in Word.
+Lines with ``{autor}``, ``{perfil}`` or ``{divulgacao}`` are left out while those
+details are empty, so no half sentence is printed.
+"""
+
+import copy
+from pathlib import Path
+
+from receitas.storage.files import atomic_json, read_json, safe_filename
+
+FORMAT_VERSION = 1
+
+
+BUILTIN_NAME = 'Modelo Padrão'
+
+
+MIGRATED_NAME = 'Meu modelo'
+
+
+FOLDER = 'templates'
+
+
+# (wildcard, chip label, explanation)
+WILDCARDS = (
+    ('{titulo}', 'Nome da receita', 'O nome da receita, com a primeira letra maiúscula.'),
+    (
+        '{receita}',
+        'Nome em minúsculas',
+        'O nome da receita em letras minúsculas, para usar no meio de frases.',
+    ),
+    ('{canal}', 'Canal', 'O nome do canal do YouTube.'),
+    ('{link}', 'Link do vídeo', 'O endereço do vídeo no YouTube.'),
+    ('{data}', 'Data', 'A data do dia em que o documento foi criado.'),
+    ('{ingredientes}', 'Ingredientes', 'A lista de ingredientes. Fica sozinha em uma linha.'),
+    ('{preparo}', 'Espaço do preparo', 'Uma linha vazia para você escrever o modo de preparo no Word.'),
+    ('{autor}', 'Seu nome', 'O seu nome, como está em Configurações → Rotina.'),
+    ('{perfil}', 'Perfil', 'O seu perfil nas redes sociais.'),
+    ('{divulgacao}', 'Frase de divulgação', 'A frase de divulgação com o seu perfil.'),
+)
+
+
+WILDCARD_NAMES = tuple(w for w, _, _ in WILDCARDS)
+
+
+# Lines with these are dropped while the value is empty.
+OPTIONAL_WILDCARDS = ('{autor}', '{perfil}', '{divulgacao}')
+
+
+# kind: (label, text of a new section, style changes of a new section)
+KINDS = {
+    'title': ('Título', '{titulo}', {'size': 16, 'bold': True}),
+    'video': ('Informações do vídeo', '{link}\n{canal}', {}),
+    'ingredients': ('Ingredientes', 'Ingredientes\n\n{ingredientes}', {'list': 'bullet'}),
+    'preparation': ('Modo de preparo', 'Modo de preparo\n{preparo}', {}),
+    'text': ('Texto livre', '', {}),
+    'footer': ('Rodapé', 'Receita escrita por {autor} em {data}.', {'size': 9, 'color': '595959'}),
+}
+
+
+FONTS = ('Arial', 'Calibri', 'Cambria', 'Georgia', 'Verdana', 'Times New Roman', 'Garamond')
+
+
+SIZES = (8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28)
+
+
+ALIGNMENTS = (
+    ('left', 'À esquerda'),
+    ('center', 'Centralizado'),
+    ('right', 'À direita'),
+    ('justify', 'Justificado'),
+)
+
+
+SPACING = ((0, 'Nenhum'), (6, 'Pequeno'), (12, 'Médio'), (24, 'Grande'))
+
+
+LISTS = (
+    ('none', 'Sem marcadores'),
+    ('bullet', 'Com marcadores (•)'),
+    ('number', 'Numerada (1, 2, 3)'),
+)
+
+
+# Soft, readable colors only. '' means automatic (black, or white on a dark page).
+COLORS = (
+    ('', 'Automática'),
+    ('404040', 'Grafite'),
+    ('595959', 'Cinza'),
+    ('7B2D26', 'Vinho'),
+    ('A0522D', 'Terracota'),
+    ('4F6228', 'Verde-oliva'),
+    ('1F3864', 'Azul-marinho'),
+    ('5C4033', 'Chocolate'),
+)
+
+
+# Background behind the text (Word "shading"), in light tones that keep text readable.
+HIGHLIGHTS = (
+    ('', 'Nenhum'),
+    ('FFF2CC', 'Amarelo-claro'),
+    ('E2EFDA', 'Verde-claro'),
+    ('DDEBF7', 'Azul-claro'),
+    ('FCE4EC', 'Rosa-claro'),
+    ('FBE5D6', 'Pêssego'),
+    ('EDEDED', 'Cinza-claro'),
+)
+
+
+STYLE_DEFAULTS = {
+    'font': 'Arial',
+    'size': 11,
+    'bold': False,
+    'italic': False,
+    'underline': False,
+    'align': 'left',
+    'space_after': 0,
+    'list': 'none',
+    'color': '',
+    'highlight': '',
+    'blank_after': True,
+}
+
+
+OPTION_DEFAULTS = {'video_links': True, 'profile_links': True}
+
+
+_STYLE_CHOICES = {
+    'font': FONTS,
+    'size': SIZES,
+    'align': tuple(k for k, _ in ALIGNMENTS),
+    'space_after': tuple(k for k, _ in SPACING),
+    'list': tuple(k for k, _ in LISTS),
+    'color': tuple(k for k, _ in COLORS),
+    'highlight': tuple(k for k, _ in HIGHLIGHTS),
+}
+
+
+MAX_SECTIONS = 30
+
+
+MAX_TEXT = 4000
+
+
+class TemplateError(ValueError):
+    """A template that cannot be used. The message is plain Portuguese for the user."""
+
+
+def section(kind):
+    """A new section as offered by "+ Adicionar seção"."""
+    label, text, extra = KINDS[kind]
+    return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **extra)}
+
+
+def plain(kind, text, **style):
+    """A section with the built-in look (Arial 11, as earlier versions)."""
+    return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **style)}
+
+
+def default_template():
+    """The built-in model. Paragraph for paragraph the same as the 3.1 default."""
+    return {
+        'version': FORMAT_VERSION,
+        'name': BUILTIN_NAME,
+        'options': dict(OPTION_DEFAULTS),
+        'sections': [
+            plain('video', '{link}\n{canal}'),
+            plain('title', '{titulo}'),
+            plain('text', 'Como fazer {receita}'),
+            plain('text', 'Para a receita de {receita},'),
+            plain('ingredients', 'Ingredientes da receita de {receita}\n\n{ingredientes}', list='bullet'),
+            plain('preparation', 'Modo de preparo\n{preparo}'),
+            plain('text', '{divulgacao}'),
+            plain('text', 'SUBTITULO'),
+            plain('footer', 'Receita escrita por {autor} em {data}.'),
+            plain('footer', 'Referência:\n{link}', blank_after=False),
+        ],
+    }
+
+
+def is_builtin(name):
+    return clean_name(name, check=False).casefold() == BUILTIN_NAME.casefold()
+
+
+def clean_name(name, check=True):
+    text = ' '.join(str(name or '').split())
+    if check:
+        if not text:
+            raise TemplateError('Dê um nome ao modelo.')
+        if len(text) > 60:
+            raise TemplateError('Use um nome mais curto para o modelo (até 60 letras).')
+        if any(ord(c) < 32 for c in text):
+            raise TemplateError('O nome do modelo tem caracteres que não podem ser usados.')
+    return text
+
+
+def ingredient_lines(template):
+    """Indexes (section, line) of every line that is exactly ``{ingredientes}``."""
+    return [
+        (i, j)
+        for i, s in enumerate(template['sections'])
+        for j, line in enumerate(s['text'].split('\n'))
+        if line.strip() == '{ingredientes}'
+    ]
+
+
+def list_style(template):
+    """List style of the ingredient section: 'none', 'bullet' or 'number'."""
+    found = ingredient_lines(template)
+    return template['sections'][found[0][0]]['style']['list'] if found else 'none'
+
+
+def clean_style(data):
+    style = dict(STYLE_DEFAULTS)
+    if not isinstance(data, dict):
+        return style
+    for key, default in STYLE_DEFAULTS.items():
+        value = data.get(key, default)
+        if type(value) is not type(default):
+            continue
+        if key in ('color', 'highlight'):
+            value = value.upper()
+        choices = _STYLE_CHOICES.get(key)
+        if choices is not None and value not in choices:
+            if key == 'size' and 6 <= value <= 72:
+                style[key] = value  # sizes set by hand in the file stay as they are
+            continue
+        style[key] = value
+    return style
+
+
+def clean_template(data, name=None):
+    """Validate a template read from disk or built in the editor. Raises TemplateError."""
+    if not isinstance(data, dict):
+        raise TemplateError('O arquivo do modelo está danificado.')
+    version = data.get('version', FORMAT_VERSION)
+    if type(version) is not int or version > FORMAT_VERSION:
+        raise TemplateError('Este modelo foi feito por uma versão mais nova do programa.')
+    sections = data.get('sections')
+    if not isinstance(sections, list) or not sections:
+        raise TemplateError('O modelo precisa ter pelo menos uma seção.')
+    if len(sections) > MAX_SECTIONS:
+        raise TemplateError(f'Use no máximo {MAX_SECTIONS} seções em um modelo.')
+    cleaned = []
+    for item in sections:
+        if not isinstance(item, dict) or not isinstance(item.get('text', ''), str):
+            raise TemplateError('Uma das seções do modelo está danificada.')
+        kind = item.get('kind') if item.get('kind') in KINDS else 'text'
+        text = item.get('text', '').replace('\r\n', '\n').replace('\r', '\n')
+        if len(text) > MAX_TEXT:
+            raise TemplateError('O texto de uma seção ficou longo demais.')
+        if any(ord(c) < 32 and c not in '\n\t' for c in text):
+            raise TemplateError('Uma seção tem caracteres que não podem ir para o Word.')
+        cleaned.append({'kind': kind, 'text': text, 'style': clean_style(item.get('style'))})
+    options = dict(OPTION_DEFAULTS)
+    if isinstance(data.get('options'), dict):
+        for key in OPTION_DEFAULTS:
+            if type(data['options'].get(key)) is bool:
+                options[key] = data['options'][key]
+    result = {
+        'version': FORMAT_VERSION,
+        'name': clean_name(data.get('name') if name is None else name),
+        'options': options,
+        'sections': cleaned,
+    }
+    if not ingredient_lines(result):
+        raise TemplateError(
+            'O modelo precisa mostrar a lista de ingredientes. '
+            'Coloque {ingredientes} sozinho em uma linha de alguma seção.'
+        )
+    return result
+
+
+def problems(template):
+    """Friendly warnings for the editor: things that work but probably aren't wanted."""
+    found = ingredient_lines(template)
+    notes = []
+    if not found:
+        notes.append(
+            'Falta a lista de ingredientes. Clique em "Ingredientes" nas palavras mágicas, '
+            'em uma linha só para ela.'
+        )
+    elif len(found) > 1:
+        notes.append('A lista de ingredientes aparece mais de uma vez no modelo.')
+    for s in template['sections']:
+        for line in s['text'].split('\n'):
+            if '{ingredientes}' in line and line.strip() != '{ingredientes}':
+                notes.append('Deixe {ingredientes} sozinho na linha, sem outras palavras junto.')
+                break
+    return list(dict.fromkeys(notes))
+
+
+# --- migration from the 3.1 text template ------------------------------------------
+
+LEGACY_TEMPLATE = """
+$Link$
+$ChannelName$
+
+$RecipeNameCapitalized$
+
+Como fazer $RecipeName$
+
+Para a receita de $RecipeName$,
+
+Ingredientes da receita de $RecipeName$
+
+$IngredientsList$
+
+Modo de preparo
+
+
+$SocialText$
+
+SUBTITULO
+
+Receita escrita por $Author$ em {date}.
+
+Referência:
+$Link$
+"""
+
+
+LEGACY_FLAGS = {
+    'ingredient_bullets': True,
+    'video_hyperlinks': True,
+    'channel_on_next_line': True,
+    'social_hyperlink': True,
+}
+
+
+_LEGACY_WILDCARDS = (
+    ('$RecipeNameCapitalized$', '{titulo}'),
+    ('$RecipeName$', '{receita}'),
+    ('$ChannelName$', '{canal}'),
+    ('$Link$', '{link}'),
+    ('{date}', '{data}'),
+    ('$IngredientsList$', '{ingredientes}'),
+    ('$Author$', '{autor}'),
+    ('$SocialHandle$', '{perfil}'),
+    ('$SocialText$', '{divulgacao}'),
+)
+
+
+def legacy_text(template, flags=None):
+    """Turn a 3.1 text template and its switches into wildcard text (same paragraphs)."""
+    from receitas.documents.formatting import migrate_template
+
+    flags = dict(LEGACY_FLAGS, **(flags or {}))
+    text = migrate_template(template).replace('\r\n', '\n')
+    if not flags['channel_on_next_line']:
+        text = text.replace('$Link$\n$ChannelName$', '$Link$ - $ChannelName$')
+    for old, new in _LEGACY_WILDCARDS:
+        text = text.replace(old, new)
+    return text.strip('\n')
+
+
+def from_legacy(template, flags=None):
+    """The template a 3.1 installation used, or None when it was the untouched default.
+
+    The untouched default becomes "Modelo Padrão". If only the switches changed, the
+    built-in sections are copied with those switches. A text template edited by hand
+    turns into a single "Texto livre" section with the very same lines, so every
+    document keeps looking exactly as before.
+    """
+    from receitas.documents.formatting import migrate_template
+
+    flags = dict(LEGACY_FLAGS, **{k: v for k, v in (flags or {}).items() if k in LEGACY_FLAGS})
+    options = {
+        'video_links': bool(flags['video_hyperlinks']),
+        'profile_links': bool(flags['social_hyperlink']),
+    }
+    bullets = 'bullet' if flags['ingredient_bullets'] else 'none'
+    untouched = migrate_template(template or LEGACY_TEMPLATE).replace('\r\n', '\n').strip(
+        '\n'
+    ) == LEGACY_TEMPLATE.strip('\n')
+    if untouched and flags == LEGACY_FLAGS:
+        return None
+    if untouched:
+        result = default_template()
+        if not flags['channel_on_next_line']:
+            result['sections'][0]['text'] = '{link} - {canal}'
+        result['sections'][4]['style']['list'] = bullets
+    else:
+        result = {
+            'version': FORMAT_VERSION,
+            'sections': [plain('text', legacy_text(template, flags), list=bullets, blank_after=False)],
+        }
+    result.update(name=MIGRATED_NAME, options=options)
+    return result
+
+
+# --- storage --------------------------------------------------------------------------
+
+
+class TemplateLibrary:
+    """User templates as JSON files. The built-in model is always listed first."""
+
+    def __init__(self, home):
+        self.folder = Path(home) / FOLDER
+
+    def _files(self):
+        if not self.folder.is_dir():
+            return {}
+        found = {}
+        for path in sorted(self.folder.glob('*.json')):
+            try:
+                data = clean_template(read_json(path, None))
+            except (OSError, ValueError, TypeError, UnicodeError):
+                continue  # a damaged file is skipped; the folder is never cleaned up behind the user's back
+            if is_builtin(data['name']) or data['name'].casefold() in {n.casefold() for n in found}:
+                continue
+            found[data['name']] = (path, data)
+        return found
+
+    def names(self):
+        user = sorted(self._files(), key=str.casefold)
+        return [BUILTIN_NAME, *user]
+
+    def exists(self, name):
+        return is_builtin(name) or any(
+            n.casefold() == clean_name(name, False).casefold() for n in self._files()
+        )
+
+    def get(self, name):
+        if is_builtin(name):
+            return default_template()
+        for n, (_, data) in self._files().items():
+            if n.casefold() == clean_name(name, False).casefold():
+                return copy.deepcopy(data)
+        raise TemplateError(f'Não encontrei o modelo "{name}".')
+
+    def resolve(self, name):
+        """The template to use for documents. Falls back to the built-in one."""
+        try:
+            return self.get(name)
+        except TemplateError:
+            return default_template()
+
+    def unique_name(self, base):
+        base = clean_name(base, False)[:54] or MIGRATED_NAME
+        name, i = base, 2
+        while self.exists(name):
+            name = f'{base} ({i})'
+            i += 1
+        return name
+
+    def _path_for(self, name):
+        stem = safe_filename(name)
+        path, i = self.folder / f'{stem}.json', 2
+        while path.exists():
+            path = self.folder / f'{stem} ({i}).json'
+            i += 1
+        return path
+
+    def save(self, template, old_name=None):
+        """Create or update a user template. Returns the cleaned template."""
+        template = clean_template(template)
+        name = template['name']
+        if is_builtin(name):
+            raise TemplateError(f'O nome "{BUILTIN_NAME}" é do modelo que vem com o programa. Escolha outro.')
+        if old_name is not None and is_builtin(old_name):
+            raise TemplateError('O Modelo Padrão não pode ser mudado. Use Duplicar para criar o seu.')
+        files = self._files()
+        current = next(
+            (p for n, (p, _) in files.items() if old_name and n.casefold() == old_name.casefold()), None
+        )
+        clash = next((p for n, (p, _) in files.items() if n.casefold() == name.casefold()), None)
+        if clash is not None and clash != current:
+            raise TemplateError(f'Já existe um modelo chamado "{name}". Escolha outro nome.')
+        if current is not None and (old_name or '').casefold() == name.casefold():
+            path = current
+        else:
+            path = self._path_for(name)
+        atomic_json(path, template)
+        if current is not None and current != path:
+            current.unlink(missing_ok=True)
+        return template
+
+    def duplicate(self, name, new_name=None):
+        data = self.get(name)
+        data['name'] = new_name or self.unique_name(
+            f'Cópia de {data["name"]}' if not is_builtin(name) else 'Meu modelo'
+        )
+        return self.save(data)
+
+    def rename(self, name, new_name):
+        data = self.get(name)
+        data['name'] = clean_name(new_name)
+        return self.save(data, old_name=name)
+
+    def delete(self, name):
+        if is_builtin(name):
+            raise TemplateError('O Modelo Padrão vem com o programa e não pode ser excluído.')
+        for n, (path, _) in self._files().items():
+            if n.casefold() == clean_name(name, False).casefold():
+                path.unlink()
+                return
+        raise TemplateError(f'Não encontrei o modelo "{name}".')
+
+    def migrate(self, template, flags=None):
+        """Store a 3.1 template if it was customized. Returns the name to use."""
+        data = from_legacy(template, flags)
+        if data is None:
+            return BUILTIN_NAME
+        data['name'] = self.unique_name(MIGRATED_NAME)
+        return self.save(data)['name']

@@ -5,9 +5,9 @@ from pathlib import Path
 from docx import Document
 
 from receitas.config.defaults import DEFAULTS
-from receitas.config.schema import clean_settings
+from receitas.config.schema import clean_settings, legacy_template
 from receitas.documents.formatting import recipe_title, validate_options
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import LEGACY_TEMPLATE, default_template, from_legacy, list_style
 from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
@@ -31,14 +31,14 @@ class FormattingTests(unittest.TestCase):
             source_kind='transcript',
         )
 
-    def export(self, **opts):
+    def export(self, flags=None, **opts):
+        """Export with the built-in model, or with the 3.1 switches turned into a template."""
         s = dict(DEFAULTS, **BRAND)
         s.update(opts)
-        p = Path(
-            save_document(self.row, s['template'], '2026-11-25', self.root, automatic=True, formatting=s)
-        )
+        template = from_legacy(LEGACY_TEMPLATE, flags) or default_template()
+        p = Path(save_document(self.row, template, '2026-11-25', self.root, automatic=True, brand=s))
         self.row.update(file=str(p), export_warning=True)
-        self.row.update(snapshot(self.row, bullets=s['ingredient_bullets']))
+        self.row.update(snapshot(self.row, bullets=list_style(template) != 'none'))
         return p
 
     def test_real_bullets_and_nonbullets(self):
@@ -70,12 +70,14 @@ class FormattingTests(unittest.TestCase):
 
     def test_settings_disable_and_custom(self):
         p = self.export(
-            ingredient_bullets=False,
-            video_hyperlinks=False,
-            social_hyperlink=False,
-            channel_on_next_line=False,
+            flags={
+                'ingredient_bullets': False,
+                'video_hyperlinks': False,
+                'social_hyperlink': False,
+                'channel_on_next_line': False,
+            },
             social_handle='@teste',
-            social_text='Siga $SocialHandle$!',
+            social_text='Siga {perfil}!',
         )
         d = Document(p)
         self.assertFalse(any(q.hyperlinks for q in d.paragraphs))
@@ -93,7 +95,7 @@ class FormattingTests(unittest.TestCase):
         original = p.read_bytes()
         self.row = clean_rows([self.row])[0]
         self.row['ingredients'] = '3 OVOS\n- sal a gosto'
-        backup = update_ingredient_section(p, self.row, self.root / 'backups', bullets=True)
+        backup = update_ingredient_section(p, self.row, self.root / 'backups')
         self.assertEqual(Path(backup).read_bytes(), original)
         d = Document(p)
         self.assertEqual(
@@ -105,28 +107,30 @@ class FormattingTests(unittest.TestCase):
         self.row['export_warning'] = False
         self.row.update(snapshot(self.row, bullets=True))
         self.row['ingredients'] = '4 ovos'
-        update_ingredient_section(p, self.row, self.root / 'backups', bullets=False)
-        self.assertFalse(any(q.style.name == 'List Bullet' for q in Document(p).paragraphs))
+        update_ingredient_section(p, self.row, self.root / 'backups')
+        # The document keeps its own list style; the bookmark still marks the list.
+        d = Document(p)
+        self.assertEqual([q.text for q in d.paragraphs if q.style.name == 'List Bullet'], ['4 ovos'])
+        self.assertEqual(len(d.element.body.xpath('.//w:bookmarkStart[@w:name="Ingredientes"]')), 1)
 
     def test_legacy_and_collision(self):
-        old = TEMPLATE.replace('$Link$\n$ChannelName$', '$Link$- $ChannelName$').replace(
+        old = LEGACY_TEMPLATE.replace('$Link$\n$ChannelName$', '$Link$- $ChannelName$').replace(
             '$SocialText$', LEGACY_SOCIAL
         )
         s = clean_settings({'template': old})
-        self.assertEqual(s['template'], TEMPLATE)
+        self.assertNotIn('template', s)
         self.assertEqual(s['social_handle'], '@perfil_exemplo')
-        self.assertIn('$SocialHandle$', s['social_text'])
-        r = clean_settings(
-            {
-                'instagram_handle': '@antigo',
-                'instagram_url': 'https://exemplo.com/antigo',
-                'instagram_hyperlink': False,
-            }
-        )
-        self.assertEqual(
-            (r['social_handle'], r['social_url'], r['social_hyperlink']),
-            ('@antigo', 'https://exemplo.com/antigo', False),
-        )
+        self.assertIn('{perfil}', s['social_text'])
+        text, flags = legacy_template({'template': old})
+        self.assertIsNone(from_legacy(text, flags))  # the old default, written the 3.0 way
+        legacy = {
+            'instagram_handle': '@antigo',
+            'instagram_url': 'https://exemplo.com/antigo',
+            'instagram_hyperlink': False,
+        }
+        r = clean_settings(legacy)
+        self.assertEqual((r['social_handle'], r['social_url']), ('@antigo', 'https://exemplo.com/antigo'))
+        self.assertFalse(from_legacy(*legacy_template(legacy))['options']['profile_links'])
         p = self.export()
         self.row['file'] = ''
         q = self.export()

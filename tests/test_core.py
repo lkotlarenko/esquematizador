@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from docx import Document
 
-from receitas.documents.template import TEMPLATE, render_template
+from receitas.documents.template import render_text
+from receitas.documents.templates import default_template
 from receitas.documents.writer import save_document
 from receitas.domain.extraction import combine, validate_selection
 from receitas.domain.parsing import parse_email, video_id
@@ -95,18 +96,18 @@ class Core(unittest.TestCase):
         r = parse_email('https://youtu.be/Abc123xyz_0 (Bolo de limão)')[0][0]
         r.update(channel='Canal de teste', ingredients='2 ovos\n1 xícara de farinha', approved=True)
         with tempfile.TemporaryDirectory() as d:
-            f = save_document(r, TEMPLATE, '2026-11-25', d)
-            g = save_document(r, TEMPLATE, '2026-11-25', d)
+            f = save_document(r, default_template(), '2026-11-25', d)
+            g = save_document(r, default_template(), '2026-11-25', d)
             self.assertNotEqual(f, g)
             self.assertEqual(Path(f).parent.name, '25-11-26')
             self.assertTrue(zipfile.is_zipfile(f))
             txt = '\n'.join(p.text for p in Document(f).paragraphs)
-            self.assertEqual(txt, render_template(r, TEMPLATE, '2026-11-25').strip('\n'))
+            self.assertEqual(txt, render_text(r, default_template(), '2026-11-25'))
             self.assertNotIn('Gostou?', txt)
             self.assertNotIn('Receita escrita por', txt)
             r['approved'] = False
             with self.assertRaises(ValueError):
-                save_document(r, TEMPLATE, '2026-11-25', d)
+                save_document(r, default_template(), '2026-11-25', d)
 
     def test_local_sync(self):
         with tempfile.TemporaryDirectory() as d:

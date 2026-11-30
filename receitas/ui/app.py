@@ -7,11 +7,12 @@ import tkinter as tk
 import webbrowser
 from datetime import date, datetime
 from pathlib import Path
+from tkinter import ttk
 
 from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
-from receitas.documents.template import render_template
+from receitas.documents.template import render
 from receitas.documents.updater import snapshot
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import ATTENTION, card_state, eligible_for_export, needs_warning
@@ -33,6 +34,7 @@ from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.dialogs import Extras
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.settings_window import SettingsMixin
+from receitas.ui.template_editor import DocPreview, TemplatesMixin
 from receitas.ui.theme import BG, ThemeMixin
 from receitas.ui.updates import UpdatesMixin
 from receitas.ui.workers import WorkersMixin
@@ -40,7 +42,7 @@ from receitas.ui.workers import WorkersMixin
 APP_HOME = app_home()
 
 
-class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, UpdatesMixin, Extras):
+class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, UpdatesMixin, Extras):
     def __init__(self, root, home=None):
         self.root = root
         self.home = Path(home or APP_HOME)
@@ -843,24 +845,33 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, UpdatesMixin, Ex
         w.configure(bg=self.colors['bg'])
         frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
         frame.pack(fill='both', expand=True)
-        holder = tk.Frame(frame, bg=self.colors['surface'])
-        holder.pack(fill='both', expand=True)
-        t = self.textbox(holder, readonly=True)
-        t.insert(
-            '1.0',
-            render_template(
+        template = self.active_template()
+        head = tk.Frame(frame, bg=self.colors['bg'])
+        head.pack(fill='x', pady=(0, self.px(10)))
+        ttk.Label(head, text=f'Modelo: {template["name"]}', style='Sub.TLabel').pack(side='left')
+
+        def change_template():
+            w.destroy()
+            self.template_editor()
+
+        ttk.Button(head, text='Mudar modelo…', style='Ghost.TButton', command=change_template).pack(
+            side='right'
+        )
+        page = DocPreview(self, frame)
+        page.show(
+            render(
                 draft,
-                self.settings['template'],
+                template,
                 self.iso,
                 warning=(
                     draft.get('export_warning', False)
                     or (self.settings['auto_generate'] and needs_warning(draft))
                 ),
                 author=self.settings['author'],
-                formatting=self.settings,
-            ),
+                brand=self.settings,
+            )
         )
-        t.configure(state='disabled')
+        self.preview_page = page
 
     def ensure_history_saved(self):
         if not self.history_unsaved:

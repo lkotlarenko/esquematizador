@@ -6,24 +6,130 @@ import tempfile
 from pathlib import Path
 
 from docx import Document
-from docx.shared import Pt
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Pt, RGBColor
+from docx.text.run import Run
 
-from receitas.documents.formatting import (
-    apply_ingredient_style,
-    configured_template,
-    linked_text,
-    omit_empty,
-    recipe_title,
-    validate_options,
-)
-from receitas.documents.template import render_template
+from receitas.documents.formatting import hyperlink, recipe_title, validate_options
+from receitas.documents.template import BOOKMARK, render
+from receitas.documents.templates import STYLE_DEFAULTS, clean_template, default_template
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.storage.files import day_name, publish_file, safe_filename, xml_safe
 
+WARNING_COLOR = 'A33D28'
 
-def save_document(recipe, template, iso, root, automatic=False, author='', formatting=None):
-    opts = validate_options(formatting)
-    template = omit_empty(configured_template(template, opts), author, opts)
+
+ALIGN = {
+    'center': WD_ALIGN_PARAGRAPH.CENTER,
+    'right': WD_ALIGN_PARAGRAPH.RIGHT,
+    'justify': WD_ALIGN_PARAGRAPH.JUSTIFY,
+}
+
+
+LIST_STYLES = {'bullet': 'List Bullet', 'number': 'List Number'}
+
+
+def new_document():
+    doc = Document()
+    style = doc.styles['Normal']
+    style.font.name = STYLE_DEFAULTS['font']
+    style.font.size = Pt(STYLE_DEFAULTS['size'])
+    style.paragraph_format.space_after = Pt(0)
+    style.paragraph_format.line_spacing = 1.15
+    return doc
+
+
+def style_run(run, style, warning=False):
+    """Only what differs from the document default is written, like Word itself does."""
+    font = run.font
+    if style['font'] != STYLE_DEFAULTS['font']:
+        font.name = style['font']
+    if style['size'] != STYLE_DEFAULTS['size']:
+        font.size = Pt(style['size'])
+    if style['bold'] or warning:
+        font.bold = True
+    if style['italic']:
+        font.italic = True
+    if style['underline']:
+        font.underline = True
+    if warning:
+        font.color.rgb = RGBColor.from_string(WARNING_COLOR)
+    elif style['color']:
+        font.color.rgb = RGBColor.from_string(style['color'])
+    if style['highlight']:
+        shading = OxmlElement('w:shd')
+        shading.set(qn('w:val'), 'clear')
+        shading.set(qn('w:color'), 'auto')
+        shading.set(qn('w:fill'), style['highlight'])
+        run._r.get_or_add_rPr().append(shading)  # shd is the last property we write
+
+
+def add_paragraph(doc, item):
+    paragraph = doc.add_paragraph()
+    style = item.style
+    text, links = item.text, item.links
+    pattern = '|'.join(re.escape(x) for x in sorted(links, key=len, reverse=True)) if links else None
+    end = 0
+    for match in re.finditer(pattern, text) if pattern else ():
+        if match.start() > end:
+            style_run(paragraph.add_run(text[end : match.start()]), style)
+        hyperlink(paragraph, match.group(), links[match.group()])
+        link_run = Run(paragraph._p.findall(qn('w:hyperlink'))[-1].find(qn('w:r')), paragraph)
+        style_run(link_run, dict(style, underline=False, color=''))
+        end = match.end()
+    if text[end:] or not text:
+        style_run(paragraph.add_run(text[end:]), style, warning=item.role == 'warning')
+    fmt = paragraph.paragraph_format
+    if item.role in ('item', 'listed') and style['list'] in LIST_STYLES:
+        paragraph.style = LIST_STYLES[style['list']]
+        fmt.space_after = Pt(style['space_after'])
+        fmt.line_spacing = 1.15
+    elif not text:
+        if style['size'] != STYLE_DEFAULTS['size']:
+            # An empty line keeps the size of its section, so the gaps look even.
+            mark = OxmlElement('w:rPr')
+            size = OxmlElement('w:sz')
+            size.set(qn('w:val'), str(int(style['size'] * 2)))
+            mark.append(size)
+            paragraph._p.get_or_add_pPr().append(mark)
+        return paragraph
+    elif style['space_after']:
+        fmt.space_after = Pt(style['space_after'])
+    if style['align'] in ALIGN:
+        fmt.alignment = ALIGN[style['align']]
+    return paragraph
+
+
+def add_bookmark(first, last, name=BOOKMARK, ident='0'):
+    start = OxmlElement('w:bookmarkStart')
+    start.set(qn('w:id'), ident)
+    start.set(qn('w:name'), name)
+    p = first._p
+    position = 1 if p.pPr is not None else 0
+    p.insert(position, start)
+    end = OxmlElement('w:bookmarkEnd')
+    end.set(qn('w:id'), ident)
+    last._p.append(end)
+
+
+def build_document(paragraphs):
+    doc = new_document()
+    first = None
+    for item in paragraphs:
+        paragraph = add_paragraph(doc, item)
+        if item.bookmark_start:
+            first = paragraph
+        if item.bookmark_end and first is not None:
+            add_bookmark(first, paragraph)
+    return doc
+
+
+def save_document(recipe, template, iso, root, automatic=False, author='', brand=None):
+    """Create a new .docx for an approved recipe. Never overwrites an existing file."""
+    opts = validate_options(brand)
+    template = clean_template(template) if template is not None else default_template()
     if not eligible_for_export(recipe, automatic):
         raise ValueError('Revise e aprove a receita antes de gerar.')
     if recipe.get('approved') and not all(
@@ -35,8 +141,6 @@ def save_document(recipe, template, iso, root, automatic=False, author='', forma
         raise ValueError(
             'Ingredientes contêm caracteres inválidos. Cole a lista como texto simples e revise.'
         )
-    if '$IngredientsList$' not in template:
-        raise ValueError('Modelo sem marcador de ingredientes.')
     folder = Path(root).expanduser() / day_name(iso)
     folder.mkdir(parents=True, exist_ok=True)
     base = safe_filename(
@@ -48,34 +152,7 @@ def save_document(recipe, template, iso, root, automatic=False, author='', forma
     while path.exists():
         path = folder / (f'{base} ({i}).docx')
         i += 1
-    doc = Document()
-    style = doc.styles['Normal']
-    style.font.name = 'Arial'
-    style.font.size = Pt(11)
-    style.paragraph_format.space_after = Pt(0)
-    style.paragraph_format.line_spacing = 1.15
-    for source_line in template.strip('\n').split('\n'):
-        rendered = render_template(recipe, source_line, iso, warning=warning, author=author, formatting=opts)
-        for line in rendered.split('\n'):
-            paragraph = doc.add_paragraph()
-            links = {}
-            if opts['video_hyperlinks'] and '$Link$' in source_line:
-                url = 'https://www.youtube.com/watch?v=' + recipe['id']
-                links[url] = url
-            handle, url = opts['social_handle'].strip(), opts['social_url'].strip()
-            if (
-                opts['social_hyperlink']
-                and handle
-                and url
-                and ('$SocialText$' in source_line or '$SocialHandle$' in source_line)
-            ):
-                links[handle] = url
-            linked_text(paragraph, line, links)
-            if source_line.strip() == '$IngredientsList$':
-                from receitas.documents.updater import TRANSCRIPT_LABEL
-
-                if line != TRANSCRIPT_LABEL:
-                    apply_ingredient_style(paragraph, line, opts['ingredient_bullets'])
+    doc = build_document(render(recipe, template, iso, warning=warning, author=author, brand=opts))
     fd, tmp = tempfile.mkstemp(suffix='.docx', dir=folder)
     os.close(fd)
     try:

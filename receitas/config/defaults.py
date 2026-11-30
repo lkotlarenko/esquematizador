@@ -3,13 +3,13 @@
 from pathlib import Path
 
 from receitas.documents.formatting import FORMAT_DEFAULTS
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import BUILTIN_NAME
 from receitas.domain.prompts import PROMPT
 
 DEFAULTS = {
     'model': 'openai/gpt-oss-120b',
     'prompt': PROMPT,
-    'template': TEMPLATE,
+    'active_template': BUILTIN_NAME,
     'double_check': True,
     'cleanup_pass': True,
     'cleanup_model': 'openai/gpt-oss-20b',

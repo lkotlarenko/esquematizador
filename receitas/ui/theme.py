@@ -532,6 +532,18 @@ class ThemeMixin:
             )
             self._entry_style(f'{prefix}.TEntry' if prefix else 'TEntry', parent)
             self._switch_style(f'{prefix}Switch.TCheckbutton', parent)
+        # Small pill buttons: wildcard chips and secondary actions in dense panels.
+        self._button_style(
+            'CardChip.TButton',
+            surface,
+            c['pale'],
+            c['ink'],
+            c['hover'],
+            c['pressed'],
+            radius=12,
+            padding=(9, 5),
+        )
+        st.configure('CardChip.TButton', width=0)  # as wide as the words, not the default 11 letters
         self._button_style(
             'Nav.TButton', bg, bg, c['ink'], c['hover'], c['pressed'], radius=10, padding=(14, 9)
         )

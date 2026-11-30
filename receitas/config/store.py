@@ -18,11 +18,12 @@ from datetime import datetime
 from pathlib import Path
 
 from receitas.config.defaults import DEFAULTS
-from receitas.config.schema import clean_settings
+from receitas.config.schema import clean_settings, legacy_template
+from receitas.documents.templates import BUILTIN_NAME, TemplateLibrary
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import load_recoverable
 
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 
 
 CONFIG_NAME = 'config.json'
@@ -104,7 +105,7 @@ SETTING_LABELS = {
     'model': 'modelo de IA',
     'cleanup_model': 'modelo revisor',
     'prompt': 'instruções da IA',
-    'template': 'modelo do documento',
+    'active_template': 'modelo do documento',
     'theme': 'tema',
     'drive_mode': 'Google Drive',
     'effort': 'velocidade',
@@ -136,21 +137,43 @@ class ConfigStore:
         """Return ``(settings, keys, migrated)``. Missing config means defaults; nothing is written."""
         problems = []
         if self.path.exists():
-            result = load_recoverable(self.path, None, lambda d: clean_config(d, problems), notices)
+            raw = {}
+
+            def validate(data):
+                result = clean_config(data, problems)
+                raw.update(data)
+                return result
+
+            result = load_recoverable(self.path, None, validate, notices)
             report_problems(problems, notices)
-            if result is not None:
-                return result[0], result[1], False
-            return dict(DEFAULTS), clean_keys({}), False
+            if result is None:
+                return dict(DEFAULTS), clean_keys({}), False
+            settings, keys = result
+            if raw.get('version', CONFIG_VERSION) < 3:
+                self.migrate_template(raw.get('settings', {}), settings, notices)
+                try:
+                    self.save(settings, keys)
+                except OSError:
+                    notices.append(
+                        'Não foi possível atualizar o arquivo de configuração. Confira o espaço em disco e as permissões da pasta de dados.'
+                    )
+            return settings, keys, False
         legacy_settings = self.home / LEGACY_SETTINGS
         legacy_keys = self.home / LEGACY_KEYS
         if not (legacy_settings.exists() or legacy_keys.exists()):
             return dict(DEFAULTS), clean_keys({}), False
-        settings = load_recoverable(
-            legacy_settings, None, lambda d: clean_settings(d, legacy=True, problems=problems), notices
-        )
+        raw = {}
+
+        def validate_legacy(data):
+            result = clean_settings(data, legacy=True, problems=problems)
+            raw.update(data)
+            return result
+
+        settings = load_recoverable(legacy_settings, None, validate_legacy, notices)
         report_problems(problems, notices)
         if settings is None:
             settings = clean_settings({}, legacy=True)
+        self.migrate_template(raw, settings, notices, legacy=True)
         keys = {}
         for path in legacy_env_files(self.home):
             keys.update({k: v for k, v in read_env_file(path).items() if v})
@@ -170,6 +193,22 @@ class ConfigStore:
                 except OSError:
                     pass
         return settings, keys, True
+
+    def migrate_template(self, raw, settings, notices, legacy=False):
+        """3.1 kept one text template in the settings; 3.2 keeps templates as files.
+
+        An untouched default becomes "Modelo Padrão". Anything customized is saved as
+        "Meu modelo", which makes exactly the same documents, and is selected.
+        """
+        text, flags = legacy_template(raw, legacy=legacy)
+        try:
+            settings['active_template'] = TemplateLibrary(self.home).migrate(text, flags)
+        except (OSError, ValueError):
+            settings['active_template'] = BUILTIN_NAME
+            notices.append(
+                'Não consegui guardar o seu modelo de documento antigo, então vou usar o Modelo Padrão. '
+                'Confira em Configurações → Documentos.'
+            )
 
     def save(self, settings, keys):
         """Atomic write. The file holds API keys, so it is private to the user on POSIX."""

@@ -9,8 +9,7 @@ from tkinter import font as tkfont
 
 from receitas import __version__
 from receitas.config.validation import SetupError, save_configuration
-from receitas.documents.formatting import FORMAT_DEFAULTS, FORMATTING_KEYS
-from receitas.documents.template import TEMPLATE
+from receitas.documents.templates import BUILTIN_NAME
 from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
 from receitas.services.drive import connect_drive
@@ -238,20 +237,27 @@ class SettingsMixin:
 
         # --- Documentos -----------------------------------------------------------
         documents = pages['documents']
-        heading(documents, 'Aparência do documento no Word', top=0)
-        for key, label in [
-            ('ingredient_bullets', 'Usar marcadores (•) na lista de ingredientes'),
-            ('video_hyperlinks', 'Deixar o link do vídeo clicável'),
-            ('channel_on_next_line', 'Nome do canal na linha de baixo do link'),
-            ('social_hyperlink', 'Deixar o perfil clicável'),
-        ]:
-            switch(documents, key, label)
-        ttk.Button(
+        heading(
             documents,
-            text='Voltar ao padrão',
-            style='CardGhost.TButton',
-            command=lambda: [vals[k].set(FORMAT_DEFAULTS[k]) for k in FORMATTING_KEYS],
-        ).pack(anchor='w', pady=(px(8), 0))
+            'Modelo do documento',
+            'Escolha e monte como as receitas ficam no Word: letras, cores, ordem das partes e mais.',
+            top=0,
+        )
+        model_card = self.card(documents, 'Inset.TFrame')
+        model_card.pack(fill='x', pady=(px(4), 0))
+        model_name = tk.StringVar(master=w)
+
+        def refresh_model():
+            model_name.set('Em uso: ' + self.settings.get('active_template', BUILTIN_NAME))
+
+        refresh_model()
+        ttk.Label(model_card, textvariable=model_name, style='Inset.TLabel').pack(side='left')
+        ttk.Button(
+            model_card,
+            text='Abrir modelos…',
+            style='CardPrimary.TButton',
+            command=lambda: self.template_editor(parent=w, on_change=refresh_model),
+        ).pack(side='right')
         heading(
             documents,
             'Divulgação nas redes sociais (opcional)',
@@ -259,13 +265,15 @@ class SettingsMixin:
         )
         field(documents, 'social_handle', 'Perfil (ex.: @seu_perfil)')
         field(documents, 'social_url', 'Endereço do perfil (opcional, começa com https://)')
-        field(documents, 'social_text', 'Frase de divulgação ($SocialHandle$ vira o seu perfil)')
+        field(documents, 'social_text', 'Frase de divulgação ({perfil} vira o seu perfil)')
         preview_social = tk.StringVar(master=w)
 
         def refresh_social(*_):
             handle = vals['social_handle'].get().strip()
             preview_social.set(
-                vals['social_text'].get().replace('$SocialHandle$', handle) if handle else '(sem divulgação)'
+                vals['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
+                if handle
+                else '(sem divulgação)'
             )
 
         for key in ('social_text', 'social_handle'):
@@ -523,46 +531,34 @@ class SettingsMixin:
         heading(
             adv,
             'Para quem cuida do programa',
-            'Instruções da inteligência artificial e o modelo do documento. Mudanças aqui afetam todas as receitas.',
+            'Instruções da inteligência artificial. Mudanças aqui afetam todas as receitas.',
             top=0,
         )
         subtabs = ttk.Notebook(adv, style='Card.TNotebook')
         subtabs.pack(fill='both', expand=True, pady=(px(6), 0))
         p = self.card(subtabs, 'Inset.TFrame')
-        t = self.card(subtabs, 'Inset.TFrame')
         auditpage = self.card(subtabs, 'Inset.TFrame')
-        subtabs.add(t, text='Modelo do documento')
         subtabs.add(p, text='Instruções da leitura')
         subtabs.add(auditpage, text='Instruções da segunda leitura')
-        template = self.textbox(t, height=12)
-        template.insert('1.0', self.settings['template'])
         prompt = self.textbox(p, height=12)
         prompt.insert('1.0', self.settings['prompt'])
         audittext = self.textbox(auditpage, height=12, readonly=True)
         audittext.insert('1.0', AUDIT_PROMPT)
         audittext.configure(state='disabled')
-        note(
-            adv,
-            'Marcadores do modelo: $Author$ (seu nome), $SocialText$ (frase de divulgação), '
-            '$SocialHandle$ (perfil) e $IngredientsList$ (lista de ingredientes, obrigatório).',
-        )
 
         def restore():
             prompt.delete('1.0', 'end')
             prompt.insert('1.0', PROMPT)
-            template.delete('1.0', 'end')
-            template.insert('1.0', TEMPLATE)
 
-        ttk.Button(
-            adv, text='Voltar instruções e modelo ao padrão', style='CardGhost.TButton', command=restore
-        ).pack(anchor='w', pady=(px(6), 0))
+        ttk.Button(adv, text='Voltar instruções ao padrão', style='CardGhost.TButton', command=restore).pack(
+            anchor='w', pady=(px(6), 0)
+        )
 
         def save():
             settings = dict(self.settings)
             settings.update({k: v.get() for k, v in vals.items() if k in settings})
             settings.update(
                 prompt=prompt.get('1.0', 'end-1c'),
-                template=template.get('1.0', 'end-1c'),
                 cleanup_pass=modevar.get() == 'audit',
                 double_check=modevar.get() == 'double',
             )
@@ -574,12 +570,12 @@ class SettingsMixin:
                     [('Entendi', True, 'primary')],
                 )
                 return
-            if '$IngredientsList$' not in settings['template'] or not settings['prompt'].strip():
+            if not settings['prompt'].strip():
                 feedback.choose(
                     self,
                     'Confira a aba Avançado',
-                    'O modelo do documento precisa ter o marcador $IngredientsList$, e as instruções não podem ficar vazias. '
-                    'Se tiver dúvida, clique em "Voltar instruções e modelo ao padrão".',
+                    'As instruções da leitura não podem ficar vazias. '
+                    'Se tiver dúvida, clique em "Voltar instruções ao padrão".',
                     [('Entendi', True, 'primary')],
                 )
                 return

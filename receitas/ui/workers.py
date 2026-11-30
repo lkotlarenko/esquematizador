@@ -10,6 +10,7 @@ import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
+from receitas.documents.templates import list_style
 from receitas.documents.updater import snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state, eligible_for_export, needs_warning
@@ -86,7 +87,7 @@ class WorkersMixin:
             self.events.put(('working', r['name']))
             try:
                 backup_dir = self.home / 'document-backups' / iso
-                backup = update_ingredient_section(r['file'], r, backup_dir, bullets=s['ingredient_bullets'])
+                backup = update_ingredient_section(r['file'], r, backup_dir)
             except Exception as exc:
                 diagnostic(self.home, exc, 'atualizar documento')
                 if isinstance(exc, ValueError):
@@ -105,9 +106,7 @@ class WorkersMixin:
                 else:
                     try:
                         if Path(remote).resolve() != Path(r['file']).resolve():
-                            update_ingredient_section(
-                                remote, r, backup_dir / 'drive', bullets=s['ingredient_bullets']
-                            )
+                            update_ingredient_section(remote, r, backup_dir / 'drive')
                     except Exception as exc:
                         diagnostic(self.home, exc, 'atualizar cópia Drive')
                         remote_issue = (
@@ -125,7 +124,7 @@ class WorkersMixin:
                 + backup
                 + (' | ' + remote_issue if remote_issue else ''),
             )
-            r.update(snapshot(r, bullets=s['ingredient_bullets']))
+            r.update(snapshot(r))  # the document keeps its own list style
             self.emit(r)
             if remote_issue:
                 self.notice(message=remote_issue)
@@ -161,6 +160,7 @@ class WorkersMixin:
         self.update_view()
         snapshots = copy.deepcopy(items)
         settings = copy.deepcopy(self.settings)
+        settings['template_data'] = self.active_template()
         keys = dict(self.keys)
         iso = self.iso
         self.checkpoint_rows = copy.deepcopy(self.rows)
@@ -403,18 +403,18 @@ class WorkersMixin:
                 warning = needs_warning(r)
                 r['file'] = save_document(
                     r,
-                    s['template'],
+                    s['template_data'],
                     iso,
                     s['output'],
                     automatic=s['auto_generate'],
                     author=s['author'],
-                    formatting=s,
+                    brand=s,
                 )
                 r['status'] = 'saved'
                 r['export_warning'] = warning
                 r['error_kind'] = ''
                 r['error_detail'] = ''
-                r.update(snapshot(r, bullets=s['ingredient_bullets']))
+                r.update(snapshot(r, bullets=list_style(s['template_data']) != 'none'))
                 if not warning:
                     r['note'] = 'Documento criado.'
             except Exception as exc:

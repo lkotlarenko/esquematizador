@@ -46,11 +46,8 @@ def save_configuration(app, settings, keys):
         not settings['model'].strip()
         or not settings['cleanup_model'].strip()
         or not settings['prompt'].strip()
-        or '$IngredientsList$' not in settings['template']
     ):
-        raise SetupError(
-            'Confira a aba Avançado: as instruções não podem ficar vazias e o modelo precisa do marcador $IngredientsList$.'
-        )
+        raise SetupError('Confira a aba Avançado: as instruções da leitura não podem ficar vazias.')
     keys = {k: normalized_key(keys.get(k, '')) for k in KEY_NAMES}
     # Environment overrides are not copied into the saved configuration.
     for k in KEY_NAMES:
