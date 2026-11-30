@@ -6,6 +6,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 from tkinter import font as tkfont
+from types import SimpleNamespace
 
 from receitas import __version__
 from receitas.config.validation import SetupError, save_configuration
@@ -141,417 +142,11 @@ class SettingsMixin:
             index = next((i for i, (key, _) in enumerate(TABS) if key == tab), tab)
             tabs.select(index)
         vals = {}
-
-        def heading(parent, title, detail=None, top=18):
-            ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(px(top), px(2)))
-            if detail:
-                ttk.Label(parent, text=detail, style='CardSub.TLabel', wraplength=wrap, justify='left').pack(
-                    anchor='w', pady=(0, px(6))
-                )
-
-        def note(parent, text):
-            ttk.Label(parent, text=text, style='CardSmall.TLabel', wraplength=wrap, justify='left').pack(
-                anchor='w', pady=(px(4), px(4))
-            )
-
-        def field(parent, key, label, chooser=None, secret=False, initial=None, hint=None):
-            ttk.Label(parent, text=label, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
-            row = ttk.Frame(parent, style='Surface.TFrame')
-            row.pack(fill='x')
-            v = tk.StringVar(value=self.settings.get(key, '') if initial is None else initial)
-            vals[key] = v
-            entry = ttk.Entry(row, textvariable=v, show='•' if secret else '', style='Card.TEntry')
-            entry.pack(side='left', fill='x', expand=True)
-            if secret:
-                shown = tk.BooleanVar(value=False)
-                ttk.Checkbutton(
-                    row,
-                    text='Mostrar',
-                    variable=shown,
-                    style='CardSwitch.TCheckbutton',
-                    command=lambda: entry.configure(show='' if shown.get() else '•'),
-                ).pack(side='right', padx=(px(10), 0))
-                if os.getenv(key):
-                    entry.configure(state='readonly')
-                    note(
-                        parent,
-                        'Esta chave foi definida por quem instalou o programa e não pode ser mudada aqui.',
-                    )
-            if chooser:
-                ttk.Button(
-                    row,
-                    style='Card.TButton',
-                    text='Escolher…',
-                    command=lambda: (lambda p: v.set(p) if p else None)(chooser()),
-                ).pack(side='right', padx=(px(8), 0))
-            if hint:
-                note(parent, hint)
-            return v
-
-        def switch(parent, key, label, hint=None):
-            v = tk.BooleanVar(value=self.settings[key])
-            vals[key] = v
-            ttk.Checkbutton(parent, text='  ' + label, variable=v, style='CardSwitch.TCheckbutton').pack(
-                anchor='w', pady=(px(6), 0)
-            )
-            if hint:
-                ttk.Label(
-                    parent, text=hint, style='CardSmall.TLabel', wraplength=wrap - px(52), justify='left'
-                ).pack(anchor='w', padx=(px(52), 0))
-            return v
-
-        def choice(parent, key, options, initial=None):
-            v = tk.StringVar(value=self.settings.get(key) if initial is None else initial)
-            vals[key] = v
-            for value, label in options:
-                ttk.Radiobutton(parent, text=label, value=value, variable=v, style='Card.TRadiobutton').pack(
-                    anchor='w', pady=px(3)
-                )
-            return v
-
-        # --- Rotina ------------------------------------------------------------
-        routine = pages['routine']
-        heading(routine, 'Seu nome nas receitas', top=0)
-        field(
-            routine,
-            'author',
-            'Nome que aparece no final ("Receita escrita por…")',
-            hint='Deixe em branco se não quiser essa linha nos documentos.',
-        )
-        heading(routine, 'Onde guardar os documentos')
-        field(
-            routine,
-            'output',
-            'Pasta das receitas',
-            filedialog.askdirectory,
-            hint='Dentro dela, o programa cria uma pasta para cada dia. Documentos antigos nunca são apagados.',
-        )
-        heading(routine, 'Como trabalhar')
-        switch(
-            routine,
-            'auto_generate',
-            'Criar os documentos sozinho, sem esperar minha conferência',
-            hint='Quando houver dúvida, o documento recebe o aviso CONFERIR LISTA antes dos ingredientes.',
-        )
-
-        # --- Documentos -----------------------------------------------------------
-        documents = pages['documents']
-        heading(
-            documents,
-            'Modelo do documento',
-            'Escolha e monte como as receitas ficam no Word: letras, cores, ordem das partes e mais.',
-            top=0,
-        )
-        model_card = self.card(documents, 'Inset.TFrame')
-        model_card.pack(fill='x', pady=(px(4), 0))
-        model_name = tk.StringVar(master=w)
-
-        def refresh_model():
-            model_name.set('Em uso: ' + self.active_template()['name'])
-
-        refresh_model()
-        ttk.Label(model_card, textvariable=model_name, style='Inset.TLabel').pack(side='left')
-        ttk.Button(
-            model_card,
-            text='Abrir modelos…',
-            style='CardPrimary.TButton',
-            command=lambda: self.template_editor(parent=w, on_change=refresh_model),
-        ).pack(side='right')
-        heading(
-            documents,
-            'Divulgação nas redes sociais (opcional)',
-            'Deixe o perfil em branco para não incluir a frase de divulgação nos documentos.',
-        )
-        field(documents, 'social_handle', 'Perfil (ex.: @seu_perfil)')
-        field(documents, 'social_url', 'Endereço do perfil (opcional, começa com https://)')
-        field(documents, 'social_text', 'Frase de divulgação ({perfil} vira o seu perfil)')
-        preview_social = tk.StringVar(master=w)
-
-        def refresh_social(*_):
-            handle = vals['social_handle'].get().strip()
-            preview_social.set(
-                vals['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
-                if handle
-                else '(sem divulgação)'
-            )
-
-        for key in ('social_text', 'social_handle'):
-            vals[key].trace_add('write', refresh_social)
-        refresh_social()
-        ttk.Label(documents, text='Como vai ficar:', style='CardSmall.TLabel').pack(
-            anchor='w', pady=(px(12), px(2))
-        )
-        preview = self.card(documents, 'Inset.TFrame')
-        preview.pack(fill='x')
-        ttk.Label(preview, textvariable=preview_social, style='Inset.TLabel', wraplength=wrap - px(40)).pack(
-            anchor='w'
-        )
-
-        # --- Aparência ------------------------------------------------------------
-        access = pages['appearance']
-        heading(
-            access,
-            'Tema',
-            'No automático, o programa fica escuro quando o computador está no modo escuro, e claro quando está no claro.',
-            top=0,
-        )
-        choice(
-            access,
-            'theme',
-            [('auto', 'Automático (igual ao computador)'), ('light', 'Claro'), ('dark', 'Escuro')],
-            initial=self.settings.get('theme', 'auto'),
-        )
-        heading(access, 'Tamanho das letras')
-        fontvar = tk.IntVar(value=self.settings['font_size'])
-        vals['font_size'] = fontvar
-        sizes = ttk.Frame(access, style='Surface.TFrame')
-        sizes.pack(anchor='w', pady=(px(4), 0))
-        for size, label in (
-            (11, 'Pequeno'),
-            (12, 'Normal'),
-            (14, 'Grande'),
-            (16, 'Muito grande'),
-            (18, 'Enorme'),
-        ):
-            ttk.Radiobutton(sizes, text=label, value=size, variable=fontvar, style='Card.TRadiobutton').pack(
-                side='left', padx=(0, px(14))
-            )
-        previewfont = tkfont.Font(root=w, family=self.font_family, size=fontvar.get())
-        sample = self.card(access, 'Inset.TFrame')
-        sample.pack(fill='x', pady=(px(10), 0))
-        ttk.Label(
-            sample, text='Exemplo: 2 xícaras de farinha de trigo', style='Inset.TLabel', font=previewfont
-        ).pack(anchor='w')
-        fontvar.trace_add('write', lambda *_: previewfont.configure(size=fontvar.get()))
-        heading(access, 'Conforto')
-        switch(access, 'high_contrast', 'Alto contraste (cores mais fortes)')
-        switch(access, 'reduce_motion', 'Menos animação')
-        switch(
-            access,
-            'show_thumbnails',
-            'Mostrar miniaturas dos vídeos',
-            hint='As miniaturas vêm do YouTube. Desligado, os cartões mostram um desenho no lugar.',
-        )
-        note(access, 'As mudanças aparecem assim que você clicar em Salvar configurações.')
-
-        # --- Chaves -----------------------------------------------------------------
-        keys_page = pages['keys']
-        heading(
-            keys_page,
-            'Chaves de acesso',
-            'Funcionam como senhas do programa para ler os vídeos e separar os ingredientes. '
-            'Ficam guardadas só neste computador. Não envie para ninguém.',
-            top=0,
-        )
-        field(
-            keys_page,
-            'YOUTUBE_API_KEY',
-            'Chave do YouTube',
-            secret=True,
-            initial=self.keys.get('YOUTUBE_API_KEY') or '',
-        )
-        field(
-            keys_page,
-            'GROQ_API_KEY',
-            'Chave da Groq',
-            secret=True,
-            initial=self.keys.get('GROQ_API_KEY') or '',
-        )
-        ttk.Button(
-            keys_page,
-            text='Abrir o guia que ensina a criar as chaves',
-            style='CardGhost.TButton',
-            command=lambda: (w.destroy(), self.onboarding(start=2)),
-        ).pack(anchor='w', pady=(px(14), 0))
-
-        # --- Google Drive -----------------------------------------------------------
-        drive = pages['drive']
-        heading(drive, 'Enviar os documentos ao Google Drive', top=0)
-        choice(
-            drive,
-            'drive_mode',
-            [
-                ('off', 'Não enviar (só no computador)'),
-                ('sync', 'Copiar para a pasta do Google Drive no computador (mais simples)'),
-                ('api', 'Enviar direto pela internet (avançado)'),
-            ],
-        )
-        field(drive, 'sync_path', 'Pasta do Google Drive no computador', filedialog.askdirectory)
-        switch(drive, 'auto_upload', 'Enviar sozinho depois de criar os documentos')
-        heading(
-            drive,
-            'Envio direto (avançado)',
-            'Só para quem configurou uma autorização do Google para este programa.',
-        )
-        field(
-            drive,
-            'oauth_file',
-            'Arquivo de autorização baixado do Google',
-            lambda: filedialog.askopenfilename(filetypes=[('Arquivo de autorização', '*.json')]),
-        )
-        field(drive, 'drive_parent', 'Link da pasta no Drive (em branco: cria a pasta Receitas)')
-        switch(drive, 'drive_convert', 'Transformar em Google Docs ao enviar')
-
-        def auth():
-            local = dict(self.settings)
-            local.update({k: v.get() for k, v in vals.items() if k in self.settings})
-            authbtn.configure(state='disabled')
-            msg.set('Abrindo o navegador para você autorizar…')
-            results = queue.Queue()
-
-            def run():
-                try:
-                    client = connect_drive(local, self.token, True)
-                    client.close()
-                    results.put('Conta conectada ✓')
-                except ServiceError as e:
-                    results.put(str(e))
-                except Exception as exc:
-                    diagnostic(self.home, exc, 'autorização Drive')
-                    results.put('Não deu para conectar agora. Tente de novo em alguns minutos.')
-
-            def check():
-                try:
-                    msg.set(results.get_nowait())
-                    authbtn.configure(state='normal')
-                except queue.Empty:
-                    if w.winfo_exists():
-                        w.after(200, check)
-
-            threading.Thread(target=run, daemon=True).start()
-            w.after(200, check)
-
-        authbtn = ttk.Button(drive, text='Conectar conta', style='Card.TButton', command=auth)
-        authbtn.pack(anchor='w', pady=(px(12), 0))
-        msg = tk.StringVar()
-        ttk.Label(drive, textvariable=msg, wraplength=wrap, style='Card.TLabel').pack(
-            anchor='w', pady=(px(6), 0)
-        )
-
-        # --- Atualizações ----------------------------------------------------------
-        updates = pages['updates']
-        heading(updates, 'Atualizações', f'Você está usando a versão {__version__}.', top=0)
-        switch(
-            updates,
-            'auto_update_check',
-            'Verificar atualizações automaticamente',
-            hint='Uma vez por dia, em segundo plano. Quando houver novidade, o programa avisa e pergunta antes de instalar.',
-        )
-        self.settings_update_button = ttk.Button(
-            updates,
-            text='Verificar atualizações agora',
-            style='CardPrimary.TButton',
-            command=lambda: (w.destroy(), self.check_updates_now()),
-        )
-        self.settings_update_button.pack(anchor='w', pady=(px(16), 0))
-        if not installer.is_packaged():
-            note(updates, 'Esta cópia roda direto dos arquivos de desenvolvimento e não se atualiza sozinha.')
-
-        # --- Inteligência artificial ---------------------------------------------------
-        ai = pages['ai']
-        heading(
-            ai,
-            'Leitura dos ingredientes',
-            'Estas opções já vêm ajustadas. Mude só se alguém que cuida do programa pedir.',
-            top=0,
-        )
-        switch(ai, 'transcript_fallback', 'Procurar nas legendas quando a descrição não tiver a lista')
-
-        def model_picker(key, title):
-            ttk.Label(ai, text=title, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
-            choices = {label: mid for mid, (label, _) in MODELS.items()}
-            current = self.settings[key]
-            if current not in MODELS:
-                choices['Outro: ' + current] = current
-            display = tk.StringVar(value=next(label for label, mid in choices.items() if mid == current))
-            value = tk.StringVar(value=current)
-            vals[key] = value
-            cb = ttk.Combobox(ai, textvariable=display, values=list(choices), state='readonly')
-            cb.pack(fill='x')
-            info = tk.StringVar()
-            ttk.Label(ai, textvariable=info, wraplength=wrap, style='CardSmall.TLabel').pack(
-                anchor='w', pady=(px(4), 0)
-            )
-
-            def update(*_):
-                mid = choices[display.get()]
-                value.set(mid)
-                info.set(MODELS.get(mid, ('', 'Modelo escolhido à mão por quem cuida do programa.'))[1])
-
-            cb.bind('<<ComboboxSelected>>', update)
-            update()
-            return cb
-
-        model_picker('model', 'Primeira leitura')
-        heading(ai, 'Conferência automática')
-        modevar = tk.StringVar(
-            value='audit'
-            if self.settings['cleanup_pass']
-            else 'double'
-            if self.settings['double_check']
-            else 'single'
-        )
-        for key, label in [
-            ('audit', 'Uma segunda leitura confere a primeira (recomendado)'),
-            ('double', 'Duas leituras separadas comparadas no final'),
-            ('single', 'Só uma leitura (mais rápido)'),
-        ]:
-            ttk.Radiobutton(ai, text=label, value=key, variable=modevar, style='Card.TRadiobutton').pack(
-                anchor='w', pady=px(3)
-            )
-        auditbox = model_picker('cleanup_model', 'Segunda leitura')
-        parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')
-        parallelbox = ai.winfo_children()[-1]
-
-        def mode_changed(*_):
-            auditbox.configure(state='readonly' if modevar.get() == 'audit' else 'disabled')
-            parallelbox.configure(state='normal' if modevar.get() == 'double' else 'disabled')
-
-        modevar.trace_add('write', mode_changed)
-        mode_changed()
-        del parallel
-        heading(ai, 'Lista final')
-        switch(ai, 'shuffle_ingredients', 'Misturar a ordem dos ingredientes')
-        switch(ai, 'portuguese_cleanup', 'Traduzir ingredientes simples que vierem em inglês')
-        heading(ai, 'Velocidade')
-        choice(ai, 'effort', list(EFFORTS.items()))
-        workers = tk.IntVar(value=self.settings['workers'])
-        vals['workers'] = workers
-        wr = ttk.Frame(ai, style='Surface.TFrame')
-        wr.pack(fill='x', pady=(px(10), 0))
-        ttk.Label(wr, text='Receitas ao mesmo tempo:', style='Card.TLabel').pack(side='left')
-        ttk.Combobox(wr, values=[1, 2, 3, 4, 5, 6], textvariable=workers, width=5, state='readonly').pack(
-            side='left', padx=px(8)
-        )
-        note(ai, 'Se o serviço pedir pausas com frequência, diminua este número.')
-
-        # --- Avançado ------------------------------------------------------------
-        adv = pages['advanced']
-        heading(
-            adv,
-            'Para quem cuida do programa',
-            'Instruções da inteligência artificial. Mudanças aqui afetam todas as receitas.',
-            top=0,
-        )
-        subtabs = ttk.Notebook(adv, style='Card.TNotebook')
-        subtabs.pack(fill='both', expand=True, pady=(px(6), 0))
-        p = self.card(subtabs, 'Inset.TFrame')
-        auditpage = self.card(subtabs, 'Inset.TFrame')
-        subtabs.add(p, text='Instruções da leitura')
-        subtabs.add(auditpage, text='Instruções da segunda leitura')
-        prompt = self.textbox(p, height=12)
-        prompt.insert('1.0', self.settings['prompt'])
-        audittext = self.textbox(auditpage, height=12, readonly=True)
-        audittext.insert('1.0', AUDIT_PROMPT)
-        audittext.configure(state='disabled')
-
-        def restore():
-            prompt.delete('1.0', 'end')
-            prompt.insert('1.0', PROMPT)
-
-        ttk.Button(adv, text='Voltar instruções ao padrão', style='CardGhost.TButton', command=restore).pack(
-            anchor='w', pady=(px(6), 0)
-        )
+        form = form_helpers(self, w, wrap, vals)
+        extras = {}
+        for key, build in TAB_BUILDERS.items():
+            extras.update(build(self, form, pages[key]) or {})
+        prompt, modevar = extras['prompt'], extras['modevar']
 
         def save():
             settings = dict(self.settings)
@@ -604,3 +199,477 @@ class SettingsMixin:
             side='right', padx=(0, px(8))
         )
         w.bind('<Escape>', lambda e: w.destroy())
+
+
+def form_helpers(app, w, wrap, vals):
+    """The small builders every tab uses (titles, notes, text fields, switches, choices)."""
+    px = app.px
+
+    def heading(parent, title, detail=None, top=18):
+        ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(px(top), px(2)))
+        if detail:
+            ttk.Label(parent, text=detail, style='CardSub.TLabel', wraplength=wrap, justify='left').pack(
+                anchor='w', pady=(0, px(6))
+            )
+
+    def note(parent, text):
+        ttk.Label(parent, text=text, style='CardSmall.TLabel', wraplength=wrap, justify='left').pack(
+            anchor='w', pady=(px(4), px(4))
+        )
+
+    def field(parent, key, label, chooser=None, secret=False, initial=None, hint=None):
+        ttk.Label(parent, text=label, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
+        row = ttk.Frame(parent, style='Surface.TFrame')
+        row.pack(fill='x')
+        v = tk.StringVar(value=app.settings.get(key, '') if initial is None else initial)
+        vals[key] = v
+        entry = ttk.Entry(row, textvariable=v, show='•' if secret else '', style='Card.TEntry')
+        entry.pack(side='left', fill='x', expand=True)
+        if secret:
+            shown = tk.BooleanVar(value=False)
+            ttk.Checkbutton(
+                row,
+                text='Mostrar',
+                variable=shown,
+                style='CardSwitch.TCheckbutton',
+                command=lambda: entry.configure(show='' if shown.get() else '•'),
+            ).pack(side='right', padx=(px(10), 0))
+            if os.getenv(key):
+                entry.configure(state='readonly')
+                note(
+                    parent,
+                    'Esta chave foi definida por quem instalou o programa e não pode ser mudada aqui.',
+                )
+        if chooser:
+            ttk.Button(
+                row,
+                style='Card.TButton',
+                text='Escolher…',
+                command=lambda: (lambda p: v.set(p) if p else None)(chooser()),
+            ).pack(side='right', padx=(px(8), 0))
+        if hint:
+            note(parent, hint)
+        return v
+
+    def switch(parent, key, label, hint=None):
+        v = tk.BooleanVar(value=app.settings[key])
+        vals[key] = v
+        ttk.Checkbutton(parent, text='  ' + label, variable=v, style='CardSwitch.TCheckbutton').pack(
+            anchor='w', pady=(px(6), 0)
+        )
+        if hint:
+            ttk.Label(
+                parent, text=hint, style='CardSmall.TLabel', wraplength=wrap - px(52), justify='left'
+            ).pack(anchor='w', padx=(px(52), 0))
+        return v
+
+    def choice(parent, key, options, initial=None):
+        v = tk.StringVar(value=app.settings.get(key) if initial is None else initial)
+        vals[key] = v
+        for value, label in options:
+            ttk.Radiobutton(parent, text=label, value=value, variable=v, style='Card.TRadiobutton').pack(
+                anchor='w', pady=px(3)
+            )
+        return v
+
+    return SimpleNamespace(
+        heading=heading, note=note, field=field, switch=switch, choice=choice, window=w, wrap=wrap, vals=vals
+    )
+
+
+def tab_routine(app, form, page):
+    """Rotina."""
+    heading, field, switch = form.heading, form.field, form.switch
+    routine = page
+    heading(routine, 'Seu nome nas receitas', top=0)
+    field(
+        routine,
+        'author',
+        'Nome que aparece no final ("Receita escrita por…")',
+        hint='Deixe em branco se não quiser essa linha nos documentos.',
+    )
+    heading(routine, 'Onde guardar os documentos')
+    field(
+        routine,
+        'output',
+        'Pasta das receitas',
+        filedialog.askdirectory,
+        hint='Dentro dela, o programa cria uma pasta para cada dia. Documentos antigos nunca são apagados.',
+    )
+    heading(routine, 'Como trabalhar')
+    switch(
+        routine,
+        'auto_generate',
+        'Criar os documentos sozinho, sem esperar minha conferência',
+        hint='Quando houver dúvida, o documento recebe o aviso CONFERIR LISTA antes dos ingredientes.',
+    )
+
+
+def tab_documents(app, form, page):
+    """Documentos."""
+    px, w, wrap, vals, heading, field = app.px, form.window, form.wrap, form.vals, form.heading, form.field
+    documents = page
+    heading(
+        documents,
+        'Modelo do documento',
+        'Escolha e monte como as receitas ficam no Word: letras, cores, ordem das partes e mais.',
+        top=0,
+    )
+    model_card = app.card(documents, 'Inset.TFrame')
+    model_card.pack(fill='x', pady=(px(4), 0))
+    model_name = tk.StringVar(master=w)
+
+    def refresh_model():
+        model_name.set('Em uso: ' + app.active_template()['name'])
+
+    refresh_model()
+    ttk.Label(model_card, textvariable=model_name, style='Inset.TLabel').pack(side='left')
+    ttk.Button(
+        model_card,
+        text='Abrir modelos…',
+        style='CardPrimary.TButton',
+        command=lambda: app.template_editor(parent=w, on_change=refresh_model),
+    ).pack(side='right')
+    heading(
+        documents,
+        'Divulgação nas redes sociais (opcional)',
+        'Deixe o perfil em branco para não incluir a frase de divulgação nos documentos.',
+    )
+    field(documents, 'social_handle', 'Perfil (ex.: @seu_perfil)')
+    field(documents, 'social_url', 'Endereço do perfil (opcional, começa com https://)')
+    field(documents, 'social_text', 'Frase de divulgação ({perfil} vira o seu perfil)')
+    preview_social = tk.StringVar(master=w)
+
+    def refresh_social(*_):
+        handle = vals['social_handle'].get().strip()
+        preview_social.set(
+            vals['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
+            if handle
+            else '(sem divulgação)'
+        )
+
+    for key in ('social_text', 'social_handle'):
+        vals[key].trace_add('write', refresh_social)
+    refresh_social()
+    ttk.Label(documents, text='Como vai ficar:', style='CardSmall.TLabel').pack(
+        anchor='w', pady=(px(12), px(2))
+    )
+    preview = app.card(documents, 'Inset.TFrame')
+    preview.pack(fill='x')
+    ttk.Label(preview, textvariable=preview_social, style='Inset.TLabel', wraplength=wrap - px(40)).pack(
+        anchor='w'
+    )
+
+
+def tab_appearance(app, form, page):
+    """Aparência."""
+    px, w, vals, heading, note, switch, choice = (
+        app.px,
+        form.window,
+        form.vals,
+        form.heading,
+        form.note,
+        form.switch,
+        form.choice,
+    )
+    access = page
+    heading(
+        access,
+        'Tema',
+        'No automático, o programa fica escuro quando o computador está no modo escuro, e claro quando está no claro.',
+        top=0,
+    )
+    choice(
+        access,
+        'theme',
+        [('auto', 'Automático (igual ao computador)'), ('light', 'Claro'), ('dark', 'Escuro')],
+        initial=app.settings.get('theme', 'auto'),
+    )
+    heading(access, 'Tamanho das letras')
+    fontvar = tk.IntVar(value=app.settings['font_size'])
+    vals['font_size'] = fontvar
+    sizes = ttk.Frame(access, style='Surface.TFrame')
+    sizes.pack(anchor='w', pady=(px(4), 0))
+    for size, label in (
+        (11, 'Pequeno'),
+        (12, 'Normal'),
+        (14, 'Grande'),
+        (16, 'Muito grande'),
+        (18, 'Enorme'),
+    ):
+        ttk.Radiobutton(sizes, text=label, value=size, variable=fontvar, style='Card.TRadiobutton').pack(
+            side='left', padx=(0, px(14))
+        )
+    previewfont = tkfont.Font(root=w, family=app.font_family, size=fontvar.get())
+    sample = app.card(access, 'Inset.TFrame')
+    sample.pack(fill='x', pady=(px(10), 0))
+    ttk.Label(
+        sample, text='Exemplo: 2 xícaras de farinha de trigo', style='Inset.TLabel', font=previewfont
+    ).pack(anchor='w')
+    fontvar.trace_add('write', lambda *_: previewfont.configure(size=fontvar.get()))
+    heading(access, 'Conforto')
+    switch(access, 'high_contrast', 'Alto contraste (cores mais fortes)')
+    switch(access, 'reduce_motion', 'Menos animação')
+    switch(
+        access,
+        'show_thumbnails',
+        'Mostrar miniaturas dos vídeos',
+        hint='As miniaturas vêm do YouTube. Desligado, os cartões mostram um desenho no lugar.',
+    )
+    note(access, 'As mudanças aparecem assim que você clicar em Salvar configurações.')
+
+
+def tab_keys(app, form, page):
+    """Chaves."""
+    px, w, heading, field = app.px, form.window, form.heading, form.field
+    keys_page = page
+    heading(
+        keys_page,
+        'Chaves de acesso',
+        'Funcionam como senhas do programa para ler os vídeos e separar os ingredientes. '
+        'Ficam guardadas só neste computador. Não envie para ninguém.',
+        top=0,
+    )
+    field(
+        keys_page,
+        'YOUTUBE_API_KEY',
+        'Chave do YouTube',
+        secret=True,
+        initial=app.keys.get('YOUTUBE_API_KEY') or '',
+    )
+    field(
+        keys_page,
+        'GROQ_API_KEY',
+        'Chave da Groq',
+        secret=True,
+        initial=app.keys.get('GROQ_API_KEY') or '',
+    )
+    ttk.Button(
+        keys_page,
+        text='Abrir o guia que ensina a criar as chaves',
+        style='CardGhost.TButton',
+        command=lambda: (w.destroy(), app.onboarding(start=2)),
+    ).pack(anchor='w', pady=(px(14), 0))
+
+
+def tab_drive(app, form, page):
+    """Google Drive."""
+    px, w, wrap, vals, heading, field, switch, choice = (
+        app.px,
+        form.window,
+        form.wrap,
+        form.vals,
+        form.heading,
+        form.field,
+        form.switch,
+        form.choice,
+    )
+    drive = page
+    heading(drive, 'Enviar os documentos ao Google Drive', top=0)
+    choice(
+        drive,
+        'drive_mode',
+        [
+            ('off', 'Não enviar (só no computador)'),
+            ('sync', 'Copiar para a pasta do Google Drive no computador (mais simples)'),
+            ('api', 'Enviar direto pela internet (avançado)'),
+        ],
+    )
+    field(drive, 'sync_path', 'Pasta do Google Drive no computador', filedialog.askdirectory)
+    switch(drive, 'auto_upload', 'Enviar sozinho depois de criar os documentos')
+    heading(
+        drive,
+        'Envio direto (avançado)',
+        'Só para quem configurou uma autorização do Google para este programa.',
+    )
+    field(
+        drive,
+        'oauth_file',
+        'Arquivo de autorização baixado do Google',
+        lambda: filedialog.askopenfilename(filetypes=[('Arquivo de autorização', '*.json')]),
+    )
+    field(drive, 'drive_parent', 'Link da pasta no Drive (em branco: cria a pasta Receitas)')
+    switch(drive, 'drive_convert', 'Transformar em Google Docs ao enviar')
+
+    def auth():
+        local = dict(app.settings)
+        local.update({k: v.get() for k, v in vals.items() if k in app.settings})
+        authbtn.configure(state='disabled')
+        msg.set('Abrindo o navegador para você autorizar…')
+        results = queue.Queue()
+
+        def run():
+            try:
+                client = connect_drive(local, app.token, True)
+                client.close()
+                results.put('Conta conectada ✓')
+            except ServiceError as e:
+                results.put(str(e))
+            except Exception as exc:
+                diagnostic(app.home, exc, 'autorização Drive')
+                results.put('Não deu para conectar agora. Tente de novo em alguns minutos.')
+
+        def check():
+            try:
+                msg.set(results.get_nowait())
+                authbtn.configure(state='normal')
+            except queue.Empty:
+                if w.winfo_exists():
+                    w.after(200, check)
+
+        threading.Thread(target=run, daemon=True).start()
+        w.after(200, check)
+
+    authbtn = ttk.Button(drive, text='Conectar conta', style='Card.TButton', command=auth)
+    authbtn.pack(anchor='w', pady=(px(12), 0))
+    msg = tk.StringVar()
+    ttk.Label(drive, textvariable=msg, wraplength=wrap, style='Card.TLabel').pack(anchor='w', pady=(px(6), 0))
+
+
+def tab_updates(app, form, page):
+    """Atualizações."""
+    px, w, heading, note, switch = app.px, form.window, form.heading, form.note, form.switch
+    updates = page
+    heading(updates, 'Atualizações', f'Você está usando a versão {__version__}.', top=0)
+    switch(
+        updates,
+        'auto_update_check',
+        'Verificar atualizações automaticamente',
+        hint='Uma vez por dia, em segundo plano. Quando houver novidade, o programa avisa e pergunta antes de instalar.',
+    )
+    app.settings_update_button = ttk.Button(
+        updates,
+        text='Verificar atualizações agora',
+        style='CardPrimary.TButton',
+        command=lambda: (w.destroy(), app.check_updates_now()),
+    )
+    app.settings_update_button.pack(anchor='w', pady=(px(16), 0))
+    if not installer.is_packaged():
+        note(updates, 'Esta cópia roda direto dos arquivos de desenvolvimento e não se atualiza sozinha.')
+
+
+def tab_ai(app, form, page):
+    """Inteligência artificial."""
+    px, wrap, vals, heading, note, switch, choice = (
+        app.px,
+        form.wrap,
+        form.vals,
+        form.heading,
+        form.note,
+        form.switch,
+        form.choice,
+    )
+    ai = page
+    heading(
+        ai,
+        'Leitura dos ingredientes',
+        'Estas opções já vêm ajustadas. Mude só se alguém que cuida do programa pedir.',
+        top=0,
+    )
+    switch(ai, 'transcript_fallback', 'Procurar nas legendas quando a descrição não tiver a lista')
+
+    def model_picker(key, title):
+        ttk.Label(ai, text=title, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
+        choices = {label: mid for mid, (label, _) in MODELS.items()}
+        current = app.settings[key]
+        if current not in MODELS:
+            choices['Outro: ' + current] = current
+        display = tk.StringVar(value=next(label for label, mid in choices.items() if mid == current))
+        value = tk.StringVar(value=current)
+        vals[key] = value
+        cb = ttk.Combobox(ai, textvariable=display, values=list(choices), state='readonly')
+        cb.pack(fill='x')
+        info = tk.StringVar()
+        ttk.Label(ai, textvariable=info, wraplength=wrap, style='CardSmall.TLabel').pack(
+            anchor='w', pady=(px(4), 0)
+        )
+
+        def update(*_):
+            mid = choices[display.get()]
+            value.set(mid)
+            info.set(MODELS.get(mid, ('', 'Modelo escolhido à mão por quem cuida do programa.'))[1])
+
+        cb.bind('<<ComboboxSelected>>', update)
+        update()
+        return cb
+
+    model_picker('model', 'Primeira leitura')
+    heading(ai, 'Conferência automática')
+    modevar = tk.StringVar(
+        value='audit'
+        if app.settings['cleanup_pass']
+        else 'double'
+        if app.settings['double_check']
+        else 'single'
+    )
+    for key, label in [
+        ('audit', 'Uma segunda leitura confere a primeira (recomendado)'),
+        ('double', 'Duas leituras separadas comparadas no final'),
+        ('single', 'Só uma leitura (mais rápido)'),
+    ]:
+        ttk.Radiobutton(ai, text=label, value=key, variable=modevar, style='Card.TRadiobutton').pack(
+            anchor='w', pady=px(3)
+        )
+    auditbox = model_picker('cleanup_model', 'Segunda leitura')
+    parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')
+    parallelbox = ai.winfo_children()[-1]
+
+    def mode_changed(*_):
+        auditbox.configure(state='readonly' if modevar.get() == 'audit' else 'disabled')
+        parallelbox.configure(state='normal' if modevar.get() == 'double' else 'disabled')
+
+    modevar.trace_add('write', mode_changed)
+    mode_changed()
+    del parallel
+    heading(ai, 'Lista final')
+    switch(ai, 'shuffle_ingredients', 'Misturar a ordem dos ingredientes')
+    switch(ai, 'portuguese_cleanup', 'Traduzir ingredientes simples que vierem em inglês')
+    heading(ai, 'Velocidade')
+    choice(ai, 'effort', list(EFFORTS.items()))
+    workers = tk.IntVar(value=app.settings['workers'])
+    vals['workers'] = workers
+    wr = ttk.Frame(ai, style='Surface.TFrame')
+    wr.pack(fill='x', pady=(px(10), 0))
+    ttk.Label(wr, text='Receitas ao mesmo tempo:', style='Card.TLabel').pack(side='left')
+    ttk.Combobox(wr, values=[1, 2, 3, 4, 5, 6], textvariable=workers, width=5, state='readonly').pack(
+        side='left', padx=px(8)
+    )
+    note(ai, 'Se o serviço pedir pausas com frequência, diminua este número.')
+
+    return {'modevar': modevar}
+
+
+def tab_advanced(app, form, page):
+    """Avançado."""
+    px, heading = app.px, form.heading
+    adv = page
+    heading(
+        adv,
+        'Para quem cuida do programa',
+        'Instruções da inteligência artificial. Mudanças aqui afetam todas as receitas.',
+        top=0,
+    )
+    subtabs = ttk.Notebook(adv, style='Card.TNotebook')
+    subtabs.pack(fill='both', expand=True, pady=(px(6), 0))
+    p = app.card(subtabs, 'Inset.TFrame')
+    auditpage = app.card(subtabs, 'Inset.TFrame')
+    subtabs.add(p, text='Instruções da leitura')
+    subtabs.add(auditpage, text='Instruções da segunda leitura')
+    prompt = app.textbox(p, height=12)
+    prompt.insert('1.0', app.settings['prompt'])
+    audittext = app.textbox(auditpage, height=12, readonly=True)
+    audittext.insert('1.0', AUDIT_PROMPT)
+    audittext.configure(state='disabled')
+
+    def restore():
+        prompt.delete('1.0', 'end')
+        prompt.insert('1.0', PROMPT)
+
+    ttk.Button(adv, text='Voltar instruções ao padrão', style='CardGhost.TButton', command=restore).pack(
+        anchor='w', pady=(px(6), 0)
+    )
+
+    return {'prompt': prompt}
+
+
+TAB_BUILDERS = {key: globals()['tab_' + key] for key, _ in TABS}
