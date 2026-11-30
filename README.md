@@ -5,8 +5,14 @@ Você cola o e-mail com os links das receitas do YouTube, e o programa prepara u
 Você continua no comando: o programa mostra tudo lado a lado para você conferir, e nada é publicado sozinho.
 
 <p align="center">
-  <a href="https://github.com/lkotlarenko/esquematizador/releases/latest"><b>⬇️ Baixar a versão mais recente</b></a>
+  <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe"><b>⬇️ Baixar para Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg">Mac</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage">Linux</a>
 </p>
+
+<p align="center"><sub>Programa gratuito e de código aberto (licença MIT).</sub></p>
 
 **Sumário**
 
@@ -21,40 +27,45 @@ Você continua no comando: o programa mostra tudo lado a lado para você conferi
 
 ## O que você vai precisar
 
-- Um computador com **Windows**. (Também funciona no Mac e no Linux, veja a dica no final da instalação.)
+- Um computador com **Windows**. (Também funciona no Mac e no Linux, veja mais abaixo.)
 - **Internet**.
 - Uma **conta Google** (a mesma do Gmail serve) e uma **conta na Groq**, um serviço de inteligência artificial com plano gratuito. Não se preocupe: o próprio programa ensina a criar as duas chaves, com calma, passo a passo.
 - Uns 20 minutinhos na primeira vez. Depois disso, é só abrir e usar.
 
 ## Como instalar
 
-### 1. Baixe o programa
+### No Windows
 
-1. Clique aqui: **[⬇️ Baixar a versão mais recente](https://github.com/lkotlarenko/esquematizador/releases/latest)**.
-2. Na página que abrir, desça até a parte **Assets** e clique no arquivo que começa com **Esquematizador_de_Receitas** e termina em **.zip**.
-3. O arquivo vai para a sua pasta **Downloads**.
+1. Clique aqui: **[⬇️ Baixar o instalador para Windows](https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe)**. O arquivo **Esquematizador-Instalador-Windows** vai para a sua pasta **Downloads**.
+2. Abra o arquivo baixado: clique nele na barra de downloads do navegador, ou abra a pasta **Downloads** e dê **dois cliques** nele.
+3. Siga o instalador: clique em **Avançar** algumas vezes e depois em **Instalar**. Não precisa de senha de administrador.
+4. No final, deixe marcado **Abrir o Esquematizador agora** e clique em **Concluir**.
 
-### 2. Abra o arquivo baixado
+Pronto! O programa ganha um atalho no **Menu Iniciar** (e na **Área de Trabalho**, se você quiser).
 
-1. Abra a pasta **Downloads**. (Ela fica no Explorador de Arquivos: aquele ícone de pastinha amarela na barra de baixo.)
-2. Clique com o **botão direito** do mouse no arquivo **Esquematizador_de_Receitas** e escolha **Extrair tudo…**.
-3. Na janela que aparecer, clique em **Extrair**. Uma pasta nova vai se abrir, com o programa dentro.
+> 💙 **Apareceu "O Windows protegeu o computador"?** Não se preocupe: isso acontece com programas novos, que o Windows ainda não conhece. Clique em **Mais informações** e depois em **Executar assim mesmo**. É só desta primeira vez: as próximas versões chegam sozinhas, por dentro do programa.
 
-> 💡 Se preferir guardar o programa em outro lugar, como em **Documentos**, mova essa pasta para lá agora, antes de abrir.
+> 💡 Quer instalar em outra pasta? No instalador, marque **Quero escolher outra pasta para instalar**, em **Opções avançadas**.
 
-### 3. Abra o programa pela primeira vez
+### No Mac
 
-1. Dentro da pasta, dê **dois cliques** em **Abrir.bat**.
-2. Uma janela preta aparece e prepara tudo sozinha. Na primeira vez, isso pode levar alguns minutos. Pode ir pegar um café ☕
-   - Se aparecer a pergunta **"Instalar Python automaticamente?"**, aperte a tecla **S** e depois **Enter**. O Python é o motor do programa: é gratuito e oficial.
-   - Se o Windows perguntar se pode fazer alterações, clique em **Sim**.
-3. Quando terminar, a janela do Esquematizador abre sozinha.
+1. Baixe **[o instalador para Mac](https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg)** e abra o arquivo baixado.
+2. Arraste o ícone do **Esquematizador** para a pasta **Aplicativos**.
+3. Na primeira vez, abra a pasta **Aplicativos**, clique no Esquematizador com o **botão direito** e escolha **Abrir** (e depois **Abrir** de novo). O Mac pede isso porque o programa não vem da App Store. Depois, é só abrir normalmente.
 
-> 💡 Se o Windows mostrar **"O Windows protegeu o computador"**, clique em **Mais informações** e depois em **Executar assim mesmo**. Isso aparece com programas novos e é normal.
->
-> 🍎 **Mac ou Linux?** Depois de extrair, abra o Terminal dentro da pasta e digite `bash run.sh`.
+(Feito para Macs com chip Apple: M1 ou mais novo.)
 
-### 4. O guia de boas-vindas
+### No Linux
+
+1. Baixe **[o programa para Linux](https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage)**.
+2. Clique com o botão direito no arquivo → **Propriedades** → marque **Permitir executar como programa** (ou rode `chmod +x Esquematizador-Linux.AppImage`).
+3. Dê dois cliques para abrir.
+
+### Seus dados ficam guardados
+
+Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, suas chaves, seus modelos ou seu histórico: eles ficam numa pasta separada, só sua. Para remover o programa no Windows, use **Configurações → Aplicativos → Esquematizador de Receitas**.
+
+### O guia de boas-vindas
 
 Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar a qualquer passo. Nada é salvo antes do final.
 
@@ -64,9 +75,7 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
 4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
 5. **Onde guardar e como trabalhar.** Escolha a pasta onde os documentos vão ficar. Recomendamos deixar desligado o "criar sozinho", assim você confere cada receita antes.
 6. **Como usar no dia a dia.** Um resumo rapidinho.
-7. **Tudo pronto!** Deixe marcado **Criar um atalho na Área de Trabalho** e clique em **Salvar e começar**.
-
-Daqui em diante, abra o programa pelo **atalho na Área de Trabalho**. 🎉
+7. **Tudo pronto!** Confira o resumo e clique em **Salvar e começar**.
 
 > 🔒 As chaves funcionam como senhas do programa. Não mande para ninguém. Elas ficam guardadas só no seu computador.
 
@@ -113,7 +122,7 @@ Se você ligou o modo automático, os documentos com alguma dúvida recebem o av
 
 ### Atualizações
 
-Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa, confere, instala e abre de novo sozinho. Seus ajustes, chaves e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
+Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa, confere se o arquivo chegou perfeito, instala e abre de novo sozinho. Seus ajustes, chaves e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
 
 Em **Configurações → Atualizações** você pode desligar a verificação automática ou procurar uma versão nova na hora.
 
@@ -131,7 +140,7 @@ Clique em **Configurações**, no canto de cima:
 
 - **Rotina:** seu nome no final das receitas, a pasta dos documentos, o modo automático.
 - **Documentos:** marcadores na lista, links clicáveis, perfil e frase de divulgação.
-- **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste.
+- **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive.
 - **Atualizações:** verificação automática de versões novas.
@@ -143,7 +152,7 @@ Quando algo não sai como esperado, o programa explica com calma **o que acontec
 
 | O que aconteceu | O que fazer |
 |---|---|
-| O programa não abre | Dê dois cliques em **Abrir.bat**, dentro da pasta do programa. Se continuar, abra **Diagnostico.bat** e mande uma foto da tela para quem cuida do programa. |
+| O programa não abre | Baixe e rode o [instalador mais recente](https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe) por cima. Seus ajustes e receitas continuam guardados. |
 | "A chave não foi aceita" | Abra **Configurações → Chaves**, cole a chave de novo e salve. |
 | "O serviço pediu uma pausa" | Espere alguns minutos e clique em **Tentar novamente**. |
 | "Sem conexão com a internet" | Confira a internet e tente de novo. |
@@ -155,7 +164,7 @@ Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e 
 ## Seus dados
 
 - Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos.
-- O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive.
+- O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive. A verificação de atualizações e as miniaturas podem ser desligadas em **Configurações**. Detalhes em [PRIVACY.md](PRIVACY.md).
 
 <p align="center"><br>Criado com ❤️ por Elly</p>
 
@@ -198,6 +207,27 @@ ruff check . && ruff format --check .
 
 CI (`.github/workflows/ci.yml`) runs ruff, then the full suite on Ubuntu (Python 3.10 and 3.13, GUI under Xvfb) and on Windows (Python 3.12), then builds the distributable ZIP as an artifact.
 
+## Building the installers
+
+Release installers are built **only by GitHub Actions**, from the tagged source, with hash-locked dependencies (`requirements.lock`, `installer/requirements-build.lock`) and actions pinned to commits (`.github/workflows/package.yml`). To try a build locally on the matching OS:
+
+```bash
+pip install --require-hashes --no-deps -r requirements.lock -r installer/requirements-build.lock
+python installer/build.py app      # PyInstaller --onedir (never --onefile, no UPX)
+python installer/build.py smoke    # the built app must start (--check)
+python installer/build.py windows  # Inno Setup → Esquematizador-Instalador-Windows.exe
+python installer/build.py macos    # Esquematizador-Instalador-macOS.dmg
+python installer/build.py linux    # Esquematizador-Linux.AppImage (pinned appimagetool, verified by SHA-256)
+```
+
+| Platform | Package | Notes |
+|---|---|---|
+| Windows | Inno Setup installer (`installer/windows/esquematizador.iss`) | Per-user install in `%LocalAppData%\Programs\Esquematizador`, no admin password; Start Menu/Desktop shortcuts; uninstall entry; Brazilian Portuguese wizard with a privacy page. |
+| macOS | `.app` in a drag-to-Applications `.dmg` | Apple Silicon. Not notarized (needs an Apple Developer account), so the first open is right-click → Abrir. |
+| Linux | AppImage (`installer/linux/`) | Built on Ubuntu 22.04 for broad glibc compatibility. |
+
+`Package check` builds all three on every push and pull request, so packaging problems show up early.
+
 ## Releasing a new version
 
 1. Bump `__version__` in `receitas/__init__.py` (semantic versioning: `MAJOR.MINOR.PATCH`).
@@ -205,23 +235,30 @@ CI (`.github/workflows/ci.yml`) runs ruff, then the full suite on Ubuntu (Python
 3. Commit, then tag and push:
 
 ```bash
-git tag v3.1.0
-git push origin v3.1.0
+git tag v3.2.0
+git push origin v3.2.0
 ```
 
-`.github/workflows/release.yml` checks that the tag matches the code version and that the changelog has the entry, runs the full CI, builds `Esquematizador_de_Receitas_X.Y.Z.zip` plus `SHA256SUMS.txt`, and publishes a GitHub Release: Portuguese notes first, GitHub's generated technical list after a `---` line.
+`.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), builds the bridge ZIP for copies installed from the old 3.1.x ZIP, writes one `SHA256SUMS.txt` for everything, and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
 
 ## How the updater works
 
-- On startup (5 s later, in the background, at most once every 20 h, and only when running from the packaged `.pyz`) the app asks the GitHub API for the latest release. **Depois** snoozes that version for a day. **Configurações → Atualizações** can turn the automatic check off.
-- **Atualizar agora** (`receitas/update/installer.py`): download to `.update/*.part` → verify SHA-256 against `SHA256SUMS.txt` → unpack (flat archive only) → `pip install` if `requirements*.txt` changed → trial start of the new `.pyz --check`. Any failure leaves the installed version untouched.
-- The app then saves, starts `new.pyz --apply-update <staging> <install dir> <pid>` and closes. `receitas/update/apply.py` waits for the old process to exit, backs up each file, copies the new ones in atomically, restores the backup if anything fails, and reopens the app.
-- Settings, keys and history live in the user-data folder and are never touched by an update.
+- On startup (5 s later, in the background, at most once every 20 h) an installed copy asks the GitHub API for the latest release. **Depois** snoozes that version for a day; **Configurações → Atualizações** turns the automatic check off.
+- **Atualizar agora** downloads the file that matches how this copy was installed (`receitas/update/installer.py`, `install_kind()`), into the user-data folder, and verifies it against `SHA256SUMS.txt` before anything changes:
+
+| Installed as | Update |
+|---|---|
+| Windows installer | Runs the new installer with `/VERYSILENT /RELAUNCH=1`; it closes the app, upgrades in place and reopens it. |
+| AppImage | Replaces the AppImage file (old one kept as `.anterior`) and reopens after the app exits. |
+| macOS `.app` | Mounts the `.dmg`, swaps the `.app` with a backup (restored on failure) and reopens it. |
+| Old ZIP (`.pyz`) | Swaps files after a trial start (`receitas/update/apply.py`). On Windows it moves to the installer instead ("Nova forma de instalar"). |
+
+- Settings, keys, templates and history live in the user-data folder and are never touched by an install, update or uninstall.
 
 ## Architecture
 
 ```
-__main__.py              startup wrapper: friendly error message + startup.log; --check, --shortcut, --apply-update
+__main__.py              startup wrapper: friendly error message + startup.log; --check, --apply-update
 receitas/
   errors.py              plain-language catalog: every failure kind → what happened / why / what to try
   config/                user configuration (defaults, validation + migration, config.json store)
@@ -235,8 +272,9 @@ receitas/
   services/              network adapters: http (retries, cooldowns, cancellation, error kinds),
                          youtube, groq, drive, transcript, keys
   storage/               atomic files, per-row history recovery, single-instance lock
-  system/                desktop shortcut, open files
-  update/                release lookup, installer (download/verify/stage/trial), apply (swap + rollback)
+  system/                open files, taskbar identity
+  update/                release lookup, per-install-type updates, apply (swap + rollback)
+installer/               PyInstaller spec, Inno Setup script, AppImage files, build.py
   ui/
     app.py               App: days, recipe cards, review panel, toasts with undo
     layout.py            the "Hoje" screen: paste card, progress/summary cards, list + review panel
@@ -261,13 +299,18 @@ User settings and API keys live in one file, managed only through the UI:
 
 `config.example.json` documents the shape with placeholders. Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
 
-## Building locally
+## Code signing policy
 
-```bash
-python scripts/build.py
-```
+Windows releases are signed with free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (Free code signing provided by SignPath.io, certificate by SignPath Foundation). Until the project is approved, releases are published unsigned.
 
-Produces `dist/esquematizador.pyz`, `dist/Esquematizador_de_Receitas_<version>.zip` (the `.pyz`, Windows launchers, `run.sh`, icon, requirements, README and CHANGELOG) and `dist/SHA256SUMS.txt`. Build artifacts are git-ignored.
+- **Committers and reviewers:** [@lkotlarenko](https://github.com/lkotlarenko) (owner)
+- **Approvers:** [@lkotlarenko](https://github.com/lkotlarenko) — every release is approved manually before signing
+- Only binaries built by GitHub Actions from this repository's tagged source are signed.
+- **Privacy:** see [PRIVACY.md](PRIVACY.md). The program contacts other systems only for features the user uses (YouTube, Groq, Google Drive, GitHub downloads); the two automatic connections (daily update check and video thumbnails) can each be turned off in the settings.
+
+## License
+
+[MIT](LICENSE) © Elly (lkotlarenko). Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md).
 
 ## Contributing
 
