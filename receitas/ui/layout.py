@@ -219,6 +219,7 @@ class LayoutMixin:
             ('date', 'Abrir outra data…', self.choose_date),
             ('restore', 'Restaurar última lista limpa', self.restore_list),
             ('help', 'Ajuda', self.help),
+            ('about', 'Sobre o Esquematizador', self.about),
         ]:
             self.menu.add_command(label=label, command=cmd)
             self.menu_actions[key] = self.menu.index('end')

@@ -142,6 +142,7 @@ class ThemeMixin:
         st.configure('Section.TLabel', font=self.headingfont)
         st.configure('Sub.TLabel', foreground=muted)
         st.configure('Warning.TLabel', foreground=note)
+        st.configure('Credit.TLabel', font=self.headingfont, foreground=accent)
         st.configure(
             'TButton',
             width=0,

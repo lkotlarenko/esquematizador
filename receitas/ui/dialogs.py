@@ -1,4 +1,4 @@
-"""Calendar, guide and onboarding dialogs, plus the activity animation."""
+"""Calendar, guide, about/credits and onboarding dialogs, plus the activity animation."""
 
 import calendar
 import tkinter as tk
@@ -190,10 +190,48 @@ class Extras:
         prev = ttk.Button(bottom, text='‹ Voltar', command=lambda: move(-1))
         prev.pack(side='left')
         ttk.Button(bottom, text='Introdução guiada', command=self.onboarding).pack(side='left', padx=6)
+        ttk.Button(bottom, text='Sobre', command=self.about).pack(side='left')
         nxt = ttk.Button(bottom, text='Próximo passo ›', style='Primary.TButton', command=lambda: move(1))
         nxt.pack(side='right')
         show()
         w.bind('<Escape>', lambda e: w.destroy())
+
+    def about(self):
+        """A calm credits window: what the app is, its version, and who made it."""
+        if getattr(self, 'about_dialog', None) and self.about_dialog.winfo_exists():
+            self.about_dialog.lift()
+            return
+        from receitas import __version__
+
+        w = tk.Toplevel(self.root)
+        self.about_dialog = w
+        w.title('Sobre o Esquematizador')
+        w.transient(self.root)
+        w.resizable(False, False)
+        frame = ttk.Frame(w, padding=(36, 28))
+        frame.pack(fill='both', expand=True)
+        if getattr(self, 'app_icon', None):
+            self.about_icon = self.app_icon.subsample(3, 3)
+            ttk.Label(frame, image=self.about_icon).pack(pady=(0, 10))
+        ttk.Label(frame, text='Esquematizador de Receitas', style='Title.TLabel').pack()
+        ttk.Label(frame, text=f'Versão {__version__}', style='Sub.TLabel').pack(pady=(2, 16))
+        ttk.Label(
+            frame,
+            text='Do e-mail com os links ao documento pronto para editar,\ncom a sua conferência em cada passo.',
+            justify='center',
+        ).pack()
+        ttk.Label(
+            frame,
+            text='Seus ajustes e chaves ficam somente neste computador.',
+            style='Sub.TLabel',
+            justify='center',
+        ).pack(pady=(8, 20))
+        ttk.Separator(frame).pack(fill='x', pady=(0, 16))
+        ttk.Label(frame, text='Criado com ❤ por Elly', style='Credit.TLabel').pack()
+        ttk.Button(frame, text='Fechar', style='Primary.TButton', command=w.destroy).pack(pady=(22, 0))
+        w.bind('<Escape>', lambda e: w.destroy())
+        w.bind('<Return>', lambda e: w.destroy())
+        w.focus_set()
 
     def animate(self):
         # Small progress interpolation plus an activity indicator; no expensive redraws.
