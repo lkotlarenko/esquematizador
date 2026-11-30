@@ -566,11 +566,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, UpdatesMixin, Ex
         if r:
             evidence = {x['line'] for x in r['evidence']}
             transcript = r.get('source_kind') == 'transcript'
-            self.source_title.set(
-                'Legendas do vídeo'
-                if transcript
-                else 'Descrição do vídeo (em verde, o que virou ingrediente)'
-            )
+            self.source_title.set('Legendas do vídeo' if transcript else 'Descrição do vídeo')
             self.source.insert('1.0', r.get('transcript', '') if transcript else r['description'])
             for i in evidence:
                 self.source.tag_add('evidence', f'{i}.0', f'{i}.end +1c')

@@ -386,9 +386,9 @@ class LayoutMixin:
         ttk.Label(compare, textvariable=self.source_title, style='CardSmall.TLabel').grid(
             row=0, column=0, sticky='w', pady=(0, px(4))
         )
-        ttk.Label(
-            compare, text='Ingredientes (um por linha, pode corrigir à vontade)', style='CardSmall.TLabel'
-        ).grid(row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4)))
+        ttk.Label(compare, text='Ingredientes (pode corrigir)', style='CardSmall.TLabel').grid(
+            row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4))
+        )
         left_box = ttk.Frame(compare, style='Surface.TFrame')
         left_box.grid(row=1, column=0, sticky='nsew')
         right_box = ttk.Frame(compare, style='Surface.TFrame')
@@ -466,11 +466,16 @@ class LayoutMixin:
             if has_rows
             else 'Clique aqui e aperte Ctrl+V para colar…'
         )
-        self._show(self.progress_card, self.busy, pady=(px(14), 0))
-        self._show(
-            self.summary_card, bool(getattr(self, 'summary', None)) and not self.busy, pady=(px(14), 0)
-        )
+        # Cards always stack above the recipe area, which takes whatever space is left.
         self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
+        below = self.content if self.content.winfo_manager() else None
+        self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
+        self._show(
+            self.summary_card,
+            bool(getattr(self, 'summary', None)) and not self.busy,
+            pady=(px(14), 0),
+            before=below,
+        )
         compact = bool(self.compact_layout)
         panel = has_rows and self.current is not None
         if compact:

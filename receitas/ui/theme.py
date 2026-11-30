@@ -160,26 +160,39 @@ class ThemeMixin:
         self._theme_images.append(photo)
         return photo
 
-    def _box(self, fill, parent, radius, outline=None, width=1):
-        """A 9-slice rounded box image, with the parent colour baked into the corners."""
+    def _box(self, fill, parent, radius, outline=None, width=1, middle=48):
+        """A 9-slice rounded box image, with the parent colour baked into the corners.
+
+        ttk *tiles* the middle of the image to fill the widget. A roomy middle keeps that
+        to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
+        """
         r = self.px(radius)
-        size = 2 * r + 6
+        size = 2 * r + 4 + middle
         img = assets.rounded(size, size, 0, parent)
         img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
         return self._image(img), r + 2
 
-    def _element(self, name, states, radius, parent, sticky='nsew', kind=None):
+    def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=48):
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
         # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
         element = f'{name}.e{self._theme_generation}' + (f'.{kind}' if kind else '')
         images = {}
         for spec, (fill, outline) in states.items():
-            images[spec], border = self._box(fill, parent, radius, outline)
+            images[spec], border = self._box(fill, parent, radius, outline, middle=middle)
         default = images.pop('')
         state_args = [(spec, img) for spec, img in images.items()]
         # The slice border must not also become inner padding: styles set their own padding.
         self.ttk_style.element_create(
-            element, 'image', default, *state_args, border=border, padding=0, sticky=sticky
+            element,
+            'image',
+            default,
+            *state_args,
+            border=border,
+            padding=0,
+            sticky=sticky,
+            # Minimum size = the corners only; otherwise the image size would inflate every widget.
+            width=2 * border,
+            height=2 * border,
         )
         return element
 
@@ -337,8 +350,9 @@ class ThemeMixin:
 
     def _progress_style(self, style, parent):
         c = self.colors
-        trough = self._element(style + 'T', {'': (c['pale'], None)}, 5, parent)
-        bar = self._element(style + 'B', {'': (c['accent'], None)}, 5, c['pale'], kind='pbar')
+        # Thin bars: a small middle, since the image must not be taller than the bar itself.
+        trough = self._element(style + 'T', {'': (c['pale'], None)}, 5, parent, middle=2)
+        bar = self._element(style + 'B', {'': (c['accent'], None)}, 5, c['pale'], kind='pbar', middle=2)
         self.ttk_style.layout(
             style,
             [(trough, {'sticky': 'nsew', 'children': [(bar, {'side': 'left', 'sticky': 'ns'})]})],
