@@ -33,6 +33,8 @@ DEFAULTS = {
     'font_size': 12,
     'author': '',
     'transcript_fallback': True,
+    # Also listen to the video (Groq Whisper) when there is no list; needs the downloaded pieces.
+    'listen_videos': True,
     'high_contrast': False,
     'reduce_motion': False,
     'auto_update_check': True,

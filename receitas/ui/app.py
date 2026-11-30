@@ -15,7 +15,7 @@ from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
 from receitas.domain.parsing import parse_email
-from receitas.domain.review import ATTENTION, card_state, eligible_for_export
+from receitas.domain.review import ATTENTION, CardState, card_state, eligible_for_export
 from receitas.errors import (
     OPEN_AI,
     OPEN_DATA,
@@ -33,6 +33,7 @@ from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.dialogs import Extras
 from receitas.ui.history import HistoryMixin
 from receitas.ui.layout import LayoutMixin
+from receitas.ui.listening import ListeningMixin
 from receitas.ui.review import ReviewMixin
 from receitas.ui.settings_window import SettingsMixin
 from receitas.ui.summary import SummaryMixin
@@ -53,6 +54,7 @@ class App(
     SummaryMixin,
     SettingsMixin,
     TemplatesMixin,
+    ListeningMixin,
     UpdatesMixin,
     Extras,
 ):
@@ -85,6 +87,7 @@ class App(
         self.completed_count = 0
         self.summary = None
         self.active_ids = set()
+        self.steps = {}  # recipe id -> what is happening right now (shown on its card)
         self.last_error = None
         self.thumbs = ThumbnailCache(
             self.home / 'thumbs',
@@ -157,11 +160,12 @@ class App(
         views = []
         for r in self.rows:
             working = self.busy and r['id'] in self.active_ids
+            state = card_state(r, working)
+            if working and r['id'] in self.steps:
+                state = CardState(state.kind, self.steps[r['id']])  # e.g. "Ouvindo o vídeo…"
             title = recipe_title(r['name']) or recipe_title(r.get('video_title', '')) or 'Receita sem nome'
             channel = r['channel'] or 'Canal ainda não consultado'
-            views.append(
-                (r['id'], title, channel, card_state(r, working), thumbnail_photo(self, self.thumbs, r['id']))
-            )
+            views.append((r['id'], title, channel, state, thumbnail_photo(self, self.thumbs, r['id'])))
         self.recipes.sync(views)
         self.update_counts()
         self.update_controls()

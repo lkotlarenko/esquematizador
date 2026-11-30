@@ -6,7 +6,15 @@ from receitas.domain.audit import flagged, lowercase_result, reconcile
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
 from receitas.domain.language import localize_result
 from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, request_options
-from receitas.domain.prompts import AUDIT_PROMPT, AUDIT_TRANSCRIPT_RULE, SECOND_READING, SELECTION_RULES
+from receitas.domain.prompts import (
+    AUDIT_PROMPT,
+    SECOND_READING,
+    SELECTION_RULES,
+    SPOKEN_AUDIT,
+    SPOKEN_PRIMARY,
+)
+from receitas.domain.spoken import SCHEMA as SPOKEN_SCHEMA
+from receitas.domain.spoken import reconcile_spoken, validate_spoken
 from receitas.services.http import Cancelled, ServiceError, request
 
 
@@ -75,8 +83,7 @@ def audit(recipe, primary, settings, key):
         'messages': [
             {
                 'role': 'system',
-                'content': AUDIT_PROMPT
-                + (AUDIT_TRANSCRIPT_RULE if recipe.get('source_kind') == 'transcript' else ''),
+                'content': AUDIT_PROMPT,
             },
             {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))},
         ],
@@ -173,3 +180,77 @@ def extract(recipe, settings, key):
     if settings.get('portuguese_cleanup', True):
         a = localize_result(a)
     return lowercase_result(a)
+
+
+# --- ingredients from speech (captions and our transcription) ----------------------
+
+
+def _spoken_payload(recipe, sources):
+    return {
+        'receita_alvo': recipe['name'],
+        'titulo_video': recipe.get('video_title', ''),
+        **{name: {str(n): text for n, text in lines.items()} for name, lines in sources.items() if lines},
+    }
+
+
+def _spoken_body(model, system, payload):
+    return {
+        'model': model,
+        'messages': [
+            {'role': 'system', 'content': system},
+            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))},
+        ],
+        'response_format': {
+            'type': 'json_schema',
+            'json_schema': {'name': 'spoken_ingredients', 'strict': True, 'schema': SPOKEN_SCHEMA},
+        },
+        'max_completion_tokens': 4096,
+    }
+
+
+def _content(data, what):
+    try:
+        choice = data['choices'][0]
+        if choice.get('finish_reason') != 'stop':
+            raise ValueError('incomplete')
+        return json.loads(choice['message']['content'])
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ServiceError('bad_response', detail=f'{what} reply incomplete') from None
+
+
+def spoken_select(recipe, sources, settings, key):
+    """First reading of what was said: a candidate list with literal quotes and clean lines."""
+    if not key:
+        raise ServiceError('groq_key_missing')
+    body = _spoken_body(settings['model'], SPOKEN_PRIMARY, _spoken_payload(recipe, sources))
+    body.update(request_options(settings['model'], settings.get('effort', 'balanced'), False))
+    data = request(
+        'POST',
+        'https://api.groq.com/openai/v1/chat/completions',
+        headers={'Authorization': 'Bearer ' + key},
+        json=body,
+        cancel=settings.get('_cancel'),
+    )
+    try:
+        return validate_spoken(_content(data, 'spoken selection'), sources)
+    except ValueError:
+        raise ServiceError('bad_response', detail='spoken selection format') from None
+
+
+def spoken_audit(recipe, sources, primary, settings, key):
+    """Second reading (Qwen by default): checks, completes and cleans the spoken list."""
+    model = settings.get('cleanup_model', DEFAULT_SECOND)
+    if model in _UNAVAILABLE:
+        model = SECOND_FALLBACK[model]
+    payload = dict(
+        _spoken_payload(recipe, sources),
+        lista_preliminar=[
+            {'fonte': e['source'], 'line': e['line'], 'quote': e['quote'], 'texto': t}
+            for e, t in zip(primary['evidence'], primary['ingredients'].splitlines(), strict=False)
+        ],
+    )
+    data = _second_reading(_spoken_body(model, SPOKEN_AUDIT, payload), model, settings, key)
+    try:
+        return reconcile_spoken(primary, _content(data, 'spoken audit'), sources)
+    except ValueError:
+        raise ServiceError('bad_response', detail='spoken audit format') from None

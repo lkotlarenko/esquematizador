@@ -57,6 +57,7 @@ def run_desktop():
             # After an update from an older version, ask once for the details that are no longer built in.
             root.after(300, lambda: app.onboarding(start=1))
         root.after(4000, installer.clean_previous_version)  # the new version opened fine
+        root.after(6000, app.listening_startup)
         root.after(1500, lambda: app.offer_quota_retry() or app.remind_waiting())
         if not app.report_failed_update():
             app.schedule_update_check()

@@ -17,6 +17,7 @@ from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.theme import safe_grab
 
 TITLES = [
     'Boas-vindas',
@@ -54,7 +55,7 @@ class SetupWizard:
         w.transient(app.root)
         w.geometry(f'{min(px(800), w.winfo_screenwidth() - 50)}x{min(px(680), w.winfo_screenheight() - 65)}')
         w.minsize(min(px(460), w.winfo_screenwidth() - 20), min(px(380), w.winfo_screenheight() - 50))
-        w.grab_set()
+        safe_grab(w)
         w.protocol('WM_DELETE_WINDOW', self.cancel)
         w.bind('<Escape>', lambda e: self.cancel())
         w.bind('<Destroy>', self.destroyed, add='+')

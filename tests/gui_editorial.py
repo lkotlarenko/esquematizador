@@ -57,6 +57,19 @@ def main():
         a.keys = {'YOUTUBE_API_KEY': 'mock', 'GROQ_API_KEY': 'mock'}
         a.input.insert('1.0', 'https://youtu.be/abcdefghijk (Bolo de Limão)')
 
+        def spoken(recipe, sources, s, k):
+            from receitas.domain.spoken import validate_spoken
+
+            raw = {
+                'status': 'revisar',
+                'items': [
+                    {'fonte': 'legenda', 'line': 1, 'quote': '2 ovos', 'texto': '2 ovos'},
+                    {'fonte': 'legenda', 'line': 2, 'quote': '1 limão', 'texto': '1 limão'},
+                ],
+                'reason': '',
+            }
+            return validate_spoken(raw, sources)
+
         def extract(r, s, k):
             if r['description'] == '2 ovos\n1 limão':
                 return {
@@ -84,6 +97,10 @@ def main():
             ),
             patch('receitas.ui.workers.extract', side_effect=extract),
             patch('receitas.services.transcript.fetch_transcript', return_value='2 ovos\n1 limão'),
+            patch('receitas.services.groq.spoken_select', side_effect=spoken),
+            patch(
+                'receitas.services.groq.spoken_audit', side_effect=lambda recipe, sources, first, s, k: first
+            ),
         ):
             a.process()
             wait()
@@ -93,7 +110,7 @@ def main():
         assert a.recipes.card(r['id']).title_text.endswith('Bolo de limão')
         a.recipes.selection_set(r['id'])
         root.update()
-        assert a.source_title.get() == 'Legendas do vídeo'
+        assert a.source_title.get() == 'O que foi falado no vídeo'
         assert a.videobtn.winfo_ismapped()
         assert a.clearbtn.winfo_ismapped() or a.compact_layout, 'small screens show one pane at a time'
         assert a.reviewbtn.cget('text') == 'Atualizar documento'

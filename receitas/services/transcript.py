@@ -1,10 +1,8 @@
-"""Optional public-caption fallback; no invented speech, audio downloads or extra keys."""
+"""Video captions (public, Portuguese only), used when a description has no ingredient list."""
 
 import requests
 
 from receitas.domain.parsing import ID_RE
-from receitas.domain.prompts import TRANSCRIPT_RULES
-from receitas.services.http import Cancelled, ServiceError
 
 
 class TranscriptUnavailable(Exception):
@@ -60,52 +58,3 @@ def fetch_transcript(video_id):
         raise TranscriptUnavailable(
             'Este vídeo não tem legendas em português. Abra o vídeo e confira os ingredientes.'
         ) from None
-
-
-def fallback(recipe, initial, settings, key, extractor):
-    if initial.get('ingredients', '').strip() or not settings.get('transcript_fallback', True) or not key:
-        return initial
-    try:
-        text = fetch_transcript(recipe['id'])
-    except TranscriptUnavailable as exc:
-        return dict(
-            initial,
-            status='review',
-            issues=initial.get('issues', []) + ['transcript_unavailable'],
-            note=' | '.join(filter(None, [initial.get('note', ''), str(exc)])),
-        )
-    local = dict(recipe, description=text, source_kind='transcript')
-    cfg = dict(
-        settings,
-        prompt=settings['prompt'] + TRANSCRIPT_RULES,
-    )
-
-    try:
-        result = extractor(local, cfg, key)
-    except Cancelled:
-        raise
-    except ServiceError as exc:
-        return dict(
-            initial,
-            status='review',
-            issues=initial.get('issues', []) + ['transcript_unavailable'],
-            note=' | '.join(
-                filter(None, [initial.get('note', ''), 'Busca na transcrição falhou: ' + str(exc)])
-            ),
-        )
-    return dict(
-        result,
-        status='review',
-        source_kind='transcript',
-        transcript=text,
-        issues=result.get('issues', []) + ['transcript'],
-        note=' | '.join(
-            filter(
-                None,
-                [
-                    'Lista obtida da transcrição do vídeo. Confira todos os ingredientes e quantidades; a legenda pode conter erros.',
-                    result.get('note', ''),
-                ],
-            )
-        ),
-    )

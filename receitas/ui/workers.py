@@ -16,10 +16,11 @@ from receitas.documents.writer import save_document
 from receitas.domain.audit import finish_list
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import technical_details
+from receitas.services import listen
+from receitas.services.components import Components
 from receitas.services.drive import connect_drive, sync_local, upload_drive
 from receitas.services.groq import extract
 from receitas.services.http import Cancelled, ServiceError
-from receitas.services.transcript import fallback
 from receitas.services.youtube import youtube
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
@@ -175,6 +176,7 @@ class WorkersMixin:
             self.auto_after_export = False
             return
         self.active_ids = set()
+        self.steps = {}
         self.worker_notices = []
         self.batch_ids = []
         self.busy = True
@@ -231,6 +233,7 @@ class WorkersMixin:
     # --- fetching recipes ---------------------------------------------------------
     def process_worker(self, rows, s, k, iso):
         s['_cancel'] = self.stop
+        components = Components(self.home) if s.get('listen_videos', True) else None
         try:
             snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
         except Cancelled:
@@ -271,7 +274,18 @@ class WorkersMixin:
                 if not r['name']:
                     r['name'] = r['video_title']
                 result = extract(r, s, k.get('GROQ_API_KEY'))
-                result = fallback(r, result, s, k.get('GROQ_API_KEY'), extract)
+                result = listen.fallback(
+                    dict(r, duration=sn.get('duration', '')),
+                    result,
+                    s,
+                    k.get('GROQ_API_KEY'),
+                    step=lambda text, vid=r['id']: self.events.put(('step', (vid, text))),
+                    components=components,
+                    home=self.home,
+                    cancel=self.stop,
+                )
+                for kind in result.pop('listen_problems', []):
+                    self.notice(kind)
                 source = (
                     result.get('transcript')
                     if result.get('source_kind') == 'transcript'
@@ -375,6 +389,9 @@ class WorkersMixin:
                     self.emit(future.result())
                 fill()
 
+    def keys_missing_for_search(self):
+        return not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
+
     def process(self):
         if self.root.grab_current() is not None:
             return
@@ -415,6 +432,8 @@ class WorkersMixin:
             else:
                 self.toast('Cole o e-mail com os links primeiro.', 'info')
             return
+        if not self.keys_missing_for_search():
+            self.offer_listening_pieces()  # asked once; downloads in the background
         self.auto_after_process = self.settings['auto_generate']
         self.start(rows, self.process_worker)
 
@@ -617,6 +636,12 @@ class WorkersMixin:
                     self.on_update_event(kind, val)
                 elif kind == 'working':
                     self.activity.set(str(val))
+                elif kind == 'step':
+                    vid, text = val
+                    if self.steps.get(vid) != text:
+                        self.steps[vid] = text
+                        self.activity.set(text)
+                        self.refresh()
                 elif kind in ('notice', 'history_failed'):
                     self.progress_failed = True
                     if kind == 'history_failed':

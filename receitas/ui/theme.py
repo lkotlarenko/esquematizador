@@ -135,6 +135,16 @@ def bind_shortcut(widget, key, handler, add=None):
         widget.bind(f'<{modifier}-{key}>', handler, add=add)
 
 
+def safe_grab(window, tries=20):
+    """Make a window modal once it is on screen (a grab before that fails with "not viewable")."""
+    try:
+        if window.winfo_exists():
+            window.grab_set()
+    except tk.TclError:
+        if tries and window.winfo_exists():
+            window.after(50, lambda: safe_grab(window, tries - 1))
+
+
 class ThemeMixin:
     def install_icon(self):
         # The image is embedded inside the zipapp, independent of the working directory.

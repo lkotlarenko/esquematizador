@@ -14,7 +14,8 @@ from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import card_state, needs_warning
 from receitas.services.http import ServiceError
-from receitas.services.transcript import TranscriptUnavailable, fallback, fetch_transcript
+from receitas.services.listen import fallback
+from receitas.services.transcript import TranscriptUnavailable, fetch_transcript
 
 
 class EditorialTests(unittest.TestCase):
@@ -109,7 +110,7 @@ class EditorialTests(unittest.TestCase):
         self.assertIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
         update_ingredient_section(p, self.row, self.root / 'backup')
         self.assertNotIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
-        self.assertIn('legendas', card_state(self.row).explanation)
+        self.assertIn('falado no vídeo', card_state(self.row).explanation)
 
     def test_failed_replace_keeps_original(self):
         p = self.export()
@@ -128,47 +129,25 @@ class EditorialTests(unittest.TestCase):
 
     def test_caption_fallback_only_when_empty(self):
         with patch('receitas.services.transcript.fetch_transcript') as fetch:
-            self.assertIs(fallback(self.row, self.row, DEFAULTS, 'key', None), self.row)
+            self.assertIs(fallback(self.row, self.row, DEFAULTS, 'key'), self.row)
             fetch.assert_not_called()
-
-    def test_caption_fallback_preserves_source_and_flags(self):
-        initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
-        self.row['description'] = 'Inscreva-se!'
-        with patch('receitas.services.transcript.fetch_transcript', return_value='eu vou usar dois ovos'):
-
-            def ex(local, settings, key):
-                self.assertEqual(local['description'], 'eu vou usar dois ovos')
-                self.assertIn('transcrição de fala', settings['prompt'])
-                return dict(
-                    ingredients='dois ovos',
-                    evidence=[{'line': 1, 'quote': 'dois ovos'}],
-                    status='grounded',
-                    note='',
-                )
-
-            result = fallback(self.row, initial, DEFAULTS, 'key', ex)
-        self.assertEqual(result['status'], 'review')
-        self.assertEqual(result['source_kind'], 'transcript')
-        self.assertEqual(self.row['description'], 'Inscreva-se!')
-        self.assertEqual(result['transcript'], 'eu vou usar dois ovos')
 
     def test_caption_failure_preserves_empty_result(self):
         initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
         with patch(
             'receitas.services.transcript.fetch_transcript', side_effect=TranscriptUnavailable('sem legenda')
         ):
-            result = fallback(self.row, initial, DEFAULTS, 'key', None)
+            result = fallback(self.row, initial, dict(DEFAULTS, listen_videos=False), 'key')
         self.assertEqual(result['ingredients'], '')
         self.assertIn('sem legenda', result['note'])
 
     def test_caption_api_error_keeps_initial(self):
         initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
-        with patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'):
-
-            def ex(*args):
-                raise ServiceError('busy')
-
-            result = fallback(self.row, initial, DEFAULTS, 'key', ex)
+        with (
+            patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'),
+            patch('receitas.services.groq.spoken_select', side_effect=ServiceError('busy')),
+        ):
+            result = fallback(self.row, initial, dict(DEFAULTS, listen_videos=False), 'key')
         self.assertEqual(result['ingredients'], '')
         self.assertIn('pausa', result['note'])
 

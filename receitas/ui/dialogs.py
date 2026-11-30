@@ -12,6 +12,7 @@ from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
 from receitas.ui import assets
+from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
 
 MONTHS = 'Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split()
@@ -177,7 +178,7 @@ class Extras:
             fill='x'
         )
         w.bind('<Escape>', lambda e: w.destroy())
-        w.grab_set()
+        safe_grab(w)
 
     def search_window(self):
         """Procurar receitas: this week's recipes, or any day's by name, channel or ingredient."""

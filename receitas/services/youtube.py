@@ -15,8 +15,8 @@ def youtube(ids, key, cancel=None):
             params={
                 'id': ','.join(ids[start : start + 50]),
                 'key': key,
-                'part': 'snippet',
-                'fields': 'items(id,snippet(channelTitle,title,description))',
+                'part': 'snippet,contentDetails',  # one request, same quota; the length decides about listening
+                'fields': 'items(id,snippet(channelTitle,title,description),contentDetails(duration))',
             },
         )
         if not isinstance(data, dict) or not isinstance(data.get('items'), list):
@@ -31,5 +31,7 @@ def youtube(ids, key, cancel=None):
             snippet = x['snippet']
             if any(not isinstance(snippet.get(k, ''), str) for k in ('channelTitle', 'title', 'description')):
                 continue
-            result[x['id']] = snippet
+            details = x.get('contentDetails') if isinstance(x.get('contentDetails'), dict) else {}
+            duration = details.get('duration', '')
+            result[x['id']] = dict(snippet, duration=duration if isinstance(duration, str) else '')
     return result

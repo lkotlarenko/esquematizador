@@ -13,7 +13,7 @@ from receitas.config.store import ConfigStore
 from receitas.domain.extraction import validate_selection
 from receitas.services import groq, http
 from receitas.services.http import Cancelled, ServiceError
-from receitas.services.transcript import fallback
+from receitas.services.listen import fallback
 from receitas.storage.recovery import clean_rows, load_rows
 
 RECIPE = {'id': 'abcdefghijk', 'name': 'Bolo', 'video_title': 'Bolo', 'description': '2 ovos'}
@@ -77,11 +77,12 @@ class CancelTests(unittest.TestCase):
 
     def test_transcript_fallback_propagates_pause(self):
         empty = {'ingredients': '', 'evidence': [], 'status': 'review', 'note': '', 'issues': []}
-        with patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'):
+        with (
+            patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'),
+            patch('receitas.services.groq.spoken_select', side_effect=Cancelled()),
+        ):
             with self.assertRaises(Cancelled):
-                fallback(
-                    dict(RECIPE), empty, dict(DEFAULTS), 'k', lambda *a: (_ for _ in ()).throw(Cancelled())
-                )
+                fallback(dict(RECIPE), empty, dict(DEFAULTS, listen_videos=False), 'k')
 
 
 class PartialRecoveryTests(unittest.TestCase):

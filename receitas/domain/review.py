@@ -85,13 +85,13 @@ def card_state(row, working=False):
         if 'transcript_unavailable' in issues:
             return CardState(
                 ATTENTION,
-                'Não achei a lista na descrição nem nas legendas. Abra o vídeo e escreva os ingredientes.',
+                'Não achei a lista na descrição nem no que foi falado no vídeo. Abra o vídeo e escreva os ingredientes.',
             )
         return CardState(
             ATTENTION, 'Não achei a lista de ingredientes na descrição. Abra o vídeo e escreva a lista.'
         )
     if row.get('source_kind') == 'transcript':
-        return CardState(LOOK, 'A lista veio das legendas do vídeo. Confira nomes e quantidades.')
+        return CardState(LOOK, 'A lista veio do que foi falado no vídeo. Confira nomes e quantidades.')
     if row.get('export_warning') or row.get('extraction_status') == 'review':
         if 'audit_corrected' in issues:
             return CardState(LOOK, 'A segunda leitura ajustou a lista. Compare com a descrição.')

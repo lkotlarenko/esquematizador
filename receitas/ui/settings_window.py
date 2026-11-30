@@ -12,10 +12,12 @@ from receitas import __version__
 from receitas.config.validation import SetupError, save_configuration
 from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
+from receitas.services.components import Components
 from receitas.services.drive import connect_drive
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.theme import safe_grab
 from receitas.update import installer
 
 TABS = [
@@ -90,7 +92,7 @@ class SettingsMixin:
             f'{min(px(860), self.root.winfo_screenwidth() - 60)}x{min(px(720), self.root.winfo_screenheight() - 80)}'
         )
         w.transient(self.root)
-        w.grab_set()
+        safe_grab(w)
         outer = ttk.Frame(w, padding=px(20))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Configurações', style='Title.TLabel').pack(anchor='w', pady=(0, px(12)))
@@ -580,7 +582,45 @@ def tab_ai(app, form, page):
         'Estas opções já vêm ajustadas. Mude só se alguém que cuida do programa pedir.',
         top=0,
     )
-    switch(ai, 'transcript_fallback', 'Procurar nas legendas quando a descrição não tiver a lista')
+    heading(ai, 'Quando a descrição não tiver a lista', top=12)
+    captions = tk.BooleanVar(value=app.settings.get('transcript_fallback', True))
+    hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))
+    vals['transcript_fallback'], vals['listen_videos'] = captions, hearing
+    mode = tk.StringVar(
+        value='listen' if captions.get() and hearing.get() else 'captions' if captions.get() else 'off'
+    )
+
+    def mode_set(*_):
+        captions.set(mode.get() != 'off')
+        hearing.set(mode.get() == 'listen')
+
+    for key, label in (
+        ('listen', 'Procurar nas legendas e ouvir o vídeo (recomendado)'),
+        ('captions', 'Procurar só nas legendas'),
+        ('off', 'Não procurar (eu confiro no vídeo)'),
+    ):
+        ttk.Radiobutton(
+            ai, text=label, value=key, variable=mode, style='Card.TRadiobutton', command=mode_set
+        ).pack(anchor='w', pady=px(3))
+    pieces_status = tk.StringVar(master=page, value=Components(app.home).summary())
+    pieces = ttk.Frame(ai, style='Surface.TFrame')
+    pieces.pack(fill='x', pady=(px(6), 0))
+    ttk.Label(pieces, textvariable=pieces_status, style='CardSmall.TLabel').pack(side='left')
+
+    def download():
+        pieces_status.set('Baixando… pode continuar usando o programa.')
+        app.download_listening_pieces(
+            done=lambda error: page.winfo_exists() and pieces_status.set(Components(app.home).summary())
+        )
+
+    ttk.Button(pieces, text='Baixar as peças agora', style='CardChip.TButton', command=download).pack(
+        side='right'
+    )
+    note(
+        ai,
+        'Para ouvir, o programa baixa duas peças extras uma vez só e manda o áudio do vídeo para a Groq, '
+        'que escreve o que foi falado. O áudio é apagado logo depois.',
+    )
 
     def model_picker(key, title):
         ttk.Label(ai, text=title, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
