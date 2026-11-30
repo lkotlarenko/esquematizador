@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "settings": {
+    "author": "Seu Nome",
+    "social_handle": "@seu_perfil",
+    "social_url": "https://exemplo.com/seu_perfil",
+    "social_text": "Gostou? Siga $SocialHandle$ para mais receitas como essa!",
+    "output": "~/Receitas",
+    "auto_generate": false,
+    "drive_mode": "off",
+    "sync_path": "",
+    "theme": "light",
+    "font_size": 11,
+    "workers": 3
+  },
+  "keys": {
+    "YOUTUBE_API_KEY": "",
+    "GROQ_API_KEY": ""
+  }
+}

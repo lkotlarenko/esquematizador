@@ -1,0 +1,56 @@
+# --- Local user configuration and secrets (never commit) ---
+config.json
+settings.json
+keys.env
+.env
+.env.*
+!config.example.json
+drive-token.json
+*.danificado-*
+*.migrado-*
+client_secret*.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.python-version
+*.egg-info/
+.eggs/
+
+# --- Build artifacts (rebuilt by scripts/build.py) ---
+build/
+dist/
+*.pyz
+
+# --- Test, lint and coverage caches ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Generated documents ---
+*.docx
+~$*
+
+# --- Editors and OS files ---
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Local AI assistant settings ---
+.claude/settings.local.json
