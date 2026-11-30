@@ -189,6 +189,80 @@ def default_template():
     }
 
 
+def _look(kind, text, **style):
+    return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **style)}
+
+
+def starter_elegant():
+    serif = {'font': 'Georgia', 'size': 12}
+    return [
+        _look('title', '{titulo}', font='Georgia', size=22, bold=True, align='center', color='7B2D26'),
+        _look('video', '{canal} · {link}', font='Georgia', size=9, align='center', color='595959'),
+        _look('ingredients', 'Ingredientes\n{ingredientes}', list='bullet', space_after=4, **serif),
+        _look('preparation', 'Modo de preparo\n{preparo}', **serif),
+        _look('text', '{divulgacao}', font='Georgia', size=11, italic=True, align='center', color='7B2D26'),
+        _look(
+            'footer',
+            'Receita escrita por {autor} em {data}.',
+            font='Georgia',
+            size=9,
+            italic=True,
+            align='center',
+            color='595959',
+            blank_after=False,
+        ),
+    ]
+
+
+def starter_simple():
+    return [
+        _look('title', '{titulo}', size=16, bold=True),
+        _look('ingredients', 'Ingredientes\n{ingredientes}', list='bullet'),
+        _look('preparation', 'Modo de preparo\n{preparo}'),
+        _look('footer', 'Vídeo: {link}', size=9, color='595959', blank_after=False),
+    ]
+
+
+def starter_print():
+    body = {'font': 'Times New Roman', 'size': 13}
+    return [
+        _look('title', '{titulo}', font='Times New Roman', size=20, bold=True, align='center'),
+        _look('video', 'Canal: {canal}\nVídeo: {link}', font='Times New Roman', size=11, color='404040'),
+        _look('ingredients', 'Ingredientes\n{ingredientes}', list='bullet', space_after=6, **body),
+        _look('preparation', 'Modo de preparo\n{preparo}\n{preparo}\n{preparo}', **body),
+        _look(
+            'footer',
+            'Receita escrita por {autor} em {data}.',
+            font='Times New Roman',
+            size=10,
+            blank_after=False,
+        ),
+    ]
+
+
+# Ready-made looks offered by "Novo modelo": (name, explanation, sections, options)
+STARTERS = {
+    'elegante': ('Elegante', 'Letra clássica, título centralizado em vinho.', starter_elegant, {}),
+    'simples': ('Simples', 'Só o essencial: título, ingredientes e preparo.', starter_simple, {}),
+    'imprimir': (
+        'Para imprimir',
+        'Letras maiores e mais espaço para escrever à mão.',
+        starter_print,
+        {'video_links': False, 'profile_links': False},
+    ),
+}
+
+
+def starter(key):
+    name, _, sections, options = STARTERS[key]
+    return {
+        'version': FORMAT_VERSION,
+        'name': name,
+        'options': dict(OPTION_DEFAULTS, **options),
+        'sections': sections(),
+    }
+
+
 def is_builtin(name):
     return clean_name(name, check=False).casefold() == BUILTIN_NAME.casefold()
 
@@ -492,6 +566,11 @@ class TemplateLibrary:
         data['name'] = new_name or self.unique_name(
             f'Cópia de {data["name"]}' if not is_builtin(name) else 'Meu modelo'
         )
+        return self.save(data)
+
+    def create_from_starter(self, key):
+        data = starter(key)
+        data['name'] = self.unique_name(data['name'])
         return self.save(data)
 
     def rename(self, name, new_name):

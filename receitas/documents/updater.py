@@ -71,6 +71,16 @@ def copy_paragraph(model, text):
     return p
 
 
+def unlisted(p):
+    """The same paragraph without bullet or number (for a heading made from a list line)."""
+    props = p.find(qn('w:pPr'))
+    if props is not None:
+        for tag in ('w:pStyle', 'w:numPr'):
+            for child in props.findall(qn(tag)):
+                props.remove(child)
+    return p
+
+
 def bookmarked_block(doc, before):
     """The ingredient paragraphs inside the bookmark that 3.2+ documents carry, if any."""
     body = doc.element.body
@@ -188,10 +198,29 @@ def update_ingredient_section(path, row, backup_dir, bullets=None):
         doc.styles['Normal'],
     )
     marked = any(el.tag == qn('w:bookmarkStart') for el in old[0]._p.iter())
+    # Sub-headings inside the list ("para a massa:") keep the section's look too.
+    heading = next(
+        (
+            p
+            for p in old
+            if p.text.strip()
+            and not is_ingredient(p.text)
+            and p.text.strip() not in ('CONFERIR LISTA:', TRANSCRIPT_LABEL)
+        ),
+        None,
+    )
     new = []
     for line in ingredient_block(row['ingredients'], False, bullets=bullets):
         if marked and model is not None and is_ingredient(line):
             p = Paragraph(copy_paragraph(model._p, line), anchor._parent)
+            anchor._p.addprevious(p._p)
+        elif marked and line.strip() and (heading is not None or model is not None):
+            p = Paragraph(
+                copy_paragraph(heading._p, line)
+                if heading is not None
+                else unlisted(copy_paragraph(model._p, line)),
+                anchor._parent,
+            )
             anchor._p.addprevious(p._p)
         else:
             p = anchor.insert_paragraph_before(line, style=plain_style)

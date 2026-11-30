@@ -1,0 +1,82 @@
+"""Template editor extras: ready-made starters, Desfazer/Refazer and drag-to-reorder."""
+
+import tempfile
+import tkinter as tk
+from pathlib import Path
+from types import SimpleNamespace
+
+from receitas.ui.app import App
+
+
+def settle(root, times=10):
+    for _ in range(times):
+        root.update()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        root = tk.Tk()
+        a = App(root, Path(d))
+        settle(root)
+        e = a.template_editor()
+        settle(root)
+        assert str(e.undo_button.cget('state')) == 'disabled'
+
+        # A ready-made look becomes the user's own, editable template.
+        e.new_from_starter('elegante')
+        settle(root)
+        assert e.name == 'Elegante' and not e.readonly
+        assert e.data['sections'][0]['style']['font'] == 'Georgia'
+        assert 'Bolo de cenoura com cobertura de chocolate' in e.preview.plain_text()
+        e.new_from_starter('elegante')
+        assert e.name == 'Elegante (2)'
+
+        # Desfazer / Refazer a style change.
+        e.vars['size'][0].set('28')
+        e.style_changed()
+        assert e.data['sections'][0]['style']['size'] == 28
+        assert str(e.undo_button.cget('state')) == 'normal'
+        e.undo()
+        assert e.data['sections'][0]['style']['size'] == 22
+        assert e.vars['size'][0].get() == '22'
+        e.redo()
+        assert e.data['sections'][0]['style']['size'] == 28
+        e.undo()
+
+        # Typing quickly is a single undo step.
+        before = e.data['sections'][0]['text']
+        for ch in ' novo':
+            e.section_text.insert('end', ch)
+            root.update()
+        assert e.data['sections'][0]['text'] == before + ' novo'
+        e.undo()
+        assert e.data['sections'][0]['text'] == before, e.data['sections'][0]['text']
+
+        # Drag the first section to the third place.
+        kinds = [s['kind'] for s in e.data['sections']]
+        e.section_list.selection_clear(0, 'end')
+        e.section_list.selection_set(0)
+        e.section_clicked()
+        settle(root)
+        y = e.section_list.bbox(2)[1] + 2
+        e.drag_section(SimpleNamespace(y=y))
+        settle(root)
+        assert [s['kind'] for s in e.data['sections']][:3] == [kinds[1], kinds[2], kinds[0]]
+        assert e.selected == 2
+        e.undo()
+        assert [s['kind'] for s in e.data['sections']] == kinds
+
+        # The built-in model can't be dragged or undone.
+        e.open_template('Modelo Padrão')
+        settle(root)
+        e.drag_section(SimpleNamespace(y=y))
+        assert e.data['sections'][0]['kind'] == 'video'
+        assert str(e.undo_button.cget('state')) == 'disabled'
+        e.flush()
+        e.close()
+        a.close()
+    print('Template polish: starters, undo/redo, coalesced typing, drag-to-reorder OK')
+
+
+if __name__ == '__main__':
+    main()

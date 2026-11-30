@@ -1,6 +1,7 @@
 """Template manager and visual section editor, with a live preview of the document."""
 
 import copy
+import time
 import tkinter as tk
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,6 +20,7 @@ from receitas.documents.templates import (
     MAX_SECTIONS,
     SIZES,
     SPACING,
+    STARTERS,
     WILDCARDS,
     TemplateError,
     TemplateLibrary,
@@ -142,7 +144,7 @@ class DocPreview:
         t.configure(state='normal')
         t.delete('1.0', 'end')
         t.tag_configure('link', foreground=LINK, underline=True)
-        number = 0
+        number, counting = 0, None
         for i, p in enumerate(paragraphs):
             tag = self.tag_for(p.style, p.role)
             tags = (tag, tag + 'bg') if p.style['highlight'] and p.text else (tag,)
@@ -150,7 +152,8 @@ class DocPreview:
             if p.role in ('item', 'listed') and p.style['list'] == 'bullet':
                 prefix = '•\t'
             elif p.role in ('item', 'listed') and p.style['list'] == 'number':
-                number += 1  # Word continues one numbering through the whole document
+                number = number + 1 if p.section == counting else 1  # each section counts from 1
+                counting = p.section
                 prefix = f'{number}.\t'
             if prefix:
                 t.insert('end', prefix, (tag,))
@@ -227,6 +230,10 @@ class TemplateEditor:
         self.status_label = ttk.Label(foot, textvariable=self.status, style='Sub.TLabel')
         self.status_label.pack(side='left')
         ttk.Button(foot, text='Fechar', style='Primary.TButton', command=self.close).pack(side='right')
+        self.redo_button = ttk.Button(foot, text='Refazer', style='Ghost.TButton', command=self.redo)
+        self.redo_button.pack(side='right', padx=(0, self.app.px(8)))
+        self.undo_button = ttk.Button(foot, text='Desfazer', style='Ghost.TButton', command=self.undo)
+        self.undo_button.pack(side='right')
         body = ttk.Frame(outer)
         body.pack(fill='both', expand=True)
         body.columnconfigure(0, weight=0, minsize=px(250))
@@ -245,6 +252,13 @@ class TemplateEditor:
         self.build_preview(right)
         w.protocol('WM_DELETE_WINDOW', self.close)
         w.bind('<Escape>', lambda e: self.close())
+        for keys, action in (
+            ('<Control-z>', self.undo),
+            ('<Control-y>', self.redo),
+            ('<Control-Z>', self.redo),
+        ):
+            # Inside the text box, Ctrl+Z undoes typing (the box's own undo) instead.
+            w.bind(keys, lambda e, a=action: None if isinstance(e.widget, tk.Text) else a(), add='+')
         self.grab()
 
     def grab(self):
@@ -299,12 +313,24 @@ class TemplateEditor:
         self.rename_button.pack(side='left', padx=(px(2), 0))
         self.delete_button = ttk.Button(row, text='Excluir', style='CardChip.TButton', command=self.delete)
         self.delete_button.pack(side='left', padx=(px(2), 0))
+        self.starter_menu = tk.Menu(self.window, tearoff=False)
+        for key, (label, hint, _, _) in STARTERS.items():
+            self.starter_menu.add_command(
+                label=f'{label} — {hint}', command=lambda k=key: self.new_from_starter(k)
+            )
+        self.starter_button = ttk.Button(
+            card, text='+ Começar de um modelo pronto', style='CardChip.TButton', command=self.show_starters
+        )
+        self.starter_button.pack(fill='x', pady=(px(6), 0))
 
     def build_sections(self, parent):
         px = self.app.px
         card = self.app.card(parent, 'Card.TFrame')
         card.pack(fill='both', expand=True, pady=(px(14), 0))
         ttk.Label(card, text='Seções, de cima para baixo', style='CardTitle.TLabel').pack(anchor='w')
+        ttk.Label(card, text='Arraste uma seção para mudar a ordem.', style='CardSmall.TLabel').pack(
+            anchor='w'
+        )
         self.add_button = ttk.Button(
             card, text='+ Adicionar seção', style='Card.TButton', command=self.show_add
         )
@@ -313,6 +339,7 @@ class TemplateEditor:
         tools.pack(side='bottom', fill='x', pady=(px(8), 0))
         self.section_list = self.listbox(card, 8)
         self.section_list.bind('<<ListboxSelect>>', self.section_clicked)
+        self.section_list.bind('<B1-Motion>', self.drag_section)
         self.up_button = ttk.Button(
             tools, text='↑', width=3, style='Card.TButton', command=lambda: self.move(-1)
         )
@@ -328,6 +355,33 @@ class TemplateEditor:
         self.add_menu = tk.Menu(self.window, tearoff=False)
         for kind, (label, _, _) in KINDS.items():
             self.add_menu.add_command(label=label, command=lambda k=kind: self.add(k))
+
+    def show_starters(self):
+        b = self.starter_button
+        try:
+            self.starter_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+        finally:
+            self.starter_menu.grab_release()
+
+    def new_from_starter(self, key):
+        if not self.flush():
+            return
+        try:
+            data = self.library.create_from_starter(key)
+        except (TemplateError, OSError) as exc:
+            self.status.set(str(exc) if isinstance(exc, TemplateError) else 'Não consegui criar o modelo.')
+            return
+        self.open_template(data['name'])
+        self.status.set(f'Criei "{data["name"]}". Mude o que quiser e clique em "Usar este modelo".')
+
+    def drag_section(self, event):
+        """Drag a section up or down the list to move it."""
+        if self.readonly:
+            return 'break'
+        target = self.section_list.nearest(event.y)
+        while target != self.selected and 0 <= target < len(self.data['sections']):
+            self.move(1 if target > self.selected else -1, coalesce=True)
+        return 'break'
 
     def show_add(self):
         b = self.add_button
@@ -558,11 +612,15 @@ class TemplateEditor:
         self.name = self.data['name']
         self.selected = 0
         self.saved = True
+        self.history, self.future = [], []
+        self.snapshot = copy.deepcopy(self.data)
+        self.last_change = 0.0
         self.status.set('')
         self.refresh_templates()
         self.refresh_sections()
         self.show_section()
         self.refresh_preview()
+        self.refresh_history_buttons()
 
     def refresh_sections(self):
         lb = self.section_list
@@ -642,7 +700,7 @@ class TemplateEditor:
             self.selected, f'{self.selected + 1}. {section_title(self.data["sections"][self.selected])}'
         )
         self.section_list.selection_set(self.selected)
-        self.changed()
+        self.changed(coalesce=True)
 
     def style_changed(self):
         if self.loading or self.readonly:
@@ -672,7 +730,7 @@ class TemplateEditor:
         t.insert('insert', wildcard)
         t.focus_set()
 
-    def move(self, step):
+    def move(self, step, coalesce=False):
         i, j = self.selected, self.selected + step
         sections = self.data['sections']
         if self.readonly or not 0 <= j < len(sections):
@@ -680,7 +738,7 @@ class TemplateEditor:
         sections[i], sections[j] = sections[j], sections[i]
         self.selected = j
         self.refresh_sections()
-        self.changed()
+        self.changed(coalesce=coalesce)
 
     def add(self, kind):
         if self.readonly or len(self.data['sections']) >= MAX_SECTIONS:
@@ -713,7 +771,17 @@ class TemplateEditor:
         self.show_section()
         self.changed()
 
-    def changed(self):
+    def changed(self, coalesce=False):
+        """Record an edit: undo history, preview, and a save half a second later."""
+        now = time.monotonic()
+        # Typing or dragging in quick succession is one step for "Desfazer".
+        if not (coalesce and now - self.last_change < 1.5 and self.history):
+            self.history.append(self.snapshot)
+            del self.history[:-50]
+        self.last_change = now if coalesce else 0.0
+        self.snapshot = copy.deepcopy(self.data)
+        self.future = []
+        self.refresh_history_buttons()
         self.saved = False
         self.schedule_preview()
         if self._save_job is not None:
@@ -721,6 +789,41 @@ class TemplateEditor:
         self._save_job = self.window.after(500, self.save)
         notes = problems(self.data)
         self.status.set(notes[0] if notes else 'Guardando…')
+
+    def refresh_history_buttons(self):
+        ro = self.readonly
+        self.undo_button.configure(state='disabled' if ro or not self.history else 'normal')
+        self.redo_button.configure(state='disabled' if ro or not self.future else 'normal')
+
+    def restore(self, data):
+        self.data = data
+        self.snapshot = copy.deepcopy(data)
+        self.last_change = 0.0
+        self.selected = min(self.selected, len(data['sections']) - 1)
+        self.refresh_sections()
+        self.show_section()
+        self.refresh_history_buttons()
+        self.saved = False
+        self.schedule_preview()
+        if self._save_job is not None:
+            self.window.after_cancel(self._save_job)
+        self._save_job = self.window.after(500, self.save)
+
+    def undo(self, _event=None):
+        if self.readonly or not self.history:
+            return 'break'
+        self.future.append(copy.deepcopy(self.data))
+        self.restore(self.history.pop())
+        self.status.set('Desfeito.')
+        return 'break'
+
+    def redo(self, _event=None):
+        if self.readonly or not self.future:
+            return 'break'
+        self.history.append(copy.deepcopy(self.data))
+        self.restore(self.future.pop())
+        self.status.set('Refeito.')
+        return 'break'
 
     def schedule_preview(self):
         if self._preview_job is not None:

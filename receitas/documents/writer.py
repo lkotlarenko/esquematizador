@@ -114,11 +114,28 @@ def add_bookmark(first, last, name=BOOKMARK, ident='0'):
     last._p.append(end)
 
 
+def restart_numbering(doc, paragraph, cache, section):
+    """Each numbered section counts from 1 (Word's "List Number" style alone keeps counting)."""
+    if section not in cache:
+        numbering = doc.part.numbering_part.element
+        style_num = doc.styles['List Number'].element.pPr.numPr.numId.val
+        abstract = numbering.num_having_numId(style_num).abstractNumId.val
+        num = numbering.add_num(abstract)
+        num.add_lvlOverride(ilvl=0).add_startOverride(1)
+        cache[section] = num.numId
+    props = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+    props.get_or_add_ilvl().val = 0
+    props.get_or_add_numId().val = cache[section]
+
+
 def build_document(paragraphs):
     doc = new_document()
     first = None
+    numbers = {}
     for item in paragraphs:
         paragraph = add_paragraph(doc, item)
+        if item.role in ('item', 'listed') and item.style['list'] == 'number':
+            restart_numbering(doc, paragraph, numbers, item.section)
         if item.bookmark_start:
             first = paragraph
         if item.bookmark_end and first is not None:

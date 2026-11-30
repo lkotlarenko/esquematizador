@@ -438,3 +438,57 @@ class Validation(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Polish(unittest.TestCase):
+    """3.3: numbering per section, headings keep their look on update, starters."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.root = Path(t.name)
+
+    def test_each_numbered_section_starts_at_one(self):
+        data = default_template()
+        data['sections'][4]['style']['list'] = 'number'
+        tips = section('text')
+        tips['text'] = 'Dica A\nDica B'
+        tips['style']['list'] = 'number'
+        data['sections'].insert(6, tips)
+        doc = build_document(render(recipe(), data, ISO))
+        numbered = [p for p in doc.paragraphs if p.style.name == 'List Number']
+        ids = [p._p.pPr.numPr.numId.val for p in numbered]
+        self.assertEqual(len(set(ids[:3])), 1)
+        self.assertEqual(len(set(ids[3:])), 1)
+        self.assertNotEqual(ids[0], ids[3])
+        num = doc.part.numbering_part.element.num_having_numId(ids[3])
+        self.assertEqual(num.lvlOverride_lst[0].startOverride.val, 1)
+
+    def test_headings_inside_the_list_keep_the_section_look(self):
+        data = default_template()
+        data['sections'][4]['style'].update(font='Verdana', color='1F3864')
+        row = recipe(ingredients='Para a massa:\n2 ovos')
+        path = Path(save_document(row, data, ISO, self.root))
+        row.update(file=str(path), export_warning=False)
+        row.update(snapshot(row, bullets=True))
+        row['ingredients'] = 'Para a massa:\n3 ovos\nPara a cobertura:\nchocolate'
+        update_ingredient_section(path, row, self.root / 'b')
+        doc = Document(path)
+        for text in ('para a massa:', 'para a cobertura:'):
+            p = next(x for x in doc.paragraphs if x.text == text)
+            self.assertEqual(p.style.name, 'Normal')
+            self.assertEqual(p.runs[0].font.name, 'Verdana')
+            self.assertEqual(str(p.runs[0].font.color.rgb), '1F3864')
+        items = [p.text for p in doc.paragraphs if p.style.name == 'List Bullet']
+        self.assertEqual(items, ['3 ovos', 'chocolate'])
+
+    def test_starters_are_valid_and_become_user_templates(self):
+        from receitas.documents.templates import STARTERS, starter
+
+        lib = TemplateLibrary(self.root)
+        for key, (name, *_rest) in STARTERS.items():
+            with self.subTest(key=key):
+                clean_template(starter(key))
+                self.assertEqual(lib.create_from_starter(key)['name'], name)
+                build_document(render(recipe(), lib.get(name), ISO, author='Ana', brand=BRAND))
+        self.assertEqual(lib.create_from_starter('simples')['name'], 'Simples (2)')
