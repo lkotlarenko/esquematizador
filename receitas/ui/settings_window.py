@@ -593,6 +593,8 @@ def tab_ai(app, form, page):
         def update(*_):
             mid = choices[display.get()]
             value.set(mid)
+            if key == 'cleanup_model' and mid != current:
+                vals['cleanup_model_chosen'].set(True)  # her choice: future defaults won't replace it
             info.set(MODELS.get(mid, ('', 'Modelo escolhido à mão por quem cuida do programa.'))[1])
 
         cb.bind('<<ComboboxSelected>>', update)
@@ -616,6 +618,7 @@ def tab_ai(app, form, page):
         ttk.Radiobutton(ai, text=label, value=key, variable=modevar, style='Card.TRadiobutton').pack(
             anchor='w', pady=px(3)
         )
+    vals['cleanup_model_chosen'] = tk.BooleanVar(value=app.settings.get('cleanup_model_chosen', False))
     auditbox = model_picker('cleanup_model', 'Segunda leitura')
     parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')
     parallelbox = ai.winfo_children()[-1]

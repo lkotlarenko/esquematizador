@@ -12,6 +12,7 @@ from tkinter import filedialog, ttk
 from receitas.config.store import KEY_NAMES
 from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
 from receitas.documents.formatting import validate_options
+from receitas.domain.models import SECOND_FALLBACK
 from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
@@ -316,7 +317,8 @@ class SetupWizard:
             self.messages[k].set('Cole a chave antes de testar.')
             return
         models = [self.app.settings['model']]
-        if self.app.settings['cleanup_pass']:
+        if self.app.settings['cleanup_pass'] and self.app.settings['cleanup_model'] not in SECOND_FALLBACK:
+            # A model with an automatic fallback never stops the work, so it isn't required here.
             models.append(self.app.settings['cleanup_model'])
         self.pending = True
         self.testbtn.configure(state='disabled')

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from receitas.config.defaults import DEFAULTS
 from receitas.domain.extraction import validate_selection
 from receitas.domain.language import localize_line, localize_result
-from receitas.domain.models import MODELS, effort
+from receitas.domain.models import MODELS, effort, request_options
 from receitas.services.groq import extract, select
 
 
@@ -80,7 +80,9 @@ class Polish(unittest.TestCase):
                 body = req.call_args.kwargs['json']
                 self.assertTrue(body['response_format']['json_schema']['strict'])
                 self.assertEqual(body['model'], model)
-                self.assertEqual(body['reasoning_effort'], 'medium')
+                self.assertEqual(
+                    body['reasoning_effort'], request_options(model, 'balanced', True)['reasoning_effort']
+                )
 
     def test_profile_effort(self):
         model = 'openai/gpt-oss-120b'

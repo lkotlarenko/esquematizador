@@ -20,10 +20,11 @@ from pathlib import Path
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings, legacy_template
 from receitas.documents.templates import BUILTIN_NAME, TemplateLibrary
+from receitas.domain.models import DEFAULT_SECOND, OLD_DEFAULT_SECOND
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import load_recoverable
 
-CONFIG_VERSION = 3
+CONFIG_VERSION = 4
 
 
 CONFIG_NAME = 'config.json'
@@ -68,6 +69,13 @@ def clean_config(data, problems=None):
     if type(version) is not int or version > CONFIG_VERSION:
         raise ValueError('Versão de configuração desconhecida')
     settings = dict(data.get('settings', {}))
+    if (
+        version < 4
+        and settings.get('cleanup_model') == OLD_DEFAULT_SECOND
+        and not settings.get('cleanup_model_chosen')
+    ):
+        # 3.x saved its default second-reading model like any choice; move it to the new default.
+        settings['cleanup_model'] = DEFAULT_SECOND
     if version < 2 and settings.get('theme') == 'light':
         # Version 1 always stored the then-default "light"; follow the computer from now on.
         settings['theme'] = 'auto'
@@ -149,8 +157,10 @@ class ConfigStore:
             if result is None:
                 return dict(DEFAULTS), clean_keys({}), False
             settings, keys = result
-            if raw.get('version', CONFIG_VERSION) < 3:
-                self.migrate_template(raw.get('settings', {}), settings, notices)
+            version = raw.get('version', CONFIG_VERSION)
+            if version < CONFIG_VERSION:
+                if version < 3:
+                    self.migrate_template(raw.get('settings', {}), settings, notices)
                 try:
                     self.save(settings, keys)
                 except OSError:

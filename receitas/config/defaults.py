@@ -4,6 +4,7 @@ from pathlib import Path
 
 from receitas.documents.formatting import FORMAT_DEFAULTS
 from receitas.documents.templates import BUILTIN_NAME
+from receitas.domain.models import DEFAULT_SECOND
 from receitas.domain.prompts import PROMPT
 
 DEFAULTS = {
@@ -12,7 +13,9 @@ DEFAULTS = {
     'active_template': BUILTIN_NAME,
     'double_check': True,
     'cleanup_pass': True,
-    'cleanup_model': 'openai/gpt-oss-20b',
+    'cleanup_model': DEFAULT_SECOND,
+    # True once she picks the second-reading model herself: a new default then never replaces it.
+    'cleanup_model_chosen': False,
     'shuffle_ingredients': True,
     'theme': 'auto',
     'output': str(Path.home() / 'Receitas'),

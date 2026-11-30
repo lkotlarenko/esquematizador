@@ -70,7 +70,8 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(req.call_count, 2)
         a, b = [c.kwargs['json'] for c in req.call_args_list]
         self.assertEqual(a['model'], 'openai/gpt-oss-120b')
-        self.assertEqual(b['model'], 'openai/gpt-oss-20b')
+        self.assertEqual(b['model'], 'qwen/qwen3.8-27b')
+        self.assertEqual(b['reasoning_format'], 'hidden')  # Groq rejects JSON answers with visible thinking
         self.assertTrue(b['response_format']['json_schema']['strict'])
         self.assertEqual(json.loads(b['messages'][1]['content'])['linhas']['4'], '100 g de manteiga')
         self.assertEqual(len(json.loads(b['messages'][1]['content'])['selecao_preliminar']), 3)

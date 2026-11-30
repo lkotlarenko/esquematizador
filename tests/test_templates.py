@@ -11,7 +11,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 
 from receitas.config.defaults import DEFAULTS
-from receitas.config.store import ConfigStore
+from receitas.config.store import CONFIG_VERSION, ConfigStore
 from receitas.documents.formatting import options
 from receitas.documents.template import SAMPLE_RECIPE, render, render_text
 from receitas.documents.templates import (
@@ -138,7 +138,7 @@ class MigrationKeepsDocumentsIdentical(unittest.TestCase):
             self.assertEqual(loaded['active_template'], MIGRATED_NAME)
             self.assertNotIn('template', loaded)
             self.assertNotIn('ingredient_bullets', loaded)
-            self.assertEqual(json.loads((home / 'config.json').read_text())['version'], 3)
+            self.assertEqual(json.loads((home / 'config.json').read_text())['version'], CONFIG_VERSION)
             stored = TemplateLibrary(home).get(MIGRATED_NAME)
             self.assertEqual(stored['sections'][0]['style']['list'], 'none')
             r = recipe()

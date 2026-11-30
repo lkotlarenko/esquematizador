@@ -5,7 +5,7 @@ import json
 from receitas.domain.audit import flagged, lowercase_result, reconcile, shuffle_result
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
 from receitas.domain.language import localize_result
-from receitas.domain.models import effort
+from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, request_options
 from receitas.domain.prompts import AUDIT_PROMPT, AUDIT_TRANSCRIPT_RULE, SECOND_READING, SELECTION_RULES
 from receitas.services.http import Cancelled, ServiceError, request
 
@@ -41,9 +41,7 @@ def select(recipe, settings, key, second=False):
         },
         'max_completion_tokens': 8192,
     }
-    reasoning = effort(settings['model'], settings.get('effort', 'balanced'), second)
-    if reasoning:
-        body['reasoning_effort'] = reasoning
+    body.update(request_options(settings['model'], settings.get('effort', 'balanced'), second))
     data = request(
         'POST',
         'https://api.groq.com/openai/v1/chat/completions',
@@ -61,7 +59,9 @@ def select(recipe, settings, key, second=False):
 
 
 def audit(recipe, primary, settings, key):
-    model = settings.get('cleanup_model', 'openai/gpt-oss-20b')
+    model = settings.get('cleanup_model', DEFAULT_SECOND)
+    if model in _UNAVAILABLE:
+        model = SECOND_FALLBACK[model]
     payload = {
         'receita_alvo': recipe['name'],
         'titulo_video': recipe['video_title'],
@@ -86,16 +86,7 @@ def audit(recipe, primary, settings, key):
         },
         'max_completion_tokens': 8192,
     }
-    reasoning = effort(model, settings.get('effort', 'balanced'), False)
-    if reasoning:
-        body['reasoning_effort'] = reasoning
-    data = request(
-        'POST',
-        'https://api.groq.com/openai/v1/chat/completions',
-        headers={'Authorization': 'Bearer ' + key},
-        json=body,
-        cancel=settings.get('_cancel'),
-    )
+    data = _second_reading(body, model, settings, key)
     try:
         choice = data['choices'][0]
         if choice.get('finish_reason') != 'stop':
@@ -103,6 +94,35 @@ def audit(recipe, primary, settings, key):
         return reconcile(primary, json.loads(choice['message']['content']), recipe['description'])
     except (KeyError, IndexError, TypeError, ValueError):
         raise ServiceError('bad_response', detail='audit reply incomplete') from None
+
+
+# Second-reading models Groq said are gone, during this run of the program.
+_UNAVAILABLE = set()
+
+
+def _second_reading(body, model, settings, key):
+    """Ask the second-reading model; if a preview model is gone, use its fallback by itself."""
+    body = dict(body, model=model, **request_options(model, settings.get('effort', 'balanced'), False))
+
+    def ask(payload):
+        return request(
+            'POST',
+            'https://api.groq.com/openai/v1/chat/completions',
+            headers={'Authorization': 'Bearer ' + key},
+            json=payload,
+            cancel=settings.get('_cancel'),
+        )
+
+    try:
+        return ask(body)
+    except ServiceError as exc:
+        fallback = SECOND_FALLBACK.get(model)
+        if exc.kind != 'model_unavailable' or not fallback:
+            raise
+        _UNAVAILABLE.add(model)
+        payload = {k: v for k, v in body.items() if k not in ('reasoning_effort', 'reasoning_format')}
+        payload.update(model=fallback, **request_options(fallback, settings.get('effort', 'balanced'), False))
+        return ask(payload)
 
 
 def extract(recipe, settings, key):
