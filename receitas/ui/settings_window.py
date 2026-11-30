@@ -307,6 +307,12 @@ def tab_routine(app, form, page):
     )
     switch(
         routine,
+        'clipboard_check',
+        'Avisar quando eu copiar links de receitas',
+        hint='Ao abrir o programa ou voltar para ele, oferece colocar no quadro as receitas copiadas. Só pergunta uma vez por texto copiado.',
+    )
+    switch(
+        routine,
         'remind_waiting',
         'Avisar quando ficar receita de outro dia esperando conferência',
         hint='Ao abrir o programa, no máximo uma vez por dia. Não avisa no modo automático.',

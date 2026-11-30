@@ -30,6 +30,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
+from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
 from receitas.ui.history import HistoryMixin
 from receitas.ui.layout import LayoutMixin
@@ -55,6 +56,7 @@ class App(
     SettingsMixin,
     TemplatesMixin,
     ListeningMixin,
+    ClipboardMixin,
     UpdatesMixin,
     Extras,
 ):

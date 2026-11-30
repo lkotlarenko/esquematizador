@@ -35,6 +35,8 @@ DEFAULTS = {
     'transcript_fallback': True,
     # Also listen to the video (Groq Whisper) when there is no list; needs the downloaded pieces.
     'listen_videos': True,
+    # Offer recipe links found in the clipboard when the app opens or comes back to the front.
+    'clipboard_check': True,
     'high_contrast': False,
     'reduce_motion': False,
     'auto_update_check': True,

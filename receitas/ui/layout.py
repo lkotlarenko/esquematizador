@@ -87,6 +87,7 @@ class LayoutMixin:
         self.body = ttk.Frame(main)
         self.body.pack(fill='both', expand=True)
         self._build_compose(self.body)
+        self.build_clipboard_card(self.body)
         self._build_progress(self.body)
         self._build_summary(self.body)
         self._build_content(self.body)
@@ -485,6 +486,16 @@ class LayoutMixin:
         # Cards always stack above the recipe area, which takes whatever space is left.
         self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
         below = self.content if self.content.winfo_manager() else None
+        self._show(
+            self.clip_card,
+            bool(getattr(self, 'clip_offer', None)) and not self.busy,
+            pady=(px(14), 0),
+            before=self.progress_card
+            if self.progress_card.winfo_manager()
+            else self.summary_card
+            if self.summary_card.winfo_manager()
+            else below,
+        )
         self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
         self._show(
             self.summary_card,
