@@ -1,0 +1,23 @@
+name: Package check
+
+# Builds all three installers on every push and pull request (unsigned, nothing published),
+# so packaging problems show up long before a release.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: package-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    uses: ./.github/workflows/package.yml
+    with:
+      sign: false

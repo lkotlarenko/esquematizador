@@ -2,3 +2,4 @@
 -r requirements-transcricao.txt
 pytest>=8,<10
 ruff==0.17.6
+pyyaml>=6,<7
