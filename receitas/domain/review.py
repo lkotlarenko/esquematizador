@@ -2,7 +2,9 @@
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
+from receitas.errors import describe
 from receitas.storage.files import safe_filename
 
 
@@ -36,38 +38,89 @@ def keyword_name(name):
     return safe_filename(re.sub(r'_+', '_', text).strip('_')) if text.strip('_') else ''
 
 
-def warning_summary(row):
+# Card badges: three calm, plain-language states plus two "in progress" ones.
+READY, LOOK, ATTENTION, QUEUED, WORKING = 'ready', 'look', 'attention', 'queued', 'working'
+BADGE_LABELS = {
+    READY: 'Pronta',
+    LOOK: 'Dê uma olhadinha',
+    ATTENTION: 'Precisa de você',
+    QUEUED: 'Na fila',
+    WORKING: 'Buscando…',
+}
+
+
+@dataclass(frozen=True)
+class CardState:
+    kind: str
+    explanation: str
+
+    @property
+    def label(self):
+        return BADGE_LABELS[self.kind]
+
+
+def card_state(row, working=False):
+    """Badge and one-line explanation shown right on the recipe card."""
+    issues = row.get('issues', [])
+    if working:
+        return CardState(WORKING, 'Lendo a descrição do vídeo…')
     if row.get('document_dirty'):
-        return 'Alterações salvas no aplicativo; documento ainda não atualizado.'
-    if row.get('remote_update_required'):
-        return 'Documento local atualizado; confira a cópia do Google Drive.'
-    if row.get('status') in ('save_error', 'upload_error'):
-        return (
-            'Erro ao salvar o documento.'
-            if row['status'] == 'save_error'
-            else 'Erro no envio ao Google Drive.'
+        return CardState(
+            ATTENTION, 'Você mudou a lista. Clique em Atualizar documento para levar a mudança ao Word.'
         )
-    if row.get('status') == 'error':
-        return 'Não foi possível concluir a busca. Confira os detalhes.'
+    if row.get('remote_update_required'):
+        return CardState(ATTENTION, 'O documento foi atualizado. Atualize também a cópia no Google Drive.')
+    if row.get('status') in ('error', 'save_error', 'upload_error'):
+        kind = row.get('error_kind', '')
+        if kind:
+            return CardState(ATTENTION, describe(kind).short)
+        if row['status'] == 'save_error':
+            return CardState(ATTENTION, 'Não consegui criar o documento. Toque em Entender o problema.')
+        if row['status'] == 'upload_error':
+            return CardState(
+                ATTENTION, 'O envio ao Google Drive não deu certo. O documento continua no computador.'
+            )
+        return CardState(ATTENTION, 'A busca não deu certo. Toque em Entender o problema.')
+    if row.get('status') == 'pending':
+        return CardState(QUEUED, 'Esperando a busca começar.')
+    if row.get('status') == 'processing':
+        return CardState(WORKING, 'Lendo a descrição do vídeo…')
     if row.get('approved') and not row.get('export_warning'):
-        return 'Lista conferida por você.'
-    if row.get('status') in ('pending', 'processing'):
-        return 'Aguardando busca.' if row['status'] == 'pending' else 'Buscando ingredientes…'
+        if row.get('uploaded'):
+            return CardState(READY, 'Documento criado e enviado ao Google Drive.')
+        if row.get('file'):
+            return CardState(READY, 'Documento criado. Dê dois cliques para abrir.')
+        return CardState(READY, 'Conferida por você. Já pode criar o documento.')
     if not row.get('ingredients', '').strip():
-        if 'transcript_unavailable' in row.get('issues', []):
-            return 'Sem lista na descrição ou transcrição disponível — abra o vídeo.'
-        return 'Sem ingredientes confirmados — abra o vídeo e preencha a lista.'
+        if 'transcript_unavailable' in issues:
+            return CardState(
+                ATTENTION,
+                'Não achei a lista na descrição nem nas legendas. Abra o vídeo e escreva os ingredientes.',
+            )
+        return CardState(
+            ATTENTION, 'Não achei a lista de ingredientes na descrição. Abra o vídeo e escreva a lista.'
+        )
     if row.get('source_kind') == 'transcript':
-        return 'Transcrição do vídeo — confira nomes e quantidades.'
+        return CardState(LOOK, 'A lista veio das legendas do vídeo. Confira nomes e quantidades.')
     if row.get('export_warning') or row.get('extraction_status') == 'review':
-        codes = row.get('issues', [])
-        if 'audit_corrected' in codes:
-            return 'O revisor corrigiu a lista — compare com a fonte.'
-        if 'audit_failed' in codes:
-            return 'Revisão automática indisponível — confira a lista.'
-        if 'partial' in codes:
-            return 'Trechos parciais ou ambíguos — confira a lista.'
-        if 'language' in codes:
-            return 'Idioma ajustado — confira a tradução.'
-        return 'Lista precisa de conferência — compare com a fonte.'
-    return 'Lista localizada na descrição; confira antes de publicar.'
+        if 'audit_corrected' in issues:
+            return CardState(LOOK, 'A segunda leitura ajustou a lista. Compare com a descrição.')
+        if 'audit_failed' in issues:
+            return CardState(LOOK, 'Não deu para fazer a segunda leitura. Confira a lista com calma.')
+        if 'partial' in issues:
+            return CardState(LOOK, 'Alguns itens ficaram pela metade. Confira as quantidades.')
+        if 'language' in issues:
+            return CardState(LOOK, 'Alguns ingredientes estavam em inglês e foram traduzidos. Confira.')
+        if 'no_list' in issues:
+            return CardState(
+                ATTENTION, 'Não achei a lista de ingredientes na descrição. Abra o vídeo e escreva a lista.'
+            )
+        return CardState(LOOK, 'Dê uma conferida na lista antes de aprovar.')
+    if row.get('file'):
+        return CardState(READY, 'Documento criado. Dê dois cliques para abrir.')
+    return CardState(READY, 'Lista encontrada na descrição. Confira e aprove.')
+
+
+def warning_summary(row):
+    """The one-line explanation shown on the card (kept for callers that only need the text)."""
+    return card_state(row).explanation

@@ -151,8 +151,10 @@ def localize_result(result):
         )
         messages = []
         if changed:
-            messages.append('Termos em inglês traduzidos por glossário; confira com a descrição original.')
+            messages.append(
+                'Alguns ingredientes estavam em inglês e foram traduzidos. Confira com a descrição.'
+            )
         if unclear:
-            messages.append('Possíveis termos em inglês não traduzidos: confira antes de publicar.')
+            messages.append('Pode ter sobrado alguma palavra em inglês. Confira antes de publicar.')
         result['note'] = ' | '.join(filter(None, [result.get('note', ''), *messages]))
     return result

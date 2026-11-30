@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings
 from receitas.documents.template import TEMPLATE
 from receitas.documents.writer import save_document
@@ -47,7 +48,7 @@ class StabilityTests(unittest.TestCase):
             {'auto_generate': 'false', 'theme': 'neon', 'output': ' ', 'author': 'Pessoa'}, problems=problems
         )
         self.assertFalse(s['auto_generate'])
-        self.assertEqual(s['theme'], 'light')
+        self.assertEqual(s['theme'], DEFAULTS['theme'])
         self.assertTrue(s['output'].strip())
         self.assertEqual(s['author'], 'Pessoa')
         self.assertEqual(sorted(problems), ['auto_generate', 'output', 'theme'])
@@ -130,8 +131,10 @@ class StabilityTests(unittest.TestCase):
             'receitas.services.http.requests.request',
             return_value=SimpleNamespace(ok=False, status_code=401, headers={}, text='secret'),
         ):
-            with self.assertRaisesRegex(ServiceError, 'Chave de API inválida'):
+            with self.assertRaises(ServiceError) as caught:
                 request('POST', 'https://api.groq.com/test')
+            self.assertEqual(caught.exception.kind, 'groq_key_invalid')
+            self.assertNotIn('secret', str(caught.exception) + caught.exception.detail)
 
     def test_nonfinite_retry_header(self):
         for x in ['NaN', 'inf', '-inf']:

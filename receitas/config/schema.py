@@ -5,11 +5,11 @@ from receitas.documents.formatting import migrate_settings
 
 REQUIRED_TEXT = ('output', 'model', 'cleanup_model', 'prompt')
 CHOICES = {
-    'theme': ('light', 'dark'),
+    'theme': ('auto', 'light', 'dark'),
     'drive_mode': ('off', 'sync', 'api'),
     'effort': ('balanced', 'fast', 'careful'),
 }
-BOUNDS = {'workers': (1, 6), 'font_size': (10, 16)}
+BOUNDS = {'workers': (1, 6), 'font_size': (10, 20)}
 
 
 def clean_settings(data, legacy=False, problems=None):
@@ -28,6 +28,8 @@ def clean_settings(data, legacy=False, problems=None):
     problems = [] if problems is None else problems
 
     data = migrate_settings(data, legacy=legacy)
+    if legacy and data.get('theme') == 'light':
+        data['theme'] = 'auto'  # the old default; follow the computer from now on
     result = dict(DEFAULTS)
     for k, default in DEFAULTS.items():
         if k not in data:

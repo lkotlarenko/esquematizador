@@ -3,6 +3,7 @@
 import requests
 
 from receitas.domain.parsing import ID_RE
+from receitas.domain.prompts import TRANSCRIPT_RULES
 from receitas.services.http import Cancelled, ServiceError
 
 
@@ -18,12 +19,12 @@ class TimedSession(requests.Session):
 
 def fetch_transcript(video_id):
     if not ID_RE.fullmatch(video_id):
-        raise TranscriptUnavailable('Link inválido.')
+        raise TranscriptUnavailable('O link do vídeo parece incompleto.')
     try:
         from youtube_transcript_api import YouTubeTranscriptApi
     except ImportError:
         raise TranscriptUnavailable(
-            'Recurso de transcrição não instalado. Execute Instalar.bat uma vez.'
+            'A leitura das legendas não está instalada. Abra o programa pelo Abrir.bat para completar a instalação.'
         ) from None
     try:
         with TimedSession() as session:
@@ -44,22 +45,20 @@ def fetch_transcript(video_id):
                 part.append(text)
                 count += len(text) + 1
                 if count > 42000:
-                    raise TranscriptUnavailable(
-                        'Transcrição muito extensa para a busca segura. Confira o vídeo.'
-                    )
+                    raise TranscriptUnavailable('As legendas deste vídeo são longas demais. Confira o vídeo.')
                 if len(part) >= 4 or text.endswith(('.', '?', '!')):
                     lines.append(' '.join(part))
                     part = []
             if part:
                 lines.append(' '.join(part))
         if not lines:
-            raise TranscriptUnavailable('Transcrição vazia. Confira o vídeo.')
+            raise TranscriptUnavailable('As legendas deste vídeo estão vazias. Confira o vídeo.')
         return '\n'.join(lines)
     except TranscriptUnavailable:
         raise
     except Exception:
         raise TranscriptUnavailable(
-            'Não foi possível acessar legendas em português. Abra o vídeo e confira manualmente.'
+            'Este vídeo não tem legendas em português. Abra o vídeo e confira os ingredientes.'
         ) from None
 
 
@@ -78,8 +77,7 @@ def fallback(recipe, initial, settings, key, extractor):
     local = dict(recipe, description=text, source_kind='transcript')
     cfg = dict(
         settings,
-        prompt=settings['prompt']
-        + '\nA fonte abaixo é uma transcrição de fala, não uma lista escrita. Selecione apenas trechos literais completos que mencionem ingredientes e quantidades de modo explícito. Não selecione frases de preparo, não deduza quantidades, não confunda tempos de cozimento com medidas, não combine trechos de linhas distintas e não complete palavras cortadas. Se a quantidade não foi dita claramente, sinalize dúvida. Preserve números por extenso e não converta unidades. Retorne revisar se não for possível confirmar a lista completa.',
+        prompt=settings['prompt'] + TRANSCRIPT_RULES,
     )
 
     try:

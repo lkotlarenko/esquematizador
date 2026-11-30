@@ -110,7 +110,7 @@ class EditorialTests(unittest.TestCase):
         self.assertIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
         update_ingredient_section(p, self.row, self.root / 'backup')
         self.assertNotIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
-        self.assertIn('Transcrição', warning_summary(self.row))
+        self.assertIn('legendas', warning_summary(self.row))
 
     def test_failed_replace_keeps_original(self):
         p = self.export()
@@ -123,9 +123,9 @@ class EditorialTests(unittest.TestCase):
 
     def test_warning_reason(self):
         self.row['issues'] = ['audit_corrected']
-        self.assertIn('revisor corrigiu', warning_summary(self.row))
+        self.assertIn('segunda leitura ajustou', warning_summary(self.row))
         self.row['ingredients'] = ''
-        self.assertIn('Sem ingredientes', warning_summary(self.row))
+        self.assertIn('Não achei a lista', warning_summary(self.row))
 
     def test_caption_fallback_only_when_empty(self):
         with patch('receitas.services.transcript.fetch_transcript') as fetch:
@@ -167,11 +167,11 @@ class EditorialTests(unittest.TestCase):
         with patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'):
 
             def ex(*args):
-                raise ServiceError('limite')
+                raise ServiceError('busy')
 
             result = fallback(self.row, initial, DEFAULTS, 'key', ex)
         self.assertEqual(result['ingredients'], '')
-        self.assertIn('limite', result['note'])
+        self.assertIn('pausa', result['note'])
 
     def test_caption_client_adapter(self):
         import sys

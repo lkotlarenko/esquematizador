@@ -4,7 +4,7 @@ from pathlib import Path
 
 from receitas.documents.formatting import FORMAT_DEFAULTS
 from receitas.documents.template import TEMPLATE
-from receitas.domain.extraction import PROMPT
+from receitas.domain.prompts import PROMPT
 
 DEFAULTS = {
     'model': 'openai/gpt-oss-120b',
@@ -14,7 +14,7 @@ DEFAULTS = {
     'cleanup_pass': True,
     'cleanup_model': 'openai/gpt-oss-20b',
     'shuffle_ingredients': True,
-    'theme': 'light',
+    'theme': 'auto',
     'output': str(Path.home() / 'Receitas'),
     'drive_mode': 'off',
     'sync_path': '',
@@ -27,11 +27,12 @@ DEFAULTS = {
     'parallel_checks': True,
     'effort': 'balanced',
     'portuguese_cleanup': True,
-    'font_size': 11,
+    'font_size': 12,
     'author': '',
     'transcript_fallback': True,
     'high_contrast': False,
     'reduce_motion': False,
+    'auto_update_check': True,
 }
 
 

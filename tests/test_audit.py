@@ -80,7 +80,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(out['status'], 'review')
 
     def test_audit_failure_preserves_initial(self):
-        with patch('receitas.services.groq.request', side_effect=[response(FIRST), ServiceError('limite')]):
+        with patch('receitas.services.groq.request', side_effect=[response(FIRST), ServiceError('busy')]):
             out = extract(RECIPE, dict(DEFAULTS, shuffle_ingredients=False), 'key')
         self.assertEqual(out['ingredients'], self.primary['ingredients'].lower())
         self.assertEqual(out['status'], 'review')

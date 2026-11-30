@@ -1,0 +1,298 @@
+"""Plain-language explanations for everything that can go wrong.
+
+Every problem the person using the app can run into has a *kind*. Each kind has
+three short answers in everyday Brazilian Portuguese — what happened, why it
+usually happens, and what to try now — plus a one-line version for recipe cards.
+
+Technical details (status codes, exception names) never go into these texts.
+They travel separately as ``detail`` and are only shown behind
+"Mostrar detalhes técnicos".
+"""
+
+from dataclasses import dataclass, field
+
+# Actions the error screen can offer as buttons.
+RETRY = 'retry'
+OPEN_SETTINGS = 'settings'
+OPEN_KEYS = 'keys'
+OPEN_AI = 'ai'
+OPEN_DRIVE = 'drive'
+OPEN_VIDEO = 'video'
+OPEN_DATA = 'data'
+
+
+@dataclass(frozen=True)
+class Friendly:
+    title: str
+    what: str
+    why: str
+    steps: tuple
+    short: str
+    actions: tuple = field(default=())
+
+
+CATALOG = {
+    'offline': Friendly(
+        title='Sem conexão com a internet',
+        what='Não consegui falar com o serviço agora.',
+        why='Isso costuma acontecer quando a internet oscila ou cai por alguns instantes.',
+        steps=(
+            'Confira se a internet está funcionando (tente abrir um site qualquer).',
+            'Espere um minutinho e clique em Tentar novamente.',
+        ),
+        short='Sem conexão no momento. Tente de novo em instantes.',
+        actions=(RETRY,),
+    ),
+    'slow': Friendly(
+        title='O serviço demorou para responder',
+        what='Esperei, mas a resposta não chegou a tempo.',
+        why='A internet pode estar lenta ou o serviço pode estar sobrecarregado.',
+        steps=('Espere um pouquinho e clique em Tentar novamente.',),
+        short='A resposta demorou demais. Tente de novo.',
+        actions=(RETRY,),
+    ),
+    'busy': Friendly(
+        title='O serviço pediu uma pausa',
+        what='O serviço que lê as receitas pediu para esperarmos um pouco.',
+        why='Quando muitas receitas são buscadas ao mesmo tempo, ele pede um intervalo.',
+        steps=(
+            'Espere alguns minutos e clique em Tentar novamente.',
+            'Se acontecer sempre, diminua "Receitas ao mesmo tempo" em Configurações → Inteligência artificial.',
+        ),
+        short='O serviço pediu uma pausa. Tente de novo em alguns minutos.',
+        actions=(RETRY, OPEN_AI),
+    ),
+    'service_down': Friendly(
+        title='O serviço está fora do ar',
+        what='O serviço não está respondendo como deveria.',
+        why='De vez em quando ele passa por manutenção ou instabilidade.',
+        steps=('Tente de novo daqui a alguns minutos.',),
+        short='O serviço está instável agora. Tente de novo mais tarde.',
+        actions=(RETRY,),
+    ),
+    'youtube_key_missing': Friendly(
+        title='Falta a chave do YouTube',
+        what='O programa ainda não tem a chave do YouTube.',
+        why='Ela é necessária para ler a descrição dos vídeos e pode não ter sido salva no guia.',
+        steps=('Abra Configurações → Chaves e cole a chave do YouTube.',),
+        short='Falta a chave do YouTube. Cole em Configurações → Chaves.',
+        actions=(OPEN_KEYS,),
+    ),
+    'groq_key_missing': Friendly(
+        title='Falta a chave da Groq',
+        what='O programa ainda não tem a chave da Groq.',
+        why='Ela é necessária para separar os ingredientes e pode não ter sido salva no guia.',
+        steps=('Abra Configurações → Chaves e cole a chave da Groq.',),
+        short='Falta a chave da Groq. Cole em Configurações → Chaves.',
+        actions=(OPEN_KEYS,),
+    ),
+    'youtube_key_invalid': Friendly(
+        title='A chave do YouTube não foi aceita',
+        what='O YouTube recusou a chave guardada no programa.',
+        why='Ela pode ter sido colada com um pedacinho faltando, ou foi apagada ou trocada no site do Google.',
+        steps=(
+            'Abra Configurações → Chaves e cole a chave do YouTube de novo.',
+            'Se não tiver mais a chave, abra o guia de boas-vindas para criar outra.',
+        ),
+        short='O YouTube não aceitou a chave. Cole de novo em Configurações → Chaves.',
+        actions=(OPEN_KEYS,),
+    ),
+    'groq_key_invalid': Friendly(
+        title='A chave da Groq não foi aceita',
+        what='A Groq recusou a chave guardada no programa.',
+        why='Ela pode ter sido colada com um pedacinho faltando, ou foi apagada ou trocada no site da Groq.',
+        steps=(
+            'Abra Configurações → Chaves e cole a chave da Groq de novo.',
+            'Se não tiver mais a chave, abra o guia de boas-vindas para criar outra.',
+        ),
+        short='A Groq não aceitou a chave. Cole de novo em Configurações → Chaves.',
+        actions=(OPEN_KEYS,),
+    ),
+    'quota': Friendly(
+        title='O limite de hoje acabou',
+        what='O serviço não está aceitando mais pedidos hoje.',
+        why='Cada chave tem um limite de uso por dia, que se renova sozinho.',
+        steps=(
+            'Tente de novo amanhã.',
+            'Se isso acontecer com frequência, peça ajuda para aumentar o limite.',
+        ),
+        short='O limite de uso de hoje acabou. Tente de novo amanhã.',
+        actions=(),
+    ),
+    'model_unavailable': Friendly(
+        title='A inteligência artificial escolhida não está disponível',
+        what='O modelo de inteligência artificial escolhido não respondeu.',
+        why='Esses modelos mudam de tempos em tempos e às vezes um deles sai do ar.',
+        steps=('Em Configurações → Inteligência artificial, escolha a opção marcada como recomendada.',),
+        short='A inteligência artificial escolhida não está disponível. Escolha a recomendada em Configurações.',
+        actions=(OPEN_AI,),
+    ),
+    'bad_response': Friendly(
+        title='A resposta veio incompleta',
+        what='A leitura dos ingredientes voltou pela metade.',
+        why='Às vezes o serviço se atrapalha com uma descrição muito longa ou diferente do comum.',
+        steps=(
+            'Clique em Tentar novamente.',
+            'Se continuar, abra o vídeo e escreva os ingredientes à mão.',
+        ),
+        short='A leitura veio incompleta. Tente de novo ou preencha à mão.',
+        actions=(RETRY, OPEN_VIDEO),
+    ),
+    'too_large': Friendly(
+        title='A descrição é grande demais',
+        what='A descrição deste vídeo é longa demais para ser lida de uma vez.',
+        why='Alguns vídeos trazem textos enormes, com várias receitas juntas.',
+        steps=('Abra o vídeo e escreva os ingredientes à mão.',),
+        short='Descrição longa demais. Abra o vídeo e preencha à mão.',
+        actions=(OPEN_VIDEO,),
+    ),
+    'video_unavailable': Friendly(
+        title='Vídeo não encontrado',
+        what='Não encontrei esse vídeo no YouTube.',
+        why='Ele pode ter sido apagado ou ficado privado, ou o link pode estar incompleto.',
+        steps=(
+            'Clique em Abrir vídeo para conferir.',
+            'Se o vídeo abrir normalmente, escreva os ingredientes à mão.',
+        ),
+        short='Vídeo não encontrado. Ele pode ter sido apagado ou ficado privado.',
+        actions=(OPEN_VIDEO,),
+    ),
+    'cancelled': Friendly(
+        title='Busca pausada',
+        what='A busca foi pausada antes de terminar.',
+        why='Você clicou em Pausar ou fechou o programa durante a busca.',
+        steps=('Clique em Buscar receitas para continuar de onde parou.',),
+        short='Pausada. Clique em Buscar receitas para continuar.',
+        actions=(),
+    ),
+    'drive_not_connected': Friendly(
+        title='O Google Drive não está conectado',
+        what='O programa não tem permissão para enviar arquivos ao seu Google Drive.',
+        why='A conexão nunca foi feita ou a permissão venceu.',
+        steps=('Abra Configurações → Google Drive e clique em Conectar conta.',),
+        short='Google Drive desconectado. Conecte em Configurações → Google Drive.',
+        actions=(OPEN_DRIVE,),
+    ),
+    'drive_folder': Friendly(
+        title='Não encontrei a pasta do Google Drive',
+        what='A pasta do Google Drive escolhida não está disponível.',
+        why='O Google Drive para computador pode estar fechado, ou a pasta mudou de lugar.',
+        steps=(
+            'Abra o Google Drive no computador e espere ele terminar de abrir.',
+            'Confira a pasta escolhida em Configurações → Google Drive.',
+        ),
+        short='Pasta do Google Drive indisponível. Abra o Drive e confira em Configurações.',
+        actions=(RETRY, OPEN_DRIVE),
+    ),
+    'drive_conflict': Friendly(
+        title='Já existe um arquivo com esse nome no Drive',
+        what='Encontrei um arquivo diferente com o mesmo nome na pasta do Google Drive.',
+        why='Uma receita com esse nome provavelmente já foi enviada antes.',
+        steps=(
+            'Nada foi substituído: seus dois arquivos estão a salvo.',
+            'Se quiser enviar de novo, renomeie ou apague o arquivo antigo no Drive.',
+        ),
+        short='Já existe um arquivo com esse nome no Drive. Nada foi substituído.',
+        actions=(),
+    ),
+    'drive_failed': Friendly(
+        title='Não deu para enviar ao Google Drive',
+        what='O envio ao Google Drive não terminou.',
+        why='A internet pode ter oscilado ou o Drive pode estar sem espaço.',
+        steps=(
+            'O documento continua salvo no seu computador.',
+            'Tente de novo em alguns minutos.',
+        ),
+        short='O envio ao Drive falhou. O documento continua no computador.',
+        actions=(RETRY,),
+    ),
+    'file_missing': Friendly(
+        title='O documento não foi encontrado',
+        what='Não achei o documento no lugar em que ele foi salvo.',
+        why='Ele pode ter sido movido, renomeado ou apagado.',
+        steps=('Abra a pasta de documentos para conferir.',),
+        short='Documento não encontrado. Ele pode ter sido movido ou apagado.',
+        actions=(),
+    ),
+    'disk': Friendly(
+        title='Não consegui salvar no computador',
+        what='Não foi possível gravar o arquivo no computador.',
+        why='O disco pode estar cheio, ou a pasta pode estar protegida ou aberta em outro programa.',
+        steps=(
+            'Feche o documento no Word, se estiver aberto.',
+            'Libere um pouco de espaço no computador.',
+            'Se continuar, escolha outra pasta em Configurações → Rotina.',
+        ),
+        short='Não consegui salvar no computador. Confira o espaço e se o arquivo está aberto.',
+        actions=(RETRY, OPEN_SETTINGS),
+    ),
+    'update_offline': Friendly(
+        title='Não consegui baixar a atualização',
+        what='O download da nova versão não terminou.',
+        why='A internet pode ter oscilado durante o download.',
+        steps=(
+            'Nada foi alterado: o programa continua funcionando como antes.',
+            'Tente de novo quando a internet estiver estável.',
+        ),
+        short='O download da atualização não terminou. Nada foi alterado.',
+        actions=(RETRY,),
+    ),
+    'update_damaged': Friendly(
+        title='A atualização chegou com defeito',
+        what='O arquivo baixado não passou na conferência de segurança.',
+        why='O download pode ter sido interrompido no meio do caminho.',
+        steps=(
+            'Nada foi alterado: o programa continua funcionando como antes.',
+            'Tente atualizar de novo mais tarde.',
+        ),
+        short='A atualização chegou com defeito. Nada foi alterado.',
+        actions=(RETRY,),
+    ),
+    'update_failed': Friendly(
+        title='Não deu para concluir a atualização',
+        what='A nova versão não pôde ser instalada.',
+        why='Pode ter faltado espaço no computador ou permissão para trocar os arquivos.',
+        steps=(
+            'O programa voltou para a versão anterior e continua funcionando.',
+            'Tente de novo mais tarde. Se continuar, peça ajuda.',
+        ),
+        short='A atualização não foi concluída. A versão anterior continua funcionando.',
+        actions=(RETRY,),
+    ),
+    'unexpected': Friendly(
+        title='Algo deu errado',
+        what='Aconteceu um problema inesperado.',
+        why='Pode ter sido uma falha passageira.',
+        steps=(
+            'Clique em Tentar novamente.',
+            'Se continuar, clique em Mostrar detalhes técnicos e mande uma foto da tela para quem cuida do programa.',
+        ),
+        short='Algo deu errado. Tente de novo.',
+        actions=(RETRY, OPEN_DATA),
+    ),
+}
+
+
+def describe(kind):
+    """Friendly explanation for ``kind`` (unknown kinds get the generic one)."""
+    return CATALOG.get(kind) or CATALOG['unexpected']
+
+
+class AppError(Exception):
+    """A problem with a kind (for the friendly texts) and optional technical detail."""
+
+    def __init__(self, kind='unexpected', detail='', message=None):
+        self.kind = kind if kind in CATALOG else 'unexpected'
+        self.detail = detail
+        super().__init__(message or describe(self.kind).short)
+
+    @property
+    def friendly(self):
+        return describe(self.kind)
+
+
+def technical_details(exc):
+    """A compact, key-free description for the collapsed 'detalhes técnicos' area."""
+    detail = getattr(exc, 'detail', '')
+    name = type(exc).__name__
+    return f'{name}: {detail}' if detail else name

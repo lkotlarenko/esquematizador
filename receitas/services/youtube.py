@@ -5,7 +5,7 @@ from receitas.services.http import ServiceError, request
 
 def youtube(ids, key, cancel=None):
     if not key:
-        raise ServiceError('Configure a chave da API do YouTube.')
+        raise ServiceError('youtube_key_missing')
     result = {}
     for start in range(0, len(ids), 50):
         data = request(
@@ -20,7 +20,7 @@ def youtube(ids, key, cancel=None):
             },
         )
         if not isinstance(data, dict) or not isinstance(data.get('items'), list):
-            raise ServiceError('YouTube retornou dados inválidos. Tente novamente.')
+            raise ServiceError('bad_response', detail='unexpected youtube payload')
         for x in data['items']:
             if (
                 not isinstance(x, dict)

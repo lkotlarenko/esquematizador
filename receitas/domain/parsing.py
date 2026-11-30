@@ -93,6 +93,8 @@ def parse_email(text):
                     'issues': [],
                     'document_dirty': False,
                     'remote_update_required': False,
+                    'error_kind': '',
+                    'error_detail': '',
                 }
             )
     return out, duplicates

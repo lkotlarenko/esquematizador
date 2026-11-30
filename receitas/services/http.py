@@ -8,16 +8,52 @@ from email.utils import parsedate_to_datetime
 
 import requests
 
+from receitas.errors import AppError
 
-class ServiceError(Exception):
-    """A failure with a message that is safe and friendly to show to the user."""
+
+class ServiceError(AppError):
+    """A network/service failure. ``str()`` is a friendly one-liner; ``kind`` picks the full explanation."""
 
 
 class Cancelled(ServiceError):
     """The user pressed Pause; the recipe stays as it was and can be resumed."""
 
-    def __init__(self, message='Pausado antes de concluir. Clique no botão principal para continuar.'):
-        super().__init__(message)
+    def __init__(self):
+        super().__init__('cancelled')
+
+
+def _service(url):
+    if url.startswith('https://api.groq.com/'):
+        return 'groq'
+    if 'googleapis.com/youtube/' in url:
+        return 'youtube'
+    return 'other'
+
+
+def _kind_for_status(status, service):
+    """Map a refusal from a service to the explanation the person will see."""
+    if status == 429:
+        return 'busy'
+    if status >= 500:
+        return 'service_down'
+    if status == 413:
+        return 'too_large'
+    if service == 'youtube':
+        # YouTube answers 400 for a malformed/unknown key and 403 for quota or a disabled API.
+        return {
+            400: 'youtube_key_invalid',
+            401: 'youtube_key_invalid',
+            403: 'quota',
+            404: 'video_unavailable',
+        }.get(status, 'unexpected')
+    if service == 'groq':
+        return {
+            400: 'model_unavailable',
+            401: 'groq_key_invalid',
+            403: 'groq_key_invalid',
+            404: 'model_unavailable',
+        }.get(status, 'unexpected')
+    return 'unexpected'
 
 
 # Workers share cooldowns by model (legacy callers without a model share the default bucket).
@@ -47,7 +83,7 @@ def _wait_groq(model=None, cancel=None):
         if delay <= 0:
             return
         if delay > 60:
-            raise ServiceError('Limite temporário da API. Aguarde antes de tentar novamente.')
+            raise ServiceError('busy', detail=f'cooldown {delay:.0f}s')
         _sleep(min(delay, 1.0), cancel)
 
 
@@ -65,7 +101,8 @@ def _retry_seconds(value, default):
 def request(method, url, cancel=None, **kwargs):
     """Up to three attempts with backoff. ``cancel`` is a threading.Event set by Pause."""
     global _groq_until
-    groq = url.startswith('https://api.groq.com/')
+    service = _service(url)
+    groq = service == 'groq'
     model = (kwargs.get('json') or {}).get('model') if groq else None
     for attempt in range(3):
         check_cancel(cancel)
@@ -73,15 +110,16 @@ def request(method, url, cancel=None, **kwargs):
             _wait_groq(model, cancel)
         try:
             r = requests.request(method, url, timeout=(10, 65), **kwargs)
-        except requests.RequestException:
+        except requests.RequestException as exc:
             if attempt == 2:
-                raise ServiceError('Sem resposta do serviço. Confira a conexão e tente novamente.') from None
+                kind = 'slow' if isinstance(exc, requests.Timeout) else 'offline'
+                raise ServiceError(kind, detail=f'{type(exc).__name__} {service}') from None
         else:
             if r.ok:
                 try:
                     return r.json()
                 except ValueError:
-                    raise ServiceError('O serviço retornou uma resposta inválida.') from None
+                    raise ServiceError('bad_response', detail=f'invalid body {service}') from None
             delay = max(2**attempt, _retry_seconds(r.headers.get('Retry-After', ''), 0)) + random.uniform(
                 0.1, 0.6
             )
@@ -94,25 +132,8 @@ def request(method, url, cancel=None, **kwargs):
                     else:
                         _groq_until = max(_groq_until, until)
             if r.status_code not in (429, 500, 502, 503, 504) or attempt == 2 or delay > 60:
-                if r.status_code == 429:
-                    raise ServiceError(
-                        'Limite temporário da API. Reduza as receitas simultâneas ou tente novamente mais tarde.'
-                    )
-                service = 'Groq' if groq else 'YouTube' if 'googleapis.com/youtube/' in url else 'Serviço'
-                hints = {
-                    400: 'Requisição inválida. Confira o modelo selecionado e a compatibilidade com JSON Schema.'
-                    if groq
-                    else 'Confira os links e a configuração da API.',
-                    401: 'Chave de API inválida ou revogada. Atualize-a em Configurações → Avançado.',
-                    403: 'Acesso negado ou cota esgotada. Confira as permissões e o painel da API.',
-                    404: 'Modelo não disponível nesta conta. Escolha outro modelo em Configurações → IA e revisão.'
-                    if groq
-                    else 'Recurso não encontrado. Confira o link.',
-                    413: 'Descrição muito grande. Abra o vídeo e revise manualmente.',
-                }
                 raise ServiceError(
-                    f'{service} (HTTP {r.status_code}): '
-                    + hints.get(r.status_code, 'Serviço indisponível. Tente novamente mais tarde.')
+                    _kind_for_status(r.status_code, service), detail=f'status {r.status_code} {service}'
                 )
             _sleep(delay, cancel)
             continue

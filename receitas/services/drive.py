@@ -12,7 +12,7 @@ from receitas.storage.files import atomic_text, day_name, publish_file
 
 def sync_local(path, root, iso):
     if not root or not Path(root).is_dir():
-        raise ServiceError('Pasta sincronizada não encontrada. Abra o Google Drive e confira a configuração.')
+        raise ServiceError('drive_folder', detail='sync folder missing')
     src = Path(path)
     dest = Path(root) / day_name(iso) / src.name
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -21,9 +21,7 @@ def sync_local(path, root, iso):
     if dest.exists():
         if src.read_bytes() == dest.read_bytes():
             return str(dest)
-        raise ServiceError(
-            'Já existe um arquivo diferente com esse nome no Drive. Nenhum arquivo foi substituído.'
-        )
+        raise ServiceError('drive_conflict', detail='different file with same name (sync)')
     fd, tmp = tempfile.mkstemp(prefix='.receitas-', suffix='.tmp', dir=dest.parent)
     try:
         with os.fdopen(fd, 'wb') as out, src.open('rb') as inp:
@@ -33,18 +31,14 @@ def sync_local(path, root, iso):
         try:
             publish_file(tmp, dest)
         except FileExistsError:
-            raise ServiceError('Arquivo já existe no destino. Nenhum arquivo foi substituído.') from None
+            raise ServiceError('drive_conflict', detail='destination appeared during copy') from None
     finally:
         Path(tmp).unlink(missing_ok=True)
     return str(dest)
 
 
 SCOPE = ['https://www.googleapis.com/auth/drive.file']
-
-
 FOLDER = 'application/vnd.google-apps.folder'
-
-
 DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 
@@ -64,15 +58,17 @@ def connect_drive(settings, token_path, interactive=False):
                     creds.refresh(Request())
             except Exception:
                 if not interactive:
-                    raise ServiceError(
-                        'Autorização do Drive inválida ou expirada. Em Configurações → Google Drive, conecte a conta novamente.'
-                    ) from None
+                    raise ServiceError('drive_not_connected', detail='token refresh failed') from None
                 creds = None
         if not creds or not creds.valid:
             if not interactive:
-                raise ServiceError('Conecte o Google Drive nas configurações.')
+                raise ServiceError('drive_not_connected', detail='no token')
             if not Path(settings['oauth_file']).is_file():
-                raise ServiceError('Selecione o JSON OAuth de aplicativo para computador.')
+                raise ServiceError(
+                    'drive_not_connected',
+                    detail='authorization file missing',
+                    message='Escolha o arquivo de autorização do Google em Configurações → Google Drive.',
+                )
             creds = InstalledAppFlow.from_client_secrets_file(settings['oauth_file'], SCOPE).run_local_server(
                 port=0, timeout_seconds=180
             )
@@ -81,9 +77,7 @@ def connect_drive(settings, token_path, interactive=False):
     except ServiceError:
         raise
     except Exception:
-        raise ServiceError(
-            'Não foi possível autenticar o Google Drive. Confira o JSON OAuth, a conta e as permissões.'
-        ) from None
+        raise ServiceError('drive_not_connected', detail='authorization flow failed') from None
 
 
 def quote(s):
@@ -114,7 +108,11 @@ def folder(drive, parent, name, marker):
     q = f"'{quote(parent)}' in parents and mimeType = '{FOLDER}' and name = '{quote(name)}'"
     existing = lookup(drive, q)
     if len(existing) > 1:
-        raise ServiceError('Há várias pastas com o mesmo nome no Drive. Resolva a duplicidade.')
+        raise ServiceError(
+            'drive_conflict',
+            detail='duplicate folders',
+            message='Há duas pastas com o mesmo nome no seu Drive. Apague ou renomeie uma delas.',
+        )
     if existing:
         return existing[0]['id']
     return (
@@ -143,7 +141,7 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
         if parent:
             info = drive.files().get(fileId=parent, fields='id,mimeType,trashed').execute(num_retries=2)
             if info.get('mimeType') != FOLDER or info.get('trashed'):
-                raise ServiceError('A pasta de destino não é válida.')
+                raise ServiceError('drive_folder', detail='parent is not a folder')
         else:
             parent = folder(drive, 'root', 'Receitas', 'root')
         daily = folder(drive, parent, day_name(iso), iso)
@@ -161,7 +159,7 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
             return existing[0].get('webViewLink') or 'https://drive.google.com/open?id=' + existing[0]['id']
         name = src.stem if settings['drive_convert'] else src.name
         if lookup(drive, f"'{quote(daily)}' in parents and name = '{quote(name)}'"):
-            raise ServiceError('Já existe um arquivo com esse nome no Drive. Nenhum arquivo foi substituído.')
+            raise ServiceError('drive_conflict', detail='same name in Drive folder')
         body = {'name': name, 'parents': [daily], 'appProperties': {'receitaExport': marker}}
         if settings['drive_convert']:
             body['mimeType'] = 'application/vnd.google-apps.document'
@@ -178,6 +176,4 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
     except ServiceError:
         raise
     except Exception:
-        raise ServiceError(
-            'Falha no envio ao Drive. O arquivo local foi preservado. Confira permissões e conexão; tente novamente.'
-        ) from None
+        raise ServiceError('drive_failed', detail='upload failed') from None

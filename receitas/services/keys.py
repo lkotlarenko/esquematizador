@@ -43,10 +43,10 @@ def probe_key(kind, key, models=()):
             if status == 200:
                 data = response.json()
                 if not isinstance(data, dict):
-                    return False, 'Resposta inesperada. Tente novamente.'
+                    return False, 'O teste não deu certo agora. Tente de novo em instantes.'
                 if google:
                     if isinstance(data.get('items'), list):
-                        return True, 'YouTube conectado! A consulta de teste funcionou.'
+                        return True, 'Tudo certo ✓ O YouTube aceitou a chave.'
                 else:
                     if isinstance(data.get('data'), list):
                         available = {
@@ -58,27 +58,27 @@ def probe_key(kind, key, models=()):
                         if missing:
                             return (
                                 False,
-                                'Chave aceita, mas um modelo selecionado não está disponível. Confira Configurações → IA e revisão.',
+                                'A chave foi aceita, mas a inteligência artificial escolhida não está disponível. Em Configurações → Inteligência artificial, escolha a recomendada.',
                             )
                         return (
                             True,
-                            'Groq conectada! Os modelos selecionados estão na lista de modelos disponíveis.',
+                            'Tudo certo ✓ A Groq aceitou a chave.',
                         )
-                return False, 'Resposta inesperada. Tente novamente.'
+                return False, 'O teste não deu certo agora. Tente de novo em instantes.'
             if status == 429:
-                return False, 'Limite de consultas atingido. Aguarde e teste novamente.'
+                return False, 'O serviço pediu uma pausa. Espere um minutinho e teste de novo.'
             if status in (400, 401, 403):
                 if google:
                     return (
                         False,
-                        'Acesso recusado. Confira a chave, o projeto selecionado, a ativação da YouTube Data API v3, as restrições e a cota.',
+                        'O YouTube não aceitou a chave. Confira se copiou a chave inteira e se ativou o YouTube no mesmo projeto (passo 2).',
                     )
                 return (
                     False,
-                    'Acesso recusado. Confira se a chave Groq está correta, ativa e autorizada para o projeto.',
+                    'A Groq não aceitou a chave. Confira se copiou a chave inteira, sem espaços.',
                 )
-            return False, f'Serviço indisponível (HTTP {status}). Tente novamente mais tarde.'
+            return False, 'O serviço está fora do ar agora. Tente de novo mais tarde.'
     except requests.Timeout:
-        return False, 'O serviço demorou para responder. Confira a internet e tente novamente.'
+        return False, 'O serviço demorou para responder. Confira a internet e teste de novo.'
     except (requests.RequestException, ValueError):
-        return False, 'Não foi possível conectar. Confira a internet e tente novamente.'
+        return False, 'Não consegui me conectar. Confira a internet e teste de novo.'

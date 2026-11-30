@@ -138,7 +138,7 @@ class Core(unittest.TestCase):
         a = validate_selection(
             {'status': 'encontrada', 'items': [{'line': 1, 'quote': '2 ovos'}]}, r['description']
         )
-        with patch('receitas.services.groq.select', side_effect=[a, ServiceError('timeout')]):
+        with patch('receitas.services.groq.select', side_effect=[a, ServiceError('slow')]):
             self.assertEqual(extract(r, {'double_check': True}, 'key')['status'], 'review')
 
     def test_safe_names(self):

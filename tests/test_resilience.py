@@ -42,7 +42,8 @@ class CancelTests(unittest.TestCase):
 
     def test_cancelled_is_a_friendly_service_error(self):
         self.assertIsInstance(Cancelled(), ServiceError)
-        self.assertIn('Pausado', str(Cancelled()))
+        self.assertIn('Pausada', str(Cancelled()))
+        self.assertEqual(Cancelled().kind, 'cancelled')
 
     def test_extract_does_not_hide_pause_as_audit_failure(self):
         first = validate_selection(
@@ -150,7 +151,7 @@ class PartialRecoveryTests(unittest.TestCase):
         settings, _, _ = store.load(notices)
         self.assertEqual(settings['author'], 'Pessoa')
         self.assertEqual(settings['workers'], DEFAULTS['workers'])
-        self.assertEqual(settings['theme'], 'light')
+        self.assertEqual(settings['theme'], DEFAULTS['theme'])
         self.assertEqual(len(notices), 1)
         self.assertIn('tema', notices[0])
         self.assertFalse(list(self.root.glob('*.danificado-*')), 'a fixable file is not quarantined')

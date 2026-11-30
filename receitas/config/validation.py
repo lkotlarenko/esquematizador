@@ -14,7 +14,7 @@ class SetupError(Exception):
 def normalized_key(value):
     value = value.strip()
     if value and (len(value) > 512 or not re.fullmatch(r'[A-Za-z0-9_.-]+', value)):
-        raise SetupError('Cole somente a chave, sem aspas, espaços internos ou o nome da variável.')
+        raise SetupError('Cole só a chave, sem aspas e sem espaços no meio.')
     return value
 
 
@@ -48,7 +48,9 @@ def save_configuration(app, settings, keys):
         or not settings['prompt'].strip()
         or '$IngredientsList$' not in settings['template']
     ):
-        raise SetupError('Confira os modelos, o prompt e o marcador $IngredientsList$.')
+        raise SetupError(
+            'Confira a aba Avançado: as instruções não podem ficar vazias e o modelo precisa do marcador $IngredientsList$.'
+        )
     keys = {k: normalized_key(keys.get(k, '')) for k in KEY_NAMES}
     # Environment overrides are not copied into the saved configuration.
     for k in KEY_NAMES:

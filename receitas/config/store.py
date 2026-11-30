@@ -22,7 +22,7 @@ from receitas.config.schema import clean_settings
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import load_recoverable
 
-CONFIG_VERSION = 1
+CONFIG_VERSION = 2
 
 
 CONFIG_NAME = 'config.json'
@@ -66,7 +66,11 @@ def clean_config(data, problems=None):
     version = data.get('version', CONFIG_VERSION)
     if type(version) is not int or version > CONFIG_VERSION:
         raise ValueError('Versão de configuração desconhecida')
-    return clean_settings(data.get('settings', {}), problems=problems), clean_keys(data.get('keys', {}))
+    settings = dict(data.get('settings', {}))
+    if version < 2 and settings.get('theme') == 'light':
+        # Version 1 always stored the then-default "light"; follow the computer from now on.
+        settings['theme'] = 'auto'
+    return clean_settings(settings, problems=problems), clean_keys(data.get('keys', {}))
 
 
 def read_env_file(path):

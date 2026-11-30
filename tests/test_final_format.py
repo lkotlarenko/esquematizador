@@ -34,7 +34,7 @@ class FinalFormatTests(unittest.TestCase):
     def test_audit_failure_still_formats(self):
         source = '2 OVOS\n1 LIMÃO'
         raw = selection(*enumerate(source.splitlines(), 1))
-        with patch('receitas.services.groq.request', side_effect=[response(raw), ServiceError('limite')]):
+        with patch('receitas.services.groq.request', side_effect=[response(raw), ServiceError('busy')]):
             out = extract(dict(RECIPE, description=source), DEFAULTS, 'key')
         self.assertEqual(out['ingredients'], '1 limão\n2 ovos')
         self.assertEqual(out['status'], 'review')
