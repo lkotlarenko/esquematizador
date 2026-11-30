@@ -119,11 +119,11 @@ Se você ligou o modo automático, os documentos com alguma dúvida recebem o av
 
 No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que deram erro**: só as receitas com problema são buscadas outra vez. Se o limite de uso do dia acabou, no dia seguinte o programa pergunta se você quer tentar de novo as receitas que pararam.
 
-Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
+Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Mais opções → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
 
 ### Receitas esperando de outros dias
 
-Ao abrir o programa, se alguma receita da última semana ainda espera sua conferência, aparece um aviso no cantinho. Clique em **Ver** para ir até aquele dia. O aviso aparece no máximo uma vez por dia.
+Se quiser, o programa pode lembrar você de receitas da última semana que ainda esperam conferência: ligue em **Configurações → Rotina → Avisar quando ficar receita de outro dia esperando conferência**. O aviso aparece no cantinho, no máximo uma vez por dia; clique em **Ver** para ir até aquele dia. Ele vem desligado e nunca aparece no modo automático.
 
 ### Achar uma receita de outro dia
 

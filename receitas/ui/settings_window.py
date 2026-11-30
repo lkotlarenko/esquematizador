@@ -303,6 +303,12 @@ def tab_routine(app, form, page):
         'Criar os documentos sozinho, sem esperar minha conferência',
         hint='Quando houver dúvida, o documento recebe o aviso CONFERIR LISTA antes dos ingredientes.',
     )
+    switch(
+        routine,
+        'remind_waiting',
+        'Avisar quando ficar receita de outro dia esperando conferência',
+        hint='Ao abrir o programa, no máximo uma vez por dia. Não avisa no modo automático.',
+    )
 
 
 def tab_documents(app, form, page):

@@ -188,7 +188,13 @@ class SummaryMixin:
         return waiting
 
     def remind_waiting(self, today=None):
-        """Once a day, a gentle note about recipes from earlier days still waiting."""
+        """Once a day, a gentle note about recipes from earlier days still waiting.
+
+        Off unless she turns it on (Configurações → Rotina), and never in automatic mode,
+        where documents are created without waiting for her review.
+        """
+        if not self.settings.get('remind_waiting', False) or self.settings.get('auto_generate'):
+            return False
         today = today or date.today().isoformat()
         marker = self.home / 'lembrete.json'
         try:

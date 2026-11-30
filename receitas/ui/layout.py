@@ -45,7 +45,6 @@ MENU_ITEMS = [
     ('save', 'Salvar alterações da receita'),
     ('preview', 'Ver prévia do documento'),
     ('single', 'Criar só o documento desta receita'),
-    ('pdf', 'Salvar esta receita em PDF'),
     ('retry', 'Buscar esta receita de novo'),
     ('retryfailed', 'Tentar de novo as que deram erro'),
     ('remote', 'Já atualizei a cópia no Google Drive'),
@@ -99,6 +98,12 @@ class LayoutMixin:
             key, label = item
             self.menu.add_command(label=label, command=self.menu_command(key))
             self.menu_actions[key] = self.menu.index('end')
+        # Rarely used things live one level down, so the menu stays short.
+        self.extra_menu = tk.Menu(self.menu, tearoff=False)
+        self.extra_menu.add_command(label='Salvar esta receita em PDF', command=lambda: self.save_pdf())
+        self.extra_actions = {'pdf': self.extra_menu.index('end')}
+        self.menu.add_separator()
+        self.menu.add_cascade(label='Mais opções', menu=self.extra_menu)
         self.lockables = [
             self.settings_btn,
             self.pastebtn,
@@ -132,7 +137,6 @@ class LayoutMixin:
             'preview': self.preview,
             'retry': self.retry,
             'single': self.export_one,
-            'pdf': self.save_pdf,
             'retryfailed': self.retry_failed,
             'remote': self.confirm_remote,
             'remove': self.remove,

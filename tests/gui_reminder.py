@@ -46,6 +46,14 @@ def main():
         shown = []
         a.toast = lambda text, kind='success', action=None, action_label='': shown.append((text, action))
 
+        # Off by default, and never in automatic mode.
+        assert a.settings['remind_waiting'] is False
+        assert not a.remind_waiting()
+        a.settings.update(remind_waiting=True, auto_generate=True)
+        assert not a.remind_waiting()
+        a.settings['auto_generate'] = False
+        assert not shown
+
         # Only last week's recipe without a document counts.
         assert [r['id'] for _, r in a.waiting_from_earlier_days()] == ['abcdefghijk']
         assert a.remind_waiting()

@@ -34,6 +34,7 @@ DEFAULTS = {
     'reduce_motion': False,
     'auto_update_check': True,
     'show_thumbnails': True,
+    'remind_waiting': False,
 }
 
 
