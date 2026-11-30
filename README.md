@@ -1,12 +1,18 @@
 # Esquematizador de Receitas ♡
 
-Transforma um e-mail cheio de links de receitas do YouTube em documentos do Word prontos para você terminar de escrever.
+Você cola o e-mail com os links das receitas do YouTube, e o programa prepara um documento do Word para cada uma, já com o link do vídeo, o nome do canal e a lista de ingredientes. Depois é só abrir e escrever o modo de preparo.
 
-O programa lê a descrição de cada vídeo, separa a lista de ingredientes e mostra tudo lado a lado para você conferir. Depois, cria um documento por receita, já com o link do vídeo, o nome do canal e os ingredientes. Você continua no controle: nada é publicado sozinho.
+Você continua no comando: o programa mostra tudo lado a lado para você conferir, e nada é publicado sozinho.
+
+<p align="center">
+  <a href="https://github.com/lkotlarenko/esquematizador/releases/latest"><b>⬇️ Baixar a versão mais recente</b></a>
+</p>
 
 **Sumário**
 
-- [Guia de uso](#guia-de-uso) — para o dia a dia, passo a passo
+- [Como instalar](#como-instalar) — só na primeira vez
+- [Como usar no dia a dia](#como-usar-no-dia-a-dia)
+- [Se algo der errado](#se-algo-der-errado)
 - [Developer guide](#developer-guide) — technical setup, architecture and tests (in English)
 
 ---
@@ -15,82 +21,101 @@ O programa lê a descrição de cada vídeo, separa a lista de ingredientes e mo
 
 ## O que você vai precisar
 
-- Um computador com **Windows** (também funciona em Mac e Linux, com uma instalação um pouco diferente).
+- Um computador com **Windows**. (Também funciona no Mac e no Linux, veja a dica no final da instalação.)
 - **Internet**.
-- Uma **conta Google** (a mesma do Gmail serve) e uma **conta na Groq**, um serviço de inteligência artificial com plano gratuito. O programa ensina a criar as duas chaves de acesso, passo a passo.
-- Uns 20 minutos na primeira vez. Depois disso, é só abrir e usar.
+- Uma **conta Google** (a mesma do Gmail serve) e uma **conta na Groq**, um serviço de inteligência artificial com plano gratuito. Não se preocupe: o próprio programa ensina a criar as duas chaves, com calma, passo a passo.
+- Uns 20 minutinhos na primeira vez. Depois disso, é só abrir e usar.
 
-## 1. Instalar
+## Como instalar
 
-1. Você vai receber um arquivo chamado **Esquematizador_de_Receitas** (termina em `.zip`).
-2. Clique nele com o **botão direito** e escolha **Extrair tudo…**. Escolha uma pasta fácil de achar, como **Documentos**, e clique em **Extrair**.
-3. Abra a pasta que apareceu e dê **dois cliques** em **Abrir.bat**.
-4. Na primeira vez, uma janela preta aparece e prepara o programa sozinha. Pode levar alguns minutos.
-   - Se aparecer a pergunta **"Instalar Python automaticamente?"**, aperte **S** e depois **Enter**. O Python é o motor que faz o programa funcionar. É gratuito e oficial.
-   - Se o Windows pedir permissão, clique em **Sim**.
-5. Quando terminar, a janela do Esquematizador abre sozinha.
+### 1. Baixe o programa
 
-> 🍎 **Mac ou Linux?** Extraia o arquivo, abra o Terminal dentro da pasta e digite `bash run.sh`.
+1. Clique aqui: **[⬇️ Baixar a versão mais recente](https://github.com/lkotlarenko/esquematizador/releases/latest)**.
+2. Na página que abrir, desça até a parte **Assets** e clique no arquivo que começa com **Esquematizador_de_Receitas** e termina em **.zip**.
+3. O arquivo vai para a sua pasta **Downloads**.
 
-> 💡 Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**.
+### 2. Abra o arquivo baixado
 
-## 2. Primeira abertura: o guia de boas-vindas
+1. Abra a pasta **Downloads**. (Ela fica no Explorador de Arquivos: aquele ícone de pastinha amarela na barra de baixo.)
+2. Clique com o **botão direito** do mouse no arquivo **Esquematizador_de_Receitas** e escolha **Extrair tudo…**.
+3. Na janela que aparecer, clique em **Extrair**. Uma pasta nova vai se abrir, com o programa dentro.
 
-Na primeira vez, um guia abre sozinho. Ele tem 7 passos curtos. Você pode voltar a qualquer passo e nada é salvo antes do final.
+> 💡 Se preferir guardar o programa em outro lugar, como em **Documentos**, mova essa pasta para lá agora, antes de abrir.
+
+### 3. Abra o programa pela primeira vez
+
+1. Dentro da pasta, dê **dois cliques** em **Abrir.bat**.
+2. Uma janela preta aparece e prepara tudo sozinha. Na primeira vez, isso pode levar alguns minutos. Pode ir pegar um café ☕
+   - Se aparecer a pergunta **"Instalar Python automaticamente?"**, aperte a tecla **S** e depois **Enter**. O Python é o motor do programa: é gratuito e oficial.
+   - Se o Windows perguntar se pode fazer alterações, clique em **Sim**.
+3. Quando terminar, a janela do Esquematizador abre sozinha.
+
+> 💡 Se o Windows mostrar **"O Windows protegeu o computador"**, clique em **Mais informações** e depois em **Executar assim mesmo**. Isso aparece com programas novos e é normal.
+>
+> 🍎 **Mac ou Linux?** Depois de extrair, abra o Terminal dentro da pasta e digite `bash run.sh`.
+
+### 4. O guia de boas-vindas
+
+Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar a qualquer passo. Nada é salvo antes do final.
 
 1. **Boas-vindas.** Clique em **Continuar**.
-2. **Seu nome e sua divulgação.**
-   - Escreva seu nome do jeito que deve aparecer no final das receitas ("Receita escrita por…").
-   - Se quiser, escreva seu perfil nas redes sociais (por exemplo `@seu_perfil`) e a frase de divulgação. A prévia mostra como vai ficar.
-   - Pode deixar em branco: a linha simplesmente não aparece nos documentos.
-3. **Chave do YouTube.** Siga os botões do guia: eles abrem as páginas certas do Google. Copie a chave, cole no campo e clique em **Testar conexão**. Uma mensagem verde de "conectado" confirma que deu certo.
-4. **Chave da Groq.** Do mesmo jeito: abra o site pelo botão, crie a chave, cole e teste.
-5. **Sua rotina e arquivos.** Escolha a pasta onde os documentos vão ficar. Escolha também se prefere conferir cada receita antes de gerar (recomendado) ou gerar tudo automaticamente.
-6. **Como usar no dia a dia.** Um resumo rápido.
-7. **Tudo pronto!** Marque **Criar atalho na Área de Trabalho** e clique em **Salvar e concluir**.
+2. **Seu nome e sua divulgação.** Escreva seu nome do jeito que deve aparecer no final das receitas ("Receita escrita por…"). Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação. A prévia mostra como vai ficar. Pode deixar em branco: a linha simplesmente não aparece.
+3. **Chave do YouTube.** Os botões do guia abrem as páginas certas do Google, na ordem. Copie a chave, cole no campo e clique em **Testar**. Apareceu **"Tudo certo ✓"**? Pronto!
+4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
+5. **Onde guardar e como trabalhar.** Escolha a pasta onde os documentos vão ficar. Recomendamos deixar desligado o "criar sozinho", assim você confere cada receita antes.
+6. **Como usar no dia a dia.** Um resumo rapidinho.
+7. **Tudo pronto!** Deixe marcado **Criar um atalho na Área de Trabalho** e clique em **Salvar e começar**.
 
-Daqui em diante, abra o programa pelo **atalho na Área de Trabalho**.
+Daqui em diante, abra o programa pelo **atalho na Área de Trabalho**. 🎉
 
-> 🔒 As chaves funcionam como senhas do programa. Não envie para ninguém. Elas ficam guardadas só no seu computador.
+> 🔒 As chaves funcionam como senhas do programa. Não mande para ninguém. Elas ficam guardadas só no seu computador.
 
-## 3. Usar no dia a dia
+## Como usar no dia a dia
 
-1. **Abra o programa** pelo atalho. A data de hoje já vem escolhida (para outro dia, clique na data no topo).
-2. **Copie o e-mail** com os links: selecione o texto do e-mail e aperte **Ctrl+C**.
-3. No programa, clique em **Colar e-mail**. Não precisa separar os links: o programa encontra os vídeos e ignora os repetidos. O texto entre parênteses depois de cada link vira o nome da receita.
-4. Clique em **Buscar ingredientes**. As receitas aparecem na lista da esquerda e vão sendo preenchidas.
-5. **Confira cada receita.** Clique em uma receita da lista:
-   - No meio fica a **descrição original do vídeo**, com as linhas usadas em destaque.
-   - À direita ficam os **ingredientes**, que você pode corrigir à vontade.
-   - Se tiver dúvida, clique em **Abrir vídeo**.
-   - Está tudo certo? Clique em **✓ Conferi e aprovo**. O programa pula para a próxima receita.
-6. Clique em **Gerar aprovadas**. Os documentos são criados na sua pasta, separados por dia (por exemplo `25-11-26`).
-7. Dê **dois cliques** numa receita para abrir o documento no Word e terminar de escrever o modo de preparo.
+1. **Abra o programa** pelo atalho. A data de hoje já aparece embaixo do título.
+2. **Copie o e-mail** com os links: no e-mail, aperte **Ctrl+A** (seleciona tudo) e depois **Ctrl+C** (copia).
+3. No programa, clique em **Colar do e-mail**. Pode colar o e-mail inteiro, com saudação e tudo: o programa encontra os vídeos e ignora os repetidos.
+4. Clique no botão grande, **Buscar receitas**. Um quadro mostra o andamento, e as receitas vão aparecendo na lista.
+5. **Confira cada receita.** Clique numa receita para abrir o quadro de conferência:
+   - à esquerda, a descrição do vídeo, com as linhas usadas pintadas de **verde**;
+   - à direita, os ingredientes, que você pode corrigir à vontade (um por linha);
+   - na dúvida, clique em **Abrir vídeo**.
+   
+   Está tudo certo? Clique em **Conferi e aprovo**. O programa já pula para a próxima.
+6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia.
+7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo.
 
-### O que os símbolos da lista significam
+### O que as etiquetas querem dizer
 
-| Símbolo | Significado |
+Cada receita ganha uma etiqueta colorida, com o motivo escrito logo abaixo:
+
+| Etiqueta | Quer dizer |
 |---|---|
-| ○ | Aguardando a busca |
-| … | Buscando agora |
-| • | Ingredientes encontrados, falta conferir |
-| ! | Precisa de atenção: clique em **Detalhes** para saber o motivo |
-| ✓ | Conferida ou documento criado |
+| 🟢 **Pronta** | A lista foi encontrada direitinho. |
+| 🟡 **Dê uma olhadinha** | Quase tudo certo, mas vale conferir algum detalhe (o motivo está escrito no cartão). |
+| 🔴 **Precisa de você** | Faltou alguma coisa. Clique na receita e depois em **Entender o problema**. |
+| ⏳ **Na fila** / **Buscando…** | Ainda está sendo lida. |
 
-### "CONFERIR LISTA:" no documento
+### Errou? Dá para desfazer
 
-No modo automático, quando o programa não tem certeza dos ingredientes, ele escreve **CONFERIR LISTA:** em vermelho antes da lista. É só um lembrete para você olhar com calma. Para resolver, corrija a lista no programa e clique em **Atualizar documento**.
+Tirou uma receita da lista ou clicou em **Limpar lista** sem querer? Aparece um aviso no cantinho de baixo com o botão **Desfazer**. Passou o tempo do aviso? Abra o menu **⋯** (no canto de cima) e escolha **Trazer de volta a lista apagada**.
 
-### Corrigir um documento que já foi criado
+Os documentos do Word **nunca** são apagados pelo programa.
 
-1. **Feche o documento no Word.**
-2. No programa, selecione a receita, corrija os ingredientes e clique em **Atualizar documento**.
-3. Só a lista de ingredientes é trocada. O modo de preparo e o resto do texto ficam como estavam, e o programa guarda uma cópia de segurança antes.
+### "CONFERIR LISTA" no documento
+
+Se você ligou o modo automático, os documentos com alguma dúvida recebem o aviso **CONFERIR LISTA** antes dos ingredientes. É só um lembrete. Para resolver: corrija a lista no programa e clique em **Atualizar documento** (feche o Word antes). Só os ingredientes mudam no documento, e uma cópia de segurança é guardada antes.
 
 ### Pausar e fechar
 
-- **Pausar** interrompe a busca em poucos segundos. Para continuar, clique de novo em **Buscar ingredientes**.
-- Se fechar a janela no meio de uma busca, o programa pergunta se pode **pausar e fechar sozinho** assim que terminar. Nada se perde.
+- **Pausar** para a busca em poucos segundos. Para continuar, clique de novo em **Buscar receitas**.
+- Se fechar a janela no meio de uma busca, o programa oferece **pausar e fechar sozinho** assim que terminar. Nada se perde.
+
+### Atualizações
+
+Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa, confere, instala e abre de novo sozinho. Seus ajustes, chaves e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
+
+Em **Configurações → Atualizações** você pode desligar a verificação automática ou procurar uma versão nova na hora.
 
 ### Atalhos de teclado
 
@@ -100,35 +125,37 @@ No modo automático, quando o programa não tem certeza dos ingredientes, ele es
 | Ctrl+S | Salva a correção da receita |
 | F1 | Abre o guia "Como usar" |
 
-## 4. Mudar os ajustes
+### Mudar os ajustes
 
-Clique em **Configurações** (no canto de cima):
+Clique em **Configurações**, no canto de cima:
 
-- **Rotina:** seu nome no crédito, pasta dos documentos, modo automático.
+- **Rotina:** seu nome no final das receitas, a pasta dos documentos, o modo automático.
 - **Documentos:** marcadores na lista, links clicáveis, perfil e frase de divulgação.
-- **Aparência:** tema claro ou escuro, **tamanho do texto**, alto contraste.
-- **IA e revisão** e **Avançado:** opções técnicas. Normalmente não é preciso mexer.
-- **Google Drive:** copiar os documentos automaticamente para o Google Drive.
+- **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste.
+- **Chaves:** as chaves do YouTube e da Groq.
+- **Google Drive:** copiar os documentos para o Google Drive.
+- **Atualizações:** verificação automática de versões novas.
+- **Inteligência artificial** e **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 
-Quer refazer o guia de boas-vindas? Clique em **Como usar → Introdução guiada**.
+## Se algo der errado
 
-## 5. Se algo der errado
+Quando algo não sai como esperado, o programa explica com calma **o que aconteceu**, **por que isso costuma acontecer** e **o que tentar agora**, com um botão para tentar de novo. Alguns casos comuns:
 
 | O que aconteceu | O que fazer |
 |---|---|
-| O programa não abre | Dê dois cliques em **Abrir.bat**, dentro da pasta do programa. Se ainda não abrir, use **Diagnostico.bat** e envie o que aparecer para quem cuida do programa. |
-| "Chave de API inválida" | Abra **Configurações → Avançado**, cole a chave de novo e salve. |
-| "Limite temporário da API" | Espere alguns minutos e tente de novo. Se acontecer sempre, em **Configurações → IA e revisão** diminua "Receitas simultâneas". |
-| Uma receita ficou com erro | Selecione a receita e use **Mais opções → Refazer extração**. |
-| "Documento não atualiza" | Feche o documento no Word e tente de novo. |
-| Apaguei a lista sem querer | **Mais opções → Restaurar última lista limpa**. |
-| Uma mensagem fala de "dados recuperados" | O programa encontrou um arquivo com problema, guardou uma cópia e continuou com o resto. Normalmente não é preciso fazer nada. |
+| O programa não abre | Dê dois cliques em **Abrir.bat**, dentro da pasta do programa. Se continuar, abra **Diagnostico.bat** e mande uma foto da tela para quem cuida do programa. |
+| "A chave não foi aceita" | Abra **Configurações → Chaves**, cole a chave de novo e salve. |
+| "O serviço pediu uma pausa" | Espere alguns minutos e clique em **Tentar novamente**. |
+| "Sem conexão com a internet" | Confira a internet e tente de novo. |
+| Uma receita ficou com **Precisa de você** | Clique nela e depois em **Entender o problema**. |
+| "Não consegui salvar no computador" | Feche o documento no Word e confira se há espaço no computador. |
+
+Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e mande uma foto da tela para quem cuida do programa.
 
 ## Seus dados
 
-- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Não é preciso abrir nem editar nenhum arquivo.
-- O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes) e, se você ativar, ao Google Drive.
-- Para ver a pasta de dados: **Mais opções → Abrir pasta de dados e logs**.
+- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos.
+- O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive.
 
 <p align="center"><br>Criado com ❤️ por Elly</p>
 
@@ -136,7 +163,7 @@ Quer refazer o guia de boas-vindas? Clique em **Como usar → Introdução guiad
 
 # Developer guide
 
-Everything below is for people working on the code. The app's UI and messages are in Brazilian Portuguese on purpose: keep user-facing strings in Portuguese and plain language.
+Everything below is for people working on the code. The app's interface and messages are in Brazilian Portuguese on purpose: keep user-facing text in warm, plain Portuguese, without technical jargon.
 
 ## Quick start
 
@@ -164,50 +191,64 @@ python -m pytest -m "not gui"         # unit tests only
 ruff check . && ruff format --check .
 ```
 
-- **Unit tests** (`tests/test_*.py`) are offline: every network call is mocked.
-- **GUI tests** (`tests/gui_*.py`) drive the real Tk window end to end with mocked services. `tests/test_gui.py` runs them under pytest; each one can also run alone (`python -m tests.gui_smoke`).
-- **Privacy guard**: `tests/test_privacy.py` fails if personal names, specific sites or local machine paths appear anywhere in the repo. The forbidden words are stored only as SHA-256 hashes.
+- **Unit tests** (`tests/test_*.py`) are offline: every network call is mocked, thumbnails are disabled, and the "automatic" theme is pinned to light (see `tests/__init__.py`).
+- **GUI tests** (`tests/gui_*.py`) drive the real Tk window end to end with mocked services. `tests/test_gui.py` runs each one in its own process; each can also run alone (`python -m tests.gui_experience`).
+- **Plain-language guard**: `tests/test_plain_language.py` fails if user-facing strings contain jargon (HTTP, JSON, API, traceback, exception, timeout, rate limit, raw codes…). Model prompts live in `receitas/domain/prompts.py`, which is exempt; labels copied verbatim from external websites are wrapped in `on_site()`.
+- **Privacy guard**: `tests/test_privacy.py` fails if personal names, specific sites or local machine paths appear anywhere in the repo. Forbidden words are stored only as SHA-256 hashes.
 
 CI (`.github/workflows/ci.yml`) runs ruff, then the full suite on Ubuntu (Python 3.10 and 3.13, GUI under Xvfb) and on Windows (Python 3.12), then builds the distributable ZIP as an artifact.
+
+## Releasing a new version
+
+1. Bump `__version__` in `receitas/__init__.py` (semantic versioning: `MAJOR.MINOR.PATCH`).
+2. Add a `## [X.Y.Z] — YYYY-MM-DD` section at the top of `CHANGELOG.md`, in plain Portuguese. This exact text is shown in the in-app **Atualização encontrada** window.
+3. Commit, then tag and push:
+
+```bash
+git tag v3.1.0
+git push origin v3.1.0
+```
+
+`.github/workflows/release.yml` checks that the tag matches the code version and that the changelog has the entry, runs the full CI, builds `Esquematizador_de_Receitas_X.Y.Z.zip` plus `SHA256SUMS.txt`, and publishes a GitHub Release: Portuguese notes first, GitHub's generated technical list after a `---` line.
+
+## How the updater works
+
+- On startup (5 s later, in the background, at most once every 20 h, and only when running from the packaged `.pyz`) the app asks the GitHub API for the latest release. **Depois** snoozes that version for a day. **Configurações → Atualizações** can turn the automatic check off.
+- **Atualizar agora** (`receitas/update/installer.py`): download to `.update/*.part` → verify SHA-256 against `SHA256SUMS.txt` → unpack (flat archive only) → `pip install` if `requirements*.txt` changed → trial start of the new `.pyz --check`. Any failure leaves the installed version untouched.
+- The app then saves, starts `new.pyz --apply-update <staging> <install dir> <pid>` and closes. `receitas/update/apply.py` waits for the old process to exit, backs up each file, copies the new ones in atomically, restores the backup if anything fails, and reopens the app.
+- Settings, keys and history live in the user-data folder and are never touched by an update.
 
 ## Architecture
 
 ```
-__main__.py              startup wrapper: friendly error dialog + startup.log, never a raw traceback
+__main__.py              startup wrapper: friendly error message + startup.log; --check, --shortcut, --apply-update
 receitas/
-  config/                user configuration
-    defaults.py          default settings (personal fields empty)
-    schema.py            validation + migration; a bad value resets only itself
-    store.py             config.json in the user-data folder, legacy migration
-    validation.py        input checks for the wizard/Settings, atomic save
+  errors.py              plain-language catalog: every failure kind → what happened / why / what to try
+  config/                user configuration (defaults, validation + migration, config.json store)
   domain/                pure logic, no I/O
     parsing.py           find YouTube links + recipe names in pasted e-mail text
-    extraction.py        AI prompt, strict JSON schema, quote-level evidence validation
-    audit.py             reconcile the second-model audit, lowercase, section-aware shuffle
-    language.py          conservative English→PT-BR glossary
-    models.py            curated Groq models and reasoning effort
-    review.py            warning/export rules and status summaries
-  documents/             Word output
-    template.py          default template and $Placeholder$ rendering
-    formatting.py        bullets, hyperlinks, social/credit lines, legacy template migration
-    writer.py            create .docx (never overwrites)
-    updater.py           replace only the ingredient block of an existing .docx, with backup
-  services/              network adapters (no Tk)
-    http.py              retries, per-model 429 cooldowns, cancellation, friendly errors
-    youtube.py groq.py drive.py transcript.py keys.py
-  storage/
-    files.py             atomic writes, exclusive publish, safe file names
-    recovery.py          per-row history recovery, quarantine, diagnostics, single-instance lock
-  system/                OS integration (desktop shortcut, open files)
-  ui/                    Tkinter
-    app.py               App: days, recipe list, review editor
-    theme.py layout.py workers.py settings_window.py   mixins composed into App
-    wizard.py dialogs.py launcher.py
+    extraction.py        strict JSON selection, quote-level evidence validation
+    prompts.py           instructions sent to the AI model (not user-facing)
+    audit.py language.py models.py
+    review.py            card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
+  documents/             Word output (template, formatting, writer, safe ingredient updater)
+  services/              network adapters: http (retries, cooldowns, cancellation, error kinds),
+                         youtube, groq, drive, transcript, keys
+  storage/               atomic files, per-row history recovery, single-instance lock
+  system/                desktop shortcut, open files
+  update/                release lookup, installer (download/verify/stage/trial), apply (swap + rollback)
+  ui/
+    app.py               App: days, recipe cards, review panel, toasts with undo
+    layout.py            the "Hoje" screen: paste card, progress/summary cards, list + review panel
+    cards.py             RecipeCard / RecipeList and the thumbnail cache
+    theme.py assets.py   palette, Pillow-drawn rounded shapes and icons, light/dark/high contrast
+    system_theme.py      follows the computer's light/dark setting
+    feedback.py          toasts, themed questions, the three-part error window
+    workers.py           background jobs and the event pump
+    settings_window.py wizard.py dialogs.py updates.py launcher.py
 ```
 
-**Data flow.** Pasted text goes through `parsing.parse_email` and becomes one row per video. A background worker (`ui/workers.py`) then fetches the YouTube metadata. Next, `services.groq.extract` asks the model for line and quote pairs, and `domain.extraction.validate_selection` accepts only quotes that appear word for word in the description. An optional audit pass follows, then glossary, lowercase and shuffle. Approved rows go to `documents.writer.save_document`, and optionally to Drive.
-
-Workers never touch Tk directly: they push events onto a queue, and the UI polls it every 80 ms. Each finished row is checkpointed to `days/<date>.json` immediately. Pausing sets a `threading.Event` that the HTTP layer checks between attempts and during backoff.
+**Data flow.** Pasted text goes through `parsing.parse_email` and becomes one row per video. A background worker fetches the YouTube metadata. Next, `services.groq.extract` asks the model for line and quote pairs, and `domain.extraction.validate_selection` accepts only quotes that appear word for word in the description. An optional audit pass follows, then glossary, lowercase and shuffle. Approved rows go to `documents.writer.save_document`, and optionally to Drive. Workers never touch Tk: they push events onto a queue that the UI polls every 80 ms, and each finished row is checkpointed to `days/<date>.json` immediately.
 
 ## Configuration
 
@@ -218,19 +259,19 @@ User settings and API keys live in one file, managed only through the UI:
 | Windows | `%APPDATA%\EsquematizadorReceitas\config.json` |
 | Linux / macOS | `~/.config/EsquematizadorReceitas/config.json` |
 
-`config.example.json` documents the shape with placeholders. On first launch after an update, the old `settings.json`, `keys.env` and `.env` files are migrated automatically and renamed to `*.migrado-*`. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; they are never written to the file). The same folder holds daily history (`days/`), drafts, backups and logs.
+`config.example.json` documents the shape with placeholders. Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
 
-## Building a release
+## Building locally
 
 ```bash
 python scripts/build.py
 ```
 
-This produces `dist/esquematizador.pyz` (a zipapp of `__main__.py` and `receitas/`) and `dist/Esquematizador_de_Receitas_<version>.zip`, which contains the `.pyz`, the Windows launchers (`Abrir.bat`, `Instalar.bat`, `Criar atalho.bat`, `Diagnostico.bat`), `run.sh`, the icon and the requirements files. Bump `receitas/__init__.py` before building. Build artifacts are git-ignored.
+Produces `dist/esquematizador.pyz`, `dist/Esquematizador_de_Receitas_<version>.zip` (the `.pyz`, Windows launchers, `run.sh`, icon, requirements, README and CHANGELOG) and `dist/SHA256SUMS.txt`. Build artifacts are git-ignored.
 
 ## Contributing
 
 1. Branch from `main`, keep commits focused, and open a pull request. CI must pass.
-2. Never commit personal names, specific websites or handles, real API keys or local paths. Use generic placeholders (`@seu_perfil`, `https://exemplo.com/...`) and synthetic video IDs in tests. The privacy guard enforces this.
-3. Keep network and file I/O out of the Tk thread, and show users friendly Portuguese messages instead of exceptions.
+2. Never commit personal names, specific websites or handles, real API keys or local paths. Use generic placeholders (`@seu_perfil`, `https://exemplo.com/...`) and synthetic video IDs in tests.
+3. Keep network and file I/O off the Tk thread. Show problems through `receitas/errors.py` kinds and `ui/feedback.py`, never raw exceptions.
 4. Add or update tests with every behavior change; GUI changes should extend a `tests/gui_*.py` script.
