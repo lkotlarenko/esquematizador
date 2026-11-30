@@ -22,6 +22,17 @@ def settle(root, width, height, seconds=1):
     root.update()
 
 
+def eventually(root, condition, seconds=3):
+    """Keep the window updating until ``condition`` holds (or time runs out)."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        root.update()
+        if condition():
+            return True
+        time.sleep(0.02)
+    return bool(condition())
+
+
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
@@ -70,10 +81,14 @@ def main():
             a.process()
             root.update()
             assert a.recipes.get_children() == tuple(ids)
-            assert (
-                a.recipes.winfo_viewable()
-                and a.recipes.card(ids[0]).winfo_ismapped()
-                and a.recipes.card(ids[1]).winfo_ismapped()
+            # The card list needs a few layout passes; slower machines may need more than one.
+            assert eventually(
+                root,
+                lambda: (
+                    a.recipes.winfo_viewable()
+                    and a.recipes.card(ids[0]).winfo_ismapped()
+                    and a.recipes.card(ids[1]).winfo_ismapped()
+                ),
             ), 'multiple rows must actually be visible'
             deadline = time.monotonic() + 20
             while a.busy and time.monotonic() < deadline:
