@@ -52,7 +52,7 @@ def windows_waiter(installer_file, args, reopen):
 
     ``Process.WaitForExit`` waits for the installer only (``Start-Process -Wait`` would also
     wait for the program the installer reopens). Paths are single-quoted, so spaces, accents
-    and apostrophes in folder names (``C:\\Users\\João D'Ávila``) are safe.
+    and apostrophes in folder names (like ``João D'Ávila``) are safe.
     """
     line = ' '.join(f'/LOG="{a[5:]}"' if a.startswith('/LOG=') else a for a in args)
     return '\n'.join(

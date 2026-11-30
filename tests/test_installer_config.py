@@ -195,8 +195,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(jobs['package']['with']['sign'], True)
         self.assertEqual(jobs['publish']['needs'], 'package')
         publish = next(s['run'] for s in jobs['publish']['steps'] if s.get('name') == 'Publish')
-        for name in (*NATIVE_ASSETS.values(), 'SHA256SUMS.txt', 'Esquematizador_de_Receitas_'):
+        for name in (*NATIVE_ASSETS.values(), 'SHA256SUMS.txt'):
             self.assertIn(name, publish)
+        self.assertNotIn('.zip', publish)  # the 3.1 bridge ZIP was dropped in 3.3
         self.assertIn('workflow_call', workflow('ci.yml')['on'])
         self.assertIn('workflow_call', workflow('package.yml')['on'])
         self.assertEqual(data['on'], {'push': {'tags': ['v*.*.*']}})
