@@ -28,7 +28,7 @@ from receitas.errors import (
 from receitas.storage.files import day_name
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
-from receitas.ui import feedback
+from receitas.ui import feedback, scrolling
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
@@ -88,6 +88,7 @@ class App(
         self.progress_failed = False
         self.animation_phase = 0
         self.motion = Motion(root, lambda: self.settings.get('reduce_motion', False))
+        scrolling.install(root)
         self.text_widgets = []
         self.compact_layout = None
         self.completed_count = 0
@@ -414,7 +415,9 @@ class App(
         # Cancel pending layout, draft, guide and dialog callbacks before destroying Tk.
         for callback in self.root.tk.splitlist(self.root.tk.call('after', 'info')):
             try:
-                self.root.after_cancel(callback)
+                # Plain Tcl cancel: the Python callbacks are cleaned up by their own windows on destroy
+                # (after_cancel here would delete them a second time for timers of other windows).
+                self.root.tk.call('after', 'cancel', callback)
             except tk.TclError:
                 pass
         self.closed = True

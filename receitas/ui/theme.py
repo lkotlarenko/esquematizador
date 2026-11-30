@@ -473,12 +473,17 @@ class ThemeMixin:
         st.configure('Inset.TLabel', background=c['surface_alt'], foreground=c['ink'], font=self.bodyfont)
         st.configure('Card.TNotebook', background=surface, borderwidth=0)
         st.configure(
-            'Card.TNotebook.Tab', padding=(self.px(12), self.px(6)), background=surface, foreground=c['muted']
+            'Card.TNotebook.Tab',
+            padding=(self.px(14), self.px(7)),
+            background=c['surface_alt'],
+            foreground=c['muted'],
+            bordercolor=c['border'],
         )
         st.map(
             'Card.TNotebook.Tab',
-            background=[('selected', c['pale']), ('active', c['hover'])],
+            background=[('selected', surface), ('active', c['hover'])],
             foreground=[('selected', c['ink'])],
+            font=[('selected', self.smallboldfont)],
         )
         # Tinted explanation boxes (inside cards) and their labels.
         for kind in ('ready', 'look', 'attention', 'queued'):

@@ -38,6 +38,7 @@ DEFAULTS = {
     'listen_videos': True,
     # Offer recipe links found in the clipboard when the app opens or comes back to the front.
     'clipboard_check': True,
+    'template_tutorial_seen': False,
     'high_contrast': False,
     'reduce_motion': False,
     'auto_update_check': True,

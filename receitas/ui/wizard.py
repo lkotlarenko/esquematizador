@@ -426,6 +426,11 @@ class SetupWizard:
         elif i == 4:
             self.field('Pasta para os documentos', self.output, True)
             self.text('Dentro dela, o programa cria uma pasta para cada dia. Nada é apagado.', 'Sub.TLabel')
+            self.text(
+                'Dica: o jeito que as receitas ficam no Word (letras, cores, ordem das partes) pode ser mudado '
+                'quando quiser, em Configurações → Documentos → Abrir modelos.',
+                'Small.TLabel',
+            )
             ttk.Checkbutton(
                 self.body,
                 text='  Criar os documentos sozinho, sem esperar minha conferência',
@@ -493,6 +498,27 @@ class SetupWizard:
                 'Ainda não tem as chaves? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
                 'Sub.TLabel',
             )
+            looks = self.app.card(self.body, 'Card.TFrame')
+            looks.pack(fill='x', pady=(px(10), 0))
+            ttk.Label(looks, text='Quer deixar os documentos com a sua cara?', style='CardTitle.TLabel').pack(
+                anchor='w'
+            )
+            tip = ttk.Label(
+                looks,
+                text='Você pode escolher as letras, as cores e a ordem das partes das receitas no Word, quando quiser. '
+                'Um passo a passo mostra como, com calma.',
+                style='CardSub.TLabel',
+                justify='left',
+            )
+            tip.pack(anchor='w', fill='x', pady=(px(4), px(8)))
+            self.labels.append(tip)
+            self.templates_button = ttk.Button(
+                looks,
+                text='Salvar e abrir os modelos',
+                style='Card.TButton',
+                command=lambda: self.finish(then_templates=True),
+            )
+            self.templates_button.pack(anchor='w')
         self.canvas.yview_moveto(0)
         self.bind_wheel(self.body)
 
@@ -539,7 +565,7 @@ class SetupWizard:
         self.index = max(0, self.index + d)
         self.show()
 
-    def finish(self):
+    def finish(self, then_templates=False):
         if self.pending:
             self.warn('Só um instantinho', 'Espere o teste da chave terminar.')
             return
@@ -600,6 +626,9 @@ class SetupWizard:
             pass
         self.w.destroy()
         self.app.toast('Tudo pronto! ♡')
+        if then_templates:
+            # The editor opens on top of the main window, with the step-by-step tour.
+            self.app.root.after(300, lambda: self.app.template_editor(tutorial=True))
 
     def cancel(self):
         if feedback.ask(
