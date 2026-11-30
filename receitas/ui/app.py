@@ -391,7 +391,6 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             for r in self.rows
         )
         saved = sum(bool(r['file']) for r in self.rows)
-        sent = sum(bool(r['uploaded']) for r in self.rows)
         self.counts.set(
             f'{len(self.rows)} {"receita" if len(self.rows) == 1 else "receitas"} · {warnings} {"alerta" if warnings == 1 else "alertas"}'
             + (

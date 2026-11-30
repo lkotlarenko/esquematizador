@@ -115,16 +115,16 @@ class SetupWizard:
             label.configure(wraplength=max(200, e.width - 30))
 
     def text(self, s, style='TLabel'):
-        l = ttk.Label(
+        label = ttk.Label(
             self.body,
             text=s,
             style=style,
             wraplength=max(280, self.canvas.winfo_width() - 30),
             justify='left',
         )
-        l.pack(anchor='w', fill='x', pady=(2, 7))
-        self.labels.append(l)
-        return l
+        label.pack(anchor='w', fill='x', pady=(2, 7))
+        self.labels.append(label)
+        return label
 
     def link(self, label, key):
         ttk.Button(self.body, text=label, command=lambda: self.browser(LINKS[key])).pack(
@@ -264,14 +264,14 @@ class SetupWizard:
             )
         self.testbtn = ttk.Button(self.body, text='Testar conexão', command=lambda: self.test(k))
         self.testbtn.pack(anchor='w', pady=5)
-        l = ttk.Label(
+        label = ttk.Label(
             self.body,
             textvariable=self.messages[k],
             wraplength=max(280, self.canvas.winfo_width() - 30),
             style='Section.TLabel',
         )
-        l.pack(anchor='w', fill='x', pady=5)
-        self.labels.append(l)
+        label.pack(anchor='w', fill='x', pady=5)
+        self.labels.append(label)
         self.text(
             'Não compartilhe chaves. O aplicativo guarda as chaves no computador (arquivo local não criptografado). Os serviços têm cotas e podem oferecer planos pagos; confira as condições antes de ativar cobranças.',
             'Sub.TLabel',
@@ -372,13 +372,13 @@ class SetupWizard:
             self.field('Endereço do perfil (opcional, começa com https://)', self.social['social_url'])
             self.field('Frase de divulgação ($SocialHandle$ vira o seu perfil)', self.social['social_text'])
             self.text('Prévia da frase:', 'Section.TLabel')
-            l = ttk.Label(
+            label = ttk.Label(
                 self.body,
                 textvariable=self.social_preview,
                 wraplength=max(280, self.canvas.winfo_width() - 30),
             )
-            l.pack(anchor='w', fill='x')
-            self.labels.append(l)
+            label.pack(anchor='w', fill='x')
+            self.labels.append(label)
         elif i in (2, 3):
             self.key_page(KEY_NAMES[i - 2])
             self.testbtn.configure(state='disabled' if self.pending else 'normal')
@@ -420,7 +420,7 @@ class SetupWizard:
                 + '\nPasta: '
                 + self.output.get()
             )
-            for k, label in zip(KEY_NAMES, ('YouTube', 'Groq')):
+            for k, label in zip(KEY_NAMES, ('YouTube', 'Groq'), strict=True):
                 self.text(
                     label
                     + ': '

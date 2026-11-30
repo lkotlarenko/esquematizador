@@ -5,16 +5,16 @@ from pathlib import Path
 from docx import Document
 
 from receitas.config.defaults import DEFAULTS
+from receitas.config.schema import clean_settings
 from receitas.documents.formatting import recipe_title, validate_options
 from receitas.documents.template import TEMPLATE
+from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
+from receitas.storage.recovery import clean_rows
 
 LEGACY_SOCIAL = 'Gostou? Siga o @perfil_exemplo no Instagram. Lá tem receitinhas como essa todos os dias.'
 BRAND = {'social_handle': '@perfil_exemplo', 'social_url': 'https://exemplo.com/perfil_exemplo'}
-from receitas.config.schema import clean_settings
-from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
-from receitas.storage.recovery import clean_rows
 
 
 class FormattingTests(unittest.TestCase):

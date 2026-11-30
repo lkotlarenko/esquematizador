@@ -525,9 +525,7 @@ class WorkersMixin:
                         or (r['status'] == 'grounded' and not self.settings['auto_generate'])
                         for r in self.rows
                     )
-                    pending = sum(r['status'] == 'pending' for r in self.rows)
                     saved = sum(bool(r['file']) for r in self.rows)
-                    sent = sum(bool(r['uploaded']) for r in self.rows)
                     self.status.set(
                         (
                             'Etapa com falhas. '
