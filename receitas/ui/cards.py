@@ -18,14 +18,15 @@ THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
 class ThumbnailCache:
     """Video thumbnails on disk; downloaded quietly in the background, never blocking."""
 
-    def __init__(self, folder, on_ready):
+    def __init__(self, folder, on_ready, enabled=True):
         self.folder = Path(folder)
         self.on_ready = on_ready
         self.pending = set()
         self.failed = set()
         self.lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(4)
-        self.enabled = not os.environ.get('ESQUEMATIZADOR_OFFLINE')
+        # Downloads happen only when allowed (Configurações → Aparência) and never in tests.
+        self.enabled = enabled and not os.environ.get('ESQUEMATIZADOR_OFFLINE')
 
     def path(self, vid):
         return self.folder / f'{vid}.jpg'

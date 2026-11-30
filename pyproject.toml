@@ -4,7 +4,8 @@ dynamic = ["version"]
 description = "Desktop helper that turns YouTube recipe links into reviewed Word documents."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "All rights reserved" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "requests>=2.32,<3",
     "python-docx>=1.1,<2",

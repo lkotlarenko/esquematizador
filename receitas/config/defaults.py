@@ -33,6 +33,7 @@ DEFAULTS = {
     'high_contrast': False,
     'reduce_motion': False,
     'auto_update_check': True,
+    'show_thumbnails': True,
 }
 
 

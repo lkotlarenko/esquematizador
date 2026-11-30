@@ -319,6 +319,12 @@ class SettingsMixin:
         heading(access, 'Conforto')
         switch(access, 'high_contrast', 'Alto contraste (cores mais fortes)')
         switch(access, 'reduce_motion', 'Menos animação')
+        switch(
+            access,
+            'show_thumbnails',
+            'Mostrar miniaturas dos vídeos',
+            hint='As miniaturas vêm do YouTube. Desligado, os cartões mostram um desenho no lugar.',
+        )
         note(access, 'As mudanças aparecem assim que você clicar em Salvar configurações.')
 
         # --- Chaves -----------------------------------------------------------------
@@ -590,6 +596,7 @@ class SettingsMixin:
                 feedback.show_error(self, 'disk')
                 return
             w.destroy()
+            self.thumbs.enabled = settings['show_thumbnails'] and not os.environ.get('ESQUEMATIZADOR_OFFLINE')
             self.style()
             self.update_mode()
             self.adjust_access_size()

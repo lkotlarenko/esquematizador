@@ -71,7 +71,11 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, UpdatesMixin, Ex
         self.summary = None
         self.active_ids = set()
         self.last_error = None
-        self.thumbs = ThumbnailCache(self.home / 'thumbs', lambda vid: self.events.put(('thumb', vid)))
+        self.thumbs = ThumbnailCache(
+            self.home / 'thumbs',
+            lambda vid: self.events.put(('thumb', vid)),
+            enabled=self.settings.get('show_thumbnails', True),
+        )
         root.title('Esquematizador de Receitas')
         root.geometry(
             f'{min(1240, root.winfo_screenwidth() - 60)}x{min(840, root.winfo_screenheight() - 60)}'
