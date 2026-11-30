@@ -25,7 +25,9 @@ since that is where most path problems appear.
    - [ ] The welcome guide opens; keys can be pasted; the name and profile steps save.
    - [ ] Paste an e-mail with 3 links (one without `https://`, e.g. `youtu.be/…`), search, approve, create documents.
    - [ ] The documents open in Word; "Atualizar documento" works after changing an ingredient (close Word first).
-   - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, "Ver no Word" opens a sample.
+   - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, set *Letras* to TUDO MAIÚSCULO, "Ver no Word" opens a sample with the same capitals.
+   - [ ] Paste a video whose description has no ingredient list: answer "Baixar agora" to the one-time question; the card shows "Ouvindo o vídeo…" → "Conferindo a lista…"; the list comes back marked for review; `%APPDATA%\EsquematizadorReceitas\audio-temp` is empty afterwards. If the antivirus complains about `componentes\yt-dlp.exe`, note it.
+   - [ ] Create a document, change one ingredient in Word, then "Atualizar documento": the side-by-side window appears; "Manter o que está no Word" changes nothing; "Usar a lista nova" replaces only the list and keeps the method.
 3. **Update from the previous release** (install the previous version first)
    - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).
    - [ ] "Atualizar agora" → the program closes, installs silently and **reopens by itself**.

@@ -125,6 +125,12 @@ Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o
 
 Se quiser, o programa pode lembrar você de receitas da última semana que ainda esperam conferência: ligue em **Configurações → Rotina → Avisar quando ficar receita de outro dia esperando conferência**. O aviso aparece no cantinho, no máximo uma vez por dia; clique em **Ver** para ir até aquele dia. Ele vem desligado e nunca aparece no modo automático.
 
+### Vídeos sem a lista na descrição
+
+Quando a descrição não tem os ingredientes, o programa procura nas **legendas** e também pode **ouvir o vídeo**: ele baixa só o áudio, manda para a Groq escrever o que foi falado, compara com as legendas e confere a lista com uma segunda leitura. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). Essas listas sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
+
+Na primeira vez, o programa pergunta se pode baixar duas peças extras (cerca de 60 MB, uma vez só). Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
+
 ### Achar uma receita de outro dia
 
 Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
@@ -172,6 +178,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
   As linhas com o seu nome, o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações.
+- **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
 - **Aparência desta seção**: letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
 - **Prévia**, à direita: mostra na hora como fica, com uma receita de exemplo. **Ver no Word** abre uma amostra de verdade.
 
@@ -187,7 +194,7 @@ Clique em **Configurações**, no canto de cima:
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive.
 - **Atualizações:** verificação automática de versões novas.
-- **Inteligência artificial** e **Avançado:** opções técnicas. Normalmente não é preciso mexer.
+- **Inteligência artificial:** o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 
 ## Se algo der errado
 
@@ -314,14 +321,19 @@ receitas/
     prompts.py           instructions sent to the AI model (not user-facing)
     audit.py language.py models.py
     review.py            card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
+    spoken.py            ingredients from speech: number words, clean-line check, filler trimming, token budget
+    arrange.py           mixes ingredient order so it looks mixed (local, after both readings)
   documents/             Word output
     templates.py         template schema (sections + styles), the built-in model, JSON library, 3.1 migration
     template.py          fills a template with one recipe → styled paragraphs (shared by Word, preview)
+    casing.py            letter case per section and {MAIÚSCULAS}…{/MAIÚSCULAS}-style wrapping tags
     writer.py            paragraphs → .docx, ingredient bookmark; never overwrites
     updater.py           "Atualizar documento": finds the list by bookmark (or 3.1 headings), atomic swap
     formatting.py        social/link helpers, legacy settings migration
   services/              network adapters: http (retries, cooldowns, cancellation, error kinds),
                          youtube, groq, drive, transcript, keys
+    listen.py            no-list fallback: captions + audio (yt-dlp) → Groq Whisper → dual-source reading + Qwen check
+    components.py        yt-dlp/Deno downloaded on first use, SHA-256 verified, self-updating (user data)
   storage/               atomic files, per-row history recovery, single-instance lock
   system/                open files, taskbar identity
   update/                release lookup, per-install-type updates, apply (swap + rollback)
@@ -353,7 +365,7 @@ User settings and API keys live in one file, managed only through the UI:
 | Windows | `%APPDATA%\EsquematizadorReceitas\config.json` |
 | Linux / macOS | `~/.config/EsquematizadorReceitas/config.json` |
 
-`config.example.json` documents the shape with placeholders. Document templates are JSON files in `templates/` next to `config.json`; the built-in "Modelo Padrão" lives in code. Config version 3 moved the 3.1 text template and its formatting switches into a template file (only when customized), producing byte-identical paragraphs (`tests/test_templates.py` checks this against a frozen copy of the 3.1 engine). Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
+`config.example.json` documents the shape with placeholders. Document templates are JSON files in `templates/` next to `config.json`; the built-in "Modelo Padrão" lives in code. Config version 4 moves the old default second-reading model (gpt-oss-20b) to Qwen 3.8 27B unless it was chosen on purpose (`cleanup_model_chosen`). Config version 3 moved the 3.1 text template and its formatting switches into a template file (only when customized), producing byte-identical paragraphs (`tests/test_templates.py` checks this against a frozen copy of the 3.1 engine). Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
 
 ## Code signing policy
 
