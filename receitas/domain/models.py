@@ -5,14 +5,13 @@ MODELS = {
         'GPT-OSS 120B (recomendado)',
         'O mais caprichoso: acerta mais nas descrições difíceis.',
     ),
-    'qwen/qwen3.8-27b': (
-        'Qwen 3.8 27B (recomendado para a segunda leitura)',
-        'Lê bem português e confere a primeira leitura com outro olhar. '
-        'Se um dia sair do ar, o programa usa o GPT-OSS 20B sozinho.',
-    ),
     'openai/gpt-oss-20b': (
-        'GPT-OSS 20B (alternativa rápida)',
-        'Mais rápido e econômico. Vale conferir com mais atenção as descrições confusas.',
+        'GPT-OSS 20B (recomendado para a segunda leitura)',
+        'Rápido e cuidadoso com descrições escritas. A fala dos vídeos é conferida pelo Qwen.',
+    ),
+    'qwen/qwen3.8-27b': (
+        'Qwen 3.8 27B (mais lento no plano gratuito)',
+        'Confere bem a fala dos vídeos, mas no plano gratuito da Groq responde poucas vezes por minuto.',
     ),
     'meta-models/muse-spark-open': (
         'Muse Spark Open (alternativa)',
@@ -27,10 +26,19 @@ EFFORTS = {'balanced': 'Equilibrado (recomendado)', 'fast': 'Mais rápido', 'car
 DEFAULT_PRIMARY = 'openai/gpt-oss-120b'
 
 
-DEFAULT_SECOND = 'qwen/qwen3.8-27b'
+# Written descriptions: GPT-OSS 20B is as accurate as Qwen on real recipes and about five times
+# faster on Groq's free plan (Qwen is capped at 1,000 output tokens per minute there).
+DEFAULT_SECOND = 'openai/gpt-oss-20b'
 
 
-OLD_DEFAULT_SECOND = 'openai/gpt-oss-20b'
+# Speech (captions + transcription): Qwen recovers more of what was said; these are rare.
+SPEECH_SECOND = 'qwen/qwen3.8-27b'
+
+
+OLD_DEFAULT_SECOND = 'openai/gpt-oss-20b'  # the 3.x default (moved to Qwen by config v4)
+
+
+QWEN_DEFAULT_SECOND = 'qwen/qwen3.8-27b'  # the 3.4 default (moved back to 20B by config v5)
 
 
 # Groq lists Qwen as "Preview" (it can be removed at short notice): the second reading then
@@ -46,8 +54,9 @@ def family(model):
     return 'other'
 
 
-# Qwen thinks less for the same profile: it only checks a list that already exists.
-_QWEN_EFFORT = {'fast': 'none', 'balanced': 'low', 'careful': 'medium'}
+# Qwen with thinking off: on the free plan every thinking token counts against its small
+# per-minute output allowance, and checking an existing list doesn't need it.
+_QWEN_EFFORT = {'fast': 'none', 'balanced': 'none', 'careful': 'low'}
 
 
 def request_options(model, profile, second):

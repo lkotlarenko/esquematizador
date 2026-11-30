@@ -114,8 +114,8 @@ def main():
             assert [e[1:] for e in events if e[0] == r['name']] == [
                 ('openai/gpt-oss-120b', 'start'),
                 ('openai/gpt-oss-120b', 'end'),
-                ('qwen/qwen3.8-27b', 'start'),
-                ('qwen/qwen3.8-27b', 'end'),
+                ('openai/gpt-oss-20b', 'start'),
+                ('openai/gpt-oss-20b', 'end'),
             ]
         a.close()
         root = tk.Tk()

@@ -6,7 +6,15 @@ from receitas.domain.parsing import ID_RE
 
 
 class TranscriptUnavailable(Exception):
-    pass
+    def __init__(self, message, blocked=False):
+        super().__init__(message)
+        self.blocked = blocked  # YouTube is refusing this computer, not missing captions
+
+
+BLOCKED = (
+    'O YouTube bloqueou por um tempo a leitura das legendas neste computador. '
+    'Abra o vídeo e confira os ingredientes.'
+)
 
 
 class TimedSession(requests.Session):
@@ -54,7 +62,9 @@ def fetch_transcript(video_id):
         return '\n'.join(lines)
     except TranscriptUnavailable:
         raise
-    except Exception:
+    except Exception as exc:
+        if type(exc).__name__ in ('RequestBlocked', 'IpBlocked', 'TooManyRequests'):
+            raise TranscriptUnavailable(BLOCKED, blocked=True) from None
         raise TranscriptUnavailable(
             'Este vídeo não tem legendas em português. Abra o vídeo e confira os ingredientes.'
         ) from None

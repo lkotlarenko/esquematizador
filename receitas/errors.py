@@ -316,6 +316,18 @@ CATALOG = {
         short='O vídeo é longo demais para ouvir. Confira os ingredientes no vídeo.',
         actions=(OPEN_VIDEO,),
     ),
+    'youtube_blocked': Friendly(
+        title='O YouTube bloqueou a leitura dos vídeos por um tempo',
+        what='O YouTube não deixou o programa ler as legendas nem ouvir os vídeos neste computador.',
+        why='Isso costuma acontecer com VPN, internet compartilhada (como a de empresas) ou depois de muitos vídeos seguidos.',
+        steps=(
+            'Se estiver usando VPN, desligue e busque de novo.',
+            'Ou tente mais tarde: o bloqueio costuma passar sozinho.',
+            'As receitas com a lista na descrição continuam funcionando normalmente.',
+        ),
+        short='O YouTube bloqueou a leitura dos vídeos por um tempo. Tente mais tarde.',
+        actions=(RETRY,),
+    ),
     'audio_failed': Friendly(
         title='Não consegui ouvir o vídeo',
         what='O áudio do vídeo não pôde ser baixado agora.',

@@ -125,6 +125,8 @@ def download_audio(video_id, components, folder, cancel=None, progress=None, run
         if process.poll() is None:
             process.kill()
     text = '\n'.join(output[-30:]).lower()
+    if 'not a bot' in text or 'confirm you' in text:
+        raise AppError('youtube_blocked', detail='yt-dlp: bot check')
     if 'max-filesize' in text or 'larger than max' in text:
         raise AppError('audio_too_long', detail='audio larger than the limit')
     if code != 0 or path is None or not path.is_file():
@@ -160,6 +162,15 @@ def transcribe(path, key, cancel=None):
     return segment_lines(reply)
 
 
+# Lines Whisper is known to invent over silence or music (credits and outros from subtitle files).
+HALLUCINATIONS = re.compile(
+    r'(?:legendas?\s+(?:por|pela|feitas?)|legendado\s+por|tradu[cç][aã]o\s+(?:por|e\s+legendas)|'
+    r'transcri[cç][aã]o\s+(?:por|feita)|amara\.org|obrigad[oa]\s+por\s+assistir|'
+    r'subt[ií]tulos?\s+(?:por|realizados))',
+    re.I,
+)
+
+
 def segment_lines(reply):
     """Keep real speech: drop silence/music guesses and repetition loops Whisper sometimes makes."""
     if not isinstance(reply, dict):
@@ -167,7 +178,7 @@ def segment_lines(reply):
     segments = reply.get('segments')
     if not isinstance(segments, list):
         text = str(reply.get('text', '')).strip()
-        return {1: text} if text else {}
+        return {1: text} if text and not HALLUCINATIONS.search(text) else {}
     lines, n = {}, 0
     for seg in segments:
         if not isinstance(seg, dict):
@@ -180,6 +191,8 @@ def segment_lines(reply):
             or float(seg.get('compression_ratio', 0) or 0) > 2.4
         ):
             continue
+        if HALLUCINATIONS.search(text):
+            continue  # e.g. "Legendas por …" on a silent or music-only stretch
         n += 1
         lines[n] = text
     return lines
@@ -246,6 +259,8 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
             return caption_lines(recipe['id'])
         except TranscriptUnavailable as exc:
             notes.append(str(exc))
+            if getattr(exc, 'blocked', False):
+                problems.append('youtube_blocked')
             return {}
 
     def get_audio():
@@ -286,13 +301,15 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
             except (AppError, OSError) as exc:
                 said = str(exc) if isinstance(exc, AppError) else 'Não consegui ouvir o vídeo.'
                 notes.append(said + (' Usei só as legendas.' if legenda else ''))
-                if isinstance(exc, AppError) and exc.kind.startswith('components_'):
+                if isinstance(exc, AppError) and (
+                    exc.kind.startswith('components_') or exc.kind == 'youtube_blocked'
+                ):
                     problems.append(exc.kind)  # the app explains these once per search
     if cancel is not None and cancel.is_set():
         raise Cancelled()
     sources = {name: lines for name, lines in (('fala', fala), ('legenda', legenda)) if lines}
     if not sources:
-        return dict(flagged(initial, *notes), listen_problems=problems)
+        return dict(flagged(initial, *notes), listen_problems=sorted(set(problems)))
     sources, trimmed, fits = budget_sources(sources)
     if not fits:
         return flagged(
@@ -336,7 +353,7 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
     result.pop('errors', None)
     return dict(
         result,
-        listen_problems=problems,
+        listen_problems=sorted(set(problems)),
         evidence=evidence,
         status='review',
         source_kind='transcript',

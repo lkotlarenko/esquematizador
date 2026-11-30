@@ -20,11 +20,11 @@ from pathlib import Path
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings, legacy_template
 from receitas.documents.templates import BUILTIN_NAME, TemplateLibrary
-from receitas.domain.models import DEFAULT_SECOND, OLD_DEFAULT_SECOND
+from receitas.domain.models import DEFAULT_SECOND, OLD_DEFAULT_SECOND, QWEN_DEFAULT_SECOND
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import load_recoverable
 
-CONFIG_VERSION = 4
+CONFIG_VERSION = 5
 
 
 CONFIG_NAME = 'config.json'
@@ -69,12 +69,12 @@ def clean_config(data, problems=None):
     if type(version) is not int or version > CONFIG_VERSION:
         raise ValueError('Versão de configuração desconhecida')
     settings = dict(data.get('settings', {}))
-    if (
-        version < 4
-        and settings.get('cleanup_model') == OLD_DEFAULT_SECOND
-        and not settings.get('cleanup_model_chosen')
-    ):
-        # 3.x saved its default second-reading model like any choice; move it to the new default.
+    chosen = settings.get('cleanup_model_chosen')
+    if version < 4 and settings.get('cleanup_model') == OLD_DEFAULT_SECOND and not chosen:
+        settings['cleanup_model'] = DEFAULT_SECOND  # 3.x saved its default like any choice
+    if version < 5 and settings.get('cleanup_model') == QWEN_DEFAULT_SECOND and not chosen:
+        # 3.4 made Qwen the default for everything; on the free plan it is slow for written
+        # descriptions, so those go back to GPT-OSS 20B (speech still uses Qwen).
         settings['cleanup_model'] = DEFAULT_SECOND
     if version < 2 and settings.get('theme') == 'light':
         # Version 1 always stored the then-default "light"; follow the computer from now on.

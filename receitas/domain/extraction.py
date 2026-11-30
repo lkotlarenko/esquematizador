@@ -2,9 +2,21 @@
 
 import re
 
+# Characters people can't see but models don't copy reliably (word joiners, zero-width spaces,
+# soft hyphens) and unusual spaces. Real descriptions are full of them.
+_INVISIBLE = re.compile('[\u200b\u200c\u200d\u2060\ufeff\u00ad]')
+_SPACES = re.compile('[\u00a0\u2000-\u200a\u202f\u205f\u3000\t ]+')
+
+
+def clean_text(text):
+    """The same text without invisible characters and with ordinary single spaces."""
+    return _SPACES.sub(' ', _INVISIBLE.sub('', text)).strip()
+
 
 def source_lines(description):
-    return {i: line.strip() for i, line in enumerate(description.splitlines(), 1) if line.strip()}
+    """Numbered, cleaned lines: what the models read and what their quotes are checked against."""
+    lines = (clean_text(line) for line in description.splitlines())
+    return {i: line for i, line in enumerate(lines, 1) if line}
 
 
 SCHEMA = {
@@ -47,7 +59,7 @@ def validate_selection(raw, description):
         if type(n) is not int or not isinstance(q, str) or not q.strip() or n not in lines:
             errors.append('Um item não apontou para nenhuma linha da descrição.')
             continue
-        q = q.strip()
+        q = clean_text(q)
         line = lines[n]
         pos = line.find(q)
         if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', q):

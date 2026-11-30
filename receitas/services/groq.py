@@ -5,7 +5,7 @@ import json
 from receitas.domain.audit import flagged, lowercase_result, reconcile
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
 from receitas.domain.language import localize_result
-from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, request_options
+from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, SPEECH_SECOND, request_options
 from receitas.domain.prompts import (
     AUDIT_PROMPT,
     SECOND_READING,
@@ -239,7 +239,7 @@ def spoken_select(recipe, sources, settings, key):
 
 def spoken_audit(recipe, sources, primary, settings, key):
     """Second reading (Qwen by default): checks, completes and cleans the spoken list."""
-    model = settings.get('cleanup_model', DEFAULT_SECOND)
+    model = SPEECH_SECOND  # speech is checked by Qwen, whatever model checks written lists
     if model in _UNAVAILABLE:
         model = SECOND_FALLBACK[model]
     payload = dict(

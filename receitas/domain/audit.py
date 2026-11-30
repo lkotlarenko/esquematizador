@@ -4,7 +4,7 @@ import random
 import re
 
 from receitas.domain.arrange import mix_lines
-from receitas.domain.extraction import source_lines, validate_selection
+from receitas.domain.extraction import clean_text, source_lines, validate_selection
 
 
 def flagged(result, note):
@@ -26,7 +26,7 @@ def reconcile(primary, raw, description):
                 primary,
                 'A segunda leitura sugeriu algo que não está na descrição, então mantive a primeira lista.',
             )
-    unique = {(x['line'], x['quote'].strip()) for x in raw['items']}
+    unique = {(x['line'], clean_text(x['quote'])) for x in raw['items']}
     if len(unique) != len(candidate['evidence']):
         return flagged(primary, 'A segunda leitura repetiu trechos, então mantive a primeira lista.')
     if not candidate['evidence']:

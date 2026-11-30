@@ -58,6 +58,8 @@ Cada item tem:
 - quote: o trecho LITERAL e contínuo daquela linha que menciona o ingrediente (copiado exatamente, com os números falados por extenso como estão);
 - texto: o mesmo ingrediente escrito de forma limpa, como numa lista de receita, em português do Brasil (ex.: quote "aí você coloca duas xícaras de farinha de trigo" → texto "2 xícaras de farinha de trigo"). No texto use só palavras e quantidades que estão no quote; pode escrever números com algarismos e frações como "1/2" ou "1 e 1/2".
 
+Um item = um ingrediente. Quando a mesma frase fala de vários ingredientes, crie um item para cada um, cada qual com o seu próprio trecho daquela linha. Exemplo: na linha "aí coloca duas xícaras de açúcar e uma xícara de óleo" são dois itens: quote "duas xícaras de açúcar" (texto "2 xícaras de açúcar") e quote "uma xícara de óleo" (texto "1 xícara de óleo"). Nunca junte dois ingredientes no mesmo texto.
+
 status: revisar quase sempre (a fala é menos confiável que uma lista escrita); ausente se nenhum ingrediente foi dito. reason: até duas frases curtas em português do Brasil."""
 
 SPOKEN_AUDIT = """Você confere uma lista de ingredientes tirada da FALA de um vídeo.
@@ -67,6 +69,7 @@ Confira, nesta ordem:
 1. Cada item preliminar: o quote existe exatamente naquela linha da fonte indicada? Fala mesmo de um ingrediente desta receita? A quantidade do texto é a mesma do quote?
 2. Procure ingredientes falados que faltaram (releia as duas fontes).
 3. Retire frases de preparo, tempos, utensílios, conversa, pedidos de curtir e outras receitas.
-4. Escreva o texto limpo e padronizado: quantidade em algarismos, unidade por extenso no singular ou plural certo ("2 xícaras", "1 colher de sopa"), sem enfeites, sem conversa. Use só palavras e quantidades que estão no quote.
+4. Um item = um ingrediente: se um item junta dois ingredientes ("2 xícaras de açúcar e 1 xícara de óleo"), separe em dois itens, cada um com o seu trecho da mesma linha.
+5. Escreva o texto limpo e padronizado: quantidade em algarismos, unidade por extenso no singular ou plural certo ("2 xícaras", "1 colher de sopa"), sem enfeites, sem conversa. Use só palavras e quantidades que estão no quote.
 
 Retorne a lista COMPLETA final no mesmo esquema (fonte, line, quote, texto), na ordem em que aparece na fonte. Nunca invente, converta ou complete quantidades. status revisar ou ausente. reason: até duas frases curtas em português do Brasil dizendo o que você mudou."""

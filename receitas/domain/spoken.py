@@ -8,6 +8,8 @@ it was really said in the quoted piece. Otherwise the quote is shown, minus fill
 import re
 import unicodedata
 
+from receitas.domain.extraction import clean_text
+
 SOURCES = ('fala', 'legenda')
 
 
@@ -352,7 +354,7 @@ def validate_spoken(raw, sources):
         if type(n) is not int or n not in lines or not isinstance(quote, str) or not quote.strip():
             errors.append('Um item não apontou para nenhuma linha da fala ou da legenda.')
             continue
-        quote = quote.strip()
+        quote = clean_text(quote)
         pos = _literal(lines[n], quote)
         if pos < 0:
             errors.append('Um item não aparece igualzinho no que foi falado.')
