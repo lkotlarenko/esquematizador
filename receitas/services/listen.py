@@ -232,6 +232,34 @@ def flagged(initial, *notes, issue='transcript_unavailable'):
     )
 
 
+def progress_steps(step, every=5):
+    """Download percentages for the card, only in whole steps of ``every`` % (no flood of updates)."""
+    shown = [-every]
+
+    def report(pct):
+        value = int(pct) // every * every
+        if value >= shown[0] + every:
+            shown[0] = value
+            step(f'Baixando o áudio do vídeo… {value}%')
+
+    return report
+
+
+def download_with_repair(video_id, components, folder, cancel=None, progress=None, step=None):
+    """Download the audio; if a piece turns out to be broken, repair it once and try again."""
+    try:
+        return download_audio(video_id, components, folder, cancel, progress)
+    except AppError as exc:
+        if exc.kind not in ('components_failed', 'audio_failed') or not hasattr(components, 'heal'):
+            raise
+        original = exc
+    if step:
+        step('Arrumando as peças para ouvir os vídeos…')
+    if not components.heal(cancel=cancel, recheck=True):
+        raise original
+    return download_audio(video_id, components, folder, cancel, progress)
+
+
 def fallback(recipe, initial, settings, key, step=None, components=None, home=None, cancel=None, audio=None):
     """The list from captions and/or the video's audio when the description had none.
 
@@ -270,12 +298,13 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
             path = None
             try:
                 step('Baixando o áudio do vídeo…')
-                path = download_audio(
+                path = download_with_repair(
                     recipe['id'],
                     components,
                     Path(home) / TEMP,
                     cancel,
-                    lambda pct: step(f'Baixando o áudio do vídeo… {int(pct)}%'),
+                    progress_steps(step),
+                    step,
                 )
                 step('Escrevendo o que foi falado…')
                 return transcribe(path, key, cancel)

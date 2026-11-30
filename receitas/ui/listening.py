@@ -27,6 +27,7 @@ class ListeningMixin:
     def listening_startup(self):
         """At startup: delete leftover audio and, if the pieces exist, refresh them quietly."""
         prune_temp(self.home)
+        Components(self.home).clean_leftovers()
         if not self.offline() and self.listening_wanted() and Components(self.home).ready():
             threading.Thread(target=Components(self.home).update, daemon=True).start()
 

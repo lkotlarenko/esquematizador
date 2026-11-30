@@ -426,7 +426,7 @@ class Pieces(unittest.TestCase):
         return lambda url, **kwargs: Response(url)
 
     def test_install_verifies_and_makes_programs_runnable(self):
-        pieces = comp.Components(self.home, system='linux', arch='x64')
+        pieces = comp.Components(self.home, system='linux', arch='x64', check=lambda p: True)
         with patch.object(comp.requests, 'get', side_effect=self.fake_web()):
             pieces.install()
         self.assertTrue(pieces.ready())
@@ -439,7 +439,7 @@ class Pieces(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in pieces.folder.iterdir()), ['deno', 'pecas.json', 'yt-dlp'])
 
     def test_wrong_checksum_is_refused(self):
-        pieces = comp.Components(self.home, system='linux', arch='x64')
+        pieces = comp.Components(self.home, system='linux', arch='x64', check=lambda p: True)
         with patch.object(comp.requests, 'get', side_effect=self.fake_web(bad_sum=True)):
             with self.assertRaises(AppError) as caught:
                 pieces.install()
@@ -447,14 +447,14 @@ class Pieces(unittest.TestCase):
         self.assertFalse(pieces.ytdlp.exists())
 
     def test_offline_is_explained(self):
-        pieces = comp.Components(self.home, system='linux', arch='x64')
+        pieces = comp.Components(self.home, system='linux', arch='x64', check=lambda p: True)
         with patch.object(comp.requests, 'get', side_effect=comp.requests.ConnectionError):
             with self.assertRaises(AppError) as caught:
                 pieces.install()
         self.assertEqual(caught.exception.kind, 'components_offline')
 
     def test_quiet_update_only_when_due_and_never_breaks(self):
-        pieces = comp.Components(self.home, system='linux', arch='x64')
+        pieces = comp.Components(self.home, system='linux', arch='x64', check=lambda p: True)
         with patch.object(comp.requests, 'get', side_effect=self.fake_web()):
             pieces.install()
         self.assertFalse(pieces.update())  # just checked
