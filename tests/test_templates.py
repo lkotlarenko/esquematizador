@@ -492,3 +492,47 @@ class Polish(unittest.TestCase):
                 self.assertEqual(lib.create_from_starter(key)['name'], name)
                 build_document(render(recipe(), lib.get(name), ISO, author='Ana', brand=BRAND))
         self.assertEqual(lib.create_from_starter('simples')['name'], 'Simples (2)')
+
+
+class Sharing(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.root = Path(t.name)
+        self.lib = TemplateLibrary(self.root / 'a')
+        self.other = TemplateLibrary(self.root / 'b')
+
+    def test_round_trip_between_two_computers(self):
+        data = custom(font='Cambria', highlight='DDEBF7')
+        self.lib.save(data)
+        path = self.lib.export_to(data['name'], self.root / 'modelo.json')
+        self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['app'], 'esquematizador-modelo')
+        imported = self.other.import_from(path)
+        self.assertEqual(imported['name'], data['name'])
+        self.assertEqual(imported['sections'], clean_template(data)['sections'])
+        self.assertNotIn(
+            'app', json.loads(next(self.other.folder.glob('*.json')).read_text(encoding='utf-8'))
+        )
+        # The same file again gets a number instead of replacing hers.
+        self.assertEqual(self.other.import_from(path)['name'], data['name'] + ' (2)')
+
+    def test_builtin_can_be_shared_but_comes_back_with_another_name(self):
+        path = self.lib.export_to(BUILTIN_NAME, self.root / 'padrao.json')
+        self.assertEqual(self.other.import_from(path)['name'], 'Modelo importado')
+
+    def test_wrong_files_are_explained(self):
+        cases = {
+            'texto.json': 'isto não é um modelo',
+            'lista.json': '[1, 2]',
+            'outro.json': '{"nome": "x"}',
+            'sem-lista.json': json.dumps({'name': 'X', 'sections': [section('title')]}),
+        }
+        for name, content in cases.items():
+            (self.root / name).write_text(content, encoding='utf-8')
+            with self.subTest(name=name), self.assertRaises(TemplateError):
+                self.lib.import_from(self.root / name)
+        big = self.root / 'grande.json'
+        big.write_text('{"sections": []}' + ' ' * 600_000, encoding='utf-8')
+        with self.assertRaisesRegex(TemplateError, 'grande'):
+            self.lib.import_from(big)
+        self.assertEqual(self.lib.names(), [BUILTIN_NAME])

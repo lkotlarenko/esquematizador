@@ -66,6 +66,17 @@ def main():
         # The mouse handler maps a position to a row and goes through the same path.
         assert e.drag_section(type('Event', (), {'y': 0})()) == 'break'
 
+        # Share it as a file, then open that file as a new template.
+        shared = Path(d) / 'para enviar.json'
+        e.export_template(shared)
+        assert shared.is_file() and 'pode ser enviado' in e.status.get()
+        e.import_template(shared)
+        assert e.name == 'Elegante (3)' and 'adicionado' in e.status.get(), e.name
+        bad = Path(d) / 'foto.json'
+        bad.write_text('não é modelo', encoding='utf-8')
+        e.import_template(bad)
+        assert 'não é um modelo' in e.status.get()
+
         # The built-in model can't be dragged or undone.
         e.open_template('Modelo Padrão')
         settle(root)

@@ -16,6 +16,7 @@ details are empty, so no half sentence is printed.
 """
 
 import copy
+import re
 from pathlib import Path
 
 from receitas.storage.files import atomic_json, read_json, safe_filename
@@ -151,6 +152,12 @@ MAX_SECTIONS = 30
 
 
 MAX_TEXT = 4000
+
+
+SHARE_MARK = 'esquematizador-modelo'
+
+
+MAX_SHARED_FILE = 512 * 1024
 
 
 class TemplateError(ValueError):
@@ -571,6 +578,31 @@ class TemplateLibrary:
     def create_from_starter(self, key):
         data = starter(key)
         data['name'] = self.unique_name(data['name'])
+        return self.save(data)
+
+    def export_to(self, name, path):
+        """Write a template to a file she can send to someone (any template, the built-in too)."""
+        data = clean_template(self.get(name))
+        atomic_json(Path(path), dict(data, app=SHARE_MARK))
+        return Path(path)
+
+    def import_from(self, path):
+        """Add a template from a shared file. Its name gets a number if it's already taken."""
+        path = Path(path)
+        if path.stat().st_size > MAX_SHARED_FILE:
+            raise TemplateError('Este arquivo é grande demais para ser um modelo.')
+        try:
+            data = read_json(path, None)
+        except (ValueError, UnicodeError):
+            raise TemplateError('Este arquivo não é um modelo do Esquematizador.') from None
+        if not isinstance(data, dict) or 'sections' not in data:
+            raise TemplateError('Este arquivo não é um modelo do Esquematizador.')
+        data.pop('app', None)
+        name = clean_name(data.get('name'), check=False) or 'Modelo importado'
+        if is_builtin(name):
+            name = 'Modelo importado'
+        name = re.sub(r' \(\d+\)$', '', name)  # "Elegante (2)" comes back as "Elegante (3)", not "(2) (2)"
+        data['name'] = self.unique_name(name[:54])
         return self.save(data)
 
     def rename(self, name, new_name):

@@ -4,7 +4,7 @@ import copy
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from receitas.documents.templates import (
     ALIGNMENTS,
@@ -28,6 +28,7 @@ from receitas.documents.templates import (
     section,
 )
 from receitas.documents.writer import build_document
+from receitas.storage.files import safe_filename
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
@@ -184,6 +185,14 @@ class TemplateEditor:
             card, text='+ Começar de um modelo pronto', style='CardChip.TButton', command=self.show_starters
         )
         self.starter_button.pack(fill='x', pady=(px(6), 0))
+        share = ttk.Frame(card, style='Surface.TFrame')
+        share.pack(fill='x', pady=(px(6), 0))
+        ttk.Button(
+            share, text='Enviar para alguém…', style='CardChip.TButton', command=self.export_template
+        ).pack(side='left')
+        ttk.Button(
+            share, text='Abrir modelo recebido…', style='CardChip.TButton', command=self.import_template
+        ).pack(side='left', padx=(px(2), 0))
 
     def build_sections(self, parent):
         px = self.app.px
@@ -235,6 +244,58 @@ class TemplateEditor:
             return
         self.open_template(data['name'])
         self.status.set(f'Criei "{data["name"]}". Mude o que quiser e clique em "Usar este modelo".')
+
+    def export_template(self, path=None):
+        """Save this template as a file to send by e-mail or WhatsApp."""
+        if not self.flush():
+            return
+        if path is None:
+            path = filedialog.asksaveasfilename(
+                parent=self.window,
+                title='Salvar o modelo para enviar',
+                initialfile=safe_filename(self.name) + '.json',
+                defaultextension='.json',
+                filetypes=[('Modelo do Esquematizador', '*.json')],
+            )
+            self.grab()
+        if not path:
+            return
+        try:
+            self.library.export_to(self.name, path)
+        except (TemplateError, OSError) as exc:
+            diagnostic(self.app.home, exc, 'exportar modelo')
+            self.status.set('Não consegui salvar o arquivo do modelo. Escolha outra pasta e tente de novo.')
+            return
+        self.status.set(
+            f'Pronto! O arquivo "{Path(path).name}" pode ser enviado para quem quiser usar este modelo.'
+        )
+
+    def import_template(self, path=None):
+        """Add a template someone sent (the file saved by "Enviar para alguém…")."""
+        if not self.flush():
+            return
+        if path is None:
+            path = filedialog.askopenfilename(
+                parent=self.window,
+                title='Abrir um modelo recebido',
+                filetypes=[('Modelo do Esquematizador', '*.json')],
+            )
+            self.grab()
+        if not path:
+            return
+        try:
+            data = self.library.import_from(path)
+        except TemplateError as exc:
+            self.status.set(str(exc))
+            return
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'importar modelo')
+            self.status.set('Não consegui abrir esse arquivo. Confira se ele terminou de baixar.')
+            return
+        self.open_template(data['name'])
+        self.status.set(
+            f'"{data["name"]}" foi adicionado aos seus modelos. Clique em "Usar este modelo" para usar.'
+        )
 
     def drag_section(self, event):
         """Drag a section up or down the list to move it."""
