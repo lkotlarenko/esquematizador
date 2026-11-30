@@ -154,6 +154,10 @@ class Tutorial:
         cy = max(px(8), min(cy, win_h - card_h - px(8)))
         self.card.place(x=cx, y=cy, width=card_w)
 
+    def restyle(self):
+        for frame in self.ring:
+            frame.configure(bg=self.app.colors['accent'])
+
     def _moved(self, event):
         if event.widget is self.window and not self.closed:
             self.window.after_idle(self.place)

@@ -200,6 +200,18 @@ class TemplateEditor:
             self.preview_box.pack(in_=self.preview_tab, fill='both', expand=True)
         self.preview_box.lift()
 
+    def restyle(self):
+        """The computer switched between light and dark while the editor was open."""
+        if not self.window.winfo_exists():
+            return
+        self.window.configure(bg=self.app.colors['bg'])
+        for page in (self.left, self.text_page, self.look_page):
+            page.restyle()
+        self.section_list.restyle()
+        self.show_section()
+        if getattr(self, 'tutorial', None) is not None:
+            self.tutorial.restyle()
+
     def show_preview(self):
         """Make sure the preview is visible (switches to the Prévia tab on narrow windows)."""
         if not self.wide:
@@ -1042,6 +1054,17 @@ class TemplateEditor:
 
     def open_in_word(self):
         """Create a sample document with this template and open it in Word."""
+        if getattr(self, 'opening_sample', False):
+            return  # a double click opens one sample, not two
+        self.opening_sample = True
+        self.word_button.configure(state='disabled')
+
+        def ready():
+            self.opening_sample = False
+            if self.window.winfo_exists():
+                self.word_button.configure(state='normal')
+
+        self.window.after(1500, ready)
         folder = Path(self.app.home) / SAMPLES
         try:
             data = clean_template(copy.deepcopy(self.data))

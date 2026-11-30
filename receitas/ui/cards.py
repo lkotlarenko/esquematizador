@@ -10,7 +10,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from receitas.ui import assets
+from receitas.ui import assets, scrolling
 from receitas.ui.theme import BADGE_ICONS
 
 THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
@@ -201,15 +201,8 @@ class RecipeList(ttk.Frame):
         self.scroll.set(first, last)
 
     def bind_wheel(self, widget):
-        def wheel(event):
-            if self.canvas.yview() == (0.0, 1.0):
-                return 'break'
-            delta = -1 if getattr(event, 'num', 0) == 4 or getattr(event, 'delta', 0) > 0 else 1
-            self.canvas.yview_scroll(delta * 2, 'units')
-            return 'break'
-
-        for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
-            widget.bind(sequence, wheel, add='+')
+        """The app-wide wheel (ui/scrolling.py) scrolls the list from any card; nothing to bind."""
+        scrolling.register(self.canvas, self.app.px(40))
 
     # --- Treeview-like API used by the window ----------------------------
     def get_children(self):

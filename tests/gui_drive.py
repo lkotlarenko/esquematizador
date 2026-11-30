@@ -1,6 +1,7 @@
 """Configurações → Google Drive: detected folder, one click to use it, Testar envio."""
 
 import tempfile
+import time
 import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
@@ -36,9 +37,17 @@ def main():
         button(w, 'Usar esta pasta').invoke()
         root.update()
         assert any('Pronto para usar: Meu Drive › Receitas' in t for t in labels(w)), labels(w)
-        button(w, 'Testar envio').invoke()
-        root.update()
+        test_button = button(w, 'Testar envio')
+        test_button.invoke()
+        # Runs in the background; a second click while it runs does nothing.
+        assert str(test_button.cget('state')) == 'disabled'
+        test_button.invoke()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not any('Tudo certo ✓' in t for t in labels(w)):
+            root.update()
+            time.sleep(0.02)
         assert any('Tudo certo ✓' in t and 'Meu Drive › Receitas' in t for t in labels(w)), labels(w)
+        assert str(test_button.cget('state')) == 'normal'
         assert (drive_root / 'Receitas').is_dir() and not list((drive_root / 'Receitas').iterdir())
         button(w, 'Salvar configurações').invoke()
         root.update()

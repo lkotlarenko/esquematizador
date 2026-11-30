@@ -9,6 +9,7 @@ from tkinter import ttk
 from receitas.domain import stats
 from receitas.storage.search import all_days
 from receitas.ui.charts import RankedBars, SplitBar
+from receitas.ui.scrolling import ScrollFrame
 
 HOW_WE_COUNT = (
     'Para cada receita, contamos o que levaria para abrir o vídeo, ler ou ouvir '
@@ -46,8 +47,10 @@ class StatsMixin:
         w.title('Estatísticas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
-        w.geometry(f'{px(840)}x{px(700)}')
-        w.minsize(px(560), px(480))
+        width = min(px(840), w.winfo_screenwidth() - 40)
+        height = min(px(700), w.winfo_screenheight() - 80)
+        w.geometry(f'{width}x{height}')
+        w.minsize(min(px(520), width), min(px(400), height))
         outer = ttk.Frame(w, padding=px(22))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Estatísticas', style='Title.TLabel').pack(anchor='w')
@@ -66,8 +69,9 @@ class StatsMixin:
         bottom = ttk.Frame(outer)
         bottom.pack(side='bottom', fill='x', pady=(px(12), 0))
         ttk.Button(bottom, text='Fechar', style='Primary.TButton', command=w.destroy).pack(side='right')
-        self.stats_body = ttk.Frame(outer)
-        self.stats_body.pack(fill='both', expand=True)
+        self.stats_scroll = ScrollFrame(outer, self)
+        self.stats_scroll.pack(fill='both', expand=True)
+        self.stats_body = self.stats_scroll.inner
         self.stats_data = self.stats_days()
         w.bind('<Escape>', lambda e: w.destroy())
         self.stats_render()
@@ -82,6 +86,8 @@ class StatsMixin:
             return
         px, c = self.px, self.colors
         self.stats_dialog.configure(bg=c['bg'])
+        self.stats_scroll.restyle()
+        self.stats_scroll.canvas.yview_moveto(0)
         for key, b in self.stats_period_buttons.items():
             b.configure(style='Primary.TButton' if key == self.stats_period else 'Ghost.TButton')
         for child in self.stats_body.winfo_children():
@@ -179,7 +185,9 @@ class StatsMixin:
     def _stats_empty(self):
         px = self.px
         box = self.card(self.stats_body, 'Card.TFrame')
-        box.pack(fill='both', expand=True)
+        box.configure(height=px(320))
+        box.pack_propagate(False)
+        box.pack(fill='x')
         inner = ttk.Frame(box, style='Surface.TFrame')
         inner.place(relx=0.5, rely=0.45, anchor='center')
         self.stats_empty_icon = self.icon('calendar', 40, self.colors['accent'])

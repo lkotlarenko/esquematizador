@@ -26,7 +26,7 @@ from receitas.services.drive import (
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE, AI_TITLE, CREDIT
-from receitas.ui import feedback
+from receitas.ui import feedback, scrolling
 from receitas.ui.theme import safe_grab
 from receitas.update import REPOSITORY, installer
 
@@ -131,21 +131,7 @@ class SettingsMixin:
             content.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
             canvas.bind('<Configure>', lambda e: canvas.itemconfigure(item, width=e.width))
 
-            def wheel(e):
-                if isinstance(e.widget, (tk.Text, ttk.Combobox, ttk.Spinbox)):
-                    return
-                delta = -1 if getattr(e, 'num', 0) == 4 or getattr(e, 'delta', 0) > 0 else 1
-                canvas.yview_scroll(delta, 'units')
-                return 'break'
-
-            def bind_children(widget):
-                widget.bind('<MouseWheel>', wheel, add='+')
-                widget.bind('<Button-4>', wheel, add='+')
-                widget.bind('<Button-5>', wheel, add='+')
-                for child in widget.winfo_children():
-                    bind_children(child)
-
-            w.after_idle(lambda: bind_children(shell))
+            scrolling.register(canvas, px(24))  # the wheel works anywhere on the page, even on new rows
             pages[key] = content
             return content
 
@@ -553,12 +539,35 @@ def tab_drive(app, form, page):
         vals['drive_mode'].set('sync')
 
     def test():
-        try:
-            where = test_sync(sync_var.get().strip())
-        except ServiceError as exc:
-            status.set(str(exc))
+        # The Drive folder can be slow to answer: test in the background, one test at a time.
+        if str(test_btn.cget('state')) == 'disabled':
             return
-        status.set(f'Tudo certo ✓ Consegui gravar um arquivo de teste em {where} (e já apaguei).')
+        test_btn.configure(state='disabled')
+        status.set('Testando a pasta do Google Drive…')
+        results = queue.Queue()
+        folder = sync_var.get().strip()
+
+        def run():
+            try:
+                where = test_sync(folder)
+                results.put(f'Tudo certo ✓ Consegui gravar um arquivo de teste em {where} (e já apaguei).')
+            except ServiceError as exc:
+                results.put(str(exc))
+            except Exception as exc:
+                diagnostic(app.home, exc, 'teste do Google Drive')
+                results.put('Não consegui testar a pasta agora. Tente de novo em alguns minutos.')
+
+        def check():
+            if not w.winfo_exists():
+                return
+            try:
+                status.set(results.get_nowait())
+                test_btn.configure(state='normal')
+            except queue.Empty:
+                w.after(150, check)
+
+        threading.Thread(target=run, daemon=True).start()
+        w.after(150, check)
 
     use_btn.configure(command=use_detected)
     test_btn.configure(command=test)

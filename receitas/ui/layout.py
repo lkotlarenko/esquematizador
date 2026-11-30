@@ -88,6 +88,7 @@ class LayoutMixin:
         self.body = ttk.Frame(main)
         self.body.pack(fill='both', expand=True)
         self._build_compose(self.body)
+        self.root.bind('<Configure>', self.fit_compose, add='+')
         self.build_clipboard_card(self.body)
         self._build_welcome(self.body)
         self._build_progress(self.body)
@@ -237,6 +238,17 @@ class LayoutMixin:
         self.compose_mode = None
         self.arrange_compose(compact=False)
 
+    def roomy_input_lines(self):
+        """The big paste box shrinks on short screens so the three welcome steps stay visible."""
+        height = self.root.winfo_height()
+        return 6 if height <= 1 or height >= self.px(760) else 3
+
+    def fit_compose(self, event):
+        if event.widget is self.root and self.compose_mode is False:
+            lines = self.roomy_input_lines()
+            if int(self.input.cget('height')) != lines:
+                self.input.configure(height=lines)
+
     def arrange_compose(self, compact):
         """Big welcoming card when the day is empty; a single slim row once recipes exist."""
         if compact == self.compose_mode:
@@ -267,7 +279,7 @@ class LayoutMixin:
             self.compose_hint.pack(anchor='w', pady=(px(2), px(12)))
             self.compose_field.pack(fill='x')
             self.compose_bar.pack(fill='x', pady=(px(14), 0))
-            self.input.configure(height=6)
+            self.input.configure(height=self.roomy_input_lines())
             self.runbtn.configure(style='Hero.TButton')
             self.mode_label.pack(side='left')
             self.runbtn.pack(side='right')
@@ -348,8 +360,12 @@ class LayoutMixin:
             mark.pack(anchor='w')
             self.welcome_icons.append((mark, icon))
             ttk.Label(cell, text=title, style='Section.TLabel').pack(anchor='w', pady=(px(8), px(2)))
-            ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left').pack(
-                anchor='w'
+            note = ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left')
+            note.pack(anchor='w', fill='x')
+            cell.bind(
+                '<Configure>',
+                lambda e, n=note: n.configure(wraplength=max(px(120), e.width - px(4))),
+                add='+',
             )
 
     def _build_content(self, parent):
@@ -484,6 +500,9 @@ class LayoutMixin:
                 self.update_notebox(self.get())
         if getattr(self, 'stats_dialog', None):
             self.stats_render(animate=False)
+        editor = getattr(self, 'template_window', None)
+        if editor is not None:
+            editor.restyle()
 
     # --- what is visible right now -------------------------------------------
     def update_view(self):

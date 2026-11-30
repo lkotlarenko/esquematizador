@@ -18,7 +18,7 @@ from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE
-from receitas.ui import feedback
+from receitas.ui import feedback, scrolling
 from receitas.ui.theme import safe_grab
 
 TITLES = [
@@ -523,14 +523,7 @@ class SetupWizard:
         self.bind_wheel(self.body)
 
     def bind_wheel(self, widget, recursive=True):
-        def wheel(e):
-            self.canvas.yview_scroll(
-                -1 if getattr(e, 'num', 0) == 4 or getattr(e, 'delta', 0) > 0 else 1, 'units'
-            )
-            return 'break'
-
-        for event in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
-            widget.bind(event, wheel)
+        scrolling.register(self.canvas, self.app.px(24))  # the app-wide wheel scrolls this page
         if isinstance(widget, (ttk.Entry, ttk.Button, ttk.Checkbutton, ttk.Radiobutton)):
             widget.bind('<FocusIn>', lambda e: self.reveal(e.widget))
         if recursive:

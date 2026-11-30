@@ -10,6 +10,7 @@ from receitas.config.defaults import DEFAULTS
 from receitas.config.store import ConfigStore
 from receitas.ui import scrolling
 from receitas.ui.app import App
+from receitas.ui.doc_preview import SAMPLES
 from receitas.ui.tutorial import STEPS
 from receitas.ui.wizard import SetupWizard
 
@@ -101,6 +102,12 @@ def check_scale(scale, home):
         e.tabs.select(),
     )
     assert e.word_button.winfo_ismapped()
+    # A double click on "Ver no Word" makes one sample, not two.
+    e.word_button.invoke()
+    e.word_button.invoke()
+    e.open_in_word()
+    assert len(list((Path(a.home) / SAMPLES).glob('*.docx'))) == 1
+    assert str(e.word_button.cget('state')) == 'disabled'
     a.shutdown()
 
 
@@ -143,6 +150,13 @@ def main():
         e.tutorial_button.invoke()
         settle(root, 5)
         assert e.tutorial is not None and not e.tutorial.never_box.winfo_ismapped()
+        # Switching to dark while the editor and the tour are open repaints them.
+        a.settings['theme'] = 'dark'
+        a.style()
+        settle(root, 5)
+        assert e.window.cget('bg') == a.colors['bg']
+        assert e.section_list.canvas.cget('bg') == a.colors['field']
+        assert e.tutorial.ring[0].cget('bg') == a.colors['accent']
         e.tutorial.back()  # nothing before step 1
         assert e.tutorial.index == 0
         e.tutorial.close()
