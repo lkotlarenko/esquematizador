@@ -65,6 +65,7 @@ def main():
         w.move(1)
         root.update()
         assert w.index == 6
+        w.shortcut.set(False)  # never touch the real desktop in tests
         with patch('receitas.ui.wizard.save_configuration', side_effect=PermissionError):
             w.finish()
             assert w.w.winfo_exists()
