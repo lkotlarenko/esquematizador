@@ -2,7 +2,6 @@
 
 import os
 import queue
-import sys
 import threading
 import tkinter as tk
 import webbrowser
@@ -16,7 +15,6 @@ from receitas.documents.formatting import validate_options
 from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
-from receitas.system.shortcut import create_desktop_shortcut
 from receitas.ui import feedback
 
 TITLES = [
@@ -41,7 +39,6 @@ class SetupWizard:
         self.first = first
         self.index = max(0, min(start, len(TITLES) - 1))
         self.results = queue.Queue()  # key tests
-        self.shortcut_results = queue.Queue()
         self.tested = {}
         self.pending = False
         self.closed = False
@@ -65,7 +62,6 @@ class SetupWizard:
         self.auto = tk.BooleanVar(w, value=app.settings['auto_generate'])
         self.drive = tk.StringVar(w, value=app.settings['drive_mode'])
         self.sync = tk.StringVar(w, value=app.settings['sync_path'])
-        self.shortcut = tk.BooleanVar(w, value=sys.platform == 'win32')
         self.social = {
             k: tk.StringVar(w, value=app.settings[k]) for k in ('social_handle', 'social_url', 'social_text')
         }
@@ -478,14 +474,6 @@ class SetupWizard:
                 row.pack(fill='x', pady=px(2))
                 ttk.Label(row, text=label, style='CardSmall.TLabel', width=18).pack(side='left')
                 ttk.Label(row, text=value, style='Card.TLabel').pack(side='left')
-            if sys.platform == 'win32':
-                ttk.Checkbutton(
-                    self.body,
-                    text='  Criar um atalho na Área de Trabalho',
-                    variable=self.shortcut,
-                    style='Switch.TCheckbutton',
-                ).pack(anchor='w', pady=(px(4), px(2)))
-                self.text('Daqui em diante, é só abrir o programa pelo atalho.', 'Small.TLabel')
             self.text(
                 'Ainda não tem as chaves? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
                 'Sub.TLabel',
@@ -593,49 +581,10 @@ class SetupWizard:
             atomic_json(self.app.home / 'onboarding.json', {'offered': True, 'completed': True})
         except OSError:
             pass
-        if self.shortcut.get() and sys.platform == 'win32':
-            self.pending = True
-            self.shortcut_running = True
-            self.next.configure(state='disabled')
-            self.prev.configure(state='disabled')
-            self.skip.configure(state='disabled')
-            self.title.configure(text='Criando o atalho…')
-
-            def run():
-                try:
-                    create_desktop_shortcut()
-                    msg = 'Atalho criado na Área de Trabalho ✓'
-                except SetupError as exc:
-                    msg = str(exc)
-                except Exception:
-                    msg = 'Não deu para criar o atalho agora. Na pasta do programa, abra "Criar atalho.bat".'
-                self.shortcut_results.put(msg)
-
-            threading.Thread(target=run, daemon=True).start()
-            self.poll_id = self.w.after(100, self.poll_shortcut)
-        else:
-            self.w.destroy()
-            self.app.toast('Tudo pronto! ♡')
-
-    def poll_shortcut(self):
-        self.poll_id = None
-        if self.closed:
-            return
-        try:
-            msg = self.shortcut_results.get_nowait()
-        except queue.Empty:
-            self.poll_id = self.w.after(100, self.poll_shortcut)
-            return
-        self.pending = False
         self.w.destroy()
-        self.app.toast(msg, 'success' if '✓' in msg else 'info')
+        self.app.toast('Tudo pronto! ♡')
 
     def cancel(self):
-        if getattr(self, 'shortcut_running', False):
-            self.warn(
-                'Criando o atalho', 'Seus ajustes já foram salvos. Espere só o atalho terminar de ser criado.'
-            )
-            return
         if feedback.ask(
             self.app,
             'Fazer isso depois?',

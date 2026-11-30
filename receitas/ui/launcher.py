@@ -34,12 +34,12 @@ def run_desktop():
         try:
             import ctypes
 
-            from receitas.system.shortcut import APP_ID
+            from receitas.system.desktop import APP_ID
 
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except (AttributeError, OSError):
             pass
-    if installer.is_packaged():
+    if installer.install_kind() == 'pyz':
         clean_old_work(installer.install_dir())
     root = tk.Tk()
     try:

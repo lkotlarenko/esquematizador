@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / 'receitas'
 
 # Written for the AI model or for Windows itself, never displayed.
-NOT_USER_FACING = {'domain/prompts.py', 'system/shortcut.py'}
+NOT_USER_FACING = {'domain/prompts.py'}
 
 JARGON = [
     re.compile(r'\bHTTPS?\b'),

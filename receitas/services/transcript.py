@@ -24,7 +24,7 @@ def fetch_transcript(video_id):
         from youtube_transcript_api import YouTubeTranscriptApi
     except ImportError:
         raise TranscriptUnavailable(
-            'A leitura das legendas não está instalada. Abra o programa pelo Abrir.bat para completar a instalação.'
+            'A leitura das legendas não está disponível nesta instalação. Instale a versão mais recente do programa.'
         ) from None
     try:
         with TimedSession() as session:

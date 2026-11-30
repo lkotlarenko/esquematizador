@@ -134,7 +134,8 @@ class ThemeMixin:
                 self.app_icon = tk.PhotoImage(data=base64.b64encode(data).decode('ascii'))
                 self.root.iconphoto(True, self.app_icon)
                 if sys.platform == 'win32':
-                    ico = Path(sys.argv[0]).resolve().with_name('Receitas.ico')
+                    # A real file only in the installed app (not inside the old .pyz archive).
+                    ico = Path(__file__).resolve().parent.parent / 'Receitas.ico'
                     if ico.is_file():
                         self.root.iconbitmap(default=str(ico))
                 self.header_icon = self.app_icon.subsample(6, 6)

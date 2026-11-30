@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Esquematizador de Receitas
+GenericName=Organizador de receitas
+Comment=Transforma links de receitas do YouTube em documentos prontos para editar
+Exec=Esquematizador %U
+Icon=esquematizador
+Terminal=false
+Categories=Office;Utility;
+Keywords=receitas;ingredientes;documentos;
+StartupWMClass=Esquematizador

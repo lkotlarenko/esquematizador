@@ -4,6 +4,9 @@ import os
 import subprocess
 import sys
 
+# Windows taskbar identity; the installer gives its shortcuts the same ID.
+APP_ID = 'EsquematizadorReceitas.Desktop'
+
 
 def open_path(path):
     if sys.platform == 'win32':

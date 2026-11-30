@@ -3,7 +3,6 @@
 Modes:
   (no arguments)     open the app
   --check            import everything and exit (used by the installer and updater)
-  --shortcut         create the Windows desktop shortcut
   --apply-update S A P   swap in the prepared version S into folder A after process P exits
 """
 
@@ -15,10 +14,11 @@ from pathlib import Path
 
 FRIENDLY_STARTUP_ERROR = (
     'O Esquematizador não conseguiu abrir.\n\n'
-    'Isso costuma acontecer quando a instalação ficou incompleta.\n\n'
+    'Isso costuma acontecer quando a instalação ficou incompleta ou um arquivo foi apagado.\n\n'
     'O que tentar agora:\n'
-    '1. Feche esta mensagem e dê dois cliques em Abrir.bat, dentro da pasta do programa.\n'
-    '2. Se continuar, abra Diagnostico.bat e mande uma foto da tela para quem cuida do programa.'
+    '1. Feche esta mensagem e abra o programa de novo.\n'
+    '2. Se continuar, instale de novo a versão mais recente. Seus ajustes e receitas continuam guardados.\n'
+    '3. Se ainda assim não abrir, mande uma foto desta mensagem para quem cuida do programa.'
 )
 
 
@@ -30,16 +30,6 @@ def main():
             i = sys.argv.index('--apply-update')
             staging, app_dir, pid = sys.argv[i + 1 : i + 4]
             return 0 if apply_update(staging, app_dir, int(pid)) else 1
-        if '--shortcut' in sys.argv:
-            from receitas.config.validation import SetupError
-            from receitas.system.shortcut import create_desktop_shortcut
-
-            try:
-                create_desktop_shortcut()
-            except SetupError as exc:
-                print(str(exc))
-                return 1
-            return 0
         from receitas.ui.launcher import main as run
 
         if '--check' in sys.argv:

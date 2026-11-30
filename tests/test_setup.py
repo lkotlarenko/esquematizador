@@ -11,7 +11,6 @@ from receitas.config.defaults import DEFAULTS
 from receitas.config.store import KEY_NAMES, ConfigStore
 from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
 from receitas.services.keys import probe_key
-from receitas.system.shortcut import create_desktop_shortcut
 
 
 class SetupTests(unittest.TestCase):
@@ -103,8 +102,3 @@ class SetupTests(unittest.TestCase):
             save_configuration(app, dict(DEFAULTS), {'GROQ_API_KEY': 'external-secret'})
             self.assertNotIn('external-secret', app.store.path.read_text())
             self.assertEqual(app.keys['GROQ_API_KEY'], 'external-secret')
-
-    def test_shortcut_non_windows(self):
-        with patch('receitas.system.shortcut.sys.platform', 'linux'):
-            with self.assertRaises(SetupError):
-                create_desktop_shortcut()

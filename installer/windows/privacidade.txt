@@ -1,0 +1,22 @@
+﻿Seus dados ficam com você
+
+O Esquematizador de Receitas não coleta dados sobre você e não envia nada para quem criou o programa. Seus ajustes, suas chaves, seus modelos e o histórico ficam somente neste computador.
+
+O programa só se conecta à internet para fazer o que você pede:
+  • YouTube: para ler o título e a descrição dos vídeos quando você clica em Buscar receitas.
+  • Groq: para separar os ingredientes da descrição.
+  • Google Drive: somente se você ligar o envio dos documentos.
+  • GitHub: para baixar uma versão nova quando você clica em Atualizar agora.
+
+Duas coisas acontecem sozinhas, e você pode desligar as duas quando quiser:
+  • Uma vez por dia, o programa verifica se existe versão nova (GitHub).
+    Para desligar: Configurações → Atualizações.
+  • Os cartões mostram a miniatura de cada vídeo (YouTube).
+    Para desligar: Configurações → Aparência.
+
+O que acontece no seu computador:
+  • O programa é instalado só para o seu usuário, sem senha de administrador.
+  • São criados um atalho no Menu Iniciar e, se você quiser, outro na Área de Trabalho.
+  • Para remover, use Configurações do Windows → Aplicativos → Esquematizador de Receitas.
+
+Política completa: https://github.com/lkotlarenko/esquematizador/blob/main/PRIVACY.md

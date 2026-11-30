@@ -1,0 +1,5 @@
+# Inno Setup files are read by Windows tools: keep CRLF (and their UTF-8 BOM).
+installer/windows/*.iss text eol=crlf
+installer/windows/*.txt text eol=crlf
+installer/linux/AppRun text eol=lf
+*.sh text eol=lf

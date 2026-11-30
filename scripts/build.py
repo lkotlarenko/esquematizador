@@ -1,4 +1,4 @@
-"""Build the distributable zipapp, the Windows-friendly ZIP and its checksum file.
+"""Build the zipapp and the bridge ZIP used by copies installed from the old ZIP (3.1.x).
 
 Usage (from the repository root):  python scripts/build.py
 Outputs: dist/esquematizador.pyz, dist/Esquematizador_de_Receitas_<version>.zip and
@@ -14,17 +14,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
 PACKAGE = 'receitas'
+# The bridge ZIP keeps copies installed from the old ZIP (3.1.x) updating: their updater only
+# understands this layout. New installs use the native installers (installer/build.py).
 LAUNCHERS = [
-    'Abrir.bat',
-    'Instalar.bat',
-    'Criar atalho.bat',
-    'Diagnostico.bat',
-    'run.sh',
-    'Receitas.ico',
     'requirements.txt',
     'requirements-transcricao.txt',
     'README.md',
     'CHANGELOG.md',
+    'LICENSE',
 ]
 
 
