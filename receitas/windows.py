@@ -1,9 +1,10 @@
 """Windows shortcut and taskbar identity; executed only with explicit user consent."""
-APP_ID='EsquematizadorReceitas.Desktop'
+
+APP_ID = 'EsquematizadorReceitas.Desktop'
 
 # WScript.Shell sets the shortcut icon but cannot set PKEY_AppUserModel_ID.
 # Set the property on the actual IShellLink via its IPropertyStore interface.
-SHORTCUT_SCRIPT=r'''
+SHORTCUT_SCRIPT = r"""
 $ErrorActionPreference='Stop'
 $shell=New-Object -ComObject WScript.Shell
 $desktop=$shell.SpecialFolders.Item('Desktop')
@@ -59,4 +60,4 @@ public static class ReceitasShortcut {
     # The usable WScript shortcut already exists; report partial success.
     exit 2
 }
-'''
+"""

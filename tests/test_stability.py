@@ -4,69 +4,159 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from receitas.core import parse_email, publish_file, validate_selection, safe_filename, save_document, TEMPLATE
-from receitas.recovery import (load_recoverable, clean_rows, clean_settings, clean_draft, atomic_text, InstanceLock, AlreadyRunning, diagnostic)
+from receitas.core import (
+    parse_email,
+    publish_file,
+    validate_selection,
+    safe_filename,
+    save_document,
+    TEMPLATE,
+)
+from receitas.recovery import (
+    load_recoverable,
+    clean_rows,
+    clean_settings,
+    clean_draft,
+    atomic_text,
+    InstanceLock,
+    AlreadyRunning,
+    diagnostic,
+)
 from receitas.services import request, youtube, _retry_seconds, sync_local, ServiceError
 from receitas.audit import reconcile, shuffle_result
 
 
 class StabilityTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup); self.root=Path(self.temp.name)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
     def test_corrupt_json_quarantine(self):
-        p=self.root/'settings.json'; p.write_text('{broken'); notices=[]
-        self.assertEqual(load_recoverable(p,{},clean_settings,notices),{}); self.assertFalse(p.exists()); self.assertEqual(next(self.root.glob('*.danificado-*')).read_text(),'{broken'); self.assertTrue(notices)
+        p = self.root / 'settings.json'
+        p.write_text('{broken')
+        notices = []
+        self.assertEqual(load_recoverable(p, {}, clean_settings, notices), {})
+        self.assertFalse(p.exists())
+        self.assertEqual(next(self.root.glob('*.danificado-*')).read_text(), '{broken')
+        self.assertTrue(notices)
+
     def test_wrong_root_type_quarantine(self):
-        p=self.root/'day.json'; p.write_text('{}'); notices=[]
-        self.assertEqual(load_recoverable(p,[],clean_rows,notices),[]); self.assertTrue(notices)
+        p = self.root / 'day.json'
+        p.write_text('{}')
+        notices = []
+        self.assertEqual(load_recoverable(p, [], clean_rows, notices), [])
+        self.assertTrue(notices)
+
     def test_settings_type_and_bounds(self):
-        self.assertEqual(clean_settings({'font_size':100,'workers':0})['workers'],1)
-        with self.assertRaises(ValueError): clean_settings({'auto_generate':'false'})
+        self.assertEqual(clean_settings({'font_size': 100, 'workers': 0})['workers'], 1)
+        with self.assertRaises(ValueError):
+            clean_settings({'auto_generate': 'false'})
+
     def test_legacy_row_and_duplicate(self):
-        r=clean_rows([{'id':'abcdefghijk','status':'saved'}])[0]; self.assertEqual(r['extraction_status'],'review'); self.assertEqual(r['file'],'')
-        with self.assertRaises(ValueError): clean_rows([r,r])
+        r = clean_rows([{'id': 'abcdefghijk', 'status': 'saved'}])[0]
+        self.assertEqual(r['extraction_status'], 'review')
+        self.assertEqual(r['file'], '')
+        with self.assertRaises(ValueError):
+            clean_rows([r, r])
+
     def test_bad_evidence(self):
-        with self.assertRaises(ValueError): clean_rows([{'id':'abcdefghijk','evidence':[{'line':True,'quote':'ovo'}]}])
+        with self.assertRaises(ValueError):
+            clean_rows([{'id': 'abcdefghijk', 'evidence': [{'line': True, 'quote': 'ovo'}]}])
+
     def test_atomic_text_failure_preserves_previous(self):
-        p=self.root/'keys.env'; p.write_text('old')
-        with patch('receitas.recovery.os.replace',side_effect=PermissionError):
-            with self.assertRaises(PermissionError): atomic_text(p,'new')
-        self.assertEqual(p.read_text(),'old'); self.assertEqual(list(self.root.glob('.tmp-*')),[])
+        p = self.root / 'keys.env'
+        p.write_text('old')
+        with patch('receitas.recovery.os.replace', side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                atomic_text(p, 'new')
+        self.assertEqual(p.read_text(), 'old')
+        self.assertEqual(list(self.root.glob('.tmp-*')), [])
+
     def test_exclusive_file_publication(self):
-        a=self.root/'temp'; b=self.root/'dest'; a.write_bytes(b'new'); b.write_bytes(b'old')
-        with self.assertRaises(FileExistsError): publish_file(a,b)
-        self.assertEqual(b.read_bytes(),b'old')
+        a = self.root / 'temp'
+        b = self.root / 'dest'
+        a.write_bytes(b'new')
+        b.write_bytes(b'old')
+        with self.assertRaises(FileExistsError):
+            publish_file(a, b)
+        self.assertEqual(b.read_bytes(), b'old')
+
     def test_sync_failure_no_partial_file(self):
-        src=self.root/'a.docx'; src.write_bytes(b'123'); dest=self.root/'drive'; dest.mkdir()
-        with patch('receitas.services.shutil.copyfileobj',side_effect=OSError):
-            with self.assertRaises(OSError): sync_local(src,dest,'2026-11-25')
-        self.assertEqual(list(dest.rglob('*.docx')),[]); self.assertEqual(list(dest.rglob('*.tmp')),[])
+        src = self.root / 'a.docx'
+        src.write_bytes(b'123')
+        dest = self.root / 'drive'
+        dest.mkdir()
+        with patch('receitas.services.shutil.copyfileobj', side_effect=OSError):
+            with self.assertRaises(OSError):
+                sync_local(src, dest, '2026-11-25')
+        self.assertEqual(list(dest.rglob('*.docx')), [])
+        self.assertEqual(list(dest.rglob('*.tmp')), [])
+
     def test_diagnostic_does_not_include_secrets(self):
-        try: raise ValueError('key=SECRET')
-        except ValueError as exc: diagnostic(self.root,exc,'test')
-        log=(self.root/'runtime.log').read_text(); self.assertIn('ValueError',log); self.assertNotIn('SECRET',log)
+        try:
+            raise ValueError('key=SECRET')
+        except ValueError as exc:
+            diagnostic(self.root, exc, 'test')
+        log = (self.root / 'runtime.log').read_text()
+        self.assertIn('ValueError', log)
+        self.assertNotIn('SECRET', log)
+
     def test_instance_lock_released(self):
-        p=self.root/'lock'
+        p = self.root / 'lock'
         with InstanceLock(p):
             with self.assertRaises(AlreadyRunning):
-                with InstanceLock(p): pass
-        with InstanceLock(p): pass
+                with InstanceLock(p):
+                    pass
+        with InstanceLock(p):
+            pass
+
     def test_html_link_and_reserved_filename(self):
-        r,_=parse_email('https://www.youtube.com/watch?foo=bar&amp;v=abcdefghijk (Bolo)'); self.assertEqual(r[0]['id'],'abcdefghijk'); self.assertEqual(safe_filename('COM¹'),'_COM¹')
+        r, _ = parse_email('https://www.youtube.com/watch?foo=bar&amp;v=abcdefghijk (Bolo)')
+        self.assertEqual(r[0]['id'], 'abcdefghijk')
+        self.assertEqual(safe_filename('COM¹'), '_COM¹')
+
     def test_malformed_metadata(self):
-        with patch('receitas.services.request',return_value={'items':[None,{'id':'abcdefghijk','snippet':{'description':None}}]}): self.assertEqual(youtube(['abcdefghijk'],'key'),{})
-        with patch('receitas.services.request',return_value=[]):
-            with self.assertRaises(ServiceError): youtube(['abcdefghijk'],'key')
+        with patch(
+            'receitas.services.request',
+            return_value={'items': [None, {'id': 'abcdefghijk', 'snippet': {'description': None}}]},
+        ):
+            self.assertEqual(youtube(['abcdefghijk'], 'key'), {})
+        with patch('receitas.services.request', return_value=[]):
+            with self.assertRaises(ServiceError):
+                youtube(['abcdefghijk'], 'key')
+
     def test_error_specific_and_no_key_leak(self):
-        with patch('receitas.services.requests.request',return_value=SimpleNamespace(ok=False,status_code=401,headers={},text='secret')):
-            with self.assertRaisesRegex(ServiceError,'Chave de API inválida'): request('POST','https://api.groq.com/test')
+        with patch(
+            'receitas.services.requests.request',
+            return_value=SimpleNamespace(ok=False, status_code=401, headers={}, text='secret'),
+        ):
+            with self.assertRaisesRegex(ServiceError, 'Chave de API inválida'):
+                request('POST', 'https://api.groq.com/test')
+
     def test_nonfinite_retry_header(self):
-        for x in ['NaN','inf','-inf']: self.assertEqual(_retry_seconds(x,3),3)
+        for x in ['NaN', 'inf', '-inf']:
+            self.assertEqual(_retry_seconds(x, 3), 3)
+
     def test_contradictory_audit_preserves(self):
-        src='2 ovos\n1 limão'; raw={'status':'encontrada','items':[{'line':1,'quote':'2 ovos'}]}; primary=validate_selection(raw,src); result=reconcile(primary,{'status':'ausente','items':[{'line':2,'quote':'1 limão'}]},src); self.assertEqual(result['ingredients'],'2 ovos'); self.assertEqual(result['status'],'review')
+        src = '2 ovos\n1 limão'
+        raw = {'status': 'encontrada', 'items': [{'line': 1, 'quote': '2 ovos'}]}
+        primary = validate_selection(raw, src)
+        result = reconcile(primary, {'status': 'ausente', 'items': [{'line': 2, 'quote': '1 limão'}]}, src)
+        self.assertEqual(result['ingredients'], '2 ovos')
+        self.assertEqual(result['status'], 'review')
+
     def test_single_component_flag(self):
-        self.assertEqual(shuffle_result({'ingredients':'2 ovos','status':'grounded'},description='Massa:\n2 ovos')['status'],'review')
+        self.assertEqual(
+            shuffle_result({'ingredients': '2 ovos', 'status': 'grounded'}, description='Massa:\n2 ovos')[
+                'status'
+            ],
+            'review',
+        )
+
     def test_invalid_xml_ingredient_rejected(self):
-        r=parse_email('https://youtu.be/abcdefghijk (Bolo)')[0][0]; r.update(channel='Canal',ingredients='2\x00 ovos',approved=True)
-        with self.assertRaisesRegex(ValueError,'caracteres inválidos'): save_document(r,TEMPLATE,'2026-11-25',self.root)
-        self.assertEqual(list(self.root.rglob('*.docx')),[])
+        r = parse_email('https://youtu.be/abcdefghijk (Bolo)')[0][0]
+        r.update(channel='Canal', ingredients='2\x00 ovos', approved=True)
+        with self.assertRaisesRegex(ValueError, 'caracteres inválidos'):
+            save_document(r, TEMPLATE, '2026-11-25', self.root)
+        self.assertEqual(list(self.root.rglob('*.docx')), [])

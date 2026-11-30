@@ -12,6 +12,7 @@ Older installations kept ``settings.json`` and ``keys.env`` (and sometimes a
 ``.env`` next to the program). They are migrated once, automatically, and the
 old files are renamed with a ``.migrado`` suffix instead of being deleted.
 """
+
 import os
 import sys
 from datetime import datetime
@@ -89,7 +90,9 @@ class ConfigStore:
         self.path = self.home / CONFIG_NAME
 
     def exists(self):
-        return self.path.exists() or (self.home / LEGACY_SETTINGS).exists() or (self.home / LEGACY_KEYS).exists()
+        return (
+            self.path.exists() or (self.home / LEGACY_SETTINGS).exists() or (self.home / LEGACY_KEYS).exists()
+        )
 
     def load(self, notices):
         """Return ``(settings, keys, migrated)``. Missing config means defaults; nothing is written."""
@@ -112,7 +115,9 @@ class ConfigStore:
         try:
             self.save(settings, keys)
         except OSError:
-            notices.append('Não foi possível atualizar o arquivo de configuração. Confira o espaço em disco e as permissões da pasta de dados.')
+            notices.append(
+                'Não foi possível atualizar o arquivo de configuração. Confira o espaço em disco e as permissões da pasta de dados.'
+            )
             return settings, keys, True
         stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
         for path in (legacy_settings, legacy_keys):

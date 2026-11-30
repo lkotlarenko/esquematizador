@@ -3,6 +3,7 @@
 Usage (from the repository root):  python scripts/build.py
 Outputs: dist/esquematizador.pyz and dist/Esquematizador_de_Receitas_<version>.zip
 """
+
 import re
 import sys
 import zipfile
@@ -11,8 +12,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
 PACKAGE = 'receitas'
-LAUNCHERS = ['Abrir.bat', 'Instalar.bat', 'Criar atalho.bat', 'Diagnostico.bat', 'run.sh',
-             'Receitas.ico', 'requirements.txt', 'requirements-transcricao.txt', 'README.md']
+LAUNCHERS = [
+    'Abrir.bat',
+    'Instalar.bat',
+    'Criar atalho.bat',
+    'Diagnostico.bat',
+    'run.sh',
+    'Receitas.ico',
+    'requirements.txt',
+    'requirements-transcricao.txt',
+    'README.md',
+]
 
 
 def version():

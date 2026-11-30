@@ -1,0 +1,40 @@
+[project]
+name = "esquematizador"
+dynamic = ["version"]
+description = "Desktop helper that turns YouTube recipe links into reviewed Word documents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "All rights reserved" }
+dependencies = [
+    "requests>=2.32,<3",
+    "python-docx>=1.1,<2",
+    "google-api-python-client>=2.160,<3",
+    "google-auth-oauthlib>=1.2,<2",
+]
+
+[project.optional-dependencies]
+transcript = ["youtube-transcript-api>=1.2.4,<2"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = ["dist", "build"]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+ignore = [
+    "E501",   # long user-facing Portuguese strings; the formatter handles code width
+    "B008",
+    "UP015",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["receitas", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gui: needs Tk and a display (run under xvfb-run in CI)"]
+addopts = "-ra"

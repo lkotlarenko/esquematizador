@@ -3,6 +3,7 @@
 Forbidden words are stored only as SHA-256 hashes, so this file does not
 contain the very names it protects against.
 """
+
 import hashlib
 import re
 import unittest
@@ -18,7 +19,17 @@ FORBIDDEN = {
     '054554887ec95ee45926fbb62ffdc192e065eb36d99a243fb54467c1f930e13a',
     'bc584c4c88526b4e747939588167b6657b4fab9e946284427858b67d4a0ec8f9',
 }
-SKIP_DIRS = {'.git', '.venv', 'venv', 'dist', 'build', '__pycache__', '.pytest_cache', '.ruff_cache', '.claude'}
+SKIP_DIRS = {
+    '.git',
+    '.venv',
+    'venv',
+    'dist',
+    'build',
+    '__pycache__',
+    '.pytest_cache',
+    '.ruff_cache',
+    '.claude',
+}
 TEXT_SUFFIXES = {'.py', '.md', '.txt', '.json', '.bat', '.sh', '.yml', '.yaml', '.toml', '.cfg', '.ini', ''}
 LOCAL_PATH = re.compile(r'(/home/[a-z_][\w.-]*/|/Users/[A-Za-z][\w.-]*/|[A-Za-z]:\\+Users\\+[A-Za-z])')
 
