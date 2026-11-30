@@ -3,6 +3,12 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.6.0] — 2026-11-30
+
+- **Quanto tempo você economizou.** No fim de cada busca, o quadro de resumo mostra uma estimativa cuidadosa, por exemplo: *"Você economizou cerca de 18 minutos nesta lista."*
+- **Estatísticas.** No menu **⋯ → Estatísticas**: quantas receitas você organizou (lidas na descrição ou ouvindo o vídeo), o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Escolha *Esta semana*, *Este mês*, *Este ano* ou *Todo o período*. Clique numa barra para ver aquelas receitas. Tudo fica só no seu computador, e as receitas de antes desta versão também contam.
+- **Créditos.** Uma página nova em **Configurações → Créditos** com a versão, o aviso sobre a inteligência artificial, a privacidade e a licença.
+
 ## [3.5.0] — 2026-11-30
 
 - **Copiou links? O programa avisa.** Ao abrir o programa ou voltar para ele, se houver receitas novas na área de transferência, ele pergunta se você quer colocá-las na lista. Nunca começa a busca sozinho e nunca pergunta duas vezes sobre o mesmo texto.

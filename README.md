@@ -141,6 +141,12 @@ Na primeira vez, o programa pergunta se pode baixar duas peças extras (cerca de
 
 Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
 
+### Quanto tempo você economizou
+
+No fim de cada busca, o quadro de resumo mostra uma estimativa: *"Você economizou cerca de 18 minutos nesta lista."* A conta é feita para menos: ela considera o tempo de abrir o vídeo, ler ou ouvir os ingredientes, digitá-los e montar o documento, e desconta o tempo do programa e da sua conferência.
+
+Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
+
 ### Pausar e fechar
 
 - **Pausar** para a busca em poucos segundos. Para continuar, clique de novo em **Buscar receitas**.
@@ -349,6 +355,7 @@ installer/               PyInstaller spec, Inno Setup script, AppImage files, bu
     history.py           days: load/save, drafts, "Limpar lista" and its undo
     review.py            review panel: open, edit, approve, previews, the video
     summary.py           after a batch: summary card, retry failed recipes, daily-limit retry offer
+    stats_window.py      Estatísticas window; charts.py draws its ranked/split bars (domain/stats.py does the math)
     layout.py            the "Hoje" screen: paste card, progress/summary cards, list + review panel
     cards.py             RecipeCard / RecipeList and the thumbnail cache
     theme.py assets.py   palette, Pillow-drawn rounded shapes and icons, light/dark/high contrast

@@ -62,6 +62,13 @@ GUIDE = [
         'sempre sua.',
     ),
     (
+        'Estatísticas',
+        'No fim de cada busca, o quadro de resumo mostra quanto tempo você economizou (uma conta feita para menos).\n\n'
+        'No menu ⋯ (canto de cima), escolha "Estatísticas" para ver a semana, o mês, o ano ou todo o período: '
+        'quantas receitas, o tempo economizado, os canais e as palavras que mais aparecem. Clique numa barra para ver '
+        'aquelas receitas.\n\nEsses números ficam só neste computador.',
+    ),
+    (
         'Desfazer e recuperar',
         'Tirou uma receita da lista ou limpou a lista sem querer? Clique em "Desfazer" no aviso que aparece no canto de '
         'baixo.\n\nPassou o tempo do aviso? No menu ⋯ (canto de cima), escolha "Trazer de volta a lista apagada". '
