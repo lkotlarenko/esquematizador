@@ -1,0 +1,61 @@
+# Manual test checklist (real computers)
+
+CI runs every unit and GUI test on Linux, Windows and macOS and builds the three
+installers, but some things only a real computer shows: SmartScreen and Gatekeeper,
+Start Menu shortcuts, *Configurações → Aplicativos*, and an update replacing a running
+program. Run this list before each release (about 30 minutes).
+
+Use a **test release**: tag a version like `v3.3.0` only after this list passes; to test
+updates, first install the previous release, then point the update at the new one.
+
+## Windows (10 or 11)
+
+Use a Windows user whose name has an accent or a space if possible (e.g. "João Silva"),
+since that is where most path problems appear.
+
+1. **Fresh install**
+   - [ ] Download `Esquematizador-Instalador-Windows.exe` from the release page.
+   - [ ] SmartScreen: "Mais informações → Executar assim mesmo" works (until code signing is approved).
+   - [ ] No administrator password is asked.
+   - [ ] "Opções avançadas": tick it, choose `C:\Program Files\Teste` → a Portuguese message
+         says that folder needs an administrator; choose a folder inside your user folder → it installs.
+   - [ ] Start Menu and Desktop shortcuts open the program; the taskbar icon is the recipe icon.
+   - [ ] *Configurações → Aplicativos* lists "Esquematizador de Receitas" with the right version.
+2. **First run**
+   - [ ] The welcome guide opens; keys can be pasted; the name and profile steps save.
+   - [ ] Paste an e-mail with 3 links (one without `https://`, e.g. `youtu.be/…`), search, approve, create documents.
+   - [ ] The documents open in Word; "Atualizar documento" works after changing an ingredient (close Word first).
+   - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, "Ver no Word" opens a sample.
+3. **Update from the previous release** (install the previous version first)
+   - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).
+   - [ ] "Atualizar agora" → the program closes, installs silently and **reopens by itself**.
+   - [ ] *Configurações → Aplicativos* shows the new version; the program folder has no leftover `.update` files.
+   - [ ] Settings, keys, templates and today's recipes are unchanged.
+   - [ ] After the next start, `%APPDATA%\EsquematizadorReceitas\atualizacao` has no `.exe` left.
+4. **Failed update** (simulates a broken install)
+   - [ ] On the program folder (`%LOCALAPPDATA%\Programs\Esquematizador`): *Propriedades → Segurança →
+         Editar*, select your user and tick **Negar** for *Gravar*. Then update from the app.
+   - [ ] The old version **reopens by itself** with "Não deu para concluir a atualização".
+   - [ ] `%APPDATA%\EsquematizadorReceitas\atualizacao\instalacao.log` exists.
+   - [ ] Remove the **Negar** tick again afterwards.
+5. **Uninstall**
+   - [ ] *Configurações → Aplicativos → Desinstalar* removes the program and shortcuts;
+         `%APPDATA%\EsquematizadorReceitas` (settings, keys and recipes) stays.
+
+## macOS (Apple Silicon)
+
+1. - [ ] Open the `.dmg`, drag the app to Aplicativos, then right-click → Abrir the first time.
+2. - [ ] Daily flow as on Windows (search, approve, create documents, open in Word or Pages).
+3. - [ ] Update from the previous release: the app closes and reopens on the new version;
+         `Esquematizador.app.anterior` disappears a few seconds after it opens.
+
+## Linux (AppImage)
+
+1. - [ ] `chmod +x Esquematizador-Linux.AppImage` and open it; the window and icons look right.
+2. - [ ] Update from the previous release: the file is replaced, the app reopens;
+         `Esquematizador-Linux.AppImage.anterior` is removed after the new version starts.
+
+## Copies installed from the old ZIP (3.1.x / 3.2.x bridge)
+
+- [ ] Windows: "Nova forma de instalar" installs the real installer and reopens.
+- [ ] Mac/Linux: the update window says to download the new version and opens the release page.

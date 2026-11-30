@@ -115,6 +115,12 @@ Os documentos do Word **nunca** são apagados pelo programa.
 
 Se você ligou o modo automático, os documentos com alguma dúvida recebem o aviso **CONFERIR LISTA** antes dos ingredientes. É só um lembrete. Para resolver: corrija a lista no programa e clique em **Atualizar documento** (feche o Word antes). Só os ingredientes mudam no documento, e uma cópia de segurança é guardada antes.
 
+### Quando algo dá errado em algumas receitas
+
+No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que deram erro**: só as receitas com problema são buscadas outra vez. Se o limite de uso do dia acabou, no dia seguinte o programa pergunta se você quer tentar de novo as receitas que pararam.
+
+Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**.
+
 ### Pausar e fechar
 
 - **Pausar** para a busca em poucos segundos. Para continuar, clique de novo em **Buscar receitas**.
@@ -138,8 +144,8 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 
 Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…**.
 
-- **Modelos**, à esquerda: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu e depois em **Usar este modelo**. O ✓ mostra qual modelo os documentos novos usam.
-- **Seções**: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). Use **↑** e **↓** para mudar a ordem, **+ Adicionar seção** para colocar uma parte nova e **Remover seção** para tirar.
+- **Modelos**, à esquerda: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu, ou em **+ Começar de um modelo pronto** (*Elegante*, *Simples* ou *Para imprimir*), e depois em **Usar este modelo**. O ✓ mostra qual modelo os documentos novos usam.
+- **Seções**: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). **Arraste** uma seção (ou use **↑** e **↓**) para mudar a ordem, **+ Adicionar seção** para colocar uma parte nova e **Remover seção** para tirar.
 - **Texto da seção**: escreva o que quiser. Para colocar uma informação da receita, clique numa das **palavras mágicas**:
 
   | Botão | No texto | Vira |
@@ -159,7 +165,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 - **Aparência desta seção**: letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
 - **Prévia**, à direita: mostra na hora como fica, com uma receita de exemplo. **Ver no Word** abre uma amostra de verdade.
 
-As mudanças são guardadas sozinhas. Documentos que já existem não mudam.
+As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / Ctrl+Y) voltam atrás. Documentos que já existem não mudam.
 
 ### Mudar os ajustes
 
@@ -253,13 +259,14 @@ python installer/build.py linux    # Esquematizador-Linux.AppImage (pinned appim
 | macOS | `.app` in a drag-to-Applications `.dmg` | Apple Silicon. Not notarized (needs an Apple Developer account), so the first open is right-click → Abrir. |
 | Linux | AppImage (`installer/linux/`) | Built on Ubuntu 22.04 for broad glibc compatibility. |
 
-`Package check` builds all three on every push and pull request, so packaging problems show up early.
+`Package check` builds all three whenever a push or pull request changes packaged files, so packaging problems show up early.
 
 ## Releasing a new version
 
 1. Bump `__version__` in `receitas/__init__.py` (semantic versioning: `MAJOR.MINOR.PATCH`).
 2. Add a `## [X.Y.Z] — YYYY-MM-DD` section at the top of `CHANGELOG.md`, in plain Portuguese. This exact text is shown in the in-app **Atualização encontrada** window.
-3. Commit, then tag and push:
+3. Run the manual checklist in [`docs/TESTING.md`](docs/TESTING.md) on real Windows/macOS/Linux machines.
+4. Commit, then tag and push:
 
 ```bash
 git tag v3.2.0

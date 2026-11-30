@@ -3,8 +3,6 @@
 import tempfile
 import tkinter as tk
 from pathlib import Path
-from tkinter import font as tkfont
-from types import SimpleNamespace
 
 from receitas.ui.app import App
 
@@ -59,19 +57,19 @@ def main():
         e.section_list.selection_set(0)
         e.section_clicked()
         settle(root)
-        line = tkfont.Font(font=e.section_list.cget('font')).metrics('linespace')
-        y = line * 2 + line // 2  # the middle of the third row
-        e.drag_section(SimpleNamespace(y=y))
+        e.drag_to(2)  # what dragging the row onto the third place does
         settle(root)
         assert [s['kind'] for s in e.data['sections']][:3] == [kinds[1], kinds[2], kinds[0]]
         assert e.selected == 2
         e.undo()
         assert [s['kind'] for s in e.data['sections']] == kinds
+        # The mouse handler maps a position to a row and goes through the same path.
+        assert e.drag_section(type('Event', (), {'y': 0})()) == 'break'
 
         # The built-in model can't be dragged or undone.
         e.open_template('Modelo Padrão')
         settle(root)
-        e.drag_section(SimpleNamespace(y=y))
+        e.drag_to(2)
         assert e.data['sections'][0]['kind'] == 'video'
         assert str(e.undo_button.cget('state')) == 'disabled'
         e.flush()

@@ -238,12 +238,14 @@ class TemplateEditor:
 
     def drag_section(self, event):
         """Drag a section up or down the list to move it."""
+        self.drag_to(self.section_list.nearest(event.y))
+        return 'break'
+
+    def drag_to(self, target):
         if self.readonly:
-            return 'break'
-        target = self.section_list.nearest(event.y)
+            return
         while target != self.selected and 0 <= target < len(self.data['sections']):
             self.move(1 if target > self.selected else -1, coalesce=True)
-        return 'break'
 
     def show_add(self):
         b = self.add_button
