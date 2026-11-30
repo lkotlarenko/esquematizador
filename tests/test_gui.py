@@ -33,14 +33,14 @@ SCRIPTS = sorted(p.stem for p in Path(__file__).parent.glob('gui_*.py'))
 
 @pytest.mark.parametrize('name', SCRIPTS)
 def test_gui_script(name):
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', ESQUEMATIZADOR_DEBUG='1')
     result = subprocess.run(
         [sys.executable, '-m', f'tests.{name}'],
         cwd=ROOT,
         env=env,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=120,
         check=False,
     )
     assert result.returncode == 0, f'{name} failed:\n{result.stdout}\n{result.stderr}'

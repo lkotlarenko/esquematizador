@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -160,6 +161,9 @@ def diagnostic(home, exc, context):
                 f.write(f'  {Path(frame.filename).name}:{frame.lineno} {frame.name}\n')
     except OSError:
         pass
+    if os.environ.get('ESQUEMATIZADOR_DEBUG'):
+        # Developer aid (CI sets it): show the full error, since the log lives in a temp folder.
+        traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
 
 
 class AlreadyRunning(Exception):

@@ -94,7 +94,8 @@ def main():
         a.recipes.selection_set(r['id'])
         root.update()
         assert a.source_title.get() == 'Legendas do vídeo'
-        assert a.videobtn.winfo_ismapped() and a.clearbtn.winfo_ismapped()
+        assert a.videobtn.winfo_ismapped()
+        assert a.clearbtn.winfo_ismapped() or a.compact_layout, 'small screens show one pane at a time'
         assert a.reviewbtn.cget('text') == 'Atualizar documento'
         paths = [Path(r['file']), Path(r['uploaded'])]
         for p in paths:
