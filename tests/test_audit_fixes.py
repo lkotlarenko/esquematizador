@@ -152,7 +152,7 @@ class UpdateLeftovers(unittest.TestCase):
 
 class SamplesAndActiveTemplate(unittest.TestCase):
     def test_old_samples_are_pruned(self):
-        from receitas.ui.template_editor import prune_samples
+        from receitas.ui.doc_preview import prune_samples
 
         with tempfile.TemporaryDirectory() as d:
             old, new, other = (Path(d) / n for n in ('Amostra - A.docx', 'Amostra - B.docx', 'Receita.docx'))

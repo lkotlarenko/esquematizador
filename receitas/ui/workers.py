@@ -5,17 +5,15 @@ Each finished recipe is saved to the day's history immediately.
 """
 
 import copy
-import json
 import queue
 import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from datetime import date
 from pathlib import Path
 
 from receitas.documents.templates import list_style
 from receitas.documents.updater import snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
-from receitas.domain.review import ATTENTION, LOOK, READY, card_state, eligible_for_export, needs_warning
+from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import technical_details
 from receitas.services.drive import connect_drive, sync_local, upload_drive
 from receitas.services.groq import extract
@@ -375,18 +373,6 @@ class WorkersMixin:
         self.auto_after_process = self.settings['auto_generate']
         self.start(rows, self.process_worker)
 
-    def failed_rows(self):
-        """Recipes whose search stopped with an error (a document already made is not counted)."""
-        return [r for r in self.rows if r['status'] == 'error' and not r.get('file')]
-
-    def retry_failed(self):
-        rows = self.failed_rows()
-        if not rows or self.busy:
-            return
-        self.dismiss_summary()
-        self.auto_after_process = self.settings['auto_generate']
-        self.start(rows, self.process_worker)
-
     def export_one(self, vid=None):
         """Create the document for just this recipe."""
         r = self.get(vid)
@@ -546,156 +532,6 @@ class WorkersMixin:
             self.toast('Não há documentos novos para enviar ao Google Drive.', 'info')
             return
         self.start(rows, self.upload_worker)
-
-    # --- end-of-batch summary -----------------------------------------------------------
-    def batch_summary(self, rows):
-        """Plain-language summary of the recipes touched by the batch that just ended."""
-        kinds = [card_state(r).kind for r in rows]
-        ready, look, need = kinds.count(READY), kinds.count(LOOK), kinds.count(ATTENTION)
-        parts = []
-        if ready:
-            parts.append(f'{ready} pronta{"s" if ready != 1 else ""}')
-        if look:
-            parts.append(f'{look} para dar uma olhadinha')
-        if need:
-            parts.append(f'{need} precisa{"m" if need != 1 else ""} de você')
-        return ready, look, need, ' · '.join(parts)
-
-    def finish_batch(self):
-        stage = self.stage
-        touched = [self.get(i) for i in getattr(self, 'batch_ids', []) if self.get(i)]
-        paused = self.stop.is_set()
-        ready, look, need, text = self.batch_summary(touched)
-        exportable = len(self.exportable())
-        notices = self.worker_notices
-        self.worker_notices = []
-        icon, title = 'check', ''
-        if paused:
-            pending = sum(r['status'] == 'pending' for r in self.rows)
-            icon, title = 'pause', 'Busca pausada'
-            text = (
-                f'{pending} receita{"s" if pending != 1 else ""} ficou na fila. Clique em Buscar receitas para continuar.'
-                if pending
-                else 'Clique no botão principal quando quiser continuar.'
-            )
-        elif stage == 'process_worker':
-            total = len(touched)
-            icon = 'alert' if need else 'check'
-            title = f'Pronto! {total} receita{"s" if total != 1 else ""} buscada{"s" if total != 1 else ""}'
-            self.remember_quota(touched)
-        elif stage == 'export_worker':
-            created = sum(bool(r.get('file')) and r['status'] in ('saved', 'uploaded') for r in touched)
-            failed = len(touched) - created
-            if not failed:
-                self.toast(
-                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""} ✓',
-                    action=self.open_folder,
-                    action_label='Abrir pasta',
-                )
-            else:
-                icon, title = (
-                    'alert',
-                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""}',
-                )
-                text = f'{failed} não deu certo. Toque na receita para entender o que aconteceu.'
-        elif stage == 'upload_worker':
-            sent = sum(bool(r.get('uploaded')) for r in touched)
-            if sent == len(touched):
-                self.toast(f'{sent} documento{"s" if sent != 1 else ""} no Google Drive ✓')
-            else:
-                icon, title = 'alert', 'Alguns documentos não foram para o Drive'
-                text = 'Eles continuam salvos no computador. Toque na receita para entender o que aconteceu.'
-        elif stage == 'update_worker' and touched and not notices:
-            self.toast('Documento atualizado ✓')
-        if title:
-            self.summary = {
-                'icon': icon,
-                'title': title,
-                'text': text,
-                'review': bool(look or need),
-                'export': exportable,
-                'retry': len(self.failed_rows()) if not paused else 0,
-            }
-            self.show_summary()
-        # Problems that affect the whole batch get the full explanation once.
-        kinds = [n['kind'] for n in notices if n.get('kind')]
-        messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
-        if kinds:
-            row = touched[0] if len(touched) == 1 else None
-            self.root.after_idle(lambda: feedback.show_error(self, kinds[0], actions=self.error_actions(row)))
-        elif messages:
-            self.root.after_idle(
-                lambda: self.inform('Atenção', '\n\n'.join(dict.fromkeys(messages)), icon='alert')
-            )
-
-    def show_summary(self):
-        s = self.summary
-        c = self.colors
-        tone = c['attention_ink'] if s['icon'] == 'alert' else c['accent']
-        self.summary_icon.configure(image=self.icon(s['icon'], 28, tone))
-        self.summary_title.set(s['title'])
-        self.summary_text.set(s['text'])
-        self.summary_review_btn.pack_forget()
-        self.summary_export_btn.pack_forget()
-        if s['export']:
-            n = s['export']
-            self.summary_export_btn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
-            self.summary_export_btn.pack(side='right', padx=(self.px(8), 0))
-        if s['review']:
-            self.summary_review_btn.pack(side='right', padx=(self.px(8), 0))
-        self.summary_retry_btn.pack_forget()
-        if s.get('retry'):
-            n = s['retry']
-            self.summary_retry_btn.configure(text=f'Tentar de novo as que deram erro ({n})')
-            self.summary_retry_btn.pack(side='right', padx=(self.px(8), 0))
-        self.update_view()
-
-    # --- daily limit -------------------------------------------------------------------
-    def quota_state_path(self):
-        return self.home / 'limite-diario.json'
-
-    def remember_quota(self, rows):
-        """When the daily limit stopped some recipes, offer to retry them once it has renewed."""
-        stopped = [r['id'] for r in rows if r.get('error_kind') == 'quota']
-        if stopped:
-            try:
-                atomic_json(
-                    self.quota_state_path(),
-                    {'when': date.today().isoformat(), 'day': self.iso, 'ids': stopped},
-                )
-            except OSError:
-                pass
-
-    def offer_quota_retry(self, today=None):
-        """At startup: the limit renews every day, so yesterday's stopped recipes can go again."""
-        path = self.quota_state_path()
-        try:
-            state = json.loads(path.read_text(encoding='utf-8'))
-            when, day, ids = state['when'], state['day'], set(state['ids'])
-        except (OSError, ValueError, KeyError, TypeError):
-            return False
-        if (today or date.today().isoformat()) <= when:
-            return False
-        try:
-            path.unlink()
-        except OSError:
-            pass
-        n = len(ids)
-
-        def retry():
-            if self.iso != day:
-                self.change_day(day)
-            rows = [r for r in self.failed_rows() if r['id'] in ids]
-            if rows and not self.busy:
-                self.start(rows, self.process_worker)
-
-        self.toast(
-            f'O limite de uso renovou. Quer tentar de novo {"as " + str(n) + " receitas" if n != 1 else "a receita"} que parou?',
-            'info',
-            action=retry,
-            action_label='Tentar de novo',
-        )
-        return True
 
     # --- the event pump -------------------------------------------------------------------
     def poll(self):

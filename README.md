@@ -310,14 +310,18 @@ receitas/
   update/                release lookup, per-install-type updates, apply (swap + rollback)
 installer/               PyInstaller spec, Inno Setup script, AppImage files, build.py
   ui/
-    app.py               App: days, recipe cards, review panel, toasts with undo
+    app.py               App: startup, list state, controls, closing (the mixins below do the rest)
+    history.py           days: load/save, drafts, "Limpar lista" and its undo
+    review.py            review panel: open, edit, approve, previews, the video
+    summary.py           after a batch: summary card, retry failed recipes, daily-limit retry offer
     layout.py            the "Hoje" screen: paste card, progress/summary cards, list + review panel
     cards.py             RecipeCard / RecipeList and the thumbnail cache
     theme.py assets.py   palette, Pillow-drawn rounded shapes and icons, light/dark/high contrast
     system_theme.py      follows the computer's light/dark setting
     feedback.py          toasts, themed questions, the three-part error window
     workers.py           background jobs and the event pump
-    template_editor.py   template manager, section editor, wildcard chips, live page preview
+    template_editor.py   template manager, section editor, wildcard chips, undo/redo, drag-to-reorder
+    doc_preview.py       page-like document preview and the "Ver no Word" samples
     settings_window.py wizard.py dialogs.py updates.py launcher.py
 ```
 

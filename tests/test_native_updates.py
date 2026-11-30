@@ -130,7 +130,12 @@ class WindowsInstallerTests(unittest.TestCase):
             prepared = work.prepare()
         self.assertEqual(Path(prepared).read_bytes(), self.exe)
         self.assertTrue(str(prepared).startswith(str(self.root / 'dados')), 'downloads go to the data folder')
-        with patch('receitas.update.installer.subprocess.Popen') as popen:
+        with (
+            patch('receitas.update.installer.subprocess.Popen') as popen,
+            patch(
+                'receitas.update.installer.powershell', return_value=None
+            ),  # direct form; helper: test_update_safety
+        ):
             work.launch_apply(prepared, pid=42)
         args = popen.call_args.args[0]
         self.assertEqual(args[0], str(prepared))

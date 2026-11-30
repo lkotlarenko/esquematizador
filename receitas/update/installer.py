@@ -68,15 +68,20 @@ def windows_waiter(installer_file, args, reopen):
             '  $code = $p.ExitCode',
             '} catch { $code = -1 }',
             'if ($code -ne 0) {',
-            f'  Start-Process -FilePath {ps_quote(reopen[0])} -ArgumentList '
-            + ','.join(ps_quote(a) for a in [*reopen[1:], UPDATE_FAILED_FLAG])
-            + ',"$code"',
+            '  $again = New-Object System.Diagnostics.ProcessStartInfo',
+            f'  $again.FileName = {ps_quote(reopen[0])}',
+            # list2cmdline quotes arguments with spaces (Start-Process -ArgumentList would not).
+            f'  $again.Arguments = {ps_quote(subprocess.list2cmdline([str(a) for a in [*reopen[1:], UPDATE_FAILED_FLAG]]))} + " $code"',
+            '  $again.UseShellExecute = $false',
+            '  [void][System.Diagnostics.Process]::Start($again)',
             '}',
         ]
     )
 
 
 def powershell():
+    if os.name != 'nt':
+        return None  # the helper is for the Windows installer only
     root = os.environ.get('SystemRoot') or r'C:\Windows'
     candidate = Path(root) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
     if candidate.is_file():

@@ -55,7 +55,7 @@ def main():
         a.recipes.selection_set(a.rows[0]['id'])
         root.update()
         assert str(a.videobtn.cget('state')) == 'normal'
-        with patch('receitas.ui.app.webbrowser.open') as browser:
+        with patch('receitas.ui.review.webbrowser.open') as browser:
             a.videobtn.invoke()
             browser.assert_called_once_with('https://www.youtube.com/watch?v=' + a.rows[0]['id'])
         events = []

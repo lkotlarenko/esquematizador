@@ -3,6 +3,7 @@
 import tempfile
 import tkinter as tk
 from pathlib import Path
+from tkinter import font as tkfont
 from types import SimpleNamespace
 
 from receitas.ui.app import App
@@ -58,7 +59,8 @@ def main():
         e.section_list.selection_set(0)
         e.section_clicked()
         settle(root)
-        y = e.section_list.bbox(2)[1] + 2
+        line = tkfont.Font(font=e.section_list.cget('font')).metrics('linespace')
+        y = line * 2 + line // 2  # the middle of the third row
         e.drag_section(SimpleNamespace(y=y))
         settle(root)
         assert [s['kind'] for s in e.data['sections']][:3] == [kinds[1], kinds[2], kinds[0]]

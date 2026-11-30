@@ -1,21 +1,21 @@
-"""Main window: days, recipe cards and the side-by-side review panel."""
+"""Main window: startup, recipe list state, controls and closing.
 
-import copy
+The other parts of the window live in mixins: layout.py (building it), history.py (days),
+review.py (the review panel), workers.py (background jobs), settings_window.py,
+template_editor.py, updates.py and dialogs.py.
+"""
+
 import queue
 import threading
 import tkinter as tk
-import webbrowser
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
-from tkinter import ttk
 
 from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
-from receitas.documents.template import render
-from receitas.documents.updater import snapshot
 from receitas.domain.parsing import parse_email
-from receitas.domain.review import ATTENTION, card_state, eligible_for_export, needs_warning
+from receitas.domain.review import ATTENTION, card_state, eligible_for_export
 from receitas.errors import (
     OPEN_AI,
     OPEN_DATA,
@@ -24,17 +24,19 @@ from receitas.errors import (
     OPEN_SETTINGS,
     OPEN_VIDEO,
     RETRY,
-    AppError,
 )
-from receitas.storage.files import atomic_json, atomic_text, day_name
-from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
+from receitas.storage.files import day_name
+from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.dialogs import Extras
+from receitas.ui.history import HistoryMixin
 from receitas.ui.layout import LayoutMixin
+from receitas.ui.review import ReviewMixin
 from receitas.ui.settings_window import SettingsMixin
-from receitas.ui.template_editor import DocPreview, TemplatesMixin
+from receitas.ui.summary import SummaryMixin
+from receitas.ui.template_editor import TemplatesMixin
 from receitas.ui.theme import BG, ThemeMixin
 from receitas.ui.updates import UpdatesMixin
 from receitas.ui.workers import WorkersMixin
@@ -42,7 +44,18 @@ from receitas.ui.workers import WorkersMixin
 APP_HOME = app_home()
 
 
-class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, UpdatesMixin, Extras):
+class App(
+    ThemeMixin,
+    LayoutMixin,
+    HistoryMixin,
+    ReviewMixin,
+    WorkersMixin,
+    SummaryMixin,
+    SettingsMixin,
+    TemplatesMixin,
+    UpdatesMixin,
+    Extras,
+):
     def __init__(self, root, home=None):
         self.root = root
         self.home = Path(home or APP_HOME)
@@ -124,143 +137,6 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
             actions[OPEN_VIDEO] = lambda: self.video(row['id'])
         return actions
 
-    def choose_date(self):
-        self.calendar_window()
-
-    # --- clearing and restoring -------------------------------------------
-    def clear_list(self):
-        if self.busy or not self.ensure_history_saved():
-            return
-        pasted = self.input.get('1.0', 'end-1c')
-        if not self.rows and not pasted.strip():
-            return
-        if not self.check_edits():
-            return
-        count = len(self.rows)
-        try:
-            backup = self.home / 'cleared' / f'{self.iso}.json'
-            if backup.exists():
-                atomic_text(
-                    self.home / 'cleared-archive' / self.iso / f'{datetime.now():%Y%m%d-%H%M%S-%f}.json',
-                    backup.read_text(encoding='utf-8'),
-                )
-            atomic_json(backup, {'rows': self.rows, 'input': pasted})
-            atomic_json(self.statefile(), [])
-            try:
-                self.draft_path().unlink(missing_ok=True)
-            except OSError:  # The saved backup remains authoritative; debounce will retry clearing the draft.
-                pass
-        except OSError as exc:
-            diagnostic(self.home, exc, 'limpar lista')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return
-        self.rows = []
-        self.current = None
-        self.summary = None
-        self.input.delete('1.0', 'end')
-        self.save_draft()
-        self.load_editor(None)
-        self.refresh()
-        self.completed_count = 0
-        self.progress['value'] = 0
-        self.status.set('Lista limpa. Os documentos continuam salvos.')
-        what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
-        self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)
-
-    def restore_list(self):
-        if self.busy or not self.ensure_history_saved():
-            return
-        if self.rows or self.input.get('1.0', 'end-1c').strip():
-            self.inform(
-                'A lista precisa estar vazia',
-                'Para trazer de volta a lista apagada, primeiro limpe a lista atual. Assim nada se mistura.',
-            )
-            return
-        data = load_recoverable(
-            self.home / 'cleared' / f'{self.iso}.json', None, clean_cleared, self.recovery_notices
-        )
-        self.show_recovery()
-        if not data:
-            self.toast('Não há lista apagada para trazer de volta neste dia.', 'info')
-            return
-        try:
-            atomic_json(self.statefile(), data['rows'])
-        except OSError as exc:
-            diagnostic(self.home, exc, 'restaurar lista')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return
-        self.load_day()
-        self.input.insert('1.0', data.get('input', ''))
-        self.save_draft()
-        self.update_placeholder()
-        self.toast('A lista voltou.')
-
-    def show_recovery(self):
-        if self.recovery_notices:
-            notices = '\n\n'.join(self.recovery_notices)
-            self.recovery_notices.clear()
-            self.root.after_idle(lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
-
-    # --- drafts and history ------------------------------------------------
-    def draft_path(self):
-        return self.home / 'drafts' / f'{self.iso}.json'
-
-    def save_draft(self):
-        if self.draft_id is not None:
-            self.root.after_cancel(self.draft_id)
-            self.draft_id = None
-        text = self.input.get('1.0', 'end-1c')
-        try:
-            if text.strip():
-                atomic_json(self.draft_path(), text)
-            else:
-                self.draft_path().unlink(missing_ok=True)
-            return True
-        except OSError as exc:
-            diagnostic(self.home, exc, 'rascunho')
-            self.status.set('Não consegui guardar os links colados. Confira o espaço no computador.')
-            return False
-
-    def draft_changed(self, _=None):
-        if not self.input.edit_modified():
-            return
-        self.input.edit_modified(False)
-        if self.draft_id is not None:
-            self.root.after_cancel(self.draft_id)
-        self.draft_id = self.root.after(500, self.save_draft)
-
-    def restore_draft(self):
-        draft = load_recoverable(self.draft_path(), '', clean_draft, self.recovery_notices)
-        self.input.delete('1.0', 'end')
-        self.input.insert('1.0', draft)
-
-    def statefile(self):
-        return self.home / 'days' / (self.iso + '.json')
-
-    def persist(self):
-        atomic_json(self.statefile(), self.rows)
-        self.history_unsaved = False
-
-    def today(self):
-        if self.busy:
-            return
-        self.change_day(date.today().isoformat())
-
-    def copy_ingredients(self):
-        if self.busy or not self.get():
-            return
-        value = self.ingredients.get('1.0', 'end-1c').strip().lower()
-        if not value:
-            self.toast('Ainda não há ingredientes para copiar.', 'info')
-            return
-        # Keep the warning when copying an unapproved, uncertain ingredient list.
-        r = self.get()
-        if self.editor_dirty or r.get('document_dirty') or needs_warning(r):
-            value = 'CONFERIR LISTA:\n' + value
-        self.root.clipboard_clear()
-        self.root.clipboard_append(value)
-        self.toast('Ingredientes copiados ♡')
-
     def open_selected_document(self, vid):
         if vid and vid == self.current:
             r = self.get(vid)
@@ -275,68 +151,6 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
         except OSError as exc:
             diagnostic(self.home, exc, 'abrir pasta de dados')
             self.inform('Pasta de dados', 'Seus dados ficam nesta pasta:\n\n' + str(self.home))
-
-    # --- days ----------------------------------------------------------------
-    def load_day(self):
-        self.rows = load_rows(self.statefile(), self.recovery_notices)
-        self.current = None
-        self.editor_dirty = False
-        self.summary = None
-        for r in self.rows:
-            if r['status'] == 'processing':
-                r['status'] = 'pending'
-            r.setdefault(
-                'extraction_status',
-                r['status'] if r['status'] in ('pending', 'grounded', 'review', 'error') else 'review',
-            )
-            r.setdefault('export_warning', False)
-        self.recipes.selection_clear()
-        self.refresh()
-        self.load_editor(None)
-        first = next((r['id'] for r in self.rows if card_state(r).kind == ATTENTION), None)
-        if first and not self.compact_layout:
-            self.recipes.selection_set(first)
-        count = len(self.rows)
-        self.status.set(
-            f'{count} receita{"s" if count != 1 else ""} neste dia.'
-            if count
-            else 'Tudo pronto para começar ♡'
-        )
-        self.completed_count = 0
-        self.progress['value'] = 0
-        self.update_controls()
-        self.update_view()
-
-    def change_day(self, target):
-        if self.busy:
-            return
-        if not self.check_edits() or not self.ensure_history_saved():
-            return
-        if target == self.iso:
-            return
-        if self.draft_id is not None:
-            self.root.after_cancel(self.draft_id)
-            self.draft_id = None
-        draft = self.input.get('1.0', 'end-1c')
-        try:
-            if draft.strip():
-                atomic_json(self.home / 'drafts' / f'{self.iso}.json', draft)
-            elif (self.home / 'drafts' / f'{self.iso}.json').exists():
-                (self.home / 'drafts' / f'{self.iso}.json').unlink()
-            next_draft = load_recoverable(
-                self.home / 'drafts' / f'{target}.json', '', clean_draft, self.recovery_notices
-            )
-            # Preflight history before switching the UI to the new date.
-            load_rows(self.home / 'days' / f'{target}.json', self.recovery_notices)
-        except OSError as exc:
-            diagnostic(self.home, exc, 'trocar de dia')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return
-        self.iso = target
-        self.input.delete('1.0', 'end')
-        self.input.insert('1.0', next_draft)
-        self.load_day()
-        self.show_recovery()
 
     # --- cards -----------------------------------------------------------------
     def refresh(self):
@@ -447,150 +261,8 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
         elif not explain:
             self.detailsbtn.pack_forget()
 
-    def show_note(self):
-        r = self.get()
-        if not r:
-            return
-        if r.get('error_kind') and r['status'] in ('error', 'save_error', 'upload_error'):
-            error = AppError(r['error_kind'], detail=r.get('error_detail', ''))
-            feedback.show_error(self, error, actions=self.error_actions(r))
-            return
-        state = card_state(r)
-        details = [part.strip() for part in (r.get('note') or '').split('|') if part.strip()]
-        message = state.explanation
-        if details:
-            message += '\n\n' + '\n'.join('• ' + part for part in details[:6])
-        self.inform('Sobre esta receita', message, icon='eye' if state.kind != 'attention' else 'alert')
-
-    def show_original(self):
-        r = self.get()
-        if not r:
-            return
-        w = tk.Toplevel(self.root)
-        w.title('Descrição completa do vídeo')
-        w.geometry(f'{self.px(700)}x{self.px(520)}')
-        w.configure(bg=self.colors['bg'])
-        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
-        frame.pack(fill='both', expand=True)
-        holder = tk.Frame(frame, bg=self.colors['surface'])
-        holder.pack(fill='both', expand=True)
-        t = self.textbox(holder, readonly=True)
-        t.insert('1.0', r['description'])
-        t.configure(state='disabled')
-
-    def next_review(self):
-        if self.busy:
-            return
-        self.dismiss_summary()
-        ids = [
-            r['id']
-            for r in self.rows
-            if (not r.get('approved') and not r.get('file'))
-            or r.get('export_warning')
-            or r.get('document_dirty')
-            or r.get('remote_update_required')
-        ]
-        if not ids:
-            self.toast('Nenhuma receita esperando por você ♡', 'info')
-            return
-        target = ids[(ids.index(self.current) + 1) % len(ids)] if self.current in ids else ids[0]
-        self.recipes.selection_set(target)
-        self.recipes.see(target)
-
-    def open_document(self):
-        r = self.get()
-        if not r or not r.get('file'):
-            return
-        try:
-            if not Path(r['file']).is_file():
-                raise FileNotFoundError(r['file'])
-            open_path(r['file'])
-        except OSError as exc:
-            diagnostic(self.home, exc, 'abrir documento')
-            feedback.show_error(self, 'file_missing', actions=self.error_actions(r))
-
     def get(self, vid=None):
         return next((r for r in self.rows if r['id'] == (vid or self.current)), None)
-
-    def mark_dirty(self, *_):
-        if self.current and not self.loading_editor and not self.busy:
-            self.editor_dirty = True
-            if self.get() and (self.get()['channel'] or self.get().get('file')):
-                self.reviewbtn.configure(state='normal')
-
-    def on_edit(self, *_):
-        if self.ingredients.edit_modified():
-            self.mark_dirty()
-            self.ingredients.edit_modified(False)
-
-    def check_edits(self):
-        if not self.editor_dirty:
-            return True
-        answer = feedback.choose(
-            self,
-            'Guardar suas correções?',
-            'Você mudou esta receita e ainda não salvou.',
-            [
-                ('Salvar', True, 'primary'),
-                ('Descartar', False, 'ghost'),
-                ('Continuar editando', None, 'ghost'),
-            ],
-            escape=None,
-        )
-        if answer is None:
-            return False
-        if answer:
-            return self.save_review()
-        self.load_editor(self.current)
-        return True
-
-    def select_row(self, vid=None):
-        if vid == self.current:
-            self.update_view()
-            return
-        if not self.check_edits():
-            if self.current:
-                self.recipes._mark(self.current)
-            return
-        self.load_editor(vid)
-        self.update_view()
-
-    def load_editor(self, vid):
-        self.loading_editor = True
-        self.current = vid
-        r = self.get()
-        self.name.set(r['name'] if r else '')
-        self.channel.set((r['channel'] or 'Canal ainda não consultado') if r else '')
-        if r:
-            self.update_notebox(r)
-        self.ingredients.configure(state='normal')
-        self.ingredients.delete('1.0', 'end')
-        self.ingredients.insert('1.0', r['ingredients'] if r else '')
-        self.ingredients.edit_modified(False)
-        self.source.configure(state='normal')
-        self.source.delete('1.0', 'end')
-        evidence = set()
-        if r:
-            evidence = {x['line'] for x in r['evidence']}
-            transcript = r.get('source_kind') == 'transcript'
-            self.source_title.set('Legendas do vídeo' if transcript else 'Descrição do vídeo')
-            self.source.insert('1.0', r.get('transcript', '') if transcript else r['description'])
-            for i in evidence:
-                self.source.tag_add('evidence', f'{i}.0', f'{i}.end +1c')
-        if r and evidence:
-            self.source.see(f'{min(evidence)}.0')
-        elif r:
-            self.source.yview_moveto(0)
-        self.source.configure(state='disabled')
-        self.ingredients.edit_reset()
-        self.ingredients.edit_modified(False)
-        self.editor_dirty = False
-        self.loading_editor = False
-        if self.busy:
-            self.ingredients.configure(state='disabled')
-            self.videobtn.configure(state='normal' if r else 'disabled')
-        else:
-            self.update_controls()
 
     # --- adding and removing -------------------------------------------------------
     def paste(self):
@@ -682,218 +354,6 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
         self.recipes.selection_set(row['id'])
         self.recipes.see(row['id'])
         self.toast('A receita voltou para a lista.')
-
-    # --- reviewing ---------------------------------------------------------------
-    def save_review(self):
-        r = self.get()
-        if not r or self.busy:
-            return False
-        name = self.name.get().strip()
-        ing = self.ingredients.get('1.0', 'end-1c').strip().lower()
-        if not name:
-            self.inform(
-                'Falta o nome da receita', 'Escreva o nome da receita no campo de cima antes de salvar.'
-            )
-            return False
-        previous = copy.deepcopy(r)
-        if name != r['name'] or ing != r['ingredients']:
-            if r.get('file'):
-                if name != r['name']:
-                    self.inform(
-                        'O nome já está no documento',
-                        'Esta receita já tem documento criado, então o nome não pode mudar aqui. Se precisar, renomeie o arquivo no Word.',
-                    )
-                    return False
-                if 'document_ingredients' not in r:
-                    r.update(snapshot(r))
-                r.update(
-                    ingredients=ing,
-                    approved=False,
-                    document_dirty=(ing != r['document_ingredients']),
-                    extraction_status='review',
-                    note='Você mudou a lista. Clique em Atualizar documento para levar a mudança ao Word.',
-                )
-                if not r['document_dirty']:
-                    r['approved'] = r.get('document_approved', False)
-                    r['extraction_status'] = r.get(
-                        'document_extraction_status', 'review' if r.get('export_warning') else 'grounded'
-                    )
-                    r['note'] = 'A lista voltou a ser igual à do documento.'
-            else:
-                r.update(
-                    name=name,
-                    ingredients=ing,
-                    approved=False,
-                    status='review',
-                    extraction_status='review',
-                    export_warning=False,
-                    note='Você editou a lista ou o nome. Confira no vídeo antes de aprovar.',
-                )
-        try:
-            self.persist()
-        except OSError as exc:
-            r.clear()
-            r.update(previous)
-            diagnostic(self.home, exc, 'salvar revisão')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return False
-        self.editor_dirty = False
-        self.refresh()
-        self.update_notebox(r)
-        return True
-
-    def approve(self):
-        if self.get() and self.get().get('file'):
-            self.update_document()
-            return
-        if not self.save_review():
-            return
-        r = self.get()
-        if not r['channel'] or not r['ingredients'].strip():
-            self.inform(
-                'Ainda falta um pedacinho',
-                'Busque os dados do vídeo e escreva os ingredientes antes de aprovar.',
-            )
-            return
-        # The explicitly labelled approval button is the human confirmation.
-        previous = copy.deepcopy(r)
-        r['approved'] = True
-        r['status'] = 'uploaded' if r['uploaded'] else 'saved' if r['file'] else 'approved'
-        try:
-            self.persist()
-        except OSError as exc:
-            r.clear()
-            r.update(previous)
-            diagnostic(self.home, exc, 'aprovar')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return
-        self.refresh()
-        self.update_notebox(r)
-        order = list(self.recipes.get_children())
-        idx = order.index(r['id'])
-        next_id = next(
-            (
-                x
-                for x in order[idx + 1 :] + order[:idx]
-                if not self.get(x)['approved']
-                and (
-                    self.get(x).get('export_warning')
-                    or (
-                        not self.get(x).get('file') and self.get(x)['status'] not in ('pending', 'processing')
-                    )
-                )
-            ),
-            None,
-        )
-        if next_id:
-            self.toast('Aprovada ✓ Indo para a próxima.')
-            self.recipes.selection_set(next_id)
-            self.recipes.see(next_id)
-        else:
-            ready = len(self.exportable())
-            self.toast(
-                f'Tudo conferido ✓ Clique em Criar documentos ({ready}).' if ready else 'Aprovada ✓',
-            )
-
-    def confirm_remote(self):
-        r = self.get()
-        if self.busy or not r or not r.get('remote_update_required'):
-            return
-        if not feedback.ask(
-            self,
-            'Cópia do Google Drive',
-            'Você já atualizou a lista na cópia do Google Drive? Isso só tira o lembrete; nenhum arquivo é alterado.',
-            confirm='Já atualizei',
-        ):
-            return
-        previous = copy.deepcopy(r)
-        r['remote_update_required'] = False
-        try:
-            self.persist()
-        except OSError as exc:
-            r.update(previous)
-            diagnostic(self.home, exc, 'conferir cópia')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return
-        self.refresh()
-        self.update_notebox(r)
-
-    def video(self, vid=None):
-        r = self.get(vid)
-        if r and r['id']:
-            url = 'https://www.youtube.com/watch?v=' + r['id']
-            try:
-                if not webbrowser.open(url):
-                    raise OSError('browser unavailable')
-            except (OSError, webbrowser.Error):
-                self.root.clipboard_clear()
-                self.root.clipboard_append(url)
-                self.inform(
-                    'Não consegui abrir o navegador',
-                    'Copiei o link do vídeo para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
-                )
-
-    def preview(self):
-        r = self.get()
-        if not r:
-            return
-        draft = dict(r, name=self.name.get(), ingredients=self.ingredients.get('1.0', 'end-1c'))
-        if self.editor_dirty:
-            draft.update(approved=False, extraction_status='review')
-        w = tk.Toplevel(self.root)
-        w.title('Prévia do documento')
-        w.geometry(f'{self.px(700)}x{self.px(680)}')
-        w.configure(bg=self.colors['bg'])
-        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
-        frame.pack(fill='both', expand=True)
-        template = self.active_template()
-        head = tk.Frame(frame, bg=self.colors['bg'])
-        head.pack(fill='x', pady=(0, self.px(10)))
-        ttk.Label(head, text=f'Modelo: {template["name"]}', style='Sub.TLabel').pack(side='left')
-
-        def change_template():
-            w.destroy()
-            self.template_editor()
-
-        ttk.Button(head, text='Mudar modelo…', style='Ghost.TButton', command=change_template).pack(
-            side='right'
-        )
-        page = DocPreview(self, frame)
-        page.show(
-            render(
-                draft,
-                template,
-                self.iso,
-                warning=(
-                    draft.get('export_warning', False)
-                    or (self.settings['auto_generate'] and needs_warning(draft))
-                ),
-                author=self.settings['author'],
-                brand=self.settings,
-            )
-        )
-        self.preview_page = page
-
-    def ensure_history_saved(self):
-        if not self.history_unsaved:
-            return True
-        try:
-            self.persist()
-            return True
-        except OSError as exc:
-            diagnostic(self.home, exc, 'histórico pendente')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
-            return False
-
-    def save_history(self):
-        if self.busy:
-            return
-        try:
-            self.persist()
-            self.toast('Histórico salvo.')
-        except OSError as exc:
-            diagnostic(self.home, exc, 'histórico manual')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
 
     def open_folder(self):
         p = Path(self.settings['output']).expanduser() / day_name(self.iso)

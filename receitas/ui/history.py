@@ -1,0 +1,215 @@
+"""Days and their history: loading, saving, drafts, clearing and restoring the list."""
+
+from datetime import date, datetime
+
+from receitas.domain.review import ATTENTION, card_state
+from receitas.storage.files import atomic_json, atomic_text
+from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
+from receitas.ui import feedback
+
+
+class HistoryMixin:
+    def choose_date(self):
+        self.calendar_window()
+
+    # --- clearing and restoring -------------------------------------------
+    def clear_list(self):
+        if self.busy or not self.ensure_history_saved():
+            return
+        pasted = self.input.get('1.0', 'end-1c')
+        if not self.rows and not pasted.strip():
+            return
+        if not self.check_edits():
+            return
+        count = len(self.rows)
+        try:
+            backup = self.home / 'cleared' / f'{self.iso}.json'
+            if backup.exists():
+                atomic_text(
+                    self.home / 'cleared-archive' / self.iso / f'{datetime.now():%Y%m%d-%H%M%S-%f}.json',
+                    backup.read_text(encoding='utf-8'),
+                )
+            atomic_json(backup, {'rows': self.rows, 'input': pasted})
+            atomic_json(self.statefile(), [])
+            try:
+                self.draft_path().unlink(missing_ok=True)
+            except OSError:  # The saved backup remains authoritative; debounce will retry clearing the draft.
+                pass
+        except OSError as exc:
+            diagnostic(self.home, exc, 'limpar lista')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return
+        self.rows = []
+        self.current = None
+        self.summary = None
+        self.input.delete('1.0', 'end')
+        self.save_draft()
+        self.load_editor(None)
+        self.refresh()
+        self.completed_count = 0
+        self.progress['value'] = 0
+        self.status.set('Lista limpa. Os documentos continuam salvos.')
+        what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
+        self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)
+
+    def restore_list(self):
+        if self.busy or not self.ensure_history_saved():
+            return
+        if self.rows or self.input.get('1.0', 'end-1c').strip():
+            self.inform(
+                'A lista precisa estar vazia',
+                'Para trazer de volta a lista apagada, primeiro limpe a lista atual. Assim nada se mistura.',
+            )
+            return
+        data = load_recoverable(
+            self.home / 'cleared' / f'{self.iso}.json', None, clean_cleared, self.recovery_notices
+        )
+        self.show_recovery()
+        if not data:
+            self.toast('Não há lista apagada para trazer de volta neste dia.', 'info')
+            return
+        try:
+            atomic_json(self.statefile(), data['rows'])
+        except OSError as exc:
+            diagnostic(self.home, exc, 'restaurar lista')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return
+        self.load_day()
+        self.input.insert('1.0', data.get('input', ''))
+        self.save_draft()
+        self.update_placeholder()
+        self.toast('A lista voltou.')
+
+    def show_recovery(self):
+        if self.recovery_notices:
+            notices = '\n\n'.join(self.recovery_notices)
+            self.recovery_notices.clear()
+            self.root.after_idle(lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
+
+    # --- drafts and history ------------------------------------------------
+    def draft_path(self):
+        return self.home / 'drafts' / f'{self.iso}.json'
+
+    def save_draft(self):
+        if self.draft_id is not None:
+            self.root.after_cancel(self.draft_id)
+            self.draft_id = None
+        text = self.input.get('1.0', 'end-1c')
+        try:
+            if text.strip():
+                atomic_json(self.draft_path(), text)
+            else:
+                self.draft_path().unlink(missing_ok=True)
+            return True
+        except OSError as exc:
+            diagnostic(self.home, exc, 'rascunho')
+            self.status.set('Não consegui guardar os links colados. Confira o espaço no computador.')
+            return False
+
+    def draft_changed(self, _=None):
+        if not self.input.edit_modified():
+            return
+        self.input.edit_modified(False)
+        if self.draft_id is not None:
+            self.root.after_cancel(self.draft_id)
+        self.draft_id = self.root.after(500, self.save_draft)
+
+    def restore_draft(self):
+        draft = load_recoverable(self.draft_path(), '', clean_draft, self.recovery_notices)
+        self.input.delete('1.0', 'end')
+        self.input.insert('1.0', draft)
+
+    def statefile(self):
+        return self.home / 'days' / (self.iso + '.json')
+
+    def persist(self):
+        atomic_json(self.statefile(), self.rows)
+        self.history_unsaved = False
+
+    def today(self):
+        if self.busy:
+            return
+        self.change_day(date.today().isoformat())
+
+    # --- days ----------------------------------------------------------------
+    def load_day(self):
+        self.rows = load_rows(self.statefile(), self.recovery_notices)
+        self.current = None
+        self.editor_dirty = False
+        self.summary = None
+        for r in self.rows:
+            if r['status'] == 'processing':
+                r['status'] = 'pending'
+            r.setdefault(
+                'extraction_status',
+                r['status'] if r['status'] in ('pending', 'grounded', 'review', 'error') else 'review',
+            )
+            r.setdefault('export_warning', False)
+        self.recipes.selection_clear()
+        self.refresh()
+        self.load_editor(None)
+        first = next((r['id'] for r in self.rows if card_state(r).kind == ATTENTION), None)
+        if first and not self.compact_layout:
+            self.recipes.selection_set(first)
+        count = len(self.rows)
+        self.status.set(
+            f'{count} receita{"s" if count != 1 else ""} neste dia.'
+            if count
+            else 'Tudo pronto para começar ♡'
+        )
+        self.completed_count = 0
+        self.progress['value'] = 0
+        self.update_controls()
+        self.update_view()
+
+    def change_day(self, target):
+        if self.busy:
+            return
+        if not self.check_edits() or not self.ensure_history_saved():
+            return
+        if target == self.iso:
+            return
+        if self.draft_id is not None:
+            self.root.after_cancel(self.draft_id)
+            self.draft_id = None
+        draft = self.input.get('1.0', 'end-1c')
+        try:
+            if draft.strip():
+                atomic_json(self.home / 'drafts' / f'{self.iso}.json', draft)
+            elif (self.home / 'drafts' / f'{self.iso}.json').exists():
+                (self.home / 'drafts' / f'{self.iso}.json').unlink()
+            next_draft = load_recoverable(
+                self.home / 'drafts' / f'{target}.json', '', clean_draft, self.recovery_notices
+            )
+            # Preflight history before switching the UI to the new date.
+            load_rows(self.home / 'days' / f'{target}.json', self.recovery_notices)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'trocar de dia')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return
+        self.iso = target
+        self.input.delete('1.0', 'end')
+        self.input.insert('1.0', next_draft)
+        self.load_day()
+        self.show_recovery()
+
+    def ensure_history_saved(self):
+        if not self.history_unsaved:
+            return True
+        try:
+            self.persist()
+            return True
+        except OSError as exc:
+            diagnostic(self.home, exc, 'histórico pendente')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return False
+
+    def save_history(self):
+        if self.busy:
+            return
+        try:
+            self.persist()
+            self.toast('Histórico salvo.')
+        except OSError as exc:
+            diagnostic(self.home, exc, 'histórico manual')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
