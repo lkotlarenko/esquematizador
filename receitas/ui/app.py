@@ -421,6 +421,10 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
         }
         for key in ('note', 'original', 'copy', 'save', 'preview', 'retry', 'remove'):
             menu_state[key] = bool(row)
+        menu_state['single'] = bool(
+            row and not row.get('file') and eligible_for_export(row, self.settings['auto_generate'])
+        )
+        menu_state['retryfailed'] = bool(self.failed_rows())
         for key, enabled in menu_state.items():
             self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
         self.ingredients.configure(state='normal' if row else 'disabled')

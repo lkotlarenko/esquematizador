@@ -44,7 +44,9 @@ MENU_ITEMS = [
     ('copy', 'Copiar os ingredientes'),
     ('save', 'Salvar alterações da receita'),
     ('preview', 'Ver prévia do documento'),
+    ('single', 'Criar só o documento desta receita'),
     ('retry', 'Buscar esta receita de novo'),
+    ('retryfailed', 'Tentar de novo as que deram erro'),
     ('remote', 'Já atualizei a cópia no Google Drive'),
     ('remove', 'Tirar esta receita da lista'),
     None,
@@ -122,6 +124,8 @@ class LayoutMixin:
             'save': self.save_review,
             'preview': self.preview,
             'retry': self.retry,
+            'single': self.export_one,
+            'retryfailed': self.retry_failed,
             'remote': self.confirm_remote,
             'remove': self.remove,
             'folder': self.open_folder,
@@ -304,6 +308,7 @@ class LayoutMixin:
         self.summary_review_btn = ttk.Button(
             card, text='Revisar agora', style='CardPrimary.TButton', command=self.next_review
         )
+        self.summary_retry_btn = ttk.Button(card, style='Card.TButton', command=self.retry_failed)
 
     # --- list + review panel ---------------------------------------------
     def _build_content(self, parent):

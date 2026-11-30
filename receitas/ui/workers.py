@@ -5,9 +5,11 @@ Each finished recipe is saved to the day's history immediately.
 """
 
 import copy
+import json
 import queue
 import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from datetime import date
 from pathlib import Path
 
 from receitas.documents.templates import list_style
@@ -373,6 +375,29 @@ class WorkersMixin:
         self.auto_after_process = self.settings['auto_generate']
         self.start(rows, self.process_worker)
 
+    def failed_rows(self):
+        """Recipes whose search stopped with an error (a document already made is not counted)."""
+        return [r for r in self.rows if r['status'] == 'error' and not r.get('file')]
+
+    def retry_failed(self):
+        rows = self.failed_rows()
+        if not rows or self.busy:
+            return
+        self.dismiss_summary()
+        self.auto_after_process = self.settings['auto_generate']
+        self.start(rows, self.process_worker)
+
+    def export_one(self, vid=None):
+        """Create the document for just this recipe."""
+        r = self.get(vid)
+        if not r or self.busy or not self.check_edits():
+            return
+        if r.get('file') or not eligible_for_export(r, self.settings['auto_generate']):
+            self.toast('Confira e aprove esta receita antes de criar o documento.', 'info')
+            return
+        self.auto_after_export = bool(self.settings['auto_upload'] and self.settings['drive_mode'] != 'off')
+        self.start([r], self.export_worker)
+
     def retry(self, vid=None, confirm=True):
         r = self.get(vid)
         if not r or self.busy:
@@ -557,6 +582,7 @@ class WorkersMixin:
             total = len(touched)
             icon = 'alert' if need else 'check'
             title = f'Pronto! {total} receita{"s" if total != 1 else ""} buscada{"s" if total != 1 else ""}'
+            self.remember_quota(touched)
         elif stage == 'export_worker':
             created = sum(bool(r.get('file')) and r['status'] in ('saved', 'uploaded') for r in touched)
             failed = len(touched) - created
@@ -588,6 +614,7 @@ class WorkersMixin:
                 'text': text,
                 'review': bool(look or need),
                 'export': exportable,
+                'retry': len(self.failed_rows()) if not paused else 0,
             }
             self.show_summary()
         # Problems that affect the whole batch get the full explanation once.
@@ -616,7 +643,59 @@ class WorkersMixin:
             self.summary_export_btn.pack(side='right', padx=(self.px(8), 0))
         if s['review']:
             self.summary_review_btn.pack(side='right', padx=(self.px(8), 0))
+        self.summary_retry_btn.pack_forget()
+        if s.get('retry'):
+            n = s['retry']
+            self.summary_retry_btn.configure(text=f'Tentar de novo as que deram erro ({n})')
+            self.summary_retry_btn.pack(side='right', padx=(self.px(8), 0))
         self.update_view()
+
+    # --- daily limit -------------------------------------------------------------------
+    def quota_state_path(self):
+        return self.home / 'limite-diario.json'
+
+    def remember_quota(self, rows):
+        """When the daily limit stopped some recipes, offer to retry them once it has renewed."""
+        stopped = [r['id'] for r in rows if r.get('error_kind') == 'quota']
+        if stopped:
+            try:
+                atomic_json(
+                    self.quota_state_path(),
+                    {'when': date.today().isoformat(), 'day': self.iso, 'ids': stopped},
+                )
+            except OSError:
+                pass
+
+    def offer_quota_retry(self, today=None):
+        """At startup: the limit renews every day, so yesterday's stopped recipes can go again."""
+        path = self.quota_state_path()
+        try:
+            state = json.loads(path.read_text(encoding='utf-8'))
+            when, day, ids = state['when'], state['day'], set(state['ids'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+        if (today or date.today().isoformat()) <= when:
+            return False
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        n = len(ids)
+
+        def retry():
+            if self.iso != day:
+                self.change_day(day)
+            rows = [r for r in self.failed_rows() if r['id'] in ids]
+            if rows and not self.busy:
+                self.start(rows, self.process_worker)
+
+        self.toast(
+            f'O limite de uso renovou. Quer tentar de novo {"as " + str(n) + " receitas" if n != 1 else "a receita"} que parou?',
+            'info',
+            action=retry,
+            action_label='Tentar de novo',
+        )
+        return True
 
     # --- the event pump -------------------------------------------------------------------
     def poll(self):
