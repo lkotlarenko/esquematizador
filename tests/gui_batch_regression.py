@@ -1,18 +1,20 @@
 """Regression: actual pasted batch, high-DPI row visibility, safe startup clear."""
 
-import tempfile, time, tkinter as tk
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from docx import Document
-from receitas.app import App
-from receitas.core import atomic_json
+
+from receitas.ui.app import App
+from tests.helpers import patch_ui_writes
 
 
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.app.messagebox.showwarning'),
-        patch('receitas.app.messagebox.showerror'),
+        patch('receitas.ui.app.messagebox.showwarning'),
+        patch('receitas.ui.app.messagebox.showerror'),
     ):
         home = Path(d) / 'state'
         output = Path(d) / 'docs'
@@ -51,8 +53,8 @@ def main():
             }
 
         with (
-            patch('receitas.app.youtube', side_effect=fetch),
-            patch('receitas.app.extract', side_effect=extract),
+            patch('receitas.ui.workers.youtube', side_effect=fetch),
+            patch('receitas.ui.workers.extract', side_effect=extract),
         ):
             a.process()
             root.update()
@@ -94,17 +96,17 @@ def main():
         root = tk.Tk()
         b = App(root, home)
         root.update()
-        with patch('receitas.app.messagebox.askyesno', return_value=False) as ask:
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=False) as ask:
             b.offer_startup_clear()
             assert ask.call_count == 1 and ask.call_args.kwargs['default'] == 'no'
             assert len(b.rows) == 12
         with (
-            patch('receitas.app.messagebox.askyesno', return_value=True),
-            patch('receitas.app.atomic_json', side_effect=PermissionError),
+            patch('receitas.ui.app.messagebox.askyesno', return_value=True),
+            patch_ui_writes(side_effect=PermissionError),
         ):
             b.offer_startup_clear()
             assert len(b.rows) == 12
-        with patch('receitas.app.messagebox.askyesno', return_value=True) as ask:
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=True) as ask:
             b.offer_startup_clear()
             assert ask.call_count == 1
             assert not b.rows and not b.tree.get_children()
@@ -113,14 +115,14 @@ def main():
         root = tk.Tk()
         c = App(root, home)
         root.update()
-        with patch('receitas.app.messagebox.askyesno') as ask:
+        with patch('receitas.ui.app.messagebox.askyesno') as ask:
             c.offer_startup_clear()
             ask.assert_not_called()
         c.restore_list()
         root.update()
         assert len(c.rows) == 12
         assert all(Path(r['file']).is_file() for r in c.rows)
-        with patch('receitas.app.messagebox.askyesno', return_value=True):
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=True):
             c.clear_list()
         assert list((home / 'cleared-archive').rglob('*.json'))
         c.input.insert('1.0', lines[0])
@@ -128,7 +130,7 @@ def main():
         root = tk.Tk()
         e = App(root, home)
         root.update()
-        with patch('receitas.app.messagebox.askyesno', return_value=True) as ask:
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=True) as ask:
             e.offer_startup_clear()
             assert ask.call_count == 1
             assert not e.input.get('1.0', 'end-1c')

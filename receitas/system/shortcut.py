@@ -1,6 +1,15 @@
-"""Windows shortcut and taskbar identity; executed only with explicit user consent."""
+"""Windows desktop shortcut with the taskbar identity; only runs with explicit consent."""
+
+import base64
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from receitas.config.validation import SetupError
 
 APP_ID = 'EsquematizadorReceitas.Desktop'
+
 
 # WScript.Shell sets the shortcut icon but cannot set PKEY_AppUserModel_ID.
 # Set the property on the actual IShellLink via its IPropertyStore interface.
@@ -61,3 +70,49 @@ public static class ReceitasShortcut {
     exit 2
 }
 """
+
+
+def create_desktop_shortcut():
+    if sys.platform != 'win32':
+        raise SetupError('A criação automática do atalho está disponível no Windows.')
+    archive = Path(sys.argv[0]).resolve()
+    pythonw = Path(sys.executable).with_name('pythonw.exe')
+    icon = archive.with_name('Receitas.ico')
+    if archive.suffix.lower() != '.pyz' or not all(p.is_file() for p in (archive, pythonw, icon)):
+        raise SetupError('Arquivos do atalho não encontrados. Extraia o ZIP completo e use Criar atalho.bat.')
+
+    env = dict(
+        os.environ,
+        RECEITAS_ARCHIVE=str(archive),
+        RECEITAS_PYTHONW=str(pythonw),
+        RECEITAS_ICON=str(icon),
+        RECEITAS_APP_ID=APP_ID,
+    )
+    try:
+        result = subprocess.run(
+            [
+                'powershell.exe',
+                '-NoProfile',
+                '-NonInteractive',
+                '-EncodedCommand',
+                base64.b64encode(SHORTCUT_SCRIPT.encode('utf-16-le')).decode('ascii'),
+            ],
+            env=env,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise SetupError(
+            'Não foi possível criar o atalho. Seus ajustes foram salvos. Use Criar atalho.bat na pasta do aplicativo.'
+        ) from None
+    if result.returncode == 2:
+        raise SetupError(
+            'Atalho criado, mas o Windows não aplicou a identidade do ícone na barra de tarefas. O atalho continua funcionando; tente Criar atalho.bat novamente.'
+        )
+    if result.returncode != 0:
+        raise SetupError(
+            'Não foi possível criar o atalho. Confira as permissões da Área de Trabalho e use Criar atalho.bat.'
+        )

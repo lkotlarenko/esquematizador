@@ -1,7 +1,12 @@
-import tempfile, unittest
-from pathlib import Path
+import tempfile
+import unittest
+
 from docx import Document
-from receitas.core import parse_email, save_document, TEMPLATE, needs_warning, eligible_for_export
+
+from receitas.documents.template import TEMPLATE
+from receitas.documents.writer import save_document
+from receitas.domain.parsing import parse_email
+from receitas.domain.review import eligible_for_export, needs_warning
 
 
 class Automatic(unittest.TestCase):

@@ -18,6 +18,8 @@ MODELS = {
         'Modelo com JSON Schema estrito; disponibilidade depende da conta.',
     ),
 }
+
+
 EFFORTS = {'balanced': 'Equilibrado (recomendado)', 'fast': 'Rápido', 'careful': 'Cuidadoso'}
 
 

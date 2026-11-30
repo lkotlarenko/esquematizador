@@ -1,20 +1,23 @@
 """Real Tk + DOCX: first-run tour, transcript, and protected in-place updates."""
 
-import tempfile, time, tkinter as tk
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
+
 from docx import Document
-from receitas.app import App
-from receitas.core import parse_email
+
+from receitas.ui.app import App
 from tests.gui_polish import descendants
 
 
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.app.messagebox.askyesno', return_value=True),
-        patch('receitas.app.messagebox.showwarning'),
-        patch('receitas.app.messagebox.showerror'),
+        patch('receitas.ui.app.messagebox.askyesno', return_value=True),
+        patch('receitas.ui.app.messagebox.showwarning'),
+        patch('receitas.ui.app.messagebox.showerror'),
     ):
         home = Path(d) / 'state'
         drive = Path(d) / 'drive'
@@ -74,13 +77,13 @@ def main():
 
         with (
             patch(
-                'receitas.app.youtube',
+                'receitas.ui.workers.youtube',
                 return_value={
                     'abcdefghijk': {'title': 'Bolo', 'channelTitle': 'Canal', 'description': 'Inscreva-se!'}
                 },
             ),
-            patch('receitas.app.extract', side_effect=extract),
-            patch('receitas.transcript.fetch_transcript', return_value='2 ovos\n1 limão'),
+            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.transcript.fetch_transcript', return_value='2 ovos\n1 limão'),
         ):
             a.process()
             wait()
@@ -118,7 +121,7 @@ def main():
         # A successful re-extraction must not detach the existing document or overwrite it automatically.
         with (
             patch(
-                'receitas.app.youtube',
+                'receitas.ui.workers.youtube',
                 return_value={
                     'abcdefghijk': {
                         'title': 'Bolo',
@@ -127,7 +130,7 @@ def main():
                     }
                 },
             ),
-            patch('receitas.app.extract', side_effect=extract),
+            patch('receitas.ui.workers.extract', side_effect=extract),
         ):
             a.retry()
             wait()

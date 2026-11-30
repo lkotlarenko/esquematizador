@@ -1,10 +1,13 @@
-import unittest, threading, time
+import threading
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
-from receitas.core import validate_selection, DEFAULTS
-from receitas.language import localize_line, localize_result
-from receitas.models import MODELS, effort
-from receitas.services import extract, select, ServiceError
+
+from receitas.config.defaults import DEFAULTS
+from receitas.domain.extraction import validate_selection
+from receitas.domain.language import localize_line, localize_result
+from receitas.domain.models import MODELS, effort
+from receitas.services.groq import extract, select
 
 
 class Polish(unittest.TestCase):
@@ -49,7 +52,7 @@ class Polish(unittest.TestCase):
                 {'status': 'encontrada', 'items': [{'line': 1, 'quote': '2 ovos'}]}, '2 ovos'
             )
 
-        with ThreadPoolExecutor(max_workers=2) as pool, patch('receitas.services.select', fake):
+        with ThreadPoolExecutor(max_workers=2) as pool, patch('receitas.services.groq.select', fake):
             self.assertEqual(
                 extract(r, dict(DEFAULTS, _reading_pool=pool, cleanup_pass=False), 'k')['status'], 'grounded'
             )
@@ -72,7 +75,7 @@ class Polish(unittest.TestCase):
             ]
         }
         for model in MODELS:
-            with patch('receitas.services.request', return_value=data) as req:
+            with patch('receitas.services.groq.request', return_value=data) as req:
                 select(recipe, dict(DEFAULTS, model=model), 'k', True)
                 body = req.call_args.kwargs['json']
                 self.assertTrue(body['response_format']['json_schema']['strict'])

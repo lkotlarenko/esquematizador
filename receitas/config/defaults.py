@@ -1,0 +1,38 @@
+"""Default settings. Personal details are empty until the user fills them in."""
+
+from pathlib import Path
+
+from receitas.documents.formatting import FORMAT_DEFAULTS
+from receitas.documents.template import TEMPLATE
+from receitas.domain.extraction import PROMPT
+
+DEFAULTS = {
+    'model': 'openai/gpt-oss-120b',
+    'prompt': PROMPT,
+    'template': TEMPLATE,
+    'double_check': True,
+    'cleanup_pass': True,
+    'cleanup_model': 'openai/gpt-oss-20b',
+    'shuffle_ingredients': True,
+    'theme': 'light',
+    'output': str(Path.home() / 'Receitas'),
+    'drive_mode': 'off',
+    'sync_path': '',
+    'drive_parent': '',
+    'oauth_file': '',
+    'drive_convert': False,
+    'auto_upload': True,
+    'auto_generate': False,
+    'workers': 3,
+    'parallel_checks': True,
+    'effort': 'balanced',
+    'portuguese_cleanup': True,
+    'font_size': 11,
+    'author': '',
+    'transcript_fallback': True,
+    'high_contrast': False,
+    'reduce_motion': False,
+}
+
+
+DEFAULTS.update(FORMAT_DEFAULTS)

@@ -1,11 +1,16 @@
-import json, random, unittest
+import json
+import random
+import unittest
 from collections import Counter
 from types import SimpleNamespace
 from unittest.mock import patch
-from receitas.audit import reconcile, shuffle_result, lowercase_result
-from receitas.core import DEFAULTS, validate_selection
-from receitas.services import extract, ServiceError
-from receitas import services
+
+from receitas.config.defaults import DEFAULTS
+from receitas.domain.audit import reconcile, shuffle_result
+from receitas.domain.extraction import validate_selection
+from receitas.services import http as services
+from receitas.services.groq import extract
+from receitas.services.http import ServiceError
 
 SRC = 'Ingredientes\n2 ovos\n1 xícara de farinha\n100 g de manteiga\nSirva com arroz'
 RECIPE = {'name': 'Bolo', 'video_title': 'Bolo simples', 'description': SRC}
@@ -60,7 +65,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result['status'], 'review')
 
     def test_exact_two_distinct_model_calls_and_source(self):
-        with patch('receitas.services.request', side_effect=[response(FIRST), response(CORRECT)]) as req:
+        with patch('receitas.services.groq.request', side_effect=[response(FIRST), response(CORRECT)]) as req:
             out = extract(RECIPE, DEFAULTS, 'key')
             self.assertEqual(req.call_count, 2)
         a, b = [c.kwargs['json'] for c in req.call_args_list]
@@ -75,13 +80,15 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(out['status'], 'review')
 
     def test_audit_failure_preserves_initial(self):
-        with patch('receitas.services.request', side_effect=[response(FIRST), ServiceError('limite')]):
+        with patch('receitas.services.groq.request', side_effect=[response(FIRST), ServiceError('limite')]):
             out = extract(RECIPE, dict(DEFAULTS, shuffle_ingredients=False), 'key')
         self.assertEqual(out['ingredients'], self.primary['ingredients'].lower())
         self.assertEqual(out['status'], 'review')
 
     def test_truncated_audit_preserves_initial(self):
-        with patch('receitas.services.request', side_effect=[response(FIRST), response(CORRECT, 'length')]):
+        with patch(
+            'receitas.services.groq.request', side_effect=[response(FIRST), response(CORRECT, 'length')]
+        ):
             out = extract(RECIPE, dict(DEFAULTS, shuffle_ingredients=False), 'key')
         self.assertEqual(out['ingredients'], self.primary['ingredients'].lower())
         self.assertEqual(out['status'], 'review')
@@ -103,14 +110,14 @@ class AuditTests(unittest.TestCase):
     def test_translation_after_audit(self):
         recipe = dict(RECIPE, description='2 eggs\n100 g unsalted butter')
         raw = selection((1, '2 eggs'), (2, '100 g unsalted butter'))
-        with patch('receitas.services.request', side_effect=[response(raw), response(raw)]):
+        with patch('receitas.services.groq.request', side_effect=[response(raw), response(raw)]):
             out = extract(recipe, dict(DEFAULTS, shuffle_ingredients=False), 'key')
         self.assertEqual(out['ingredients'], '2 ovos\n100 g de manteiga sem sal')
         self.assertEqual(out['status'], 'review')
         self.assertEqual(out['evidence'][0]['quote'], '2 eggs')
 
     def test_empty_description_never_calls_api(self):
-        with patch('receitas.services.request') as req:
+        with patch('receitas.services.groq.request') as req:
             out = extract(dict(RECIPE, description=''), DEFAULTS, 'key')
             req.assert_not_called()
             self.assertEqual(out['status'], 'review')

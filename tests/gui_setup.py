@@ -1,18 +1,22 @@
 """Exercise the actual wizard, asynchronous checks, persistence, cancellation and replay."""
 
-import tempfile, time, tkinter as tk, json
+import json
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
-from receitas.setup import KEY_NAMES
+
+from receitas.config.store import KEY_NAMES
+from receitas.ui.app import App
 
 
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.wizard.messagebox.showwarning'),
-        patch('receitas.wizard.messagebox.showerror'),
-        patch('receitas.wizard.messagebox.askyesno', return_value=True),
+        patch('receitas.ui.wizard.messagebox.showwarning'),
+        patch('receitas.ui.wizard.messagebox.showerror'),
+        patch('receitas.ui.wizard.messagebox.askyesno', return_value=True),
     ):
         home = Path(d) / 'state'
         root = tk.Tk()
@@ -43,7 +47,7 @@ def main():
                 time.sleep(0.01)
             assert not w.pending
 
-        with patch('receitas.wizard.probe_key', return_value=(True, 'Conectado')):
+        with patch('receitas.ui.wizard.probe_key', return_value=(True, 'Conectado')):
             w.test(KEY_NAMES[0])
             wait()
             assert w.tested[KEY_NAMES[0]] == 'mock-youtube'
@@ -61,7 +65,7 @@ def main():
         w.move(1)
         root.update()
         assert w.index == 6
-        with patch('receitas.wizard.save_configuration', side_effect=PermissionError):
+        with patch('receitas.ui.wizard.save_configuration', side_effect=PermissionError):
             w.finish()
             assert w.w.winfo_exists()
             assert a.settings['author'] != 'Maria José'

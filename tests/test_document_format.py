@@ -1,14 +1,20 @@
-import tempfile, unittest
+import tempfile
+import unittest
 from pathlib import Path
+
 from docx import Document
-from docx.oxml.ns import qn
-from receitas.core import DEFAULTS, TEMPLATE, parse_email, save_document, render_template
-from receitas.document_format import recipe_title, validate_options
+
+from receitas.config.defaults import DEFAULTS
+from receitas.documents.formatting import recipe_title, validate_options
+from receitas.documents.template import TEMPLATE
+from receitas.documents.writer import save_document
+from receitas.domain.parsing import parse_email
 
 LEGACY_SOCIAL = 'Gostou? Siga o @perfil_exemplo no Instagram. Lá tem receitinhas como essa todos os dias.'
 BRAND = {'social_handle': '@perfil_exemplo', 'social_url': 'https://exemplo.com/perfil_exemplo'}
-from receitas.editorial import snapshot, update_ingredient_section, TRANSCRIPT_LABEL
-from receitas.recovery import clean_settings, clean_rows
+from receitas.config.schema import clean_settings
+from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
+from receitas.storage.recovery import clean_rows
 
 
 class FormattingTests(unittest.TestCase):

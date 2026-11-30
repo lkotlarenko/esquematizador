@@ -1,10 +1,14 @@
-import random, unittest
-from collections import Counter
+import random
+import unittest
 from unittest.mock import patch
-from receitas.audit import lowercase_result, shuffle_result
-from receitas.core import DEFAULTS, TEMPLATE, render_template, validate_selection
-from receitas.services import extract, ServiceError
-from tests.test_audit import selection, response, RECIPE
+
+from receitas.config.defaults import DEFAULTS
+from receitas.documents.template import TEMPLATE, render_template
+from receitas.domain.audit import lowercase_result, shuffle_result
+from receitas.domain.extraction import validate_selection
+from receitas.services.groq import extract
+from receitas.services.http import ServiceError
+from tests.test_audit import RECIPE, response, selection
 
 
 class FinalFormatTests(unittest.TestCase):
@@ -21,7 +25,7 @@ class FinalFormatTests(unittest.TestCase):
         source = '2 OVOS\n100 G DE FARINHA\n2 OVOS\n1/2 XÍCARA DE AÇÚCAR'
         raw = selection(*enumerate(source.splitlines(), 1))
         recipe = dict(RECIPE, description=source)
-        with patch('receitas.services.request', side_effect=[response(raw), response(raw)]):
+        with patch('receitas.services.groq.request', side_effect=[response(raw), response(raw)]):
             out = extract(recipe, DEFAULTS, 'key')
         self.assertCountEqual(out['ingredients'].splitlines(), source.lower().splitlines())
         self.assertNotEqual(out['ingredients'], source.lower())
@@ -30,7 +34,7 @@ class FinalFormatTests(unittest.TestCase):
     def test_audit_failure_still_formats(self):
         source = '2 OVOS\n1 LIMÃO'
         raw = selection(*enumerate(source.splitlines(), 1))
-        with patch('receitas.services.request', side_effect=[response(raw), ServiceError('limite')]):
+        with patch('receitas.services.groq.request', side_effect=[response(raw), ServiceError('limite')]):
             out = extract(dict(RECIPE, description=source), DEFAULTS, 'key')
         self.assertEqual(out['ingredients'], '1 limão\n2 ovos')
         self.assertEqual(out['status'], 'review')
@@ -38,7 +42,7 @@ class FinalFormatTests(unittest.TestCase):
     def test_english_cleanup_before_lowercase(self):
         source = '2 EGGS\n1 CUP OF FLOUR'
         raw = selection(*enumerate(source.splitlines(), 1))
-        with patch('receitas.services.request', side_effect=[response(raw), response(raw)]):
+        with patch('receitas.services.groq.request', side_effect=[response(raw), response(raw)]):
             out = extract(dict(RECIPE, description=source), DEFAULTS, 'key')
         self.assertCountEqual(out['ingredients'].splitlines(), ['2 ovos', '1 xícara de farinha'])
         self.assertEqual(out['status'], 'review')

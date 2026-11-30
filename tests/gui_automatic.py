@@ -1,12 +1,16 @@
 """End-to-end automatic mode using mocked network responses, real DOCX and filesystem."""
 
-import tempfile, tkinter as tk, time
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
+
 from docx import Document
-from receitas.app import App
-from receitas.core import validate_selection
-from receitas.services import ServiceError
+
+from receitas.domain.extraction import validate_selection
+from receitas.services.http import ServiceError
+from receitas.ui.app import App
 
 
 def main():
@@ -71,7 +75,7 @@ def main():
                 time.sleep(0.02)
             assert not a.busy, 'timed out'
 
-        with patch('receitas.app.youtube', fetch), patch('receitas.app.extract', ex):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.ui.workers.extract', ex):
             a.process()
             wait()
         assert len(a.rows) == 5

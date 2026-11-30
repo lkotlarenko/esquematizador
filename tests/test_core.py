@@ -1,9 +1,20 @@
-import tempfile, unittest, zipfile
+import tempfile
+import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
+
 from docx import Document
-from receitas.core import *
-from receitas.services import extract, sync_local, ServiceError, youtube
+
+from receitas.documents.template import TEMPLATE, render_template
+from receitas.documents.writer import save_document
+from receitas.domain.extraction import combine, validate_selection
+from receitas.domain.parsing import parse_email, video_id
+from receitas.services.drive import sync_local
+from receitas.services.groq import extract
+from receitas.services.http import ServiceError
+from receitas.services.youtube import youtube
+from receitas.storage.files import atomic_json, read_json, safe_filename
 
 
 class Core(unittest.TestCase):
@@ -118,7 +129,7 @@ class Core(unittest.TestCase):
             self.assertEqual(read_json(p, None), {'receita': 'limão'})
 
     def test_youtube_batch(self):
-        with patch('receitas.services.request', return_value={'items': []}) as req:
+        with patch('receitas.services.youtube.request', return_value={'items': []}) as req:
             youtube([str(i) for i in range(51)], 'test')
             self.assertEqual(req.call_count, 2)
 
@@ -127,7 +138,7 @@ class Core(unittest.TestCase):
         a = validate_selection(
             {'status': 'encontrada', 'items': [{'line': 1, 'quote': '2 ovos'}]}, r['description']
         )
-        with patch('receitas.services.select', side_effect=[a, ServiceError('timeout')]):
+        with patch('receitas.services.groq.select', side_effect=[a, ServiceError('timeout')]):
             self.assertEqual(extract(r, {'double_check': True}, 'key')['status'], 'review')
 
     def test_safe_names(self):

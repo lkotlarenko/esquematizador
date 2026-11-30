@@ -4,8 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from receitas.config import ConfigStore, clean_config, read_env_file, app_home, CONFIG_VERSION
-from receitas.core import DEFAULTS, TEMPLATE
+
+from receitas.config.defaults import DEFAULTS
+from receitas.config.store import CONFIG_VERSION, ConfigStore, app_home, clean_config, read_env_file
+from receitas.documents.template import TEMPLATE
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,7 +51,7 @@ class ConfigTests(unittest.TestCase):
         (self.home / 'keys.env').write_text(
             'YOUTUBE_API_KEY=yt-test\nGROQ_API_KEY="gsk-test"\n', encoding='utf-8'
         )
-        with patch('receitas.config.legacy_env_files', return_value=[self.home / 'keys.env']):
+        with patch('receitas.config.store.legacy_env_files', return_value=[self.home / 'keys.env']):
             settings, keys, migrated = self.store.load([])
         self.assertTrue(migrated)
         self.assertTrue(self.store.path.exists())

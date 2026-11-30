@@ -1,18 +1,20 @@
 """Verify the visible document settings and persistence, without network calls."""
 
-import tempfile, tkinter as tk
+import tempfile
+import tkinter as tk
 from pathlib import Path
-from receitas.app import App
+
+from receitas.domain.parsing import parse_email
+from receitas.ui.app import App
 from tests.gui_polish import descendants
-from receitas.core import parse_email
 
 
 def main():
     with tempfile.TemporaryDirectory() as d:
         a_home = Path(d)
         a_home.mkdir(exist_ok=True)
-        from receitas.config import ConfigStore
-        from receitas.core import DEFAULTS
+        from receitas.config.defaults import DEFAULTS
+        from receitas.config.store import ConfigStore
 
         ConfigStore(a_home).save(dict(DEFAULTS, social_handle='@perfil_exemplo'), {})
         root = tk.Tk()

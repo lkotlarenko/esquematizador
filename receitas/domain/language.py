@@ -28,6 +28,8 @@ TERMS = {
     'cinnamon': 'canela',
     'cocoa powder': 'cacau em pó',
 }
+
+
 # Additional complete ingredient phrases; avoid ambiguous substitutions (cream, oil, pepper).
 TERMS.update(
     {
@@ -100,11 +102,17 @@ UNITS = {
     'ml': 'ml',
     'l': 'l',
 }
+
+
 ENGLISH = re.compile(
     r'\b(?:eggs?|salt|sugar|water|milk|butter|flour|olive oil|garlic|onions?|lemons?|pepper|baking|powder|cornstarch|vanilla|chicken|honey|cinnamon|cocoa|cups?|tablespoons?|teaspoons?|tbsp|tsp|chopped|sliced|diced|fresh|ground|grated|melted|unsalted|to taste|all-purpose|cream|cheese|oil|beef|pork|yeast|bread|rice|vinegar|tomatoes|tomato|potatoes|potato|carrots?|beans|seasoning|pinch|bread(?:crumbs)?|oats?|beef|chocolate chips|mustard|mayonnaise|sesame|soy sauce|coconut|paprika|potato(?:es)?|yeast|baking soda)\b',
     re.I,
 )
+
+
 NUMBER = r'(?:\d+(?:[.,]\d+)?(?:\s+\d+/\d+)?|\d+/\d+|[¼½¾⅓⅔⅛])'
+
+
 LINE = re.compile(
     rf'^(?:(?P<num>{NUMBER})\s*(?:(?P<unit>{"|".join(UNITS)})\b\s*(?:of\s+)?)?)?(?P<term>{"|".join(sorted(TERMS, key=len, reverse=True))})(?P<taste>\s+to taste)?$',
     re.I,

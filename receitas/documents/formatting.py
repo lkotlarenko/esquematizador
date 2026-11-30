@@ -3,10 +3,13 @@
 import re
 import unicodedata
 from urllib.parse import urlsplit
+
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.shared import Pt, RGBColor
+
+from receitas.domain.audit import _SECTION
 
 # Placeholders: $SocialHandle$ (profile), $SocialText$ (promo sentence). Everything is
 # empty by default; the setup wizard and Settings fill it in. Lines whose values are
@@ -20,8 +23,13 @@ FORMAT_DEFAULTS = {
     'social_url': '',
     'social_text': 'Gostou? Siga $SocialHandle$ para mais receitas como essa!',
 }
+
+
 FORMATTING_KEYS = ('ingredient_bullets', 'video_hyperlinks', 'channel_on_next_line', 'social_hyperlink')
+
+
 BRAND_KEYS = ('social_handle', 'social_url', 'social_text')
+
 
 # Pre-3.0 names. Older versions only knew one social network.
 _RENAMED = {
@@ -29,13 +37,23 @@ _RENAMED = {
     'instagram_url': 'social_url',
     'instagram_hyperlink': 'social_hyperlink',
 }
+
+
 _LEGACY_PLACEHOLDER = '$InstagramHandle$'
+
+
 LEGACY_SOCIAL_TEXT = 'Gostou? Siga o $SocialHandle$ no Instagram. Lá tem receitinhas como essa todos os dias!'
+
+
 # Generic patterns: they capture whatever name/handle an old template contained.
 _LEGACY_SOCIAL_LINE = re.compile(
     r'Gostou\? Siga o (@[\w.]+) no Instagram\. Lá tem receitinhas como essa todos os dias\.'
 )
+
+
 _LEGACY_CREDIT = re.compile(r'Receita escrita por (?!\$Author\$)([^\n{}$]+?) em \{date\}\.')
+
+
 CREDIT_LINE = 'Receita escrita por $Author$ em {date}.'
 
 
@@ -109,7 +127,6 @@ def ingredient_text(line):
 
 
 def is_ingredient(line):
-    from .audit import _SECTION
 
     text = line.strip()
     heading = bool(

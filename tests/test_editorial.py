@@ -1,19 +1,20 @@
-import tempfile, unittest
+import tempfile
+import unittest
 from pathlib import Path
-from unittest.mock import patch
 from types import SimpleNamespace
+from unittest.mock import patch
+
 from docx import Document
-from receitas.core import DEFAULTS, TEMPLATE, parse_email, save_document, needs_warning
-from receitas.editorial import (
-    keyword_name,
-    snapshot,
-    update_ingredient_section,
-    warning_summary,
-    TRANSCRIPT_LABEL,
-)
-from receitas.transcript import fallback, TranscriptUnavailable, fetch_transcript
-from receitas.recovery import clean_settings
-from receitas.services import ServiceError
+
+from receitas.config.defaults import DEFAULTS
+from receitas.config.schema import clean_settings
+from receitas.documents.template import TEMPLATE
+from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
+from receitas.documents.writer import save_document
+from receitas.domain.parsing import parse_email
+from receitas.domain.review import keyword_name, needs_warning, warning_summary
+from receitas.services.http import ServiceError
+from receitas.services.transcript import TranscriptUnavailable, fallback, fetch_transcript
 
 
 class EditorialTests(unittest.TestCase):
@@ -115,7 +116,7 @@ class EditorialTests(unittest.TestCase):
         p = self.export()
         old = p.read_bytes()
         self.row['ingredients'] = '3 ovos'
-        with patch('receitas.editorial.os.replace', side_effect=PermissionError):
+        with patch('receitas.documents.updater.os.replace', side_effect=PermissionError):
             self.assertRaises(PermissionError, update_ingredient_section, p, self.row, self.root / 'backup')
         self.assertEqual(p.read_bytes(), old)
         self.assertEqual(len(list((self.root / 'backup').glob('*.docx'))), 1)
@@ -127,14 +128,14 @@ class EditorialTests(unittest.TestCase):
         self.assertIn('Sem ingredientes', warning_summary(self.row))
 
     def test_caption_fallback_only_when_empty(self):
-        with patch('receitas.transcript.fetch_transcript') as fetch:
+        with patch('receitas.services.transcript.fetch_transcript') as fetch:
             self.assertIs(fallback(self.row, self.row, DEFAULTS, 'key', None), self.row)
             fetch.assert_not_called()
 
     def test_caption_fallback_preserves_source_and_flags(self):
         initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
         self.row['description'] = 'Inscreva-se!'
-        with patch('receitas.transcript.fetch_transcript', return_value='eu vou usar dois ovos'):
+        with patch('receitas.services.transcript.fetch_transcript', return_value='eu vou usar dois ovos'):
 
             def ex(local, settings, key):
                 self.assertEqual(local['description'], 'eu vou usar dois ovos')
@@ -154,14 +155,16 @@ class EditorialTests(unittest.TestCase):
 
     def test_caption_failure_preserves_empty_result(self):
         initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
-        with patch('receitas.transcript.fetch_transcript', side_effect=TranscriptUnavailable('sem legenda')):
+        with patch(
+            'receitas.services.transcript.fetch_transcript', side_effect=TranscriptUnavailable('sem legenda')
+        ):
             result = fallback(self.row, initial, DEFAULTS, 'key', None)
         self.assertEqual(result['ingredients'], '')
         self.assertIn('sem legenda', result['note'])
 
     def test_caption_api_error_keeps_initial(self):
         initial = dict(ingredients='', evidence=[], status='review', note='sem lista')
-        with patch('receitas.transcript.fetch_transcript', return_value='dois ovos'):
+        with patch('receitas.services.transcript.fetch_transcript', return_value='dois ovos'):
 
             def ex(*args):
                 raise ServiceError('limite')
@@ -171,8 +174,8 @@ class EditorialTests(unittest.TestCase):
         self.assertIn('limite', result['note'])
 
     def test_caption_client_adapter(self):
-        from unittest.mock import MagicMock
         import sys
+        from unittest.mock import MagicMock
 
         client = MagicMock()
         track = client.return_value.list.return_value.find_transcript.return_value

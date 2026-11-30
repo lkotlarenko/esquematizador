@@ -1,14 +1,17 @@
-"""Small, dependency-free interface components for the recipe desktop app."""
+"""Calendar, guide and onboarding dialogs, plus the activity animation."""
 
 import calendar
-from datetime import date, timedelta
 import tkinter as tk
-from .core import atomic_json
-from .recovery import diagnostic
-from tkinter import ttk, messagebox
-from .core import day_name
+from datetime import date, timedelta
+from tkinter import messagebox, ttk
+
+from receitas.storage.files import atomic_json, day_name
+from receitas.storage.recovery import diagnostic
+from receitas.ui.wizard import SetupWizard
 
 MONTHS = 'Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split()
+
+
 GUIDE = [
     (
         '1. Escolha o dia',
@@ -65,7 +68,6 @@ class Extras:
         if getattr(self, 'settings_dialog', None) and self.settings_dialog.winfo_exists():
             self.settings_dialog.lift()
             return
-        from .wizard import SetupWizard
 
         SetupWizard(self, first=first, start=start)
 

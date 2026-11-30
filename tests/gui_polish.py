@@ -1,11 +1,17 @@
 """Test responsiveness, calendar, help, accessibility and settings using real Tk."""
 
-import tkinter as tk, tempfile, time, threading
+import tempfile
+import threading
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
-from receitas.core import parse_email, atomic_json as real_write
-from receitas.ui import GUIDE
+
+from receitas.domain.parsing import parse_email
+from receitas.storage.files import atomic_json as real_write
+from receitas.ui.app import App
+from receitas.ui.dialogs import GUIDE
+from tests.helpers import patch_ui_writes
 
 
 def descendants(w):
@@ -93,9 +99,9 @@ def main():
                 root.after(20, pump)
 
         with (
-            patch('receitas.app.youtube', fetch),
-            patch('receitas.app.extract', extraction),
-            patch('receitas.app.atomic_json', slow_write),
+            patch('receitas.ui.workers.youtube', fetch),
+            patch('receitas.ui.workers.extract', extraction),
+            patch_ui_writes(slow_write),
         ):
             a.process()
             assert ready.wait(2)

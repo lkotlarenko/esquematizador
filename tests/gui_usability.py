@@ -1,12 +1,13 @@
 """Offline tests for daily navigation, clipboard and embedded icon."""
 
+import tkinter as tk
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-import tkinter as tk
-from receitas.app import App
-from receitas.core import day_name
+
+from receitas.storage.files import day_name
+from receitas.ui.app import App
 
 
 def main():
@@ -51,7 +52,7 @@ def main():
         root.update()
         assert app.iso == old and len(app.rows) == 1
         app.editor_dirty = True
-        with patch('receitas.app.messagebox.askyesnocancel', return_value=None):
+        with patch('receitas.ui.app.messagebox.askyesnocancel', return_value=None):
             app.today()
         assert app.iso == old and app.dayvar.get() == day_name(old)
         app.editor_dirty = False

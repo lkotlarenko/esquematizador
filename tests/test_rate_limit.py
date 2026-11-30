@@ -1,7 +1,8 @@
 import unittest
-from unittest.mock import patch
 from types import SimpleNamespace
-from receitas import services
+from unittest.mock import patch
+
+from receitas.services import http as services
 
 
 class RateLimitTests(unittest.TestCase):

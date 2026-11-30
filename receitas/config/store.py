@@ -10,22 +10,33 @@ Layout::
 
 Older installations kept ``settings.json`` and ``keys.env`` (and sometimes a
 ``.env`` next to the program). They are migrated once, automatically, and the
-old files are renamed with a ``.migrado`` suffix instead of being deleted.
-"""
+old files are renamed with a ``.migrado`` suffix instead of being deleted."""
 
 import os
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from .core import DEFAULTS, atomic_json
-from .recovery import clean_settings, load_recoverable
+from receitas.config.defaults import DEFAULTS
+from receitas.config.schema import clean_settings
+from receitas.storage.files import atomic_json
+from receitas.storage.recovery import load_recoverable
 
 CONFIG_VERSION = 1
+
+
 CONFIG_NAME = 'config.json'
+
+
 APP_FOLDER = 'EsquematizadorReceitas'
+
+
 KEY_NAMES = ('YOUTUBE_API_KEY', 'GROQ_API_KEY')
+
+
 LEGACY_SETTINGS = 'settings.json'
+
+
 LEGACY_KEYS = 'keys.env'
 
 

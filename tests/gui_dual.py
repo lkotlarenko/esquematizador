@@ -1,10 +1,16 @@
 """Test settings migration, dark mode, direct video navigation and real two-stage calls."""
 
-import json, tempfile, time, tkinter as tk, threading
+import json
+import tempfile
+import threading
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
-from receitas.core import parse_email, atomic_json
+
+from receitas.domain.parsing import parse_email
+from receitas.storage.files import atomic_json
+from receitas.ui.app import App
 from tests.gui_polish import descendants
 
 
@@ -54,7 +60,7 @@ def main():
         a.tree.selection_set(a.rows[0]['id'])
         root.update()
         assert str(a.videobtn.cget('state')) == 'normal'
-        with patch('receitas.app.webbrowser.open') as browser:
+        with patch('receitas.ui.app.webbrowser.open') as browser:
             a.videobtn.invoke()
             browser.assert_called_once_with('https://www.youtube.com/watch?v=' + a.rows[0]['id'])
         events = []
@@ -101,7 +107,7 @@ def main():
                 ]
             }
 
-        with patch('receitas.app.youtube', fetch), patch('receitas.services.request', req):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.groq.request', req):
             a.process()
             deadline = time.monotonic() + 10
             while a.busy and time.monotonic() < deadline:

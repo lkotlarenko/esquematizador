@@ -1,0 +1,110 @@
+"""Atomic, never-overwrite file helpers and safe file names."""
+
+import errno
+import json
+import os
+import re
+import shutil
+import tempfile
+import unicodedata
+from datetime import date
+from pathlib import Path
+
+
+def atomic_json(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix='.tmp-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def read_json(path, default):
+    p = Path(path)
+    if not p.exists():
+        return default
+    return json.loads(p.read_text(encoding='utf-8'))
+
+
+def day_name(iso):
+    return date.fromisoformat(iso).strftime('%d-%m-%y')
+
+
+def safe_filename(name):
+    s = (
+        re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', unicodedata.normalize('NFC', name))
+        .strip(' .')[:120]
+        .rstrip(' .')
+        or 'Receita'
+    )
+    if s.split('.')[0].rstrip().upper() in {
+        'CON',
+        'PRN',
+        'AUX',
+        'NUL',
+        'CONIN$',
+        'CONOUT$',
+        *(f'COM{i}' for i in '123456789¹²³'),
+        *(f'LPT{i}' for i in '123456789¹²³'),
+    }:
+        s = '_' + s
+    return s
+
+
+def xml_safe(text):
+    return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', text)
+
+
+def publish_file(temp, dest):
+    """Publish a complete staged file without overwriting an existing document."""
+    temp, dest = Path(temp), Path(dest)
+    if os.name == 'nt':
+        os.rename(temp, dest)  # Windows rename refuses existing destinations.
+        return
+    try:
+        os.link(temp, dest)
+        return
+    except FileExistsError:
+        raise
+    except OSError as exc:
+        if exc.errno not in (
+            errno.EPERM,
+            errno.EACCES,
+            errno.ENOTSUP,
+            errno.EXDEV,
+            errno.ENOSYS,
+            errno.EMLINK,
+        ):
+            raise
+    # Some synced or removable filesystems do not support hard links.
+    with dest.open('xb') as out:
+        try:
+            with temp.open('rb') as src:
+                shutil.copyfileobj(src, out)
+            out.flush()
+            os.fsync(out.fileno())
+        except BaseException:
+            out.close()
+            dest.unlink(missing_ok=True)
+            raise
+
+
+def atomic_text(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix='.tmp-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)

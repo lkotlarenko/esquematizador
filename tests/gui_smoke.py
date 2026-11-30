@@ -1,9 +1,12 @@
 """Offline integration smoke test. Run with a display or xvfb-run -a python -m tests.gui_smoke."""
 
-import tempfile, tkinter as tk, time
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
+
+from receitas.ui.app import App
 
 
 def main():
@@ -50,7 +53,7 @@ def main():
                 time.sleep(0.02)
             assert not a.busy, 'timed out'
 
-        with patch('receitas.app.youtube', fetch), patch('receitas.app.extract', ex):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.ui.workers.extract', ex):
             a.process()
             wait()
         assert all(r['status'] == 'grounded' for r in a.rows)

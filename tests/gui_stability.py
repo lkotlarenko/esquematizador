@@ -1,18 +1,21 @@
 """Fault injection with the real Tk application and filesystem."""
 
-import tempfile, time, tkinter as tk
+import tempfile
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
-from receitas.services import ServiceError
-from receitas.core import atomic_json
+
+from receitas.services.http import ServiceError
+from receitas.ui.app import App
+from tests.helpers import patch_ui_writes
 
 
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.app.messagebox.showwarning'),
-        patch('receitas.app.messagebox.showerror'),
+        patch('receitas.ui.app.messagebox.showwarning'),
+        patch('receitas.ui.app.messagebox.showerror'),
     ):
         home = Path(d)
         (home / 'settings.json').write_text('{broken')
@@ -26,7 +29,7 @@ def main():
         a = App(root, home)
         root.update()
         assert 'abcdefghijk' in a.input.get('1.0', 'end')
-        with patch('receitas.app.atomic_json', side_effect=PermissionError):
+        with patch_ui_writes(side_effect=PermissionError):
             assert not a.add()
             assert not a.rows
             assert 'abcdefghijk' in a.input.get('1.0', 'end')
@@ -44,7 +47,7 @@ def main():
         a.load_editor(r['id'])
         a.ingredients.insert('end', '\n1 limão')
         root.update()
-        with patch('receitas.app.atomic_json', side_effect=PermissionError):
+        with patch_ui_writes(side_effect=PermissionError):
             assert not a.save_review()
             assert r['ingredients'] == '2 ovos'
             assert 'limão' in a.ingredients.get('1.0', 'end')
@@ -60,26 +63,26 @@ def main():
             assert not a.busy
 
         with (
-            patch('receitas.app.messagebox.askyesno', return_value=True),
+            patch('receitas.ui.app.messagebox.askyesno', return_value=True),
             patch(
-                'receitas.app.youtube',
+                'receitas.ui.workers.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
-            patch('receitas.app.extract', side_effect=ServiceError('timeout')),
+            patch('receitas.ui.workers.extract', side_effect=ServiceError('timeout')),
         ):
             a.retry()
             wait()
         assert r['ingredients'] == '2 ovos' and r['approved'] and r['status'] == 'error'
         with (
             patch(
-                'receitas.app.youtube',
+                'receitas.ui.workers.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
             patch(
-                'receitas.app.extract',
+                'receitas.ui.workers.extract',
                 return_value={'ingredients': '2 ovos', 'evidence': [], 'status': 'grounded', 'note': ''},
             ),
-            patch('receitas.app.atomic_json', side_effect=OSError),
+            patch_ui_writes(side_effect=OSError),
         ):
             a.process()
             wait()

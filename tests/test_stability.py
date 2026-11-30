@@ -1,29 +1,20 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from receitas.core import (
-    parse_email,
-    publish_file,
-    validate_selection,
-    safe_filename,
-    save_document,
-    TEMPLATE,
-)
-from receitas.recovery import (
-    load_recoverable,
-    clean_rows,
-    clean_settings,
-    clean_draft,
-    atomic_text,
-    InstanceLock,
-    AlreadyRunning,
-    diagnostic,
-)
-from receitas.services import request, youtube, _retry_seconds, sync_local, ServiceError
-from receitas.audit import reconcile, shuffle_result
+
+from receitas.config.schema import clean_settings
+from receitas.documents.template import TEMPLATE
+from receitas.documents.writer import save_document
+from receitas.domain.audit import reconcile, shuffle_result
+from receitas.domain.extraction import validate_selection
+from receitas.domain.parsing import parse_email
+from receitas.services.drive import sync_local
+from receitas.services.http import ServiceError, _retry_seconds, request
+from receitas.services.youtube import youtube
+from receitas.storage.files import atomic_text, publish_file, safe_filename
+from receitas.storage.recovery import AlreadyRunning, InstanceLock, clean_rows, diagnostic, load_recoverable
 
 
 class StabilityTests(unittest.TestCase):
@@ -67,7 +58,7 @@ class StabilityTests(unittest.TestCase):
     def test_atomic_text_failure_preserves_previous(self):
         p = self.root / 'keys.env'
         p.write_text('old')
-        with patch('receitas.recovery.os.replace', side_effect=PermissionError):
+        with patch('receitas.storage.files.os.replace', side_effect=PermissionError):
             with self.assertRaises(PermissionError):
                 atomic_text(p, 'new')
         self.assertEqual(p.read_text(), 'old')
@@ -87,7 +78,7 @@ class StabilityTests(unittest.TestCase):
         src.write_bytes(b'123')
         dest = self.root / 'drive'
         dest.mkdir()
-        with patch('receitas.services.shutil.copyfileobj', side_effect=OSError):
+        with patch('receitas.services.drive.shutil.copyfileobj', side_effect=OSError):
             with self.assertRaises(OSError):
                 sync_local(src, dest, '2026-11-25')
         self.assertEqual(list(dest.rglob('*.docx')), [])
@@ -118,17 +109,17 @@ class StabilityTests(unittest.TestCase):
 
     def test_malformed_metadata(self):
         with patch(
-            'receitas.services.request',
+            'receitas.services.youtube.request',
             return_value={'items': [None, {'id': 'abcdefghijk', 'snippet': {'description': None}}]},
         ):
             self.assertEqual(youtube(['abcdefghijk'], 'key'), {})
-        with patch('receitas.services.request', return_value=[]):
+        with patch('receitas.services.youtube.request', return_value=[]):
             with self.assertRaises(ServiceError):
                 youtube(['abcdefghijk'], 'key')
 
     def test_error_specific_and_no_key_leak(self):
         with patch(
-            'receitas.services.requests.request',
+            'receitas.services.http.requests.request',
             return_value=SimpleNamespace(ok=False, status_code=401, headers={}, text='secret'),
         ):
             with self.assertRaisesRegex(ServiceError, 'Chave de API inválida'):

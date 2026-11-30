@@ -1,26 +1,21 @@
 """A self-contained, scrollable, modal setup wizard; no network on Tk's thread."""
 
 import os
-import sys
 import queue
+import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from pathlib import Path
 import webbrowser
-from .core import atomic_json
-from .recovery import diagnostic
-from .setup import (
-    KEY_NAMES,
-    LINKS,
-    SetupError,
-    editorial_name,
-    normalized_key,
-    save_configuration,
-    probe_key,
-    create_desktop_shortcut,
-)
-from .document_format import validate_options
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from receitas.config.store import KEY_NAMES
+from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
+from receitas.documents.formatting import validate_options
+from receitas.services.keys import LINKS, probe_key
+from receitas.storage.files import atomic_json
+from receitas.storage.recovery import diagnostic
+from receitas.system.shortcut import create_desktop_shortcut
 
 TITLES = [
     'Boas-vindas',

@@ -1,10 +1,14 @@
 """Concurrency, pause/resume, recoverable clearing, side-by-side and UI safety."""
 
-import threading, time, tempfile, tkinter as tk
+import tempfile
+import threading
+import time
+import tkinter as tk
 from pathlib import Path
 from unittest.mock import patch
-from receitas.app import App
-from receitas.core import parse_email
+
+from receitas.domain.parsing import parse_email
+from receitas.ui.app import App
 
 
 def main():
@@ -54,7 +58,7 @@ def main():
             assert not a.busy
 
         original_ids = [r['id'] for r in a.rows]
-        with patch('receitas.app.youtube', fetch), patch('receitas.app.extract', ex):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.ui.workers.extract', ex):
             a.process()
             assert entered.wait(4)
             a.pause()
@@ -75,10 +79,10 @@ def main():
         a.rows[0]['file'] = str(document)
         a.persist()
         a.input.insert('1.0', 'https://youtu.be/ABCDEFGHIJK')
-        with patch('receitas.app.messagebox.askyesno', return_value=False):
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=False):
             a.clear_list()
         assert len(a.rows) == 12 and document.exists()
-        with patch('receitas.app.messagebox.askyesno', return_value=True):
+        with patch('receitas.ui.app.messagebox.askyesno', return_value=True):
             a.clear_list()
         assert not a.rows and not a.input.get('1.0', 'end-1c') and document.read_bytes() == b'preserved'
         a.close()

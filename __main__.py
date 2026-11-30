@@ -3,14 +3,15 @@
 import os
 import sys
 import traceback
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 
 def main():
     try:
         if '--shortcut' in sys.argv:
-            from receitas.setup import create_desktop_shortcut, SetupError
+            from receitas.config.validation import SetupError
+            from receitas.system.shortcut import create_desktop_shortcut
 
             try:
                 create_desktop_shortcut()
@@ -18,7 +19,7 @@ def main():
                 print(str(exc))
                 return 1
             return 0
-        from receitas.app import main as run
+        from receitas.ui.launcher import main as run
 
         if '--check' in sys.argv:
             from receitas import __version__

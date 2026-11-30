@@ -1,7 +1,9 @@
 """Optional public-caption fallback; no invented speech, audio downloads or extra keys."""
 
 import requests
-from .core import ID_RE
+
+from receitas.domain.parsing import ID_RE
+from receitas.services.http import ServiceError
 
 
 class TranscriptUnavailable(Exception):
@@ -79,7 +81,6 @@ def fallback(recipe, initial, settings, key, extractor):
         prompt=settings['prompt']
         + '\nA fonte abaixo é uma transcrição de fala, não uma lista escrita. Selecione apenas trechos literais completos que mencionem ingredientes e quantidades de modo explícito. Não selecione frases de preparo, não deduza quantidades, não confunda tempos de cozimento com medidas, não combine trechos de linhas distintas e não complete palavras cortadas. Se a quantidade não foi dita claramente, sinalize dúvida. Preserve números por extenso e não converta unidades. Retorne revisar se não for possível confirmar a lista completa.',
     )
-    from .services import ServiceError
 
     try:
         result = extractor(local, cfg, key)
