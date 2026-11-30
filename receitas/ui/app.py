@@ -100,6 +100,7 @@ class App(
             lambda vid: self.events.put(('thumb', vid)),
             enabled=self.settings.get('show_thumbnails', True),
         )
+        self.thumbs.clean_leftovers()
         root.title('Esquematizador de Receitas')
         root.geometry(
             f'{min(1240, root.winfo_screenwidth() - 60)}x{min(840, root.winfo_screenheight() - 60)}'
@@ -162,17 +163,24 @@ class App(
             self.inform('Pasta de dados', 'Seus dados ficam nesta pasta:\n\n' + str(self.home))
 
     # --- cards -----------------------------------------------------------------
-    def refresh(self):
-        views = []
-        for r in self.rows:
-            working = self.busy and r['id'] in self.active_ids
-            state = card_state(r, working)
-            if working and r['id'] in self.steps:
-                state = CardState(state.kind, self.steps[r['id']])  # e.g. "Ouvindo o vídeo…"
-            title = recipe_title(r['name']) or recipe_title(r.get('video_title', '')) or 'Receita sem nome'
-            channel = r['channel'] or 'Canal ainda não consultado'
-            views.append((r['id'], title, channel, state, thumbnail_photo(self, self.thumbs, r['id'])))
-        self.recipes.sync(views)
+    def card_view(self, r):
+        working = self.busy and r['id'] in self.active_ids
+        state = card_state(r, working)
+        if working and r['id'] in self.steps:
+            state = CardState(state.kind, self.steps[r['id']])  # e.g. "Ouvindo o vídeo…"
+        title = recipe_title(r['name']) or recipe_title(r.get('video_title', '')) or 'Receita sem nome'
+        channel = r['channel'] or 'Canal ainda não consultado'
+        return r['id'], title, channel, state, thumbnail_photo(self, self.thumbs, r['id'])
+
+    def refresh(self, ids=None):
+        """Bring the cards up to date; with ``ids``, only those cards (the list itself is unchanged)."""
+        self.refresh_count = getattr(self, 'refresh_count', 0) + 1
+        if ids is not None and self.recipes.order == [r['id'] for r in self.rows]:
+            for r in self.rows:
+                if r['id'] in ids and r['id'] in self.recipes.cards:
+                    self.recipes.cards[r['id']].show(*self.card_view(r)[1:])
+        else:
+            self.recipes.sync([self.card_view(r) for r in self.rows])
         self.update_counts()
         self.update_controls()
 
@@ -182,7 +190,8 @@ class App(
         text = f'{total}'
         if need:
             text += f' · {need} precisa{"m" if need != 1 else ""} de você'
-        self.counts.set(text)
+        if self.counts.get() != text:
+            self.counts.set(text)
 
     def update_mode(self):
         auto = self.settings['auto_generate']
@@ -409,4 +418,6 @@ class App(
             except tk.TclError:
                 pass
         self.closed = True
+        if getattr(self, 'thumbs', None) is not None:
+            self.thumbs.shutdown()
         self.root.destroy()

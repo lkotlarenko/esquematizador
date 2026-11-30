@@ -4,6 +4,7 @@ import os
 import tempfile
 import threading
 import tkinter as tk
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tkinter import ttk
 
@@ -16,60 +17,93 @@ THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
 
 
 class ThumbnailCache:
-    """Video thumbnails on disk; downloaded quietly in the background, never blocking."""
+    """Video thumbnails: downloaded, decoded and rounded in the background, never on the screen's thread.
+
+    ``prepared`` returns a ready-to-show picture or None (and starts the work once); ``on_ready(vid)``
+    is called from the background when a picture becomes available.
+    """
 
     def __init__(self, folder, on_ready, enabled=True):
         self.folder = Path(folder)
         self.on_ready = on_ready
-        self.pending = set()
+        self.ready = {}
+        self.preparing = set()
         self.failed = set()
         self.lock = threading.Lock()
-        self.slots = threading.BoundedSemaphore(4)
+        self.pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix='miniatura')
         # Downloads happen only when allowed (Configurações → Aparência) and never in tests.
         self.enabled = enabled and not os.environ.get('ESQUEMATIZADOR_OFFLINE')
 
     def path(self, vid):
         return self.folder / f'{vid}.jpg'
 
-    def get(self, vid):
-        """The PIL image if it is already on disk; otherwise start a download and return None."""
-        path = self.path(vid)
-        if path.is_file():
-            try:
-                with Image.open(path) as img:
-                    img.load()
-                    return img.copy()
-            except OSError:
-                path.unlink(missing_ok=True)
+    def prepared(self, vid, w, h, radius):
+        key = (vid, w, h, radius)
         with self.lock:
-            if not self.enabled or vid in self.pending or vid in self.failed:
+            if key in self.ready:
+                return self.ready[key]
+            if key in self.preparing or vid in self.failed:
                 return None
-            self.pending.add(vid)
-        threading.Thread(target=self._download, args=(vid,), daemon=True).start()
+            self.preparing.add(key)
+        try:
+            self.pool.submit(self._prepare, key)
+        except RuntimeError:  # shutting down
+            with self.lock:
+                self.preparing.discard(key)
         return None
+
+    def _prepare(self, key):
+        vid, w, h, radius = key
+        image = None
+        try:
+            path = self.path(vid)
+            if not path.is_file() and self.enabled:
+                self._download(vid)
+            if path.is_file():
+                try:
+                    with Image.open(path) as img:
+                        img.load()
+                        image = assets.thumbnail(img, w, h, radius)
+                except OSError:
+                    path.unlink(missing_ok=True)
+        except Exception:
+            image = None
+        with self.lock:
+            self.preparing.discard(key)
+            if image is None:
+                if self.enabled or not self.path(vid).is_file():
+                    self.failed.add(vid)
+            else:
+                self.ready[key] = image
+        if image is not None:
+            self.on_ready(vid)
 
     def _download(self, vid):
         import requests
 
-        ok = False
+        tmp = None
         try:
-            with self.slots:
-                response = requests.get(THUMB_URL.format(vid), timeout=(5, 10))
-                if response.ok and response.headers.get('content-type', '').startswith('image/'):
-                    self.folder.mkdir(parents=True, exist_ok=True)
-                    fd, tmp = tempfile.mkstemp(dir=self.folder, suffix='.part')
-                    with os.fdopen(fd, 'wb') as out:
-                        out.write(response.content)
-                    os.replace(tmp, self.path(vid))
-                    ok = True
+            response = requests.get(THUMB_URL.format(vid), timeout=(5, 10))
+            if response.ok and response.headers.get('content-type', '').startswith('image/'):
+                self.folder.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(dir=self.folder, suffix='.part')
+                with os.fdopen(fd, 'wb') as out:
+                    out.write(response.content)
+                os.replace(tmp, self.path(vid))
+                tmp = None
         except (OSError, requests.RequestException):
-            ok = False
-        with self.lock:
-            self.pending.discard(vid)
-            if not ok:
-                self.failed.add(vid)
-        if ok:
-            self.on_ready(vid)
+            pass
+        finally:
+            if tmp:
+                Path(tmp).unlink(missing_ok=True)
+
+    def clean_leftovers(self):
+        if self.folder.is_dir():
+            for part in self.folder.glob('*.part'):
+                part.unlink(missing_ok=True)
+
+    def shutdown(self):
+        self.pool.shutdown(wait=False, cancel_futures=True)
 
 
 class RecipeCard(ttk.Frame):
@@ -100,11 +134,18 @@ class RecipeCard(ttk.Frame):
 
     def _wrap(self, event):
         width = max(120, event.width - self.app.px(32))
+        if width == getattr(self, 'wrapped', None):
+            return
+        self.wrapped = width
         self.reason.configure(wraplength=width)
         self.title.configure(wraplength=max(100, width - self.app.px(126)))
 
     def show(self, title, channel, state, thumb):
         app = self.app
+        shown = (title, channel, state, str(thumb), app._theme_generation)
+        if shown == getattr(self, 'shown', None):
+            return  # nothing changed: no reconfigure, no re-layout
+        self.shown = shown
         c = app.colors
         self.title_text = title
         self.state_kind = state.kind
@@ -285,13 +326,13 @@ class RecipeList(ttk.Frame):
 
 
 def thumbnail_photo(app, cache, vid, size=(112, 63)):
-    """Rounded thumbnail as a PhotoImage (placeholder while it downloads)."""
+    """Rounded thumbnail as a PhotoImage (placeholder while it is prepared in the background)."""
     w, h = app.px(size[0]), app.px(size[1])
     key = (vid, w, app._theme_generation)
     store = app.__dict__.setdefault('_thumb_photos', {})
     if key in store:
         return store[key]
-    source = cache.get(vid) if cache else None
+    source = cache.prepared(vid, w, h, app.px(10)) if cache else None
     if source is None:
         ph_key = ('placeholder', w, app._theme_generation)
         if ph_key not in store:
@@ -300,5 +341,5 @@ def thumbnail_photo(app, cache, vid, size=(112, 63)):
                 master=app.root,
             )
         return store[ph_key]
-    store[key] = ImageTk.PhotoImage(assets.thumbnail(source, w, h, app.px(10)), master=app.root)
+    store[key] = ImageTk.PhotoImage(source, master=app.root)
     return store[key]

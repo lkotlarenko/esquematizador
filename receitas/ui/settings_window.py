@@ -200,6 +200,8 @@ class SettingsMixin:
                 return
             w.destroy()
             self.thumbs.enabled = settings['show_thumbnails'] and not os.environ.get('ESQUEMATIZADOR_OFFLINE')
+            if self.thumbs.enabled:
+                self.thumbs.failed.clear()
             self.style()
             self.update_mode()
             self.adjust_access_size()

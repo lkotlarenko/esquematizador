@@ -609,9 +609,14 @@ class WorkersMixin:
         self.start(rows, self.upload_worker)
 
     # --- the event pump -------------------------------------------------------------------
+    # Card updates are gathered and drawn at most this often while work is running.
+    CARD_REFRESH = 0.15
+
     def poll(self):
+        dirty = getattr(self, 'pending_cards', set())
+        urgent = False
         try:
-            for _ in range(24):
+            for _ in range(500):
                 kind, val = self.events.get_nowait()
                 if kind == 'row':
                     self.active_ids.discard(val['id'])
@@ -620,33 +625,32 @@ class WorkersMixin:
                         old.update(val)
                     self.batch_ids = getattr(self, 'batch_ids', []) + [val['id']]
                     self.completed_count += 1
-                    self.refresh()
+                    dirty.add(val['id'])
+                    urgent = True
                     if self.settings.get('reduce_motion'):
                         self.progress['value'] = self.completed_count
                     _, template = STAGE_TITLES.get(self.stage, ('', ''))
                     if template:
-                        self.activity.set(
-                            template.format(
-                                done=min(self.completed_count + 1, self.stage_total), total=self.stage_total
-                            )
+                        self.pending_activity = template.format(
+                            done=min(self.completed_count + 1, self.stage_total), total=self.stage_total
                         )
                     if self.current == val['id']:
                         self.load_editor(self.current)
                 elif kind == 'active':
                     self.active_ids.add(val)
-                    self.refresh()
+                    dirty.add(val)
                 elif kind == 'thumb':
-                    self.refresh()
+                    dirty.add(val)
                 elif kind.startswith('update_'):
                     self.on_update_event(kind, val)
                 elif kind == 'working':
-                    self.activity.set(str(val))
+                    self.pending_activity = str(val)
                 elif kind == 'step':
                     vid, text = val
                     if self.steps.get(vid) != text:
                         self.steps[vid] = text
-                        self.activity.set(text)
-                        self.refresh()
+                        self.pending_activity = text
+                        dirty.add(vid)
                 elif kind in ('notice', 'history_failed'):
                     self.progress_failed = True
                     if kind == 'history_failed':
@@ -654,6 +658,8 @@ class WorkersMixin:
                     if val not in self.worker_notices:
                         self.worker_notices.append(val)
                 elif kind == 'done':
+                    dirty.clear()
+                    self.pending_activity = None
                     closing = getattr(self, 'close_when_idle', False)
                     self.close_when_idle = False
                     self.active_ids.clear()
@@ -701,4 +707,22 @@ class WorkersMixin:
             feedback.show_error(self, 'disk', actions=self.error_actions())
         finally:
             if not getattr(self, 'closed', False):
+                self.flush_cards(dirty, urgent)
                 self.poll_id = self.root.after(80, self.poll)
+
+    def flush_cards(self, dirty, urgent=False):
+        """Draw the gathered changes: right away for a finished recipe, otherwise a few times a second."""
+        self.pending_cards = dirty
+        now = time.monotonic()
+        if not (dirty or getattr(self, 'pending_activity', None)):
+            return
+        if not urgent and now - getattr(self, 'last_card_refresh', 0.0) < self.CARD_REFRESH:
+            return
+        self.last_card_refresh = now
+        if getattr(self, 'pending_activity', None):
+            if self.busy:
+                self.activity.set(self.pending_activity)
+            self.pending_activity = None
+        if dirty:
+            self.pending_cards = set()
+            self.refresh(dirty)
