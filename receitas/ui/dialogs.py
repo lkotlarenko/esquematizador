@@ -7,8 +7,10 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
+from receitas.documents.formatting import recipe_title
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
+from receitas.storage.search import search_days
 from receitas.ui import assets
 from receitas.ui.wizard import SetupWizard
 
@@ -176,6 +178,114 @@ class Extras:
         )
         w.bind('<Escape>', lambda e: w.destroy())
         w.grab_set()
+
+    def search_window(self):
+        """Procurar receitas: this week's recipes, or any day's by name, channel or ingredient."""
+        if self.busy:
+            return
+        if getattr(self, 'search_dialog', None) and self.search_dialog.winfo_exists():
+            self.search_dialog.lift()
+            return
+        px = self.px
+        w = tk.Toplevel(self.root)
+        self.search_dialog = w
+        w.title('Procurar receitas')
+        w.transient(self.root)
+        w.configure(bg=self.colors['bg'])
+        w.geometry(f'{px(620)}x{px(520)}')
+        frame = ttk.Frame(w, padding=px(22))
+        frame.pack(fill='both', expand=True)
+        ttk.Label(frame, text='Procurar receitas', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(
+            frame,
+            text='Escreva parte do nome, do canal ou de um ingrediente. Em branco, mostra as receitas desta semana.',
+            style='Sub.TLabel',
+            wraplength=px(560),
+            justify='left',
+        ).pack(anchor='w', pady=(0, px(10)))
+        query = tk.StringVar(master=w)
+        entry = ttk.Entry(frame, textvariable=query)
+        entry.pack(fill='x')
+        info = tk.StringVar(master=w)
+        ttk.Label(frame, textvariable=info, style='Small.TLabel').pack(anchor='w', pady=(px(8), px(4)))
+        box = self.card(frame, 'Field.TFrame', padding=4)
+        box.pack(fill='both', expand=True)
+        c = self.colors
+        results = tk.Listbox(
+            box,
+            activestyle='none',
+            font=self.bodyfont,
+            bg=c['field'],
+            fg=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+            highlightthickness=0,
+            borderwidth=0,
+        )
+        bar = ttk.Scrollbar(box, command=results.yview)
+        bar.pack(side='right', fill='y')
+        results.configure(yscrollcommand=bar.set)
+        results.pack(side='left', fill='both', expand=True)
+        found = []
+        job = [None]
+
+        def refresh():
+            job[0] = None
+            found[:] = search_days(self.home, query.get())
+            results.delete(0, 'end')
+            for iso, row in found:
+                day = date.fromisoformat(iso).strftime('%d/%m')
+                name = recipe_title(row.get('name') or row.get('video_title') or '') or 'Receita sem nome'
+                channel = f' · {row["channel"]}' if row.get('channel') else ''
+                done = '  ✓ documento criado' if row.get('file') else ''
+                results.insert('end', f'{day}   {name}{channel}{done}')
+            n = len(found)
+            if query.get().strip():
+                info.set(
+                    f'{n} receita{"s" if n != 1 else ""} encontrada{"s" if n != 1 else ""}'
+                    if n
+                    else 'Nada encontrado.'
+                )
+            else:
+                info.set(f'Receitas desta semana: {n}' if n else 'Nenhuma receita nesta semana ainda.')
+            if found:
+                results.selection_set(0)
+
+        def changed(*_):
+            if job[0] is not None:
+                w.after_cancel(job[0])
+            job[0] = w.after(250, refresh)
+
+        def open_selected(_event=None):
+            sel = results.curselection()
+            if not sel:
+                return
+            iso, row = found[sel[0]]
+            w.destroy()
+            if iso != self.iso:
+                self.change_day(iso)
+            if self.get(row['id']):
+                self.select_row(row['id'])
+
+        query.trace_add('write', changed)
+        results.bind('<Double-Button-1>', open_selected)
+        results.bind('<Return>', open_selected)
+        entry.bind('<Return>', open_selected)
+        entry.bind('<Down>', lambda e: (results.focus_set(), 'break')[1])
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill='x', pady=(px(12), 0))
+        ttk.Button(buttons, text='Abrir receita', style='Primary.TButton', command=open_selected).pack(
+            side='right'
+        )
+        ttk.Button(buttons, text='Fechar', style='Ghost.TButton', command=w.destroy).pack(
+            side='right', padx=(0, px(8))
+        )
+        w.bind('<Escape>', lambda e: w.destroy())
+        self.search_results = results
+        self.search_query = query
+        self.search_open = open_selected
+        refresh()
+        entry.focus_set()
 
     def help(self):
         if getattr(self, 'guide_dialog', None) and self.guide_dialog.winfo_exists():

@@ -56,6 +56,7 @@ MENU_ITEMS = [
     ('add', 'Adicionar links sem buscar'),
     ('restore', 'Trazer de volta a lista apagada'),
     None,
+    ('search', 'Procurar receitas…  (Ctrl+F)'),
     ('today', 'Voltar para hoje'),
     ('date', 'Escolher outro dia…'),
     ('historysave', 'Salvar o histórico agora'),
@@ -113,6 +114,7 @@ class LayoutMixin:
         self.root.bind('<Control-Return>', lambda e: self.process() if not self.busy else None)
         self.root.bind('<Control-s>', lambda e: self.save_review() if not self.busy and self.get() else None)
         self.root.bind('<F1>', lambda e: self.help())
+        self.root.bind('<Control-f>', lambda e: self.search_window() if not self.busy else None)
         self.root.bind('<Configure>', self.adapt_layout, add='+')
         self.apply_icons()
 
@@ -135,6 +137,7 @@ class LayoutMixin:
             'add': self.add,
             'restore': self.restore_list,
             'today': self.today,
+            'search': self.search_window,
             'date': self.choose_date,
             'historysave': self.save_history,
             'data': self.open_data_folder,

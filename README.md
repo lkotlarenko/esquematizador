@@ -119,7 +119,11 @@ Se você ligou o modo automático, os documentos com alguma dúvida recebem o av
 
 No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que deram erro**: só as receitas com problema são buscadas outra vez. Se o limite de uso do dia acabou, no dia seguinte o programa pergunta se você quer tentar de novo as receitas que pararam.
 
-Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**.
+Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
+
+### Achar uma receita de outro dia
+
+Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
 
 ### Pausar e fechar
 
@@ -138,6 +142,7 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 |---|---|
 | Ctrl+Enter | Começa a busca |
 | Ctrl+S | Salva a correção da receita |
+| Ctrl+F | Procura receitas de outros dias (nome, canal ou ingrediente) |
 | F1 | Abre o guia "Como usar" |
 
 ### Montar o seu modelo de documento
