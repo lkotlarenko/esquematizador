@@ -126,6 +126,18 @@ def build_document(paragraphs):
     return doc
 
 
+MAX_NAME = 80
+
+
+def short_name(name, limit=MAX_NAME):
+    """Keep file names short: Windows and Word can't open paths longer than 260 characters."""
+    name = ' '.join(name.split())
+    if len(name) <= limit:
+        return name
+    cut = name[:limit].rsplit(' ', 1)[0] if ' ' in name[:limit] else name[:limit]
+    return cut.rstrip(' .,;:-')
+
+
 def save_document(recipe, template, iso, root, automatic=False, author='', brand=None):
     """Create a new .docx for an approved recipe. Never overwrites an existing file."""
     opts = validate_options(brand)
@@ -144,7 +156,8 @@ def save_document(recipe, template, iso, root, automatic=False, author='', brand
     folder = Path(root).expanduser() / day_name(iso)
     folder.mkdir(parents=True, exist_ok=True)
     base = safe_filename(
-        re.sub(r'[<>:"/\\|?*\x00-\x1f]+', ' ', recipe_title(recipe['name'])) or f'Receita {recipe["id"]}'
+        short_name(re.sub(r'[<>:"/\\|?*\x00-\x1f]+', ' ', recipe_title(recipe['name'])))
+        or f'Receita {recipe["id"]}'
     )
     path = folder / (base + '.docx')
     # Never overwrite a previous export or a file edited externally.

@@ -180,9 +180,6 @@ class RecipeList(ttk.Frame):
     def card(self, vid):
         return self.cards.get(vid)
 
-    def selection(self):
-        return (self.selected,) if self.selected else ()
-
     def selection_set(self, vid):
         """Select (and announce) a card, like a Treeview selection change."""
         self._mark(vid if vid in self.cards else None)

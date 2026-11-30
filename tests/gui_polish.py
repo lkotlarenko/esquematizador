@@ -62,7 +62,7 @@ def main():
         root.update()
         assert a.bodyfont.cget('size') == 16
         assert a.source.cget('font') == str(a.bodyfont)
-        assert a.palette[0] == '#ffffff'
+        assert a.colors['bg'] == '#ffffff'
         a.rows = parse_email('https://youtu.be/ABCDEFGHIJK (Um)\nhttps://youtu.be/abcdefghijk (Dois)')[0]
         a.refresh()
         a.recipes.selection_set(a.rows[0]['id'])

@@ -241,9 +241,6 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, TemplatesMixin, 
         atomic_json(self.statefile(), self.rows)
         self.history_unsaved = False
 
-    def refresh_history(self):
-        """Kept for compatibility: days with history are shown in the calendar."""
-
     def today(self):
         if self.busy:
             return

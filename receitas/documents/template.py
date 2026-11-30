@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from receitas.documents.formatting import is_ingredient, options, recipe_title
-from receitas.documents.templates import STYLE_DEFAULTS, WILDCARD_NAMES, default_template
+from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
 from receitas.documents.updater import TRANSCRIPT_LABEL, ingredient_block
 from receitas.storage.files import xml_safe
 
@@ -76,13 +76,13 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
     marked = False
     for index, sec in enumerate(sections):
         style = sec['style']
+        if not sec['text'].strip():
+            continue  # an empty section adds nothing, not even its blank line
         lines = sec['text'].split('\n')
         has_list = any(line.strip() == '{ingredientes}' for line in lines)
         for line in lines:
-            if (not values['{autor}'] and '{autor}' in line) or (
-                not handle and ('{perfil}' in line or '{divulgacao}' in line)
-            ):
-                continue
+            if any(w in line and not values[w] for w in OPTIONAL_WILDCARDS):
+                continue  # no half sentences while the name or profile is empty
             if line.strip() == '{ingredientes}':
                 block = ingredient_block(
                     recipe['ingredients'],

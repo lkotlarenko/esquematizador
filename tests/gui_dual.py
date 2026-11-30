@@ -47,9 +47,9 @@ def main():
         assert (
             a.settings['theme'] == 'dark'
             and a.source.cget('background') == a.colors['surface_alt']
-            and a.palette[0] == palette_for(True)['bg']
+            and a.colors['bg'] == palette_for(True)['bg']
         )
-        assert str(a.menu.cget('background')) == a.surface
+        assert str(a.menu.cget('background')) == a.colors['surface']
         a.rows = parse_email('\n'.join(f'https://youtu.be/{i:011d} (Receita {i})' for i in range(6)))[0]
         a.refresh()
         a.recipes.selection_set(a.rows[0]['id'])

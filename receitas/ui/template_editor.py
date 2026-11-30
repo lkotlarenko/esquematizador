@@ -2,6 +2,7 @@
 
 import copy
 import tkinter as tk
+from datetime import datetime, timedelta
 from pathlib import Path
 from tkinter import ttk
 
@@ -42,6 +43,23 @@ LINK = '#0563C1'
 
 
 WARNING = '#A33D28'
+
+
+SAMPLES = 'amostras'
+
+
+def prune_samples(folder, older_than=timedelta(days=1)):
+    """Remove "Ver no Word" samples from earlier days (one still open in Word is skipped)."""
+    limit = (datetime.now() - older_than).timestamp()
+    try:
+        files = [p for p in Path(folder).glob('Amostra - *.docx') if p.stat().st_mtime < limit]
+    except OSError:
+        return
+    for path in files:
+        try:
+            path.unlink()
+        except OSError:
+            pass
 
 
 def section_title(sec):
@@ -176,6 +194,7 @@ class TemplateEditor:
         self.saved = True
         self._save_job = None
         self._preview_job = None
+        prune_samples(Path(app.home) / SAMPLES)
         self.build()
         names = self.library.names()
         active = app.settings.get('active_template', BUILTIN_NAME)
@@ -849,7 +868,7 @@ class TemplateEditor:
 
     def open_in_word(self):
         """Create a sample document with this template and open it in Word."""
-        folder = Path(self.app.home) / 'amostras'
+        folder = Path(self.app.home) / SAMPLES
         try:
             data = clean_template(copy.deepcopy(self.data))
         except TemplateError as exc:
@@ -909,7 +928,13 @@ class TemplatesMixin:
         return TemplateLibrary(self.home)
 
     def active_template(self):
-        return self.templates.resolve(self.settings.get('active_template', BUILTIN_NAME))
+        """The template documents use. If its file is gone or damaged, that's Modelo Padrão,
+        and the settings say so too (instead of naming a template that isn't used)."""
+        library = self.templates
+        name = self.settings.get('active_template', BUILTIN_NAME)
+        if not library.exists(name):
+            self.settings['active_template'] = BUILTIN_NAME
+        return library.resolve(self.settings['active_template'])
 
     def set_active_template(self, name):
         self.settings['active_template'] = name

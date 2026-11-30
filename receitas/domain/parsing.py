@@ -4,13 +4,20 @@ import html
 import re
 from urllib.parse import parse_qs, urlparse
 
-URL_RE = re.compile(r'https?://[^\s<>"\]\[()]+', re.I)
+# Links with https://, and YouTube links pasted without it (www.youtube.com/…, youtu.be/…),
+# which e-mails often show when copied as plain text.
+URL_RE = re.compile(
+    r'(?:https?://|(?<![\w.@/-])(?:(?:www|m|music)\.)?(?:youtube\.com|youtu\.be)/)[^\s<>"\]\[()]+',
+    re.I,
+)
 
 
 ID_RE = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 
 
 def video_id(url):
+    if not re.match(r'https?://', url, re.I):
+        url = 'https://' + url
     try:
         p = urlparse(url.rstrip('.,;!?'))
         if p.scheme.lower() not in ('http', 'https') or p.username or p.password:

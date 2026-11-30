@@ -306,7 +306,6 @@ class WorkersMixin:
         workers = max(1, min(6, int(s.get('workers', 3))))
         remaining = iter(rows)
         active = {}
-        completed = 0
         with (
             ThreadPoolExecutor(max_workers=min(8, workers * 2), thread_name_prefix='leitura') as reading_pool,
             ThreadPoolExecutor(max_workers=workers, thread_name_prefix='receita') as pool,
@@ -329,7 +328,6 @@ class WorkersMixin:
                 for future in done:
                     active.pop(future)
                     self.emit(future.result())
-                    completed += 1
                 fill()
 
     def process(self):

@@ -12,7 +12,7 @@ from receitas.documents.templates import LEGACY_TEMPLATE, default_template, from
 from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
-from receitas.domain.review import keyword_name, needs_warning, warning_summary
+from receitas.domain.review import card_state, needs_warning
 from receitas.services.http import ServiceError
 from receitas.services.transcript import TranscriptUnavailable, fallback, fetch_transcript
 
@@ -41,8 +41,6 @@ class EditorialTests(unittest.TestCase):
         self.assertIn(
             'Receita escrita por Maria da Silva em 25/11/2026.', [p.text for p in Document(p).paragraphs]
         )
-        self.assertEqual(keyword_name('CON'), '_con')
-        self.assertEqual(keyword_name('  Bolo  -  FÁCIL  '), 'bolo_fácil')
 
     def test_migration(self):
         data = {'template': LEGACY_TEMPLATE.replace('$Author$', 'Maria Exemplo')}
@@ -111,7 +109,7 @@ class EditorialTests(unittest.TestCase):
         self.assertIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
         update_ingredient_section(p, self.row, self.root / 'backup')
         self.assertNotIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
-        self.assertIn('legendas', warning_summary(self.row))
+        self.assertIn('legendas', card_state(self.row).explanation)
 
     def test_failed_replace_keeps_original(self):
         p = self.export()
@@ -124,9 +122,9 @@ class EditorialTests(unittest.TestCase):
 
     def test_warning_reason(self):
         self.row['issues'] = ['audit_corrected']
-        self.assertIn('segunda leitura ajustou', warning_summary(self.row))
+        self.assertIn('segunda leitura ajustou', card_state(self.row).explanation)
         self.row['ingredients'] = ''
-        self.assertIn('Não achei a lista', warning_summary(self.row))
+        self.assertIn('Não achei a lista', card_state(self.row).explanation)
 
     def test_caption_fallback_only_when_empty(self):
         with patch('receitas.services.transcript.fetch_transcript') as fetch:

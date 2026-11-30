@@ -30,8 +30,47 @@ def _service(url):
     return 'other'
 
 
-def _kind_for_status(status, service):
+# Reasons in the services' error bodies that change the explanation for the same status.
+_YOUTUBE_QUOTA = {'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'}
+_GROQ_CODES = {
+    'json_validate_failed': 'bad_response',  # the reply did not fit the format; trying again helps
+    'context_length_exceeded': 'too_large',
+    'model_not_found': 'model_unavailable',
+    'model_decommissioned': 'model_unavailable',
+    'invalid_api_key': 'groq_key_invalid',
+}
+
+
+def error_reasons(response):
+    """The machine-readable reasons a service gave for refusing (empty when there are none)."""
+    try:
+        error = response.json().get('error')
+    except (ValueError, AttributeError):
+        return set()
+    if not isinstance(error, dict):
+        return set()
+    reasons = {str(error.get(k)) for k in ('code', 'status', 'type') if error.get(k)}
+    for item in error.get('errors') or []:
+        if isinstance(item, dict) and item.get('reason'):
+            reasons.add(str(item['reason']))
+    details = error.get('details')
+    for item in details if isinstance(details, list) else []:
+        if isinstance(item, dict) and item.get('reason'):
+            reasons.add(str(item['reason']))
+    return reasons
+
+
+def _kind_for_status(status, service, reasons=()):
     """Map a refusal from a service to the explanation the person will see."""
+    reasons = set(reasons)
+    if service == 'youtube' and status == 403:
+        # Only a used-up quota resets tomorrow. A key limited to websites, or a project with the
+        # YouTube API turned off, also answers 403 and needs a new or adjusted key instead.
+        return 'quota' if not reasons or reasons & _YOUTUBE_QUOTA else 'youtube_key_invalid'
+    if service == 'groq' and status in (400, 404, 413):
+        for code in reasons:
+            if code in _GROQ_CODES:
+                return _GROQ_CODES[code]
     if status == 429:
         return 'busy'
     if status >= 500:
@@ -132,8 +171,10 @@ def request(method, url, cancel=None, **kwargs):
                     else:
                         _groq_until = max(_groq_until, until)
             if r.status_code not in (429, 500, 502, 503, 504) or attempt == 2 or delay > 60:
+                reasons = error_reasons(r)
                 raise ServiceError(
-                    _kind_for_status(r.status_code, service), detail=f'status {r.status_code} {service}'
+                    _kind_for_status(r.status_code, service, reasons),
+                    detail=f'status {r.status_code} {service} ' + ','.join(sorted(reasons))[:120],
                 )
             _sleep(delay, cancel)
             continue

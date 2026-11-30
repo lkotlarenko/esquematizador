@@ -13,7 +13,7 @@ from docx.shared import Pt
 
 from receitas.documents.formatting import (
     apply_ingredient_style,
-    linked_text,
+    hyperlink,
     migrate_template,
     options,
     recipe_title,
@@ -115,3 +115,18 @@ def build(recipe, template, iso, warning=False, author='', formatting=None):
             if source_line.strip() == '$IngredientsList$' and line != TRANSCRIPT_LABEL:
                 apply_ingredient_style(paragraph, line, opts['ingredient_bullets'])
     return doc
+
+
+def linked_text(paragraph, text, links):
+    if not links:
+        paragraph.add_run(text)
+        return
+    pattern = '|'.join(re.escape(x) for x in sorted(links, key=len, reverse=True))
+    end = 0
+    for match in re.finditer(pattern, text):
+        if match.start() > end:
+            paragraph.add_run(text[end : match.start()])
+        hyperlink(paragraph, match.group(), links[match.group()])
+        end = match.end()
+    if end < len(text):
+        paragraph.add_run(text[end:])

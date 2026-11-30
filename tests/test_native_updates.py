@@ -210,7 +210,12 @@ class MacTests(unittest.TestCase):
             script = work.mac_swap_script(Path(d) / 'dados' / MACOS_INSTALLER, 77)
             lines = script.splitlines()
             self.assertIn('kill -0 77', lines[1])
-            self.assertTrue(any(line.startswith('hdiutil attach -nobrowse -readonly') for line in lines))
+            attach = next(i for i, line in enumerate(lines) if 'hdiutil attach -nobrowse -readonly' in line)
+            self.assertTrue(lines[attach].startswith('if ! hdiutil attach'))
+            # A failed mount reopens the old app instead of leaving it closed.
+            self.assertTrue(lines[attach + 1].strip().startswith('open '))
+            self.assertEqual(lines[attach + 2].strip(), 'exit 1')
+            self.assertTrue(any(line.startswith('hdiutil detach') for line in lines[:attach]))
             self.assertTrue(any('ditto' in line for line in lines))
             self.assertIn('|| mv', script, 'restores the old app if the swap fails')
             self.assertTrue(lines[-1].startswith('open '))

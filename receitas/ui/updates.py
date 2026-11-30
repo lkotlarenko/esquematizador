@@ -67,6 +67,7 @@ class UpdatesMixin:
     # --- checking ------------------------------------------------------------
     def schedule_update_check(self, delay_ms=5000):
         """Called once at startup: check quietly in the background, at most once a day."""
+        installer.prune_downloads(self.home / 'atualizacao')
         if not self.settings.get('auto_update_check', True) or not installer.is_packaged():
             return False
         if not self.update_check_due():

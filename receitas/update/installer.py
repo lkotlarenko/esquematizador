@@ -57,6 +57,29 @@ def install_kind(argv0=None, executable=None, frozen=None, platform=None, enviro
     return 'frozen'
 
 
+def prune_downloads(folder, keep=None):
+    """Remove installers and unfinished downloads left by earlier updates (each one 25–50 MB).
+
+    Errors are ignored: right after an update the installer may still be finishing and its
+    file is in use; it will be removed next time.
+    """
+    folder = Path(folder)
+    if not folder.is_dir():
+        return 0
+    removed = 0
+    names = set(NATIVE_ASSETS.values())
+    for path in folder.iterdir():
+        if keep is not None and path.name == Path(keep).name:
+            continue
+        if path.is_file() and (path.name in names or path.suffix == '.part' or path.name == 'atualizar.sh'):
+            try:
+                path.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed
+
+
 def is_packaged(argv0=None):
     """True when this copy can update itself (an installed or packaged copy, not source)."""
     return install_kind(argv0) in UPDATABLE
@@ -80,13 +103,6 @@ def console_python(executable=None):
     exe = Path(executable or sys.executable)
     if exe.name.lower() == 'pythonw.exe' and exe.with_name('python.exe').is_file():
         return exe.with_name('python.exe')
-    return exe
-
-
-def windowed_python(executable=None):
-    exe = Path(executable or sys.executable)
-    if os.name == 'nt' and exe.with_name('pythonw.exe').is_file():
-        return exe.with_name('pythonw.exe')
     return exe
 
 
@@ -146,6 +162,8 @@ class Installer:
     def download(self):
         self.work.mkdir(parents=True, exist_ok=True)
         target = self.work / self.asset_name
+        if self.kind != 'pyz':
+            prune_downloads(self.work, keep=None)
         part = target.with_suffix(target.suffix + '.part')
         part.unlink(missing_ok=True)
         try:
@@ -334,7 +352,11 @@ class Installer:
                 'set -u',
                 f'while kill -0 {int(pid)} 2>/dev/null; do sleep 0.2; done',
                 f'mkdir -p {q(str(mount))}',
-                f'hdiutil attach -nobrowse -readonly -mountpoint {q(str(mount))} {q(str(dmg))} || exit 1',
+                f'hdiutil detach {q(str(mount))} -quiet 2>/dev/null',  # left over from an interrupted try
+                f'if ! hdiutil attach -nobrowse -readonly -mountpoint {q(str(mount))} {q(str(dmg))}; then',
+                f'  open {q(str(app))}',  # never leave her with the program closed
+                '  exit 1',
+                'fi',
                 f'rm -rf {q(str(app) + ".novo")}',
                 f'if ditto {q(str(mount / app.name))} {q(str(app) + ".novo")}; then',
                 f'  rm -rf {q(str(app) + ".anterior")}',

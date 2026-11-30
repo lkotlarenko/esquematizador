@@ -1,11 +1,8 @@
 """Review state: when a recipe needs a warning, can be exported, and how to summarise it."""
 
-import re
-import unicodedata
 from dataclasses import dataclass
 
 from receitas.errors import describe
-from receitas.storage.files import safe_filename
 
 
 def needs_warning(recipe):
@@ -29,13 +26,6 @@ def eligible_for_export(recipe, automatic=False):
         'review',
         'error',
     )
-
-
-def keyword_name(name):
-    # Keep Portuguese accents in the human-readable keyword display and filename.
-    text = unicodedata.normalize('NFC', name).lower().strip()
-    text = re.sub(r'[^\w]+', '_', text, flags=re.UNICODE)
-    return safe_filename(re.sub(r'_+', '_', text).strip('_')) if text.strip('_') else ''
 
 
 # Card badges: three calm, plain-language states plus two "in progress" ones.
@@ -119,8 +109,3 @@ def card_state(row, working=False):
     if row.get('file'):
         return CardState(READY, 'Documento criado. Dê dois cliques para abrir.')
     return CardState(READY, 'Lista encontrada na descrição. Confira e aprove.')
-
-
-def warning_summary(row):
-    """The one-line explanation shown on the card (kept for callers that only need the text)."""
-    return card_state(row).explanation

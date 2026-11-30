@@ -100,8 +100,14 @@ def migrate_settings(data, legacy=False):
 
 
 def recipe_title(name):
-    text = unicodedata.normalize('NFC', name).replace('_', ' ')
-    return ' '.join(text.split()).strip(' !?.').capitalize()
+    """Sentence case: only the first letter upper-case, even after an emoji or a quote."""
+    text = ' '.join(unicodedata.normalize('NFC', name).replace('_', ' ').split()).strip(' !?.').lower()
+    for i, ch in enumerate(text):
+        if ch.isalpha():
+            return text[:i] + ch.upper() + text[i + 1 :]
+        if ch.isdigit():
+            return text  # "3 ingredientes…" stays as is, like before
+    return text
 
 
 def ingredient_text(line):
@@ -185,18 +191,3 @@ def hyperlink(paragraph, label, url):
     run.append(text)
     link.append(run)
     paragraph._p.append(link)
-
-
-def linked_text(paragraph, text, links):
-    if not links:
-        paragraph.add_run(text)
-        return
-    pattern = '|'.join(re.escape(x) for x in sorted(links, key=len, reverse=True))
-    end = 0
-    for match in re.finditer(pattern, text):
-        if match.start() > end:
-            paragraph.add_run(text[end : match.start()])
-        hyperlink(paragraph, match.group(), links[match.group()])
-        end = match.end()
-    if end < len(text):
-        paragraph.add_run(text[end:])

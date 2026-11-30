@@ -374,11 +374,6 @@ class ThemeMixin:
             self.ui_scale = max(1.0, self.root.winfo_fpixels('1i') / 96)
         except tk.TclError:
             self.ui_scale = 1.0
-        # Kept for older call sites: (bg, ink, muted, accent, pale).
-        self.palette = (c['bg'], c['ink'], c['muted'], c['accent'], c['pale'])
-        self.surface = c['surface']
-        self.border = c['border']
-        self.highlight = c['highlight']
         self.root.configure(bg=c['bg'])
         if not hasattr(self, 'font_family'):
             self.font_family = pick_font_family(self.root)

@@ -9,7 +9,6 @@ from tkinter import font as tkfont
 
 from receitas import __version__
 from receitas.config.validation import SetupError, save_configuration
-from receitas.documents.templates import BUILTIN_NAME
 from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
 from receitas.services.drive import connect_drive
@@ -248,7 +247,7 @@ class SettingsMixin:
         model_name = tk.StringVar(master=w)
 
         def refresh_model():
-            model_name.set('Em uso: ' + self.settings.get('active_template', BUILTIN_NAME))
+            model_name.set('Em uso: ' + self.active_template()['name'])
 
         refresh_model()
         ttk.Label(model_card, textvariable=model_name, style='Inset.TLabel').pack(side='left')
