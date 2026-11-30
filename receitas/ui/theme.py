@@ -646,6 +646,24 @@ class ThemeMixin:
             arrowcolor=c['accent'],
         )
         st.map('TMenubutton', background=[('active', c['hover']), ('disabled', bg)])
+        # The "⋯" already says "more": no extra dropdown arrow next to it.
+        st.layout(
+            'TMenubutton',
+            [
+                (
+                    'Menubutton.border',
+                    {
+                        'sticky': 'nswe',
+                        'children': [
+                            (
+                                'Menubutton.padding',
+                                {'sticky': 'nswe', 'children': [('Menubutton.label', {'sticky': ''})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
         st.configure('TSeparator', background=c['border'])
         for axis in ('Vertical', 'Horizontal'):
             st.configure(

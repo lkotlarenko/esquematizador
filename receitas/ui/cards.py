@@ -180,6 +180,22 @@ class RecipeList(ttk.Frame):
     def card(self, vid):
         return self.cards.get(vid)
 
+    def _collapse(self, card, gap):
+        """Replace a removed card by an empty space of its size that closes smoothly."""
+        height = card.winfo_height() + gap
+        spacer = ttk.Frame(self.inner, height=height, style=self.inner.cget('style') or 'TFrame')
+        spacer.pack_propagate(False)
+        spacer.pack(fill='x', before=card)
+        card.destroy()
+        self.app.motion.tween(
+            height,
+            0,
+            180,
+            lambda v: spacer.configure(height=max(1, int(v))),
+            spacer.destroy,
+            key=('gap', id(spacer)),
+        )
+
     def selection_set(self, vid):
         """Select (and announce) a card, like a Treeview selection change."""
         self._mark(vid if vid in self.cards else None)
@@ -228,21 +244,42 @@ class RecipeList(ttk.Frame):
     def sync(self, views):
         """``views``: list of (vid, title, channel, CardState, thumb) in display order."""
         wanted = [v[0] for v in views]
+        gap = self.app.px(10)
+        motion = getattr(self.app, 'motion', None)
+        # A day full of recipes appears at once; a few new or removed ones move gently.
+        gentle = motion is not None and bool(self.order) and abs(len(wanted) - len(self.order)) <= 6
         for vid in list(self.cards):
             if vid not in wanted:
-                self.cards.pop(vid).destroy()
+                card = self.cards.pop(vid)
+                if gentle and card.winfo_manager():
+                    self._collapse(card, gap)
+                else:
+                    card.destroy()
                 if self.selected == vid:
                     self.selected = None
+        new = []
         for vid, title, channel, state, thumb in views:
             if vid not in self.cards:
                 self.cards[vid] = RecipeCard(self, vid)
+                new.append(vid)
             self.cards[vid].show(title, channel, state, thumb)
         if wanted != self.order:
             for card in self.cards.values():
                 card.pack_forget()
             for vid in wanted:
-                self.cards[vid].pack(fill='x', pady=(0, self.app.px(10)))
+                self.cards[vid].pack(fill='x', pady=(0, gap))
             self.order = wanted
+            if gentle:
+                for vid in new:
+                    card = self.cards[vid]
+                    # Slide into place from a little higher up (only its spacing changes).
+                    motion.tween(
+                        self.app.px(16),
+                        0,
+                        220,
+                        lambda v, c=card: c.pack_configure(pady=(int(v), gap)) if c.winfo_exists() else None,
+                        key=('card', vid),
+                    )
         if self.selected in self.cards:
             self.cards[self.selected].set_selected(True)
 

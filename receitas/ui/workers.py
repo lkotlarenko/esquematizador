@@ -180,6 +180,7 @@ class WorkersMixin:
         self.worker_notices = []
         self.batch_ids = []
         self.busy = True
+        self.kick_animation()
         self.summary = None
         self.progress_failed = False
         self.stage = worker.__name__

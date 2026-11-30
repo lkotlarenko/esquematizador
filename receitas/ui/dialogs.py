@@ -416,4 +416,9 @@ class Extras:
                 self.progress['value'] = (
                     target if reduced or target - current < 0.04 else current + (target - current) * 0.34
                 )
-        self.anim_id = self.root.after(70 if self.busy else 300, self.animate)
+        # Nothing to animate while idle: stop the timer (start() wakes it up again).
+        self.anim_id = self.root.after(70, self.animate) if self.busy else None
+
+    def kick_animation(self):
+        if getattr(self, 'anim_id', None) is None and not getattr(self, 'closed', False):
+            self.anim_id = self.root.after(70, self.animate)

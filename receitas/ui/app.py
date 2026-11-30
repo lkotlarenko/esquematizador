@@ -35,6 +35,7 @@ from receitas.ui.dialogs import Extras
 from receitas.ui.history import HistoryMixin
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.listening import ListeningMixin
+from receitas.ui.motion import Motion
 from receitas.ui.review import ReviewMixin
 from receitas.ui.settings_window import SettingsMixin
 from receitas.ui.summary import SummaryMixin
@@ -84,6 +85,7 @@ class App(
         self.stage = ''
         self.progress_failed = False
         self.animation_phase = 0
+        self.motion = Motion(root, lambda: self.settings.get('reduce_motion', False))
         self.text_widgets = []
         self.compact_layout = None
         self.completed_count = 0
@@ -122,8 +124,8 @@ class App(
     def toaster_ready(self):
         self.toaster = feedback.Toaster(self)
 
-    def toast(self, text, kind='success', action=None, action_label='Desfazer'):
-        return self.toaster.show(text, kind, action=action, action_label=action_label)
+    def toast(self, text, kind='success', action=None, action_label='Desfazer', duration=None):
+        return self.toaster.show(text, kind, action=action, action_label=action_label, duration=duration)
 
     def inform(self, title, message, icon='help'):
         feedback.choose(self, title, message, [('Entendi', True, 'primary')], icon=icon, escape=True)

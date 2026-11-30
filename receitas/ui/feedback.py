@@ -22,6 +22,7 @@ from receitas.errors import (
     describe,
     technical_details,
 )
+from receitas.ui.motion import ease_in_cubic
 
 ACTION_LABELS = {
     RETRY: 'Tentar novamente',
@@ -305,6 +306,9 @@ class Toaster:
         app = self.app
         c = app.colors
         icon = {'success': 'check', 'info': 'sparkle', 'warning': 'alert', 'undo': 'trash'}.get(kind, 'check')
+        original = text
+        if icon == 'check':
+            text = text.rstrip(' ✓')  # the icon already shows the check mark
         frame = self.app.card(self.holder, 'Toast.TFrame')
         ttk.Label(frame, image=app.icon(icon, 18, c['toast_ink']), style='Toast.TLabel').pack(
             side='left', padx=(0, app.px(10))
@@ -316,16 +320,28 @@ class Toaster:
                 frame, text=action_label, style='Toast.TButton', command=lambda: self._act(record)
             ).pack(side='left', padx=(app.px(14), 0))
         frame.pack(side='bottom', anchor='e', pady=(app.px(8), 0))
-        self.history.append(text)
+        self.history.append(original)
         self.active.append(record)
         footer = getattr(app, 'footer', None)
-        lift = (
-            footer.winfo_height() + app.px(16)
-            if footer is not None and footer.winfo_ismapped()
-            else app.px(24)
-        )
-        self.holder.place(relx=1.0, rely=1.0, x=-app.px(28), y=-lift, anchor='se')
+        lift = app.px(12) if footer is not None and footer.winfo_ismapped() else app.px(24)
+        leaving = getattr(self, 'leaving', None)
+        if leaving is not None:
+            # A toast was sliding away when this one arrived: finish that at once.
+            self.leaving = None
+            if getattr(app, 'motion', None) is not None:
+                app.motion.cancel('toast')
+            if leaving.winfo_exists():
+                leaving.destroy()
+        first = not self.holder.winfo_manager()
+        # Bottom centre, over the status line: never on top of the buttons in the corners.
+        self.holder.place(relx=0.5, rely=1.0, x=0, y=-lift, anchor='s')
         self.holder.lift()
+        self.lift_y = -lift
+        motion = getattr(app, 'motion', None)
+        if first and motion is not None:
+            # Slide up into place (one container moves; nothing is redrawn).
+            rise = app.px(28)
+            motion.tween(rise, 0, 200, lambda v: self.holder.place_configure(y=self.lift_y + v), key='toast')
         delay = duration or (10000 if action else 3500)
         record['timer'] = app.root.after(delay, lambda: self._dismiss(record))
         return record
@@ -343,6 +359,31 @@ class Toaster:
                 self.app.root.after_cancel(record['timer'])
             except (tk.TclError, KeyError, ValueError):
                 pass
+            motion = getattr(self.app, 'motion', None)
+            if not self.active and motion is not None and self.holder.winfo_manager():
+                # The last toast slides down and out, then goes away.
+                frame = record['frame']
+                y = getattr(self, 'lift_y', 0)
+
+                self.leaving = frame
+
+                def gone():
+                    self.leaving = None
+                    if frame.winfo_exists():
+                        frame.destroy()
+                    if not self.active and self.holder.winfo_exists():
+                        self.holder.place_forget()
+
+                motion.tween(
+                    0,
+                    self.app.px(28),
+                    140,
+                    lambda v: self.holder.place_configure(y=y + v),
+                    gone,
+                    ease=ease_in_cubic,
+                    key='toast',
+                )
+                return
             if record['frame'].winfo_exists():
                 record['frame'].destroy()
         if not self.active and self.holder.winfo_exists():

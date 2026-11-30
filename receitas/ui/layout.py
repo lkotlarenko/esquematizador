@@ -88,6 +88,7 @@ class LayoutMixin:
         self.body.pack(fill='both', expand=True)
         self._build_compose(self.body)
         self.build_clipboard_card(self.body)
+        self._build_welcome(self.body)
         self._build_progress(self.body)
         self._build_summary(self.body)
         self._build_content(self.body)
@@ -326,6 +327,28 @@ class LayoutMixin:
         self.summary_retry_btn = ttk.Button(card, style='Card.TButton', command=self.retry_failed)
 
     # --- list + review panel ---------------------------------------------
+    def _build_welcome(self, parent):
+        """Empty day: three calm steps instead of a blank screen."""
+        px = self.px
+        self.welcome = ttk.Frame(parent)
+        steps = (
+            ('paste', '1. Copie os links', 'No e-mail, selecione tudo e copie (Ctrl+C).'),
+            ('sparkle', '2. Cole aqui', 'Ou deixe que eu aviso quando você copiar links de receitas.'),
+            ('doc', '3. Confira e crie', 'Revise cada lista e receba os documentos prontos no Word.'),
+        )
+        self.welcome_icons = []
+        for col, (icon, title, text) in enumerate(steps):
+            cell = ttk.Frame(self.welcome)
+            cell.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(14), 0))
+            self.welcome.columnconfigure(col, weight=1, uniform='step')
+            mark = ttk.Label(cell)
+            mark.pack(anchor='w')
+            self.welcome_icons.append((mark, icon))
+            ttk.Label(cell, text=title, style='Section.TLabel').pack(anchor='w', pady=(px(8), px(2)))
+            ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left').pack(
+                anchor='w'
+            )
+
     def _build_content(self, parent):
         px = self.px
         content = ttk.Frame(parent)
@@ -485,6 +508,11 @@ class LayoutMixin:
         )
         # Cards always stack above the recipe area, which takes whatever space is left.
         self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
+        welcome = not has_rows and not self.busy and not getattr(self, 'clip_offer', None)
+        if welcome:
+            for mark, icon in self.welcome_icons:
+                mark.configure(image=self.icon(icon, 26, self.colors['accent']))
+        self._show(self.welcome, welcome, pady=(px(36), 0), padx=px(26))
         below = self.content if self.content.winfo_manager() else None
         self._show(
             self.clip_card,
