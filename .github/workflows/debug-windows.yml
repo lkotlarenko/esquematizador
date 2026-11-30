@@ -1,0 +1,31 @@
+name: Debug Windows (temporary)
+on:
+  push:
+    branches: [ci-windows-debug]
+jobs:
+  profile:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Time a GUI script
+        shell: bash
+        run: |
+          python - <<'PY'
+          import cProfile, pstats, time, threading, faulthandler, sys
+          faulthandler.dump_traceback_later(150, exit=True)
+          import tests
+          from tests import gui_smoke
+          start = time.monotonic()
+          prof = cProfile.Profile()
+          try:
+              prof.runcall(gui_smoke.main)
+          finally:
+              print('elapsed', time.monotonic() - start, flush=True)
+              pstats.Stats(prof).sort_stats('cumulative').print_stats(35)
+              pstats.Stats(prof).sort_stats('tottime').print_stats(20)
+          PY
