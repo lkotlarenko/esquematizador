@@ -151,7 +151,7 @@ class InstallerTests(unittest.TestCase):
         (self.app / 'requirements.txt').write_text('requests\n')
         self.release = fake_release()
         self.archive = make_release_zip(
-            {'esquematizador.pyz': make_pyz(), 'requirements.txt': 'requests\n', 'Abrir.bat': 'novo\r\n'}
+            {'esquematizador.pyz': make_pyz(), 'requirements.txt': 'requests\n', 'README.md': 'novo\n'}
         )
 
     def serve(self, archive=None, checksum=None, fail_after=None, length=None):
@@ -173,11 +173,16 @@ class InstallerTests(unittest.TestCase):
         steps = []
         with self.serve():
             work = installer.Installer(
-                self.release, self.app, progress=lambda f, t: steps.append(t), python=sys.executable
+                self.release,
+                self.app,
+                kind='pyz',
+                platform='linux',
+                progress=lambda f, t: steps.append(t),
+                python=sys.executable,
             )
             staging = work.prepare()
         self.assertEqual(
-            sorted(p.name for p in staging.iterdir()), ['Abrir.bat', 'esquematizador.pyz', 'requirements.txt']
+            sorted(p.name for p in staging.iterdir()), ['README.md', 'esquematizador.pyz', 'requirements.txt']
         )
         self.assertIn('Conferindo o arquivo…', steps)
         self.assertTrue(steps[-1].startswith('Tudo pronto'))
@@ -187,7 +192,9 @@ class InstallerTests(unittest.TestCase):
     def test_checksum_mismatch_changes_nothing(self):
         with self.serve(checksum='0' * 64):
             with self.assertRaises(AppError) as caught:
-                installer.Installer(self.release, self.app, python=sys.executable).prepare()
+                installer.Installer(
+                    self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+                ).prepare()
         self.assertEqual(caught.exception.kind, 'update_damaged')
         self.untouched()
         self.assertFalse(list((self.app / '.update').glob('staging-*')))
@@ -196,7 +203,9 @@ class InstallerTests(unittest.TestCase):
         with self.serve(fail_after=1, length=len(self.archive)):
             with patch('receitas.update.installer.CHUNK', 8):
                 with self.assertRaises(AppError) as caught:
-                    installer.Installer(self.release, self.app, python=sys.executable).download()
+                    installer.Installer(
+                        self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+                    ).download()
         self.assertEqual(caught.exception.kind, 'update_offline')
         self.assertFalse(list(self.app.rglob('*.part')))
         self.untouched()
@@ -204,7 +213,9 @@ class InstallerTests(unittest.TestCase):
     def test_short_download_is_rejected(self):
         with self.serve(length=len(self.archive) + 100):
             with self.assertRaises(AppError):
-                installer.Installer(self.release, self.app, python=sys.executable).download()
+                installer.Installer(
+                    self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+                ).download()
         self.assertFalse(list(self.app.rglob('*.zip')))
 
     def test_cancel_stops_download(self):
@@ -212,14 +223,18 @@ class InstallerTests(unittest.TestCase):
         stop.set()
         with self.serve():
             with self.assertRaises(AppError) as caught:
-                installer.Installer(self.release, self.app, cancel=stop, python=sys.executable).download()
+                installer.Installer(
+                    self.release, self.app, kind='pyz', platform='linux', cancel=stop, python=sys.executable
+                ).download()
         self.assertEqual(caught.exception.detail, 'cancelled by user')
 
     def test_unsafe_archive_entries_are_refused(self):
         evil = make_release_zip({'esquematizador.pyz': make_pyz(), '../fora.txt': 'x'})
         with self.serve(archive=evil):
             with self.assertRaises(AppError) as caught:
-                installer.Installer(self.release, self.app, python=sys.executable).prepare()
+                installer.Installer(
+                    self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+                ).prepare()
         self.assertEqual(caught.exception.kind, 'update_damaged')
         self.assertFalse((self.app.parent / 'fora.txt').exists())
 
@@ -229,7 +244,9 @@ class InstallerTests(unittest.TestCase):
         )
         with self.serve(archive=broken):
             with self.assertRaises(AppError) as caught:
-                installer.Installer(self.release, self.app, python=sys.executable).prepare()
+                installer.Installer(
+                    self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+                ).prepare()
         self.assertEqual(caught.exception.kind, 'update_failed')
         self.untouched()
 
@@ -237,7 +254,9 @@ class InstallerTests(unittest.TestCase):
         staging = self.app / 'stage'
         staging.mkdir()
         (staging / 'requirements.txt').write_text('requests\n')
-        work = installer.Installer(self.release, self.app, python=sys.executable)
+        work = installer.Installer(
+            self.release, self.app, kind='pyz', platform='linux', python=sys.executable
+        )
         with patch('receitas.update.installer.subprocess.run') as run:
             work.prepare_dependencies(staging)
         run.assert_not_called()
@@ -266,7 +285,7 @@ class ApplyTests(unittest.TestCase):
         self.staging = root / 'staging'
         self.app.mkdir()
         self.staging.mkdir()
-        for name in ('esquematizador.pyz', 'Abrir.bat'):
+        for name in ('esquematizador.pyz', 'README.md'):
             (self.app / name).write_text('old ' + name)
             (self.staging / name).write_text('new ' + name)
         (self.staging / 'CHANGELOG.md').write_text('new file')
@@ -298,7 +317,7 @@ class ApplyTests(unittest.TestCase):
                 self.staging, self.app, 1, wait=lambda pid: True, launcher=reopened.append
             )
         self.assertFalse(ok)
-        self.assertEqual((self.app / 'Abrir.bat').read_text(), 'old Abrir.bat')
+        self.assertEqual((self.app / 'README.md').read_text(), 'old README.md')
         self.assertEqual((self.app / 'esquematizador.pyz').read_text(), 'old esquematizador.pyz')
         self.assertFalse((self.app / 'CHANGELOG.md').exists())
         self.assertFalse(list(self.app.glob('*.novo')))

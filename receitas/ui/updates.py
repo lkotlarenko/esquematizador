@@ -1,6 +1,7 @@
 """In-app updates: a quiet daily check and the "Atualização encontrada" window."""
 
 import json
+import sys
 import threading
 import tkinter as tk
 from datetime import datetime, timedelta
@@ -11,11 +12,18 @@ from receitas.errors import RETRY, AppError
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
-from receitas.update import installer
+from receitas.update import RELEASES_PAGE, installer
 from receitas.update.release import latest_release
 from receitas.update.version import is_newer
 
 CHECK_EVERY = timedelta(hours=20)
+MIGRATION_NOTES = (
+    '• Atalhos no Menu Iniciar e na Área de Trabalho.\n'
+    '• Atualizações mais simples, sem janelas pretas.\n'
+    '• Para remover, é só usar Configurações do Windows → Aplicativos.\n'
+    '• Seus ajustes, chaves e receitas continuam exatamente iguais.\n\n'
+    'Depois, a pasta antiga do programa pode ser apagada com tranquilidade.'
+)
 SNOOZE = timedelta(days=1)
 
 
@@ -85,11 +93,18 @@ class UpdatesMixin:
 
     def check_updates_now(self):
         if not installer.is_packaged():
-            self.inform(
-                'Atualizações',
-                'Esta cópia do programa está rodando direto dos arquivos de desenvolvimento, '
-                'então não se atualiza sozinha.\n\nVersão atual: ' + __version__,
-            )
+            if installer.install_kind() == 'source':
+                message = (
+                    'Esta cópia do programa está rodando direto dos arquivos de desenvolvimento, '
+                    'então não se atualiza sozinha.'
+                )
+            else:
+                message = (
+                    'Esta cópia do programa não foi instalada pelo instalador, então não consegue se atualizar sozinha. '
+                    'Baixe a versão mais recente em ' + RELEASES_PAGE + ' e instale por cima: '
+                    'seus ajustes e receitas continuam guardados.'
+                )
+            self.inform('Atualizações', message + '\n\nVersão atual: ' + __version__)
             return
         self.toast('Procurando atualizações…', 'info')
         self.start_update_check(manual=True)
@@ -102,6 +117,9 @@ class UpdatesMixin:
             if release and is_newer(release.version, __version__):
                 if data['manual'] or not self.snoozed(release.version):
                     self.show_update(release)
+            elif release and self.migration_available(release):
+                if data['manual'] or not self.update_state().get('migration_later'):
+                    self.show_update(release, migration=True)
             elif data['manual']:
                 self.toast(f'Você já está com a versão mais nova ({__version__}) ✓')
         elif kind == 'update_check_failed':
@@ -123,12 +141,20 @@ class UpdatesMixin:
             else:
                 feedback.show_error(self, data, actions={RETRY: self.check_updates_now})
 
-    def show_update(self, release):
+    def migration_available(self, release):
+        """Older Windows ZIP copies can move to the real installer ("Nova forma de instalar")."""
+        return (
+            installer.install_kind() == 'pyz'
+            and sys.platform.startswith('win')
+            and release.asset_for('windows') is not None
+        )
+
+    def show_update(self, release, migration=False):
         dialog = getattr(self, 'update_dialog', None)
         if dialog and dialog.window.winfo_exists():
             dialog.window.lift()
             return dialog
-        self.update_dialog = UpdateDialog(self, release)
+        self.update_dialog = UpdateDialog(self, release, migration=migration)
         return self.update_dialog
 
     # --- installing --------------------------------------------------------------
@@ -144,6 +170,8 @@ class UpdatesMixin:
             installer.install_dir(),
             progress=lambda fraction, text: self.events.put(('update_progress', (fraction, text))),
             cancel=self.update_cancel,
+            # Downloads go to the user's data folder (the program folder may be read-only).
+            work_dir=self.home / 'atualizacao',
         )
         self.update_installer = work
 
@@ -173,14 +201,16 @@ class UpdatesMixin:
 
 
 class UpdateDialog:
-    def __init__(self, app, release):
+    def __init__(self, app, release, migration=False):
         self.app = app
         self.release = release
         px = app.px
         c = app.colors
         w = tk.Toplevel(app.root)
         self.window = w
-        w.title('Atualização encontrada')
+        self.migration = migration
+        title = 'Nova forma de instalar' if migration else 'Atualização encontrada'
+        w.title(title)
         w.transient(app.root)
         w.resizable(False, False)
         w.configure(bg=c['bg'])
@@ -191,18 +221,27 @@ class UpdateDialog:
         ttk.Label(head, image=app.icon('download', 34, c['accent'])).pack(side='left', padx=(0, px(14)))
         texts = ttk.Frame(head)
         texts.pack(side='left', fill='x')
-        ttk.Label(texts, text='Atualização encontrada', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(texts, text=title, style='Title.TLabel').pack(anchor='w')
         ttk.Label(
             texts,
-            text=f'A versão {release.version} já está disponível. Você está usando a {__version__}.',
+            text=(
+                'Agora o Esquematizador tem um instalador de verdade.'
+                if migration
+                else f'A versão {release.version} já está disponível. Você está usando a {__version__}.'
+            ),
             style='Sub.TLabel',
         ).pack(anchor='w')
-        ttk.Label(outer, text='O que mudou', style='Section.TLabel').pack(anchor='w', pady=(px(18), px(6)))
+        ttk.Label(outer, text='O que muda' if migration else 'O que mudou', style='Section.TLabel').pack(
+            anchor='w', pady=(px(18), px(6))
+        )
         notes_card = app.card(outer, 'Card.TFrame')
         notes_card.pack(fill='both', expand=True)
         notes = app.textbox(notes_card, height=8, readonly=True)
         notes.configure(width=56)
-        notes.insert('1.0', release.notes)
+        notes.insert(
+            '1.0',
+            MIGRATION_NOTES if migration else release.notes,
+        )
         notes.configure(state='disabled')
         ttk.Label(
             outer,
@@ -217,7 +256,11 @@ class UpdateDialog:
         buttons = ttk.Frame(outer)
         buttons.pack(side='bottom', fill='x', pady=(px(20), 0))
         self.now_btn = ttk.Button(
-            buttons, text='Atualizar agora', style='Primary.TButton', compound='left', command=self.start
+            buttons,
+            text='Instalar agora' if migration else 'Atualizar agora',
+            style='Primary.TButton',
+            compound='left',
+            command=self.start,
         )
         self.now_btn.configure(image=app.icon('download', 18, c['accent_ink']))
         self.now_btn.pack(side='right')
@@ -251,10 +294,13 @@ class UpdateDialog:
         if self.now_btn.instate(['disabled']):
             self.cancel()
             return
-        self.app.save_update_state(
-            snoozed_version=self.release.version,
-            snoozed_until=(datetime.now() + SNOOZE).isoformat(timespec='seconds'),
-        )
+        if self.migration:
+            self.app.save_update_state(migration_later=datetime.now().isoformat(timespec='seconds'))
+        else:
+            self.app.save_update_state(
+                snoozed_version=self.release.version,
+                snoozed_until=(datetime.now() + SNOOZE).isoformat(timespec='seconds'),
+            )
         self.close()
 
     def close(self):

@@ -144,7 +144,7 @@ def main():
         assert not dialog.window.winfo_exists()
 
         class FakeInstaller:
-            def __init__(self, rel, app_dir, progress=None, cancel=None):
+            def __init__(self, rel, app_dir, progress=None, cancel=None, **_):
                 self.progress = progress
                 self.launched = None
 

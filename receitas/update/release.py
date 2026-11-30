@@ -1,13 +1,19 @@
 """Find the newest published release and its plain-Portuguese notes."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import requests
 
 from receitas.errors import AppError
 from receitas.update import ASSET_PREFIX, CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE
 from receitas.update.version import parse
+
+NATIVE_ASSETS = {
+    'windows': 'Esquematizador-Instalador-Windows.exe',
+    'macos': 'Esquematizador-Instalador-macOS.dmg',
+    'appimage': 'Esquematizador-Linux.AppImage',
+}
 
 # Release bodies start with the Portuguese notes; the technical list comes after this line.
 TECHNICAL_MARKER = re.compile(r'^\s*(-{3,}|<!--\s*technical\s*-->)\s*$', re.M)
@@ -22,6 +28,20 @@ class Release:
     asset_size: int
     checksums_url: str
     page_url: str
+    # Every downloadable file of the release: name -> (url, size).
+    assets: dict = field(default_factory=dict)
+
+    def asset_for(self, kind):
+        """(name, url, size) of the download that matches how the app was installed, or None."""
+        if kind == 'pyz':
+            if self.asset_name and self.asset_url:
+                return self.asset_name, self.asset_url, self.asset_size
+            return None
+        name = NATIVE_ASSETS.get(kind)
+        if name in self.assets:
+            url, size = self.assets[name]
+            return name, url, size
+        return None
 
 
 def notes_from_body(body):
@@ -48,23 +68,28 @@ def release_from_json(data):
     except ValueError:
         return None
     version = tag.lstrip('v')
-    assets = {a.get('name'): a for a in data.get('assets', []) if isinstance(a, dict)}
-    name = f'{ASSET_PREFIX}{version}.zip'
-    if name not in assets or CHECKSUMS_ASSET not in assets:
+    downloads = {}
+    for asset in data.get('assets', []):
+        if not isinstance(asset, dict):
+            continue
+        url = str(asset.get('browser_download_url', ''))
+        if asset.get('name') and url.startswith('https://'):
+            downloads[asset['name']] = (url, int(asset.get('size') or 0))
+    if CHECKSUMS_ASSET not in downloads:
         return None
-    asset = assets[name]
-    url = asset.get('browser_download_url', '')
-    sums = assets[CHECKSUMS_ASSET].get('browser_download_url', '')
-    if not url.startswith('https://') or not sums.startswith('https://'):
+    legacy = f'{ASSET_PREFIX}{version}.zip'
+    zip_url, zip_size = downloads.get(legacy, ('', 0))
+    if not zip_url and not any(name in downloads for name in NATIVE_ASSETS.values()):
         return None
     return Release(
         version=version,
         notes=notes_from_body(data.get('body', '')),
-        asset_name=name,
-        asset_url=url,
-        asset_size=int(asset.get('size') or 0),
-        checksums_url=sums,
+        asset_name=legacy if zip_url else '',
+        asset_url=zip_url,
+        asset_size=zip_size,
+        checksums_url=downloads[CHECKSUMS_ASSET][0],
         page_url=str(data.get('html_url') or RELEASES_PAGE),
+        assets=downloads,
     )
 
 

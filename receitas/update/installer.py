@@ -1,13 +1,20 @@
-"""Download, verify and prepare a new version, then hand over to ``apply``.
+"""Download, verify and prepare a new version, then hand over to the right installer.
 
-Nothing in the installation folder changes until the new version has been
-downloaded completely, verified against the published checksum, unpacked, had
-its libraries installed and passed a trial start. Any failure before that point
-leaves the current version exactly as it was.
+How the app was installed decides how it updates (``install_kind``):
+
+* ``windows``  – Windows installer: the new installer runs silently and reopens the app.
+* ``appimage`` – Linux AppImage: the AppImage file is swapped (old one kept as backup).
+* ``macos``    – macOS .app: the new .app from the .dmg replaces the old one (with backup).
+* ``pyz``      – older ZIP installs: files are swapped by ``apply.py`` after a trial start.
+  On Windows these move to the installer instead ("Nova forma de instalar").
+
+Nothing changes until the download is complete and matches the published SHA-256.
+Settings, keys, templates and history live in the user-data folder and are never touched.
 """
 
 import hashlib
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -22,13 +29,49 @@ from receitas.update import PROGRAM_FILE
 CHUNK = 64 * 1024
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
+from receitas.update.release import NATIVE_ASSETS  # noqa: E402,F401  (one list of file names)
+
+WINDOWS_INSTALLER = NATIVE_ASSETS['windows']
+MACOS_INSTALLER = NATIVE_ASSETS['macos']
+LINUX_APPIMAGE = NATIVE_ASSETS['appimage']
+UPDATABLE = ('pyz', 'windows', 'macos', 'appimage')
+
+
+def install_kind(argv0=None, executable=None, frozen=None, platform=None, environ=None):
+    """How this copy of the program was installed (see the module docstring)."""
+    argv0 = Path(argv0 or sys.argv[0])
+    if argv0.suffix.lower() == '.pyz':
+        return 'pyz'
+    frozen = getattr(sys, 'frozen', False) if frozen is None else frozen
+    if not frozen:
+        return 'source'
+    exe = Path(executable or sys.executable)
+    platform = platform or sys.platform
+    environ = os.environ if environ is None else environ
+    if platform.startswith('win'):
+        return 'windows' if any(exe.parent.glob('unins*.exe')) else 'frozen'
+    if platform == 'darwin':
+        return 'macos' if '.app/Contents/MacOS' in exe.as_posix() else 'frozen'
+    if environ.get('APPIMAGE'):
+        return 'appimage'
+    return 'frozen'
+
 
 def is_packaged(argv0=None):
-    """True when running from the distributed ``esquematizador.pyz`` (not from source)."""
-    return Path(argv0 or sys.argv[0]).suffix.lower() == '.pyz'
+    """True when this copy can update itself (an installed or packaged copy, not source)."""
+    return install_kind(argv0) in UPDATABLE
 
 
 def install_dir(argv0=None):
+    """The folder (or file, for an AppImage) that an update replaces."""
+    kind = install_kind(argv0)
+    if kind == 'appimage':
+        return Path(os.environ['APPIMAGE'])
+    if kind == 'macos':
+        exe = Path(sys.executable).resolve()
+        return next(p for p in exe.parents if p.suffix == '.app')
+    if kind in ('windows', 'frozen'):
+        return Path(sys.executable).resolve().parent
     return Path(argv0 or sys.argv[0]).resolve().parent
 
 
@@ -47,11 +90,51 @@ def windowed_python(executable=None):
     return exe
 
 
+def detached(args, cwd=None):
+    """Start a process that outlives the app (the app closes right after)."""
+    kwargs = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+    if cwd:
+        kwargs['cwd'] = str(cwd)
+    if os.name == 'nt':
+        kwargs['creationflags'] = (
+            NO_WINDOW
+            | getattr(subprocess, 'DETACHED_PROCESS', 0)
+            | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+        )
+    else:
+        kwargs['start_new_session'] = True
+    return subprocess.Popen([str(a) for a in args], **kwargs)
+
+
 class Installer:
-    def __init__(self, release, app_dir, progress=None, cancel=None, python=None):
+    def __init__(
+        self,
+        release,
+        app_dir,
+        progress=None,
+        cancel=None,
+        python=None,
+        kind=None,
+        work_dir=None,
+        platform=None,
+    ):
         self.release = release
         self.app_dir = Path(app_dir)
-        self.work = self.app_dir / '.update'
+        self.kind = kind or install_kind()
+        self.platform = platform or sys.platform
+        # Older Windows ZIP installs move to the installer when the release has one.
+        if self.kind == 'pyz' and self.platform.startswith('win') and release.asset_for('windows'):
+            self.kind = 'windows'
+        asset = release.asset_for(self.kind)
+        if not asset:
+            raise AppError('update_failed', detail=f'no release asset for {self.kind}')
+        self.asset_name, self.asset_url, self.asset_size = asset
+        default_work = (
+            self.app_dir / '.update'
+            if self.kind == 'pyz'
+            else Path(work_dir or self.app_dir.parent) / '.update'
+        )
+        self.work = Path(work_dir) if work_dir else default_work
         self.progress = progress or (lambda fraction, text: None)
         self.cancel = cancel
         self.python = Path(python) if python else console_python()
@@ -59,17 +142,17 @@ class Installer:
     def _cancelled(self):
         return self.cancel is not None and self.cancel.is_set()
 
-    # --- steps -----------------------------------------------------------
+    # --- shared steps ---------------------------------------------------------
     def download(self):
         self.work.mkdir(parents=True, exist_ok=True)
-        target = self.work / self.release.asset_name
+        target = self.work / self.asset_name
         part = target.with_suffix(target.suffix + '.part')
         part.unlink(missing_ok=True)
         try:
-            with requests.get(self.release.asset_url, stream=True, timeout=(10, 30)) as response:
+            with requests.get(self.asset_url, stream=True, timeout=(10, 30)) as response:
                 if not response.ok:
                     raise AppError('update_offline', detail=f'download status {response.status_code}')
-                total = int(response.headers.get('content-length') or self.release.asset_size or 0)
+                total = int(response.headers.get('content-length') or self.asset_size or 0)
                 done = 0
                 with part.open('wb') as out:
                     for chunk in response.iter_content(CHUNK):
@@ -107,19 +190,25 @@ class Installer:
             raise AppError('update_offline', detail=f'checksums status {response.status_code}')
         for line in response.text.splitlines():
             parts = line.split()
-            if len(parts) == 2 and parts[1].lstrip('*') == self.release.asset_name:
+            if len(parts) == 2 and parts[1].lstrip('*') == self.asset_name:
                 return parts[0].lower()
         raise AppError('update_damaged', detail='asset missing from checksum list')
 
-    def verify(self, archive):
+    def verify_checksum(self, path):
         self.progress(0.72, 'Conferindo o arquivo…')
         digest = hashlib.sha256()
-        with open(archive, 'rb') as handle:
+        with open(path, 'rb') as handle:
             for chunk in iter(lambda: handle.read(CHUNK), b''):
                 digest.update(chunk)
         if digest.hexdigest() != self.expected_checksum():
-            Path(archive).unlink(missing_ok=True)
+            Path(path).unlink(missing_ok=True)
             raise AppError('update_damaged', detail='checksum mismatch')
+
+    def verify(self, archive):
+        """Checksum, and for the ZIP layout also an intact archive with the program inside."""
+        self.verify_checksum(archive)
+        if self.kind != 'pyz':
+            return
         try:
             with zipfile.ZipFile(archive) as zf:
                 if zf.testzip() is not None or PROGRAM_FILE not in zf.namelist():
@@ -128,6 +217,7 @@ class Installer:
             Path(archive).unlink(missing_ok=True)
             raise AppError('update_damaged', detail='not a zip') from None
 
+    # --- ZIP (pyz) layout ---------------------------------------------------------
     def stage(self, archive):
         self.progress(0.78, 'Preparando a nova versão…')
         staging = self.work / f'staging-{self.release.version}'
@@ -189,38 +279,74 @@ class Installer:
         if result.returncode != 0:
             raise AppError('update_failed', detail=f'trial exit {result.returncode}')
 
+    # --- entry points -----------------------------------------------------------
     def prepare(self):
-        """Everything up to (not including) replacing files. Returns the staging folder."""
-        archive = self.download()
-        self.verify(archive)
-        staging = self.stage(archive)
-        self.prepare_dependencies(staging)
-        self.trial(staging)
-        self.progress(1.0, 'Tudo pronto. Reiniciando…')
-        return staging
-
-    def launch_apply(self, staging, pid=None):
-        """Start the new version's file swap in its own process (it waits for us to close)."""
-        args = [
-            str(self.python),
-            str(staging / PROGRAM_FILE),
-            '--apply-update',
-            str(staging),
-            str(self.app_dir),
-            str(pid or os.getpid()),
-        ]
-        kwargs = {
-            'cwd': str(self.app_dir),
-            'stdin': subprocess.DEVNULL,
-            'stdout': subprocess.DEVNULL,
-            'stderr': subprocess.DEVNULL,
-        }
-        if os.name == 'nt':
-            kwargs['creationflags'] = (
-                NO_WINDOW
-                | getattr(subprocess, 'DETACHED_PROCESS', 0)
-                | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
-            )
+        """Everything up to (not including) replacing files. Returns what ``launch_apply`` needs."""
+        download = self.download()
+        self.verify(download)
+        if self.kind == 'pyz':
+            staging = self.stage(download)
+            self.prepare_dependencies(staging)
+            self.trial(staging)
+            result = staging
         else:
-            kwargs['start_new_session'] = True
-        return subprocess.Popen(args, **kwargs)
+            result = download
+        self.progress(1.0, 'Tudo pronto. Reiniciando…')
+        return result
+
+    def launch_apply(self, prepared, pid=None):
+        """Hand over to the installer/swap step, which waits for the app to close."""
+        pid = pid or os.getpid()
+        if self.kind == 'windows':
+            # Inno Setup closes anything still open, installs and reopens the app (/RELAUNCH=1).
+            return detached(
+                [prepared, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/RELAUNCH=1'],
+                cwd=Path(prepared).parent,
+            )
+        if self.kind == 'appimage':
+            return self._swap_appimage(prepared, pid)
+        if self.kind == 'macos':
+            return self._swap_mac_app(prepared, pid)
+        return detached(
+            [self.python, Path(prepared) / PROGRAM_FILE, '--apply-update', prepared, self.app_dir, pid],
+            cwd=self.app_dir,
+        )
+
+    def _swap_appimage(self, new_file, pid):
+        """Replace the AppImage file (the running one keeps working until it closes)."""
+        target = self.app_dir
+        staged = target.with_name(target.name + '.novo')
+        backup = target.with_name(target.name + '.anterior')
+        shutil.copy2(new_file, staged)
+        staged.chmod(0o755)
+        if target.exists():
+            shutil.copy2(target, backup)
+        os.replace(staged, target)
+        script = f'while kill -0 {int(pid)} 2>/dev/null; do sleep 0.2; done; exec {shlex.quote(str(target))}'
+        return detached(['/bin/sh', '-c', script])
+
+    def mac_swap_script(self, dmg, pid):
+        app = self.app_dir
+        mount = self.work / 'montagem'
+        q = shlex.quote
+        return '\n'.join(
+            [
+                'set -u',
+                f'while kill -0 {int(pid)} 2>/dev/null; do sleep 0.2; done',
+                f'mkdir -p {q(str(mount))}',
+                f'hdiutil attach -nobrowse -readonly -mountpoint {q(str(mount))} {q(str(dmg))} || exit 1',
+                f'rm -rf {q(str(app) + ".novo")}',
+                f'if ditto {q(str(mount / app.name))} {q(str(app) + ".novo")}; then',
+                f'  rm -rf {q(str(app) + ".anterior")}',
+                f'  mv {q(str(app))} {q(str(app) + ".anterior")} && mv {q(str(app) + ".novo")} {q(str(app))} '
+                f'|| mv {q(str(app) + ".anterior")} {q(str(app))}',
+                'fi',
+                f'hdiutil detach {q(str(mount))} -quiet',
+                f'open {q(str(app))}',
+            ]
+        )
+
+    def _swap_mac_app(self, dmg, pid):
+        script = self.work / 'atualizar.sh'
+        script.write_text(self.mac_swap_script(dmg, pid) + '\n', encoding='utf-8')
+        return detached(['/bin/sh', script])
