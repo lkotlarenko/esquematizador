@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 import tempfile
 import threading
 import unittest
@@ -431,7 +432,8 @@ class Pieces(unittest.TestCase):
         self.assertTrue(pieces.ready())
         self.assertEqual(pieces.ytdlp.read_bytes(), b'yt-dlp-program')
         self.assertEqual(pieces.deno.read_bytes(), b'deno-program')
-        self.assertTrue(pieces.ytdlp.stat().st_mode & 0o100)
+        if os.name != 'nt':  # Windows has no "runnable" permission bit
+            self.assertTrue(pieces.ytdlp.stat().st_mode & 0o100)
         self.assertEqual(pieces.state()['ytdlp'], '2026.11.23')
         self.assertIn('Peças prontas', pieces.summary())
         self.assertEqual(sorted(p.name for p in pieces.folder.iterdir()), ['deno', 'pecas.json', 'yt-dlp'])
