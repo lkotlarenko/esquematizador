@@ -22,6 +22,7 @@ DEFAULTS = {
     'drive_mode': 'off',
     'sync_path': '',
     'drive_parent': '',
+    'drive_folder_name': 'Receitas',
     'oauth_file': '',
     'drive_convert': False,
     'auto_upload': True,

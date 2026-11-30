@@ -1,0 +1,52 @@
+"""Configurações → Google Drive: detected folder, one click to use it, Testar envio."""
+
+import tempfile
+import tkinter as tk
+from pathlib import Path
+from unittest.mock import patch
+
+from receitas.ui.app import App
+from tests.gui_polish import descendants
+
+
+def labels(window):
+    out = []
+    for x in descendants(window):
+        if isinstance(x, tk.ttk.Label):
+            var = str(x.cget('textvariable'))
+            out.append(x.getvar(var) if var else str(x.cget('text')))
+    return out
+
+
+def button(window, text):
+    return next(x for x in descendants(window) if isinstance(x, tk.ttk.Button) and x.cget('text') == text)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        drive_root = Path(d) / 'G' / 'Meu Drive'
+        drive_root.mkdir(parents=True)
+        root = tk.Tk()
+        a = App(root, Path(d) / 'dados')
+        with patch('receitas.ui.settings_window.detect_sync_folders', return_value=[drive_root]):
+            a.settings_window('drive')
+        root.update()
+        w = a.settings_dialog
+        assert any(f'Encontrei o seu Google Drive em {drive_root}' in t for t in labels(w)), labels(w)
+        button(w, 'Usar esta pasta').invoke()
+        root.update()
+        assert any('Pronto para usar: Meu Drive › Receitas' in t for t in labels(w)), labels(w)
+        button(w, 'Testar envio').invoke()
+        root.update()
+        assert any('Tudo certo ✓' in t and 'Meu Drive › Receitas' in t for t in labels(w)), labels(w)
+        assert (drive_root / 'Receitas').is_dir() and not list((drive_root / 'Receitas').iterdir())
+        button(w, 'Salvar configurações').invoke()
+        root.update()
+        assert a.settings['drive_mode'] == 'sync'
+        assert a.settings['sync_path'] == str(drive_root / 'Receitas')
+        a.close()
+    print('Drive settings: detected folder, one-click use, Testar envio, saved OK')
+
+
+if __name__ == '__main__':
+    main()

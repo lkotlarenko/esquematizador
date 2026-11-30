@@ -13,6 +13,7 @@ from receitas.config.store import KEY_NAMES
 from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
 from receitas.documents.formatting import validate_options
 from receitas.domain.models import SECOND_FALLBACK
+from receitas.services.drive import detect_sync_folders, suggested_folder
 from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
@@ -63,7 +64,9 @@ class SetupWizard:
         self.output = tk.StringVar(w, value=app.settings['output'])
         self.auto = tk.BooleanVar(w, value=app.settings['auto_generate'])
         self.drive = tk.StringVar(w, value=app.settings['drive_mode'])
-        self.sync = tk.StringVar(w, value=app.settings['sync_path'])
+        self.detected_drive = detect_sync_folders()
+        suggestion = str(suggested_folder(self.detected_drive[0])) if self.detected_drive else ''
+        self.sync = tk.StringVar(w, value=app.settings['sync_path'] or suggestion)
         self.social = {
             k: tk.StringVar(w, value=app.settings[k]) for k in ('social_handle', 'social_url', 'social_text')
         }
@@ -450,7 +453,14 @@ class SetupWizard:
                     value='api',
                 ).pack(anchor='w')
             self.field('Pasta do Google Drive (se escolheu copiar)', self.sync, True)
-            self.link('Como instalar o Google Drive no computador', 'drive')
+            if self.detected_drive:
+                self.text(
+                    f'Encontrei o seu Google Drive em {self.detected_drive[0]}. '
+                    'Os documentos vão para a pasta "Receitas" dentro dele.',
+                    'Small.TLabel',
+                )
+            else:
+                self.link('Como instalar o Google Drive no computador', 'drive')
         elif i == 5:
             self.diagram(['Colar o e-mail', 'Buscar receitas', 'Conferir', 'Criar documentos'])
             self.step(1, 'Copie o e-mail com os links e clique em "Colar do e-mail".')
@@ -539,6 +549,8 @@ class SetupWizard:
             sync = self.sync.get().strip()
             if not output:
                 raise SetupError('Escolha uma pasta para os documentos.')
+            if self.drive.get() == 'sync' and sync and not Path(sync).is_dir() and Path(sync).parent.is_dir():
+                Path(sync).mkdir(exist_ok=True)  # the "Receitas" folder inside Meu Drive
             if self.drive.get() == 'sync' and (not sync or not Path(sync).is_dir()):
                 raise SetupError('Escolha a pasta do Google Drive, ou marque "Guardar só no computador".')
             Path(output).expanduser().mkdir(parents=True, exist_ok=True)

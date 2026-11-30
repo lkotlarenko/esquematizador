@@ -168,8 +168,11 @@ CATALOG = {
     'drive_not_connected': Friendly(
         title='O Google Drive não está conectado',
         what='O programa não tem permissão para enviar arquivos ao seu Google Drive.',
-        why='A conexão nunca foi feita ou a permissão venceu.',
-        steps=('Abra Configurações → Google Drive e clique em Conectar conta.',),
+        why='A conexão nunca foi feita, ou a permissão venceu (isso acontece se a senha do Google mudar).',
+        steps=(
+            'Abra Configurações → Google Drive e clique em Conectar conta de novo.',
+            'Se usa o Google Drive no computador, escolha "Copiar para a pasta do Google Drive": não precisa conectar nada.',
+        ),
         short='Google Drive desconectado. Conecte em Configurações → Google Drive.',
         actions=(OPEN_DRIVE,),
     ),
@@ -194,6 +197,17 @@ CATALOG = {
         ),
         short='Já existe um arquivo com esse nome no Drive. Nada foi substituído.',
         actions=(),
+    ),
+    'drive_full': Friendly(
+        title='O seu Google Drive está cheio',
+        what='O Google Drive não aceitou o documento porque o espaço da sua conta acabou.',
+        why='Cada conta do Google tem um espaço limitado, somado entre Drive, Gmail e Fotos.',
+        steps=(
+            'O documento continua salvo no computador.',
+            'Apague arquivos grandes no Drive (ou na lixeira dele) e clique em Tentar novamente.',
+        ),
+        short='O Google Drive está cheio. O documento continua no computador.',
+        actions=(RETRY,),
     ),
     'drive_failed': Friendly(
         title='Não deu para enviar ao Google Drive',
