@@ -10,7 +10,7 @@ import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
-from receitas.documents.templates import list_style
+from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
@@ -423,7 +423,13 @@ class WorkersMixin:
                 r['export_warning'] = warning
                 r['error_kind'] = ''
                 r['error_detail'] = ''
-                r.update(snapshot(r, bullets=list_style(s['template_data']) != 'none'))
+                r.update(
+                    snapshot(
+                        r,
+                        bullets=list_style(s['template_data']) != 'none',
+                        case=ingredient_case(s['template_data']),
+                    )
+                )
                 if not warning:
                     r['note'] = 'Documento criado.'
             except Exception as exc:

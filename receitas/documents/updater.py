@@ -136,10 +136,35 @@ def ingredient_block(ingredients, warning, source_kind='description', bullets=Fa
     )
 
 
-def snapshot(row, bullets=None):
+def block_lines(ingredients, warning, source_kind='description', bullets=False, case='original'):
+    """The paragraphs of the ingredient list exactly as written to Word (with the section's case)."""
+    from receitas.documents.casing import apply_case
+
+    return [
+        line if line in (TRANSCRIPT_LABEL, 'CONFERIR LISTA:') else apply_case(line, case)
+        for line in ingredient_block(ingredients, warning, source_kind, bullets=bullets)
+    ]
+
+
+def snapshot(row, bullets=None, case=None):
+    """What the document's list looks like right after creating or updating it.
+
+    ``document_block`` is the exact text of every list paragraph, so a later update can
+    tell "unchanged since the program wrote it" from "she edited it in Word".
+    """
+    bullets = bool(row.get('document_bullets', False) if bullets is None else bullets)
+    case = case or row.get('document_case', 'original')
     return {
+        'document_block': block_lines(
+            row['ingredients'],
+            bool(row.get('export_warning')),
+            row.get('source_kind', 'description'),
+            bullets,
+            case,
+        ),
+        'document_case': case,
         'document_ingredients': row['ingredients'].lower(),
-        'document_bullets': bool(row.get('document_bullets', False) if bullets is None else bullets),
+        'document_bullets': bullets,
         'document_warning': bool(row.get('export_warning')),
         'document_source_kind': row.get('source_kind', 'description'),
         'document_dirty': False,
@@ -149,6 +174,8 @@ def snapshot(row, bullets=None):
 
 
 def old_block(row):
+    if isinstance(row.get('document_block'), list):
+        return list(row['document_block'])
     return ingredient_block(
         row.get('document_ingredients', row['ingredients']),
         row.get('document_warning', row.get('export_warning', False)),
@@ -210,7 +237,9 @@ def update_ingredient_section(path, row, backup_dir, bullets=None):
         None,
     )
     new = []
-    for line in ingredient_block(row['ingredients'], False, bullets=bullets):
+    for line in block_lines(
+        row['ingredients'], False, bullets=bullets, case=row.get('document_case', 'original')
+    ):
         if marked and model is not None and is_ingredient(line):
             p = Paragraph(copy_paragraph(model._p, line), anchor._parent)
             anchor._p.addprevious(p._p)

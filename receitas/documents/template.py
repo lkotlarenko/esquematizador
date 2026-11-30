@@ -8,9 +8,10 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
+from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
 from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
-from receitas.documents.updater import TRANSCRIPT_LABEL, ingredient_block
+from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
 from receitas.storage.files import xml_safe
 
 BOOKMARK = 'Ingredientes'
@@ -63,6 +64,45 @@ def values_for(recipe, iso, author='', brand=None):
 _PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES))
 
 
+PROTECTED = ('{link}', '{perfil}')
+
+
+def pieces_for(text, values, handle):
+    """``[(text, protected)]`` for a piece of a line: wildcards filled in, links and profile protected."""
+    out = []
+    end = 0
+    for match in _PATTERN.finditer(text):
+        if match.start() > end:
+            out.append((text[end : match.start()], False))
+        name, value = match.group(), values[match.group()]
+        if name in PROTECTED:
+            out.append((value, True))
+        elif name == '{divulgacao}' and handle and handle in value:
+            before, _, after = value.partition(handle)
+            out += [(before, False), (handle, True), (after, False)]
+        else:
+            out.append((value, False))
+        end = match.end()
+    if end < len(text):
+        out.append((text[end:], False))
+    return [(t, p) for t, p in out if t]
+
+
+def cased_line(line, values, section_case, handle=''):
+    """Fill in a line and apply the section's case, then the case of each wrapped piece."""
+    parts = [(mode, pieces_for(text, values, handle)) for mode, text in spans(line)]
+    flat = [(t, p or mode is not None) for mode, ps in parts for t, p in ps]
+    cased = apply_to_pieces(flat, section_case)
+    out, k = [], 0
+    for mode, ps in parts:
+        texts = cased[k : k + len(ps)]
+        if mode is not None:
+            texts = apply_to_pieces(list(zip(texts, [p for _, p in ps], strict=True)), mode)
+        out.extend(texts)
+        k += len(ps)
+    return ''.join(out)
+
+
 def render(recipe, template=None, iso=None, warning=False, author='', brand=None):
     """Paragraphs for one recipe. ``brand`` holds the social settings (handle, url, text)."""
     template = template or default_template()
@@ -79,16 +119,20 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
         if not sec['text'].strip():
             continue  # an empty section adds nothing, not even its blank line
         lines = sec['text'].split('\n')
-        has_list = any(line.strip() == '{ingredientes}' for line in lines)
+        has_list = any(strip_tags(line).strip() == '{ingredientes}' for line in lines)
+        section_case = style.get('case', 'original')
         for line in lines:
             if any(w in line and not values[w] for w in OPTIONAL_WILDCARDS):
                 continue  # no half sentences while the name or profile is empty
-            if line.strip() == '{ingredientes}':
-                block = ingredient_block(
+            bare = strip_tags(line).strip()
+            if bare == '{ingredientes}':
+                case = next((m for m, t in spans(line) if m and '{ingredientes}' in t), None) or section_case
+                block = block_lines(
                     recipe['ingredients'],
                     warning,
                     recipe.get('source_kind', 'description'),
                     bullets=style['list'] != 'none',
+                    case=case,
                 )
                 start = len(paragraphs)
                 for item in block:
@@ -97,7 +141,7 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
                         role = 'label'
                     elif item.strip() == 'CONFERIR LISTA:':
                         role = 'warning'
-                    elif is_ingredient(item):
+                    elif is_ingredient(item.lower()):
                         role = 'item'
                     else:
                         role = 'text'
@@ -107,7 +151,7 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
                     paragraphs[-1].bookmark_end = True
                     marked = True
                 continue
-            if line.strip() == '{preparo}':
+            if bare == '{preparo}':
                 paragraphs.append(Paragraph('', style, 'blank', section=index))
                 continue
             links = {}
@@ -129,7 +173,7 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
                         bullets=style['list'] != 'none',
                     )
                 )
-            text = xml_safe(_PATTERN.sub(lambda m: values[m.group()], line))
+            text = xml_safe(cased_line(line, values, section_case, handle))
             for part in text.split('\n'):
                 role = 'listed' if style['list'] != 'none' and not has_list and part.strip() else 'text'
                 paragraphs.append(Paragraph(part, style, role, dict(links), section=index))

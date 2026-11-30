@@ -19,6 +19,8 @@ import copy
 import re
 from pathlib import Path
 
+from receitas.documents.casing import CASE_MODES, spans, strip_tags
+from receitas.documents.casing import problems as case_problems
 from receitas.storage.files import atomic_json, read_json, safe_filename
 
 FORMAT_VERSION = 1
@@ -131,6 +133,7 @@ STYLE_DEFAULTS = {
     'color': '',
     'highlight': '',
     'blank_after': True,
+    'case': 'original',
 }
 
 
@@ -145,6 +148,7 @@ _STYLE_CHOICES = {
     'list': tuple(k for k, _ in LISTS),
     'color': tuple(k for k, _ in COLORS),
     'highlight': tuple(k for k, _ in HIGHLIGHTS),
+    'case': CASE_MODES,
 }
 
 
@@ -292,8 +296,19 @@ def ingredient_lines(template):
         (i, j)
         for i, s in enumerate(template['sections'])
         for j, line in enumerate(s['text'].split('\n'))
-        if line.strip() == '{ingredientes}'
+        if strip_tags(line).strip() == '{ingredientes}'
     ]
+
+
+def ingredient_case(template):
+    """Case of the ingredient list: a tag wrapped around {ingredientes} wins over the section's."""
+    found = ingredient_lines(template)
+    if not found:
+        return 'original'
+    section = template['sections'][found[0][0]]
+    line = section['text'].split('\n')[found[0][1]]
+    tagged = next((m for m, t in spans(line) if m and '{ingredientes}' in t), None)
+    return tagged or section['style'].get('case', 'original')
 
 
 def list_style(template):
@@ -374,11 +389,13 @@ def problems(template):
         )
     elif len(found) > 1:
         notes.append('A lista de ingredientes aparece mais de uma vez no modelo.')
-    for s in template['sections']:
+    for i, s in enumerate(template['sections'], 1):
         for line in s['text'].split('\n'):
-            if '{ingredientes}' in line and line.strip() != '{ingredientes}':
+            if '{ingredientes}' in line and strip_tags(line).strip() != '{ingredientes}':
                 notes.append('Deixe {ingredientes} sozinho na linha, sem outras palavras junto.')
                 break
+        for line in s['text'].split('\n'):
+            notes.extend(f'Seção {i}: {note}' for note in case_problems(line))
     return list(dict.fromkeys(notes))
 
 

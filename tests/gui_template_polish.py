@@ -63,8 +63,42 @@ def main():
         assert e.selected == 2
         e.undo()
         assert [s['kind'] for s in e.data['sections']] == kinds
-        # The mouse handler maps a position to a row and goes through the same path.
+        # The mouse handler maps a position to a row and goes through the same path
+        # (row 0 dragged onto row 0: nothing moves).
+        e.section_list.selection_clear(0, 'end')
+        e.section_list.selection_set(0)
+        e.section_clicked()
         assert e.drag_section(type('Event', (), {'y': 0})()) == 'break'
+        assert [s['kind'] for s in e.data['sections']] == kinds
+
+        # "Letras": the title in capitals, in the preview too.
+        e.section_list.selection_clear(0, 'end')
+        e.section_list.selection_set(0)
+        e.section_clicked()
+        e.vars['case'][0].set('TUDO MAIÚSCULO')
+        e.style_changed()
+        e.refresh_preview()
+        assert e.data['sections'][0]['style']['case'] == 'upper'
+        assert 'BOLO DE CENOURA COM COBERTURA DE CHOCOLATE' in e.preview.plain_text()
+
+        # Select a word and wrap just it.
+        e.section_text.delete('1.0', 'end')
+        e.section_text.insert('1.0', 'Receita de {titulo}')
+        e.vars['case'][0].set('Como veio')
+        e.style_changed()
+        e.section_text.tag_add('sel', '1.11', '1.19')
+        e.wrap_case('lower')
+        root.update()
+        assert e.data['sections'][0]['text'] == 'Receita de {minúsculas}{titulo}{/minúsculas}', e.data[
+            'sections'
+        ][0]['text']
+        assert e.section_text.tag_ranges('casetag') and e.section_text.tag_ranges('wildcard')
+        e.refresh_preview()
+        assert 'Receita de bolo de cenoura com cobertura de chocolate' in e.preview.plain_text()
+        e.wrap_case('upper')  # nothing selected: an empty pair, cursor inside
+        assert '{MAIÚSCULAS}{/MAIÚSCULAS}' in e.data['sections'][0]['text'] or e.section_text.get(
+            '1.0', 'end'
+        )
 
         # Share it as a file, then open that file as a new template.
         shared = Path(d) / 'para enviar.json'

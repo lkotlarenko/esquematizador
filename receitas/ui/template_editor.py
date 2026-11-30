@@ -1,11 +1,13 @@
 """Template manager and visual section editor, with a live preview of the document."""
 
 import copy
+import re
 import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
+from receitas.documents.casing import CASES, close_tag, open_tag, strip_tags, tag_mode
 from receitas.documents.templates import (
     ALIGNMENTS,
     BUILTIN_NAME,
@@ -18,6 +20,7 @@ from receitas.documents.templates import (
     SIZES,
     SPACING,
     STARTERS,
+    WILDCARD_NAMES,
     WILDCARDS,
     TemplateError,
     TemplateLibrary,
@@ -38,7 +41,9 @@ from receitas.ui.theme import bind_shortcut
 
 def section_title(sec):
     label = KINDS[sec['kind']][0]
-    first = next((line.strip() for line in sec['text'].split('\n') if line.strip()), '')
+    first = next(
+        (strip_tags(line).strip() for line in sec['text'].split('\n') if strip_tags(line).strip()), ''
+    )
     if not first:
         return label
     if len(first) > 34:
@@ -157,7 +162,7 @@ class TemplateEditor:
         ttk.Label(card, text='✓ é o modelo usado nos documentos novos.', style='CardSmall.TLabel').pack(
             anchor='w', pady=(0, px(6))
         )
-        self.template_list = self.listbox(card, 5)
+        self.template_list = self.listbox(card, 4)
         self.template_list.bind('<<ListboxSelect>>', self.template_clicked)
         self.use_button = ttk.Button(
             card, text='Usar este modelo', style='CardPrimary.TButton', command=self.use_template
@@ -178,18 +183,20 @@ class TemplateEditor:
             self.starter_menu.add_command(
                 label=f'{label} — {hint}', command=lambda k=key: self.new_from_starter(k)
             )
+        more = ttk.Frame(card, style='Surface.TFrame')
+        more.pack(fill='x', pady=(px(6), 0))
         self.starter_button = ttk.Button(
-            card, text='+ Começar de um modelo pronto', style='CardChip.TButton', command=self.show_starters
+            more, text='+ Modelo pronto', style='CardChip.TButton', command=self.show_starters
         )
-        self.starter_button.pack(fill='x', pady=(px(6), 0))
-        share = ttk.Frame(card, style='Surface.TFrame')
-        share.pack(fill='x', pady=(px(6), 0))
-        ttk.Button(
-            share, text='Enviar para alguém…', style='CardChip.TButton', command=self.export_template
-        ).pack(side='left')
-        ttk.Button(
-            share, text='Abrir modelo recebido…', style='CardChip.TButton', command=self.import_template
-        ).pack(side='left', padx=(px(2), 0))
+        self.starter_button.pack(side='left')
+        # Sharing is rarely used: it lives in a small menu instead of two more buttons.
+        self.share_menu = tk.Menu(self.window, tearoff=False)
+        self.share_menu.add_command(label='Enviar este modelo para alguém…', command=self.export_template)
+        self.share_menu.add_command(label='Abrir um modelo recebido…', command=self.import_template)
+        self.share_button = ttk.Button(
+            more, text='Compartilhar ▾', style='CardChip.TButton', command=self.show_share
+        )
+        self.share_button.pack(side='left', padx=(px(2), 0))
 
     def build_sections(self, parent):
         px = self.app.px
@@ -223,6 +230,13 @@ class TemplateEditor:
         self.add_menu = tk.Menu(self.window, tearoff=False)
         for kind, (label, _, _) in KINDS.items():
             self.add_menu.add_command(label=label, command=lambda k=kind: self.add(k))
+
+    def show_share(self):
+        b = self.share_button
+        try:
+            self.share_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+        finally:
+            self.share_menu.grab_release()
 
     def show_starters(self):
         b = self.starter_button
@@ -404,6 +418,33 @@ class TemplateEditor:
         )
         hint.pack(anchor='w')
         self.wrapping.append((hint, px(36)))
+        case_label = ttk.Label(
+            page,
+            text='Mudar as letras só de um pedaço (selecione e clique):',
+            style='CardSmall.TLabel',
+            justify='left',
+        )
+        case_label.pack(anchor='w', pady=(px(8), px(4)))
+        self.wrapping.append((case_label, px(36)))
+        case_chips = ttk.Frame(page, style='Surface.TFrame')
+        case_chips.pack(fill='x')
+        for i, (mode, label) in enumerate(
+            (
+                ('upper', 'MAIÚSCULAS'),
+                ('lower', 'minúsculas'),
+                ('sentence', 'Primeira maiúscula'),
+                ('first', 'Sempre maiúscula'),
+            )
+        ):
+            b = ttk.Button(
+                case_chips, text=label, style='CardChip.TButton', command=lambda m=mode: self.wrap_case(m)
+            )
+            b.grid(row=i // columns, column=i % columns, sticky='ew', padx=(0, px(4)), pady=(0, px(4)))
+            tip = f'Coloca {open_tag(mode)} e {close_tag(mode)} em volta do pedaço escolhido.'
+            b.bind('<Enter>', lambda e, t=tip: self.wildcard_hint.set(t), add='+')
+            self.chips.append(b)
+        for col in range(columns):
+            case_chips.columnconfigure(col, weight=1)
 
         ttk.Label(page, text='Aparência desta seção', style='CardTitle.TLabel').pack(
             anchor='w', pady=(px(14), px(4))
@@ -439,6 +480,7 @@ class TemplateEditor:
         combo(2, 0, 'color', 'Cor das letras', COLORS)
         combo(2, 1, 'highlight', 'Fundo das letras', HIGHLIGHTS)
         combo(3, 0, 'list', 'Lista', LISTS)
+        combo(3, 1, 'case', 'Letras', CASES)
         marks = ttk.Frame(page, style='Surface.TFrame')
         marks.pack(fill='x', pady=(px(2), 0))
         for key, label in (('bold', 'Negrito'), ('italic', 'Itálico'), ('underline', 'Sublinhado')):
@@ -452,7 +494,7 @@ class TemplateEditor:
         var = tk.BooleanVar(master=self.window)
         b = ttk.Checkbutton(
             page,
-            text='  Deixar uma linha em branco depois desta seção',
+            text='  Linha em branco depois da seção',
             variable=var,
             style='CardSwitch.TCheckbutton',
             command=self.style_changed,
@@ -570,6 +612,7 @@ class TemplateEditor:
         t.configure(state='normal')
         t.delete('1.0', 'end')
         t.insert('1.0', sec['text'])
+        self.highlight_text()
         t.edit_reset()
         t.edit_modified(False)
         for key, (var, _, to_label) in self.vars.items():
@@ -617,6 +660,7 @@ class TemplateEditor:
         if self.loading or self.readonly:
             return
         self.data['sections'][self.selected]['text'] = t.get('1.0', 'end-1c')
+        self.highlight_text()
         self.section_list.delete(self.selected)
         self.section_list.insert(
             self.selected, f'{self.selected + 1}. {section_title(self.data["sections"][self.selected])}'
@@ -651,6 +695,38 @@ class TemplateEditor:
                 wildcard = '\n' + wildcard
         t.insert('insert', wildcard)
         t.focus_set()
+
+    def wrap_case(self, mode):
+        """Put a case tag around the selected text (or an empty pair with the cursor inside)."""
+        if self.readonly:
+            return
+        t = self.section_text
+        opening, closing = open_tag(mode), close_tag(mode)
+        try:
+            first, last = t.index('sel.first'), t.index('sel.last')
+        except tk.TclError:
+            t.insert('insert', opening + closing)
+            t.mark_set('insert', f'insert - {len(closing)}c')
+        else:
+            t.insert(last, closing)
+            t.insert(first, opening)
+            t.tag_remove('sel', '1.0', 'end')
+        t.focus_set()
+
+    def highlight_text(self):
+        """Colour wildcards and case tags so the braces read as "special", not as typos."""
+        t = self.section_text
+        c = self.app.colors
+        t.tag_configure('wildcard', foreground=c['accent'])
+        t.tag_configure('casetag', foreground=c['muted'], background=c['pale'])
+        for tag in ('wildcard', 'casetag'):
+            t.tag_remove(tag, '1.0', 'end')
+        text = t.get('1.0', 'end-1c')
+        for match in re.finditer(r'\{/?[^{}\n]{3,30}\}', text):
+            name = match.group().strip('{}/')
+            kind = 'wildcard' if match.group() in WILDCARD_NAMES else 'casetag' if tag_mode(name) else None
+            if kind:
+                t.tag_add(kind, f'1.0+{match.start()}c', f'1.0+{match.end()}c')
 
     def move(self, step, coalesce=False):
         i, j = self.selected, self.selected + step
