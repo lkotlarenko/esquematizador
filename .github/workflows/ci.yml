@@ -29,23 +29,31 @@ jobs:
         run: ruff format --check .
 
   test:
-    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }}, ${{ matrix.deps }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, python: '3.10' }
-          - { os: ubuntu-latest, python: '3.13' }
-          - { os: windows-latest, python: '3.12' }
+          # "shipped": exactly the hash-locked versions the installers contain (Python 3.12).
+          # "ranges": the newest versions allowed by requirements.txt, on the oldest and newest Python.
+          - { os: ubuntu-latest, python: '3.12', deps: shipped }
+          - { os: windows-latest, python: '3.12', deps: shipped }
+          - { os: macos-15, python: '3.12', deps: shipped }
+          - { os: ubuntu-latest, python: '3.10', deps: ranges }
+          - { os: ubuntu-latest, python: '3.13', deps: ranges }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: requirements*.txt
-      - name: Install dependencies
+          cache-dependency-path: requirements*
+      - name: Install dependencies (shipped, hash-locked)
+        if: matrix.deps == 'shipped'
+        run: python -m pip install --require-hashes --no-deps -r requirements.lock -r requirements-test.lock
+      - name: Install dependencies (newest allowed)
+        if: matrix.deps == 'ranges'
         run: python -m pip install -r requirements-dev.txt
       - name: Install virtual display
         if: runner.os == 'Linux'
@@ -53,8 +61,8 @@ jobs:
       - name: Unit and GUI tests (Linux, virtual display)
         if: runner.os == 'Linux'
         run: xvfb-run -a python -m pytest -v
-      - name: Unit and GUI tests (Windows)
-        if: runner.os == 'Windows'
+      - name: Unit and GUI tests (Windows and macOS)
+        if: runner.os != 'Linux'
         run: python -m pytest -v
 
   build:

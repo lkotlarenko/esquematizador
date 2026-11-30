@@ -5,7 +5,8 @@ name: Release
 #   2. lint and all tests run on Linux and Windows (the CI workflow);
 #   3. the native installers are built on Windows, macOS and Linux (the Package workflow),
 #      and the Windows ones are signed by SignPath once that is configured;
-#   4. the installers, the bridge ZIP for older 3.1.x copies and SHA256SUMS.txt are published,
+#   4. the installers and SHA256SUMS.txt are published (3.3 dropped the bridge ZIP that moved
+#      3.1.x ZIP copies over; those copies are pointed to the download page instead),
 #      with the Portuguese notes from CHANGELOG.md first and the technical list after.
 # The in-app updater reads exactly this release.
 
@@ -62,16 +63,12 @@ jobs:
           pattern: installer-*
           path: dist
           merge-multiple: true
-      - name: Bridge ZIP for copies installed from the old ZIP (3.1.x)
-        run: python scripts/build.py
       - name: Checksums for every file
         run: |
-          version="${GITHUB_REF_NAME#v}"
           python installer/build.py checksums \
             dist/Esquematizador-Instalador-Windows.exe \
             dist/Esquematizador-Instalador-macOS.dmg \
-            dist/Esquematizador-Linux.AppImage \
-            "dist/Esquematizador_de_Receitas_${version}.zip"
+            dist/Esquematizador-Linux.AppImage
       - name: Release notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,7 +98,6 @@ jobs:
             dist/Esquematizador-Instalador-Windows.exe \
             dist/Esquematizador-Instalador-macOS.dmg \
             dist/Esquematizador-Linux.AppImage \
-            "dist/Esquematizador_de_Receitas_${version}.zip" \
             dist/SHA256SUMS.txt \
             --title "Esquematizador de Receitas ${version}" \
             --notes-file notes.md \

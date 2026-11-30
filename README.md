@@ -266,7 +266,7 @@ git tag v3.2.0
 git push origin v3.2.0
 ```
 
-`.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), builds the bridge ZIP for copies installed from the old 3.1.x ZIP, writes one `SHA256SUMS.txt` for everything, and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
+`.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), writes one `SHA256SUMS.txt` for everything, and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
 
 ## How the updater works
 
@@ -275,10 +275,12 @@ git push origin v3.2.0
 
 | Installed as | Update |
 |---|---|
-| Windows installer | Runs the new installer with `/VERYSILENT /RELAUNCH=1`; it closes the app, upgrades in place and reopens it. |
-| AppImage | Replaces the AppImage file (old one kept as `.anterior`) and reopens after the app exits. |
-| macOS `.app` | Mounts the `.dmg`, swaps the `.app` with a backup (restored on failure) and reopens it. |
-| Old ZIP (`.pyz`) | Swaps files after a trial start (`receitas/update/apply.py`). On Windows it moves to the installer instead ("Nova forma de instalar"). |
+| Windows installer | A hidden PowerShell runs the new installer with `/VERYSILENT /RELAUNCH=1 /LOG=…`; Inno closes the app, upgrades in place and reopens it. If the installer fails (Inno rolls back), the helper reopens the old version with `--update-failed <code>`, which shows the friendly error; the log is `<dados>/atualizacao/instalacao.log`. |
+| AppImage | Replaces the AppImage file (old one kept as `.anterior` until the new version has started) and reopens after the app exits. |
+| macOS `.app` | Mounts the `.dmg`, swaps the `.app` with a backup (restored on failure, removed once the new version starts) and reopens it; if the image can't be mounted the old app reopens. |
+| Old ZIP (`.pyz`) | On Windows it moves to the installer ("Nova forma de instalar"). Since 3.3 releases have no ZIP, so ZIP copies on Mac/Linux get a "Baixe a versão nova" window pointing to the download page. |
+
+- Downloaded installers are deleted at the next start; the update folder never grows.
 
 - Settings, keys, templates and history live in the user-data folder and are never touched by an install, update or uninstall.
 

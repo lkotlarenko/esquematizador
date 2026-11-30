@@ -12,6 +12,7 @@ Nothing changes until the download is complete and matches the published SHA-256
 Settings, keys, templates and history live in the user-data folder and are never touched.
 """
 
+import base64
 import hashlib
 import os
 import shlex
@@ -35,6 +36,53 @@ WINDOWS_INSTALLER = NATIVE_ASSETS['windows']
 MACOS_INSTALLER = NATIVE_ASSETS['macos']
 LINUX_APPIMAGE = NATIVE_ASSETS['appimage']
 UPDATABLE = ('pyz', 'windows', 'macos', 'appimage')
+WINDOWS_EXE = 'Esquematizador.exe'
+WINDOWS_LOG = 'instalacao.log'
+WINDOWS_SILENT = ('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/RELAUNCH=1')
+UPDATE_FAILED_FLAG = '--update-failed'
+
+
+def ps_quote(value):
+    """A PowerShell single-quoted string (no variables or escapes are interpreted inside)."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def windows_waiter(installer_file, args, reopen):
+    """PowerShell that runs the installer and reopens the old program if it fails.
+
+    ``Process.WaitForExit`` waits for the installer only (``Start-Process -Wait`` would also
+    wait for the program the installer reopens). Paths are single-quoted, so spaces, accents
+    and apostrophes in folder names (``C:\\Users\\João D'Ávila``) are safe.
+    """
+    line = ' '.join(f'/LOG="{a[5:]}"' if a.startswith('/LOG=') else a for a in args)
+    return '\n'.join(
+        [
+            "$ErrorActionPreference = 'Stop'",
+            'try {',
+            '  $info = New-Object System.Diagnostics.ProcessStartInfo',
+            f'  $info.FileName = {ps_quote(installer_file)}',
+            f'  $info.Arguments = {ps_quote(line)}',
+            '  $info.UseShellExecute = $false',
+            '  $p = [System.Diagnostics.Process]::Start($info)',
+            '  $p.WaitForExit()',
+            '  $code = $p.ExitCode',
+            '} catch { $code = -1 }',
+            'if ($code -ne 0) {',
+            f'  Start-Process -FilePath {ps_quote(reopen[0])} -ArgumentList '
+            + ','.join(ps_quote(a) for a in [*reopen[1:], UPDATE_FAILED_FLAG])
+            + ',"$code"',
+            '}',
+        ]
+    )
+
+
+def powershell():
+    root = os.environ.get('SystemRoot') or r'C:\Windows'
+    candidate = Path(root) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
+    if candidate.is_file():
+        return candidate
+    found = shutil.which('powershell')
+    return Path(found) if found else None
 
 
 def install_kind(argv0=None, executable=None, frozen=None, platform=None, environ=None):
@@ -77,6 +125,32 @@ def prune_downloads(folder, keep=None):
                 removed += 1
             except OSError:
                 pass
+    return removed
+
+
+def clean_previous_version(kind=None, target=None):
+    """Remove the copy of the previous version kept during an AppImage or Mac update.
+
+    It is only there to undo a swap that fails half-way. Once the new version is open
+    and running, it is not needed anymore (and takes about 45 MB).
+    """
+    kind = kind or install_kind()
+    if kind not in ('appimage', 'macos'):
+        return []
+    target = Path(target) if target else install_dir()
+    removed = []
+    for suffix in ('.anterior', '.novo'):
+        leftover = target.with_name(target.name + suffix)
+        try:
+            if leftover.is_dir() and not leftover.is_symlink():
+                shutil.rmtree(leftover)
+            elif leftover.exists():
+                leftover.unlink()
+            else:
+                continue
+            removed.append(leftover.name)
+        except OSError:
+            pass
     return removed
 
 
@@ -139,8 +213,10 @@ class Installer:
         self.kind = kind or install_kind()
         self.platform = platform or sys.platform
         # Older Windows ZIP installs move to the installer when the release has one.
+        self.migrating = False
         if self.kind == 'pyz' and self.platform.startswith('win') and release.asset_for('windows'):
             self.kind = 'windows'
+            self.migrating = True
         asset = release.asset_for(self.kind)
         if not asset:
             raise AppError('update_failed', detail=f'no release asset for {self.kind}')
@@ -316,11 +392,7 @@ class Installer:
         """Hand over to the installer/swap step, which waits for the app to close."""
         pid = pid or os.getpid()
         if self.kind == 'windows':
-            # Inno Setup closes anything still open, installs and reopens the app (/RELAUNCH=1).
-            return detached(
-                [prepared, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/RELAUNCH=1'],
-                cwd=Path(prepared).parent,
-            )
+            return detached(self.windows_command(prepared), cwd=Path(prepared).parent)
         if self.kind == 'appimage':
             return self._swap_appimage(prepared, pid)
         if self.kind == 'macos':
@@ -329,6 +401,26 @@ class Installer:
             [self.python, Path(prepared) / PROGRAM_FILE, '--apply-update', prepared, self.app_dir, pid],
             cwd=self.app_dir,
         )
+
+    def windows_command(self, installer_file):
+        """Run the installer silently; if it fails, reopen the old version with an explanation.
+
+        Inno Setup closes the program, installs and reopens it (/RELAUNCH=1). When it fails
+        (disk full, a file locked by an antivirus…) it puts the old files back but would not
+        reopen anything, so a hidden PowerShell waits for it and reopens the old program with
+        ``--update-failed``. The installer log goes to the update folder in the user's data.
+        """
+        args = [*WINDOWS_SILENT, f'/LOG={self.work / WINDOWS_LOG}']
+        shell = powershell()
+        if shell is None:
+            return [installer_file, *args]  # very old or locked-down Windows: just install
+        if self.migrating:  # an old ZIP copy: reopen it the way it was started
+            reopen = [Path(sys.executable), self.app_dir / PROGRAM_FILE]
+        else:
+            reopen = [self.app_dir / WINDOWS_EXE]
+        script = windows_waiter(installer_file, args, reopen)
+        encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
+        return [shell, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded]
 
     def _swap_appimage(self, new_file, pid):
         """Replace the AppImage file (the running one keeps working until it closes)."""

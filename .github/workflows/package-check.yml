@@ -1,12 +1,29 @@
 name: Package check
 
-# Builds all three installers on every push and pull request (unsigned, nothing published),
+# Builds all three installers on pushes and pull requests that touch packaged files
+# (unsigned, nothing published),
 # so packaging problems show up long before a release.
 
 on:
   push:
     branches: ['**']
+    # Only when something that ends up inside the installers changed (saves ~10 min per push).
+    paths:
+      - '__main__.py'
+      - 'receitas/**'
+      - 'installer/**'
+      - 'requirements.lock'
+      - '.github/workflows/package.yml'
+      - '.github/workflows/package-check.yml'
   pull_request:
+    paths:
+      - '__main__.py'
+      - 'receitas/**'
+      - 'installer/**'
+      - 'requirements.lock'
+      - '.github/workflows/package.yml'
+      - '.github/workflows/package-check.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

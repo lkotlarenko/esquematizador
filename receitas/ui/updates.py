@@ -4,6 +4,7 @@ import json
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from datetime import datetime, timedelta
 from tkinter import ttk
 
@@ -142,6 +143,32 @@ class UpdatesMixin:
             else:
                 feedback.show_error(self, data, actions={RETRY: self.check_updates_now})
 
+    def report_failed_update(self, argv=None):
+        """Opened again by the Windows update helper after the installer failed."""
+        argv = sys.argv if argv is None else argv
+        if installer.UPDATE_FAILED_FLAG not in argv:
+            return False
+        i = argv.index(installer.UPDATE_FAILED_FLAG)
+        code = argv[i + 1] if i + 1 < len(argv) else '?'
+        log = self.home / 'atualizacao' / installer.WINDOWS_LOG
+        diagnostic(self.home, AppError('update_failed', detail=f'installer exit {code}'), 'instalador')
+        self.root.after(
+            700,
+            lambda: feedback.show_error(
+                self,
+                AppError(
+                    'update_failed', detail=f'instalador terminou com código {code}; registro: {log.name}'
+                ),
+                actions={RETRY: self.check_updates_now},
+            ),
+        )
+        return True
+
+    def needs_manual_download(self, release):
+        """True for a copy that has no matching file in this release (ZIP copies on Mac/Linux)."""
+        kind = installer.install_kind()
+        return kind == 'pyz' and release.asset_for('pyz') is None and not self.migration_available(release)
+
     def migration_available(self, release):
         """Older Windows ZIP copies can move to the real installer ("Nova forma de instalar")."""
         return (
@@ -210,6 +237,8 @@ class UpdateDialog:
         w = tk.Toplevel(app.root)
         self.window = w
         self.migration = migration
+        # A ZIP copy on Mac or Linux can't update itself since 3.3 (no ZIP in the release).
+        self.manual = not migration and app.needs_manual_download(release)
         title = 'Nova forma de instalar' if migration else 'Atualização encontrada'
         w.title(title)
         w.transient(app.root)
@@ -246,8 +275,15 @@ class UpdateDialog:
         notes.configure(state='disabled')
         ttk.Label(
             outer,
-            text='Seus ajustes, chaves e histórico continuam exatamente como estão.',
+            text=(
+                'Esta versão vem num instalador novo. Clique em "Abrir página de download", baixe o '
+                'arquivo do seu computador e abra. Seus ajustes, chaves e histórico continuam guardados.'
+                if self.manual
+                else 'Seus ajustes, chaves e histórico continuam exatamente como estão.'
+            ),
             style='Small.TLabel',
+            wraplength=px(470),
+            justify='left',
         ).pack(anchor='w', pady=(px(10), 0))
         self.progress_box = ttk.Frame(outer)
         self.progress_text = tk.StringVar(value='Começando…')
@@ -258,10 +294,12 @@ class UpdateDialog:
         buttons.pack(side='bottom', fill='x', pady=(px(20), 0))
         self.now_btn = ttk.Button(
             buttons,
-            text='Instalar agora' if migration else 'Atualizar agora',
+            text='Abrir página de download'
+            if self.manual
+            else ('Instalar agora' if migration else 'Atualizar agora'),
             style='Primary.TButton',
             compound='left',
-            command=self.start,
+            command=self.open_page if self.manual else self.start,
         )
         self.now_btn.configure(image=app.icon('download', 18, c['accent_ink']))
         self.now_btn.pack(side='right')
@@ -271,6 +309,10 @@ class UpdateDialog:
         w.bind('<Escape>', lambda e: self.later())
         feedback._show_centered(app, w)
         self.now_btn.focus_set()
+
+    def open_page(self):
+        webbrowser.open(self.release.page_url)
+        self.close()
 
     def start(self):
         if not self.app.begin_update(self.release):

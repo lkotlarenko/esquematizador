@@ -81,6 +81,7 @@ brazilianportuguese.AdvancedNote=Se deixar desmarcado, o programa vai para a pas
 brazilianportuguese.DesktopShortcut=Criar um atalho na Área de Trabalho
 brazilianportuguese.Shortcuts=Atalhos:
 brazilianportuguese.OpenNow=Abrir o Esquematizador agora
+brazilianportuguese.FolderNotWritable=Não dá para instalar nesta pasta.%n%nO Windows só deixa gravar arquivos nela com senha de administrador.%n%nEscolha outra pasta dentro da sua pasta de usuário, ou volte e desmarque a opção "Quero escolher outra pasta para instalar".
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopShortcut}"; GroupDescription: "{cm:Shortcuts}"
@@ -119,6 +120,40 @@ begin
   { The folder page only appears when "Opções avançadas" asks for it (or on an upgrade it keeps the old folder). }
   if PageID = wpSelectDir then
     Result := not AdvancedPage.Values[0];
+end;
+
+function FolderWritable(Dir: String): Boolean;
+var
+  Created: Boolean;
+  Probe: String;
+begin
+  Created := False;
+  if not DirExists(Dir) then
+  begin
+    if not ForceDirectories(Dir) then
+    begin
+      Result := False;
+      exit;
+    end;
+    Created := True;
+  end;
+  Probe := AddBackslash(Dir) + 'esquematizador-teste.tmp';
+  Result := SaveStringToFile(Probe, 'ok', False);
+  if Result then
+    DeleteFile(Probe);
+  if Created then
+    RemoveDir(Dir);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  { A folder like C:\Program Files needs an administrator; say so before installing fails. }
+  if (CurPageID = wpSelectDir) and not FolderWritable(WizardDirValue) then
+  begin
+    MsgBox(CustomMessage('FolderNotWritable'), mbError, MB_OK);
+    Result := False;
+  end;
 end;
 
 function ShouldRelaunch: Boolean;
