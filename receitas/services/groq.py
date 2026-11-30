@@ -2,7 +2,7 @@
 
 import json
 
-from receitas.domain.audit import flagged, lowercase_result, reconcile, shuffle_result
+from receitas.domain.audit import flagged, lowercase_result, reconcile
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
 from receitas.domain.language import localize_result
 from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, request_options
@@ -141,10 +141,7 @@ def extract(recipe, settings, key):
                 )
         if settings.get('portuguese_cleanup', True):
             a = localize_result(a)
-        a = lowercase_result(a)
-        if settings.get('shuffle_ingredients', True):
-            a = shuffle_result(a, description=recipe['description'])
-        return a
+        return lowercase_result(a)
 
     double = settings['double_check'] and recipe['description'].strip()
     pool = settings.get('_reading_pool') if settings.get('parallel_checks', True) else None
@@ -175,7 +172,4 @@ def extract(recipe, settings, key):
                 a['note'] += ' | Não deu para fazer a segunda leitura: ' + str(e)
     if settings.get('portuguese_cleanup', True):
         a = localize_result(a)
-    a = lowercase_result(a)
-    if settings.get('shuffle_ingredients', False):
-        a = shuffle_result(a, description=recipe['description'])
-    return a
+    return lowercase_result(a)

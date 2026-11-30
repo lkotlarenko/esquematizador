@@ -315,6 +315,7 @@ def tab_documents(app, form, page):
     """Documentos."""
     px, w, wrap, vals, heading, field = app.px, form.window, form.wrap, form.vals, form.heading, form.field
     documents = page
+    switch = form.switch
     heading(
         documents,
         'Modelo do documento',
@@ -336,6 +337,13 @@ def tab_documents(app, form, page):
         style='CardPrimary.TButton',
         command=lambda: app.template_editor(parent=w, on_change=refresh_model),
     ).pack(side='right')
+    heading(documents, 'Lista de ingredientes')
+    switch(
+        documents,
+        'shuffle_ingredients',
+        'Misturar a ordem dos ingredientes na lista',
+        hint='O próprio programa mistura, depois de conferir a lista. A leitura dos ingredientes não muda.',
+    )
     heading(
         documents,
         'Divulgação nas redes sociais (opcional)',
@@ -631,7 +639,6 @@ def tab_ai(app, form, page):
     mode_changed()
     del parallel
     heading(ai, 'Lista final')
-    switch(ai, 'shuffle_ingredients', 'Misturar a ordem dos ingredientes')
     switch(ai, 'portuguese_cleanup', 'Traduzir ingredientes simples que vierem em inglês')
     heading(ai, 'Velocidade')
     choice(ai, 'effort', list(EFFORTS.items()))

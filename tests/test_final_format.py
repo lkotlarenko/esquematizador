@@ -5,7 +5,7 @@ from unittest.mock import patch
 from receitas.config.defaults import DEFAULTS
 from receitas.documents.template import render_text
 from receitas.documents.templates import default_template
-from receitas.domain.audit import lowercase_result, shuffle_result
+from receitas.domain.audit import finish_list, lowercase_result, shuffle_result
 from receitas.domain.extraction import validate_selection
 from receitas.services.groq import extract
 from receitas.services.http import ServiceError
@@ -28,16 +28,21 @@ class FinalFormatTests(unittest.TestCase):
         recipe = dict(RECIPE, description=source)
         with patch('receitas.services.groq.request', side_effect=[response(raw), response(raw)]):
             out = extract(recipe, DEFAULTS, 'key')
-        self.assertCountEqual(out['ingredients'].splitlines(), source.lower().splitlines())
-        self.assertNotEqual(out['ingredients'], source.lower())
-        self.assertEqual(out['evidence'][0]['quote'], '2 OVOS')
+        # The models' answer keeps the source order; the program mixes it afterwards, once.
+        self.assertEqual(out['ingredients'], source.lower())
+        final = finish_list(out, DEFAULTS, source)
+        self.assertCountEqual(final['ingredients'].splitlines(), source.lower().splitlines())
+        self.assertNotEqual(final['ingredients'], source.lower())
+        self.assertEqual(final['evidence'][0]['quote'], '2 OVOS')
+        self.assertEqual(finish_list(out, dict(DEFAULTS, shuffle_ingredients=False), source), out)
 
     def test_audit_failure_still_formats(self):
         source = '2 OVOS\n1 LIMÃO'
         raw = selection(*enumerate(source.splitlines(), 1))
         with patch('receitas.services.groq.request', side_effect=[response(raw), ServiceError('busy')]):
             out = extract(dict(RECIPE, description=source), DEFAULTS, 'key')
-        self.assertEqual(out['ingredients'], '1 limão\n2 ovos')
+        self.assertEqual(out['ingredients'], '2 ovos\n1 limão')
+        self.assertEqual(finish_list(out, DEFAULTS, source)['ingredients'], '1 limão\n2 ovos')
         self.assertEqual(out['status'], 'review')
 
     def test_english_cleanup_before_lowercase(self):

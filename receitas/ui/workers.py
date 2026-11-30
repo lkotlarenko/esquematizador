@@ -13,6 +13,7 @@ from pathlib import Path
 from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
+from receitas.domain.audit import finish_list
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import technical_details
 from receitas.services.drive import connect_drive, sync_local, upload_drive
@@ -271,6 +272,12 @@ class WorkersMixin:
                     r['name'] = r['video_title']
                 result = extract(r, s, k.get('GROQ_API_KEY'))
                 result = fallback(r, result, s, k.get('GROQ_API_KEY'), extract)
+                source = (
+                    result.get('transcript')
+                    if result.get('source_kind') == 'transcript'
+                    else r['description']
+                )
+                result = finish_list(result, s, source or '')
                 if not result['ingredients'] and previous.get('ingredients'):
                     raise ServiceError(
                         'bad_response',

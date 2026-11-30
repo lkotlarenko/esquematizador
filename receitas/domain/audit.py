@@ -3,6 +3,7 @@
 import random
 import re
 
+from receitas.domain.arrange import mix_lines
 from receitas.domain.extraction import source_lines, validate_selection
 
 
@@ -69,15 +70,7 @@ def shuffle_result(result, rng=None, description=None):
     rng = rng or random.SystemRandom()
 
     def permute(part):
-        if len(set(part)) < 2:
-            return part
-        original = list(part)
-        rng.shuffle(part)
-        if part == original:
-            # Ensure an observable permutation even if the RNG returns the same order.
-            other = next(i for i, x in enumerate(part) if x != part[0])
-            part[0], part[other] = part[other], part[0]
-        return part
+        return mix_lines(part, rng)
 
     evidence = result.get('evidence', [])
     headers = [n for n, text in source_lines(description or '').items() if _SECTION.fullmatch(text)]
@@ -111,3 +104,13 @@ def shuffle_result(result, rng=None, description=None):
             'A receita tem partes separadas (massa, recheio…). Misturei a ordem só dentro de cada parte. Confira no vídeo.',
         )
     return final
+
+
+def finish_list(result, settings, source=''):
+    """Last step for every recipe, after both readings and any fallback: mix the order locally.
+
+    The models only cite lines in their original order; mixing is the program's job, done once.
+    """
+    if not settings.get('shuffle_ingredients', True) or not result.get('ingredients', '').strip():
+        return result
+    return shuffle_result(result, description=source)
