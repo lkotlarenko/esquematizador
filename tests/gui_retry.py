@@ -86,6 +86,16 @@ def main():
             a.update_controls()
             assert str(a.menu.entrycget(menu, 'state')) == 'disabled'
 
+            # ⋯ → "Salvar esta receita em PDF" (the converter is replaced: CI has no Word).
+            assert str(a.menu.entrycget(a.menu_actions['pdf'], 'state')) == 'normal'
+            made = Path(r['file']).with_suffix('.pdf')
+            a.save_pdf(convert=lambda source: (made.write_bytes(b'%PDF'), made)[1])
+            deadline = time.time() + 10
+            while getattr(a, 'last_pdf', None) is None and time.time() < deadline:
+                root.update()
+                time.sleep(0.02)
+            assert a.last_pdf == made
+
             # Next day: the limit renewed, and the app offers to retry the stopped recipe.
             broken.clear()
             shown = []

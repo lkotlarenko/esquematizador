@@ -239,6 +239,7 @@ class App(
             row and not row.get('file') and eligible_for_export(row, self.settings['auto_generate'])
         )
         menu_state['retryfailed'] = bool(self.failed_rows())
+        menu_state['pdf'] = bool(row and row.get('file'))
         for key, enabled in menu_state.items():
             self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
         self.ingredients.configure(state='normal' if row else 'disabled')

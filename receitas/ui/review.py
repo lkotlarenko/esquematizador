@@ -1,15 +1,19 @@
 """The review panel: open a recipe, edit and approve its ingredients, previews and the video."""
 
 import copy
+import queue
+import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
 from tkinter import ttk
 
+from receitas.documents.pdf import save_pdf
 from receitas.documents.template import render
 from receitas.documents.updater import snapshot
 from receitas.domain.review import card_state, needs_warning
 from receitas.errors import (
+    RETRY,
     AppError,
 )
 from receitas.storage.recovery import diagnostic
@@ -366,3 +370,37 @@ class ReviewMixin:
             )
         )
         self.preview_page = page
+
+    def save_pdf(self, vid=None, convert=None):
+        """⋯ → "Salvar esta receita em PDF": made next to the document, by Word or LibreOffice."""
+        r = self.get(vid)
+        if not r or not r.get('file'):
+            return
+        convert = convert or save_pdf
+        self.toast('Criando o PDF… pode levar alguns segundos.', 'info')
+        results = queue.Queue()
+        source = r['file']
+
+        def run():
+            try:
+                results.put(convert(source))
+            except AppError as exc:
+                results.put(exc)
+            except Exception as exc:
+                diagnostic(self.home, exc, 'pdf')
+                results.put(AppError('pdf_failed', detail=type(exc).__name__))
+
+        def check():
+            try:
+                value = results.get_nowait()
+            except queue.Empty:
+                self.root.after(200, check)
+                return
+            if isinstance(value, AppError):
+                feedback.show_error(self, value, actions={RETRY: lambda: self.save_pdf(r['id'], convert)})
+            else:
+                self.last_pdf = value
+                self.toast('PDF criado ✓', action=lambda: open_path(value), action_label='Abrir')
+
+        threading.Thread(target=run, daemon=True).start()
+        self.root.after(200, check)

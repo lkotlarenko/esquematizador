@@ -259,6 +259,28 @@ CATALOG = {
         short='A atualização não foi concluída. A versão anterior continua funcionando.',
         actions=(RETRY,),
     ),
+    'pdf_unavailable': Friendly(
+        title='Não encontrei um programa para criar o PDF',
+        what='Para transformar o documento em PDF, o Esquematizador usa o Word ou o LibreOffice.',
+        why='Nenhum dos dois foi encontrado neste computador.',
+        steps=(
+            'Abra o documento no Word e use Arquivo → Salvar como → PDF.',
+            'Ou instale o LibreOffice, que é gratuito, e tente de novo.',
+        ),
+        short='Não encontrei o Word nem o LibreOffice para criar o PDF.',
+        actions=(),
+    ),
+    'pdf_failed': Friendly(
+        title='Não deu para criar o PDF',
+        what='O documento não pôde ser transformado em PDF.',
+        why='Isso costuma acontecer quando o documento está aberto ou o Word está mostrando alguma janela.',
+        steps=(
+            'Feche o Word e tente de novo.',
+            'Se continuar, abra o documento e use Arquivo → Salvar como → PDF.',
+        ),
+        short='Não deu para criar o PDF. Feche o Word e tente de novo.',
+        actions=(RETRY,),
+    ),
     'unexpected': Friendly(
         title='Algo deu errado',
         what='Aconteceu um problema inesperado.',
