@@ -454,13 +454,10 @@ class LayoutMixin:
             text=f'{greeting(now.hour)}! Cole aqui o e-mail com os links das receitas ♡'
         )
         self.arrange_compose(compact=has_rows)
-        # On small windows, reviewing a recipe gets the whole screen (the paste card steps aside).
+        # The paste card steps aside while a batch runs (the progress card takes its place) and,
+        # on small windows, while a recipe is being reviewed.
         reviewing_small = bool(self.compact_layout) and has_rows and self.current is not None
-        self._show(
-            self.compose,
-            not reviewing_small,
-            before=self.progress_card if self.progress_card.winfo_manager() else None,
-        )
+        self._show(self.compose, not reviewing_small and not self.busy)
         self.placeholder.configure(
             text='Tem mais links? Cole aqui (Ctrl+V)…'
             if has_rows
