@@ -1,0 +1,78 @@
+name: Release
+
+# Push a tag like v3.1.0 to publish a release:
+#   1. the version in receitas/__init__.py must match the tag, and CHANGELOG.md must describe it;
+#   2. lint and all tests run on Linux and Windows (the same CI workflow);
+#   3. the Windows ZIP and its checksum are built and published as a GitHub Release,
+#      with the Portuguese notes from CHANGELOG.md first and the technical list after.
+# The in-app updater reads exactly this release.
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Version and notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/release.py check "$GITHUB_REF_NAME"
+
+  checks:
+    name: Lint and tests
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish release
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: python scripts/build.py
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python scripts/release.py notes "$version" > notes.md
+          previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$GITHUB_REF_NAME" | head -n1 || true)
+          args=(-f "tag_name=$GITHUB_REF_NAME")
+          if [ -n "$previous" ]; then args+=(-f "previous_tag_name=$previous"); fi
+          {
+            echo
+            echo '---'
+            echo
+            echo '<details><summary>Detalhes técnicos</summary>'
+            echo
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${args[@]}" --jq .body || echo 'Lista técnica indisponível.'
+            echo
+            echo '</details>'
+          } >> notes.md
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/Esquematizador_de_Receitas_${version}.zip" \
+            dist/SHA256SUMS.txt \
+            --title "Esquematizador de Receitas ${version}" \
+            --notes-file notes.md \
+            --latest

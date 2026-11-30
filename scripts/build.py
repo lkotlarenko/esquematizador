@@ -1,9 +1,11 @@
-"""Build the distributable zipapp and the Windows-friendly ZIP.
+"""Build the distributable zipapp, the Windows-friendly ZIP and its checksum file.
 
 Usage (from the repository root):  python scripts/build.py
-Outputs: dist/esquematizador.pyz and dist/Esquematizador_de_Receitas_<version>.zip
+Outputs: dist/esquematizador.pyz, dist/Esquematizador_de_Receitas_<version>.zip and
+dist/SHA256SUMS.txt (checked by the in-app updater before installing).
 """
 
+import hashlib
 import re
 import sys
 import zipfile
@@ -22,6 +24,7 @@ LAUNCHERS = [
     'requirements.txt',
     'requirements-transcricao.txt',
     'README.md',
+    'CHANGELOG.md',
 ]
 
 
@@ -47,7 +50,9 @@ def main():
         zf.write(pyz, pyz.name)
         for name in LAUNCHERS:
             zf.write(ROOT / name, name)
-    print(f'Built {pyz.relative_to(ROOT)} and {bundle.relative_to(ROOT)}')
+    digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    (DIST / 'SHA256SUMS.txt').write_text(f'{digest}  {bundle.name}\n', encoding='utf-8')
+    print(f'Built {pyz.relative_to(ROOT)}, {bundle.relative_to(ROOT)} and dist/SHA256SUMS.txt')
     return 0
 
 
