@@ -16,6 +16,28 @@ ACCENT = '#9b4770'
 PALE = '#f5e2ea'
 
 
+# Preferred interface fonts per platform; the first installed one wins.
+FONT_CANDIDATES = {
+    'win32': ('Segoe UI', 'Tahoma', 'Arial'),
+    'darwin': ('SF Pro Text', 'Helvetica Neue', 'Helvetica', 'Arial'),
+    'linux': ('Inter', 'Cantarell', 'Noto Sans', 'Ubuntu', 'DejaVu Sans', 'Liberation Sans'),
+}
+
+
+def pick_font_family(root, platform=None):
+    """Return a font family that exists on this computer (never a missing Windows-only font)."""
+    platform = platform or sys.platform
+    key = 'win32' if platform.startswith('win') else 'darwin' if platform == 'darwin' else 'linux'
+    try:
+        installed = {f.lower(): f for f in tkfont.families(root)}
+    except tk.TclError:
+        installed = {}
+    for name in FONT_CANDIDATES[key]:
+        if name.lower() in installed:
+            return installed[name.lower()]
+    return tkfont.nametofont('TkDefaultFont', root=root).actual('family')
+
+
 class ThemeMixin:
     def install_icon(self):
         # The image is embedded inside the zipapp, independent of the working directory.
@@ -83,16 +105,22 @@ class ThemeMixin:
         self.border = border
         self.highlight = highlight
         self.root.configure(bg=bg)
+        if not hasattr(self, 'font_family'):
+            self.font_family = pick_font_family(self.root)
         if not hasattr(self, 'bodyfont'):
-            self.bodyfont = tkfont.Font(root=self.root, family='Segoe UI', size=size)
-            self.headingfont = tkfont.Font(root=self.root, family='Segoe UI', size=size + 1, weight='bold')
-            self.titlefont = tkfont.Font(root=self.root, family='Segoe UI', size=size + 8, weight='bold')
+            self.bodyfont = tkfont.Font(root=self.root, family=self.font_family, size=size)
+            self.headingfont = tkfont.Font(
+                root=self.root, family=self.font_family, size=size + 1, weight='bold'
+            )
+            self.titlefont = tkfont.Font(
+                root=self.root, family=self.font_family, size=size + 8, weight='bold'
+            )
         else:
             self.bodyfont.configure(size=size)
             self.headingfont.configure(size=size + 1)
             self.titlefont.configure(size=size + 8)
         for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
-            tkfont.nametofont(name, root=self.root).configure(family='Segoe UI', size=size)
+            tkfont.nametofont(name, root=self.root).configure(family=self.font_family, size=size)
         st = ttk.Style(self.root)
         st.theme_use('clam')
         st.configure(
@@ -308,7 +336,7 @@ class ThemeMixin:
             wrap='word',
             height=4,
             width=1,
-            font=('Segoe UI', 11),
+            font=(self.font_family, 11),
             bg='white',
             fg=INK,
             relief='flat',

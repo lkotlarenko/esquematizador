@@ -1,4 +1,4 @@
 -r requirements.txt
 -r requirements-transcricao.txt
 pytest>=8,<10
-ruff>=0.15,<1
+ruff==0.17.6

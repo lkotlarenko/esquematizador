@@ -4,6 +4,7 @@ They drive the real Tk window with mocked network calls. They need Tk and a
 display: CI runs them under ``xvfb-run`` on Linux and natively on Windows.
 Locally they are skipped when Tk or a display is missing.
 """
+
 import importlib
 from pathlib import Path
 

@@ -41,8 +41,16 @@ class StabilityTests(unittest.TestCase):
 
     def test_settings_type_and_bounds(self):
         self.assertEqual(clean_settings({'font_size': 100, 'workers': 0})['workers'], 1)
-        with self.assertRaises(ValueError):
-            clean_settings({'auto_generate': 'false'})
+        # One bad value resets only itself; the rest of the settings survive.
+        problems = []
+        s = clean_settings(
+            {'auto_generate': 'false', 'theme': 'neon', 'output': ' ', 'author': 'Pessoa'}, problems=problems
+        )
+        self.assertFalse(s['auto_generate'])
+        self.assertEqual(s['theme'], 'light')
+        self.assertTrue(s['output'].strip())
+        self.assertEqual(s['author'], 'Pessoa')
+        self.assertEqual(sorted(problems), ['auto_generate', 'output', 'theme'])
 
     def test_legacy_row_and_duplicate(self):
         r = clean_rows([{'id': 'abcdefghijk', 'status': 'saved'}])[0]

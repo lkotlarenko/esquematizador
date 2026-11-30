@@ -38,7 +38,7 @@ def main():
         called = []
         seen = []
 
-        def fetch(videos, key):
+        def fetch(videos, key, **_):
             called.append(list(videos))
             return {v: {'title': 'Receita', 'channelTitle': 'Canal', 'description': '2 ovos'} for v in videos}
 

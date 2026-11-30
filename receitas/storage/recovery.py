@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -30,67 +31,106 @@ def load_recoverable(path, default, validator, notices):
         return default
     except (ValueError, TypeError, KeyError, UnicodeError):
         backup = path.with_name(path.name + '.danificado-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
-        # If quarantine fails, propagate instead of overwriting the only copy.
-        path.rename(backup)
+        try:
+            path.rename(backup)
+        except OSError:
+            # Some synced or locked folders refuse renames; a copy still protects the data.
+            # If even copying fails, propagate instead of overwriting the only copy.
+            shutil.copy2(path, backup)
         notices.append(
             f'Arquivo de dados inválido: {path.name}. Uma cópia foi preservada em {backup}. Abra a pasta de dados para recuperar as informações.'
         )
         return default
 
 
-def clean_rows(data):
+def clean_row(row, seen):
+    """Validate one history entry; raise ValueError when it cannot be trusted."""
+    if (
+        not isinstance(row, dict)
+        or not isinstance(row.get('id'), str)
+        or not ID_RE.fullmatch(row['id'])
+        or row['id'] in seen
+    ):
+        raise ValueError('Receita inválida ou duplicada')
+    base = parse_email('https://youtu.be/' + row['id'])[0][0]
+    for k, v in row.items():
+        if k in base and type(v) is not type(base[k]):
+            raise ValueError('Campo inválido no histórico')
+        base[k] = v
+    if base['status'] not in STATUSES:
+        raise ValueError('Estado inválido')
+    if 'extraction_status' not in row:
+        base['extraction_status'] = (
+            row.get('status') if row.get('status') in ('pending', 'grounded', 'review', 'error') else 'review'
+        )
+    if base['extraction_status'] not in ('pending', 'grounded', 'review', 'error', 'processing'):
+        raise ValueError('Estado de extração inválido')
+    for e in base['evidence']:
+        if (
+            not isinstance(e, dict)
+            or type(e.get('line')) is not int
+            or e['line'] < 1
+            or not isinstance(e.get('quote'), str)
+        ):
+            raise ValueError('Evidência inválida')
+    if base['source_kind'] not in ('description', 'transcript') or any(
+        not isinstance(v, str) for v in base['issues']
+    ):
+        raise ValueError('Fonte inválida')
+    for k in ('document_ingredients', 'document_source_kind', 'document_extraction_status'):
+        if k in base and not isinstance(base[k], str):
+            raise ValueError('Referência de documento inválida')
+    if any(
+        k in base and type(base[k]) is not bool
+        for k in ('document_warning', 'document_approved', 'document_bullets')
+    ):
+        raise ValueError('Referência de documento inválida')
+    if base['status'] == 'processing':
+        base['status'] = 'pending'
+    seen.add(row['id'])
+    return base
+
+
+def clean_rows(data, rejected=None):
+    """Validate a day's history.
+
+    With ``rejected`` (a list), invalid entries are collected there and the rest of
+    the day still loads. Without it, any invalid entry rejects the whole list.
+    """
     if not isinstance(data, list):
         raise ValueError('Histórico inválido')
     result = []
     seen = set()
     for row in data:
-        if (
-            not isinstance(row, dict)
-            or not isinstance(row.get('id'), str)
-            or not ID_RE.fullmatch(row['id'])
-            or row['id'] in seen
-        ):
-            raise ValueError('Receita inválida ou duplicada')
-        seen.add(row['id'])
-        base = parse_email('https://youtu.be/' + row['id'])[0][0]
-        for k, v in row.items():
-            if k in base and type(v) is not type(base[k]):
-                raise ValueError('Campo inválido no histórico')
-            base[k] = v
-        if base['status'] not in STATUSES:
-            raise ValueError('Estado inválido')
-        if 'extraction_status' not in row:
-            base['extraction_status'] = (
-                row.get('status')
-                if row.get('status') in ('pending', 'grounded', 'review', 'error')
-                else 'review'
-            )
-        if base['extraction_status'] not in ('pending', 'grounded', 'review', 'error', 'processing'):
-            raise ValueError('Estado de extração inválido')
-        for e in base['evidence']:
-            if (
-                not isinstance(e, dict)
-                or type(e.get('line')) is not int
-                or e['line'] < 1
-                or not isinstance(e.get('quote'), str)
-            ):
-                raise ValueError('Evidência inválida')
-        if base['source_kind'] not in ('description', 'transcript') or any(
-            not isinstance(v, str) for v in base['issues']
-        ):
-            raise ValueError('Fonte inválida')
-        for k in ('document_ingredients', 'document_source_kind', 'document_extraction_status'):
-            if k in base and not isinstance(base[k], str):
-                raise ValueError('Referência de documento inválida')
-        if any(
-            k in base and type(base[k]) is not bool
-            for k in ('document_warning', 'document_approved', 'document_bullets')
-        ):
-            raise ValueError('Referência de documento inválida')
-        if base['status'] == 'processing':
-            base['status'] = 'pending'
-        result.append(base)
+        try:
+            result.append(clean_row(row, seen))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            if rejected is None:
+                raise ValueError('Receita inválida ou duplicada') from None
+            rejected.append(row)
     return result
+
+
+def load_rows(path, notices):
+    """Load a day's history, setting aside only the entries that are damaged."""
+    rejected = []
+    rows = load_recoverable(path, [], lambda data: clean_rows(data, rejected), notices)
+    if rejected:
+        path = Path(path)
+        backup = path.with_name(f'{path.stem}.ignoradas-{datetime.now():%Y%m%d-%H%M%S-%f}.json')
+        try:
+            backup.write_text(
+                json.dumps(rejected, ensure_ascii=False, indent=2, default=str), encoding='utf-8'
+            )
+            where = f' Uma cópia foi guardada em {backup}.'
+        except OSError:
+            where = ''
+        count = len(rejected)
+        notices.append(
+            f'{count} {"receita danificada foi ignorada" if count == 1 else "receitas danificadas foram ignoradas"} '
+            f'no histórico de {path.stem}. As demais foram carregadas normalmente.{where}'
+        )
+    return rows
 
 
 def clean_draft(data):

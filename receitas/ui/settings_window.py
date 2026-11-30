@@ -370,7 +370,7 @@ class SettingsMixin:
         ttk.Combobox(
             access, values=[10, 11, 12, 13, 14, 15, 16], textvariable=fontvar, state='readonly', width=8
         ).pack(anchor='w', pady=8)
-        previewfont = tkfont.Font(root=w, family='Segoe UI', size=fontvar.get())
+        previewfont = tkfont.Font(root=w, family=self.font_family, size=fontvar.get())
         ttk.Label(
             access, text='Exemplo: 2 xícaras de farinha de trigo', font=previewfont, wraplength=550
         ).pack(anchor='w', pady=8)

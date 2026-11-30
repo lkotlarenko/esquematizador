@@ -50,7 +50,7 @@ class LayoutMixin:
             height=2,
             width=1,
             wrap='word',
-            font=('Segoe UI', 10),
+            font=(self.font_family, 10),
             bg='white',
             fg=INK,
             relief='flat',

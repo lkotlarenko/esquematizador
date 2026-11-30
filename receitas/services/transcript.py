@@ -3,7 +3,7 @@
 import requests
 
 from receitas.domain.parsing import ID_RE
-from receitas.services.http import ServiceError
+from receitas.services.http import Cancelled, ServiceError
 
 
 class TranscriptUnavailable(Exception):
@@ -84,6 +84,8 @@ def fallback(recipe, initial, settings, key, extractor):
 
     try:
         result = extractor(local, cfg, key)
+    except Cancelled:
+        raise
     except ServiceError as exc:
         return dict(
             initial,

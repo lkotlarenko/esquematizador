@@ -60,13 +60,13 @@ def clean_keys(data):
     return keys
 
 
-def clean_config(data):
+def clean_config(data, problems=None):
     if not isinstance(data, dict) or not isinstance(data.get('settings', {}), dict):
         raise ValueError('Configuração inválida')
     version = data.get('version', CONFIG_VERSION)
     if type(version) is not int or version > CONFIG_VERSION:
         raise ValueError('Versão de configuração desconhecida')
-    return clean_settings(data.get('settings', {})), clean_keys(data.get('keys', {}))
+    return clean_settings(data.get('settings', {}), problems=problems), clean_keys(data.get('keys', {}))
 
 
 def read_env_file(path):
@@ -95,6 +95,29 @@ def legacy_env_files(home):
     return candidates
 
 
+SETTING_LABELS = {
+    'output': 'pasta dos documentos',
+    'model': 'modelo de IA',
+    'cleanup_model': 'modelo revisor',
+    'prompt': 'instruções da IA',
+    'template': 'modelo do documento',
+    'theme': 'tema',
+    'drive_mode': 'Google Drive',
+    'effort': 'velocidade',
+    'author': 'nome no crédito',
+    'social_handle': 'perfil de divulgação',
+}
+
+
+def report_problems(problems, notices):
+    if problems:
+        names = ', '.join(dict.fromkeys(SETTING_LABELS.get(k, k) for k in problems))
+        notices.append(
+            f'Alguns ajustes estavam com valores inválidos e voltaram ao padrão: {names}. '
+            'Confira em Configurações; o restante foi mantido.'
+        )
+
+
 class ConfigStore:
     def __init__(self, home):
         self.home = Path(home)
@@ -107,8 +130,10 @@ class ConfigStore:
 
     def load(self, notices):
         """Return ``(settings, keys, migrated)``. Missing config means defaults; nothing is written."""
+        problems = []
         if self.path.exists():
-            result = load_recoverable(self.path, None, clean_config, notices)
+            result = load_recoverable(self.path, None, lambda d: clean_config(d, problems), notices)
+            report_problems(problems, notices)
             if result is not None:
                 return result[0], result[1], False
             return dict(DEFAULTS), clean_keys({}), False
@@ -116,7 +141,10 @@ class ConfigStore:
         legacy_keys = self.home / LEGACY_KEYS
         if not (legacy_settings.exists() or legacy_keys.exists()):
             return dict(DEFAULTS), clean_keys({}), False
-        settings = load_recoverable(legacy_settings, None, lambda d: clean_settings(d, legacy=True), notices)
+        settings = load_recoverable(
+            legacy_settings, None, lambda d: clean_settings(d, legacy=True, problems=problems), notices
+        )
+        report_problems(problems, notices)
         if settings is None:
             settings = clean_settings({}, legacy=True)
         keys = {}

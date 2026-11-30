@@ -25,7 +25,7 @@ def main():
         a.add()
         root.update()
 
-        def fetch(ids, key):
+        def fetch(ids, key, **_):
             return {
                 i: {
                     'title': 'Receita',

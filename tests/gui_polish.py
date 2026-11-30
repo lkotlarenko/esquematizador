@@ -72,7 +72,7 @@ def main():
         write_started = threading.Event()
         writes = []
 
-        def fetch(ids, key):
+        def fetch(ids, key, **_):
             return {i: {'title': 'Receita', 'channelTitle': 'Canal', 'description': '2 ovos'} for i in ids}
 
         def extraction(r, s, k):

@@ -6,7 +6,7 @@ from receitas.domain.audit import AUDIT_PROMPT, flagged, lowercase_result, recon
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
 from receitas.domain.language import localize_result
 from receitas.domain.models import effort
-from receitas.services.http import ServiceError, request
+from receitas.services.http import Cancelled, ServiceError, request
 
 
 def select(recipe, settings, key, second=False):
@@ -48,6 +48,7 @@ def select(recipe, settings, key, second=False):
         'https://api.groq.com/openai/v1/chat/completions',
         headers={'Authorization': 'Bearer ' + key},
         json=body,
+        cancel=settings.get('_cancel'),
     )
     try:
         choice = data['choices'][0]
@@ -96,6 +97,7 @@ def audit(recipe, primary, settings, key):
         'https://api.groq.com/openai/v1/chat/completions',
         headers={'Authorization': 'Bearer ' + key},
         json=body,
+        cancel=settings.get('_cancel'),
     )
     try:
         choice = data['choices'][0]
@@ -113,6 +115,8 @@ def extract(recipe, settings, key):
         if recipe['description'].strip():
             try:
                 a = audit(recipe, a, settings, key)
+            except Cancelled:
+                raise
             except ServiceError as e:
                 a = flagged(
                     dict(a, issues=a.get('issues', []) + ['audit_failed']),
@@ -137,6 +141,8 @@ def extract(recipe, settings, key):
             raise
         try:
             a = combine(a, second.result())
+        except Cancelled:
+            raise
         except ServiceError as e:
             a['status'] = 'review'
             a['note'] += ' | Segunda leitura indisponível: ' + str(e)
@@ -145,6 +151,8 @@ def extract(recipe, settings, key):
         if double:
             try:
                 a = combine(a, select(recipe, settings, key, True))
+            except Cancelled:
+                raise
             except ServiceError as e:
                 a['status'] = 'review'
                 a['note'] += ' | Segunda leitura indisponível: ' + str(e)

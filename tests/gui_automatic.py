@@ -33,7 +33,7 @@ def main():
         ids = ['Abc123xyz_0', 'Def456uvw-1', 'Ghi789rst_2', 'abcdefghijk', 'ABCDEFGHIJK']
         a.input.insert('1.0', '\n'.join(f'https://youtu.be/{v} (Receita {i})' for i, v in enumerate(ids)))
 
-        def fetch(ids, key):
+        def fetch(ids, key, **_):
             return {
                 v: {
                     'title': 'Receita',

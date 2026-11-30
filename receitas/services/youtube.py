@@ -3,7 +3,7 @@
 from receitas.services.http import ServiceError, request
 
 
-def youtube(ids, key):
+def youtube(ids, key, cancel=None):
     if not key:
         raise ServiceError('Configure a chave da API do YouTube.')
     result = {}
@@ -11,6 +11,7 @@ def youtube(ids, key):
         data = request(
             'GET',
             'https://www.googleapis.com/youtube/v3/videos',
+            cancel=cancel,
             params={
                 'id': ','.join(ids[start : start + 50]),
                 'key': key,

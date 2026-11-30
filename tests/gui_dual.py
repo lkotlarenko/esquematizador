@@ -68,7 +68,7 @@ def main():
         active = 0
         peak = 0
 
-        def fetch(ids, key):
+        def fetch(ids, key, **_):
             return {
                 i: {'title': 'Receita', 'channelTitle': 'Canal', 'description': '2 ovos\n100 g de farinha'}
                 for i in ids

@@ -12,7 +12,7 @@ from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.services.drive import connect_drive, sync_local, upload_drive
 from receitas.services.groq import extract
-from receitas.services.http import ServiceError
+from receitas.services.http import Cancelled, ServiceError
 from receitas.services.transcript import fallback
 from receitas.services.youtube import youtube
 from receitas.storage.files import atomic_json
@@ -23,7 +23,7 @@ class WorkersMixin:
     def pause(self):
         self.stop.set()
         self.stopbtn.configure(state='disabled')
-        self.status.set('Pausando: aguardando solicitações em andamento…')
+        self.status.set('Pausando… as receitas que já estavam em andamento terminam em instantes.')
 
     def update_document(self):
         r = self.get()
@@ -183,7 +183,9 @@ class WorkersMixin:
 
     def process_worker(self, rows, s, k, iso):
         try:
-            snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'))
+            snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
+        except Cancelled:
+            return
         except ServiceError as e:
             for r in rows:
                 if self.stop.is_set():
@@ -251,6 +253,11 @@ class WorkersMixin:
                         document_dirty=False,
                         remote_update_required=False,
                     )
+            except Cancelled:
+                # Paused mid-way: keep the recipe exactly as it was so it can be resumed.
+                r.clear()
+                r.update(previous)
+                return r
             except ServiceError as e:
                 if previous.get('ingredients') or previous.get('file'):
                     r.update(previous)
@@ -505,6 +512,8 @@ class WorkersMixin:
                     if val not in self.worker_notices:
                         self.worker_notices.append(val)
                 elif kind == 'done':
+                    closing = getattr(self, 'close_when_idle', False)
+                    self.close_when_idle = False
                     self.active_ids.clear()
                     self.busy = False
                     self.progress['value'] = self.completed_count
@@ -544,7 +553,11 @@ class WorkersMixin:
                         self.root.after_idle(
                             lambda text=notice: messagebox.showwarning('Atenção', text, parent=self.root)
                         )
-                    if self.auto_after_process:
+                    if closing:
+                        # The user asked to close while work was running.
+                        self.auto_after_process = self.auto_after_export = False
+                        self.root.after_idle(self.close)
+                    elif self.auto_after_process:
                         self.auto_after_process = False
                         if (
                             not self.stop.is_set()
@@ -571,4 +584,5 @@ class WorkersMixin:
                 'Não foi possível gravar o histórico local. Confira o espaço em disco.',
             )
         finally:
-            self.poll_id = self.root.after(80, self.poll)
+            if not getattr(self, 'closed', False):
+                self.poll_id = self.root.after(80, self.poll)

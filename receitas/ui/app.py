@@ -18,7 +18,7 @@ from receitas.documents.updater import snapshot
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import eligible_for_export, needs_warning, warning_summary
 from receitas.storage.files import atomic_json, atomic_text, day_name
-from receitas.storage.recovery import clean_cleared, clean_draft, clean_rows, diagnostic, load_recoverable
+from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
 from receitas.system.desktop import open_path
 from receitas.ui.dialogs import Extras
 from receitas.ui.layout import LayoutMixin
@@ -264,7 +264,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                 self.show_note()
 
     def load_day(self):
-        self.rows = load_recoverable(self.statefile(), [], clean_rows, self.recovery_notices)
+        self.rows = load_rows(self.statefile(), self.recovery_notices)
         self.current = None
         self.editor_dirty = False
         for r in self.rows:
@@ -316,7 +316,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                 self.home / 'drafts' / f'{target}.json', '', clean_draft, self.recovery_notices
             )
             # Preflight history before switching the UI to the new date.
-            load_recoverable(self.home / 'days' / f'{target}.json', [], clean_rows, self.recovery_notices)
+            load_rows(self.home / 'days' / f'{target}.json', self.recovery_notices)
         except OSError:
             messagebox.showerror(
                 'Data', 'Não foi possível salvar os links deste dia. A data não foi alterada.'
@@ -898,10 +898,17 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
 
     def close(self):
         if self.busy:
-            messagebox.showinfo(
-                'Processamento em andamento',
-                'Use Pausar e aguarde a operação atual terminar antes de fechar.',
-            )
+            if getattr(self, 'close_when_idle', False):
+                return
+            if messagebox.askyesno(
+                'Fechar o aplicativo',
+                'Algumas receitas ainda estão em andamento. Pausar e fechar assim que elas terminarem?\n\n'
+                'Nada do que já foi feito será perdido.',
+                parent=self.root,
+            ):
+                self.close_when_idle = True
+                self.pause()
+                self.status.set('Fechando assim que as receitas em andamento terminarem…')
             return
         if self.check_edits() and self.ensure_history_saved():
             if not self.save_draft() and not messagebox.askyesno(
@@ -914,4 +921,5 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                     self.root.after_cancel(callback)
                 except tk.TclError:
                     pass
+            self.closed = True
             self.root.destroy()

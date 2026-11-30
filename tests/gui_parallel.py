@@ -23,7 +23,7 @@ def main():
         a.load_editor(a.rows[0]['id'])
         root.update()
 
-        def fetch(ids, key):
+        def fetch(ids, key, **_):
             return {i: {'title': 'Receita', 'channelTitle': 'Canal', 'description': '2 ovos'} for i in ids}
 
         active = 0

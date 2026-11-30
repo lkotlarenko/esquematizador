@@ -33,7 +33,8 @@ class SetupWizard:
         self.app = app
         self.first = first
         self.index = max(0, min(start, len(TITLES) - 1))
-        self.results = queue.Queue()
+        self.results = queue.Queue()  # key tests
+        self.shortcut_results = queue.Queue()
         self.tested = {}
         self.pending = False
         self.closed = False
@@ -563,7 +564,7 @@ class SetupWizard:
                     msg = str(exc)
                 except Exception:
                     msg = 'Não foi possível criar o atalho. Use Criar atalho.bat.'
-                self.results.put(msg)
+                self.shortcut_results.put(msg)
 
             threading.Thread(target=run, daemon=True).start()
             self.poll_id = self.w.after(100, self.poll_shortcut)
@@ -575,7 +576,7 @@ class SetupWizard:
         if self.closed:
             return
         try:
-            msg = self.results.get_nowait()
+            msg = self.shortcut_results.get_nowait()
         except queue.Empty:
             self.poll_id = self.w.after(100, self.poll_shortcut)
             return
