@@ -14,8 +14,8 @@ from tests.helpers import patch_ui_writes
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.ui.app.messagebox.showwarning'),
-        patch('receitas.ui.app.messagebox.showerror'),
+        patch('receitas.ui.feedback.show_error'),
+        patch('receitas.ui.feedback.show_error'),
     ):
         home = Path(d)
         (home / 'settings.json').write_text('{broken')
@@ -63,12 +63,12 @@ def main():
             assert not a.busy
 
         with (
-            patch('receitas.ui.app.messagebox.askyesno', return_value=True),
+            patch('receitas.ui.feedback.ask', return_value=True),
             patch(
                 'receitas.ui.workers.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
-            patch('receitas.ui.workers.extract', side_effect=ServiceError('timeout')),
+            patch('receitas.ui.workers.extract', side_effect=ServiceError('slow')),
         ):
             a.retry()
             wait()

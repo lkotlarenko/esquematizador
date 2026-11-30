@@ -56,7 +56,7 @@ def main():
             for x in descendants(w)
         )
         w.destroy()
-        a.settings.update(font_size=16, high_contrast=True, reduce_motion=True)
+        a.settings.update(theme='light', font_size=16, high_contrast=True, reduce_motion=True)
         a.style()
         a.adjust_access_size()
         root.update()
@@ -65,7 +65,7 @@ def main():
         assert a.palette[0] == '#ffffff'
         a.rows = parse_email('https://youtu.be/ABCDEFGHIJK (Um)\nhttps://youtu.be/abcdefghijk (Dois)')[0]
         a.refresh()
-        a.tree.selection_set(a.rows[0]['id'])
+        a.recipes.selection_set(a.rows[0]['id'])
         root.update()
         ready = threading.Event()
         release = threading.Event()
@@ -105,7 +105,7 @@ def main():
         ):
             a.process()
             assert ready.wait(2)
-            a.tree.selection_set(a.rows[1]['id'])
+            a.recipes.selection_set(a.rows[1]['id'])
             root.update()
             assert a.current == a.rows[1]['id']
             assert a.ingredients.cget('state') == 'disabled'

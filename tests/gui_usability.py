@@ -6,8 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from receitas.storage.files import day_name
 from receitas.ui.app import App
+from receitas.ui.layout import friendly_date
+from tests.gui_polish import descendants
 
 
 def main():
@@ -37,24 +38,32 @@ def main():
         app.copy_ingredients()
         assert root.clipboard_get() == '2 ovos'
         old = (date.today() - timedelta(days=1)).isoformat()
-        app.dayvar.set(day_name(old))
-        app.change_day()
+        app.change_day(old)
+        root.update()
         assert app.iso == old and not app.rows
+        assert app.header_title.cget('text') == 'Receitas do dia' and app.todaybtn.winfo_ismapped()
+        assert app.dayvar.get() == friendly_date(old)
         app.input.insert('1.0', 'https://youtu.be/abcdefghijk (Ontem)')
         app.add()
         root.update()
-        assert day_name(old) in app.historybox['values'] and day_name(today) in app.historybox['values']
+        assert (Path(d) / 'days' / f'{old}.json').exists() and (Path(d) / 'days' / f'{today}.json').exists()
+        app.calendar_window()
+        root.update()
+        days = [w for w in descendants(app.calendar_dialog) if isinstance(w, tk.ttk.Button)]
+        assert any(w.cget('style') == 'Primary.TButton' for w in days), 'the chosen day is highlighted'
+        app.calendar_dialog.destroy()
         app.today()
         root.update()
-        assert app.iso == today and len(app.rows) == 2
-        app.historyvar.set(day_name(old))
-        app.pick_history()
+        assert app.iso == today and len(app.rows) == 2 and not app.todaybtn.winfo_ismapped()
+        assert app.header_title.cget('text') == 'Receitas de hoje'
+        app.change_day(old)
         root.update()
         assert app.iso == old and len(app.rows) == 1
+        app.recipes.selection_set(app.rows[0]['id'])
         app.editor_dirty = True
-        with patch('receitas.ui.app.messagebox.askyesnocancel', return_value=None):
+        with patch('receitas.ui.feedback.choose', return_value=None):
             app.today()
-        assert app.iso == old and app.dayvar.get() == day_name(old)
+        assert app.iso == old and app.dayvar.get() == friendly_date(old), 'cancel keeps the day'
         app.editor_dirty = False
         app.close()
         print(

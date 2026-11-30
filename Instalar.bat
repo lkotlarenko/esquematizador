@@ -42,7 +42,7 @@ if defined PY_EXE goto create
  echo Instalando bibliotecas...
  ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt >>"%LOG%" 2>&1
  if errorlevel 1 goto fail
- ".venv\Scripts\python.exe" -c "import tkinter, requests, docx, googleapiclient, google_auth_oauthlib" >>"%LOG%" 2>&1
+ ".venv\Scripts\python.exe" -c "import tkinter, requests, docx, googleapiclient, google_auth_oauthlib, PIL.ImageTk" >>"%LOG%" 2>&1
  if errorlevel 1 goto fail
  if exist "%~dp0requirements-transcricao.txt" (
     echo Preparando recurso opcional de transcricao...

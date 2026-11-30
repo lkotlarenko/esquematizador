@@ -46,7 +46,7 @@ def main():
 
         def ex(r, s, k):
             if r['id'] == 'abcdefghijk':
-                raise ServiceError('Groq indisponível')
+                raise ServiceError('service_down')
             if r['id'] == 'Ghi789rst_2':
                 return validate_selection({'status': 'ausente', 'items': []}, r['description'])
             if r['id'] == 'Def456uvw-1':
@@ -88,7 +88,7 @@ def main():
             assert '8 xícaras' not in txt
             if i >= 2:
                 assert '2 ovos' not in txt
-        assert a.tree.item(ids[1])['values'][1] == 'No Drive • conferir'
+        assert a.recipes.card(ids[1]).state_kind == 'look', 'sent to Drive but still worth a look'
         assert len(list(drive.rglob('*.docx'))) == 5
         a.close()
         root = tk.Tk()

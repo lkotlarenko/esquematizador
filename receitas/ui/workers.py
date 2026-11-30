@@ -1,15 +1,19 @@
-"""Background jobs (fetch, generate, upload, update) and their event loop bridge to Tk."""
+"""Background jobs (fetch, create documents, upload, update) and their bridge to the window.
+
+Workers never touch Tk: they put events on a queue that ``poll`` reads every 80 ms.
+Each finished recipe is saved to the day's history immediately.
+"""
 
 import copy
 import queue
 import threading
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from tkinter import messagebox
 
 from receitas.documents.updater import snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
-from receitas.domain.review import eligible_for_export, needs_warning
+from receitas.domain.review import ATTENTION, LOOK, READY, card_state, eligible_for_export, needs_warning
+from receitas.errors import technical_details
 from receitas.services.drive import connect_drive, sync_local, upload_drive
 from receitas.services.groq import extract
 from receitas.services.http import Cancelled, ServiceError
@@ -17,14 +21,27 @@ from receitas.services.transcript import fallback
 from receitas.services.youtube import youtube
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
+from receitas.ui import feedback
+
+STAGE_TITLES = {
+    'process_worker': ('Buscando receitas', 'Buscando {done} de {total} receitas…'),
+    'export_worker': ('Criando documentos', 'Criando {done} de {total} documentos…'),
+    'upload_worker': ('Enviando ao Google Drive', 'Enviando {done} de {total} documentos…'),
+    'update_worker': ('Atualizando o documento', 'Atualizando o documento…'),
+}
 
 
 class WorkersMixin:
     def pause(self):
         self.stop.set()
         self.stopbtn.configure(state='disabled')
-        self.status.set('Pausando… as receitas que já estavam em andamento terminam em instantes.')
+        self.activity.set('Pausando… as receitas que já começaram terminam em instantes.')
 
+    def notice(self, kind='', message=''):
+        """Called from worker threads: remember a problem to explain when the batch ends."""
+        self.events.put(('notice', {'kind': kind, 'message': message}))
+
+    # --- updating an existing document ---------------------------------------
     def update_document(self):
         r = self.get()
         if not r or not r.get('file') or self.busy:
@@ -32,24 +49,27 @@ class WorkersMixin:
         if not self.save_review():
             return
         if not r['ingredients'].strip():
-            messagebox.showwarning('Lista vazia', 'Preencha os ingredientes antes de atualizar.')
+            self.inform('A lista está vazia', 'Escreva os ingredientes antes de atualizar o documento.')
             return
         if not (r.get('document_dirty') or r.get('export_warning')):
             return
         remote = r.get('uploaded', '')
-        detail = (
-            '\nA cópia sincronizada também será atualizada se a lista original corresponder.'
+        extra = (
+            '\n\nA cópia na pasta do Google Drive também será atualizada.'
             if remote and not remote.startswith(('http://', 'https://'))
-            else '\nA versão no Google Drive não será substituída automaticamente; atualize-a manualmente.'
+            else '\n\nA cópia que está no Google Drive (na internet) não muda sozinha: depois atualize por lá também.'
             if remote
             else ''
         )
-        if not messagebox.askyesno(
-            'Atualizar documento',
-            'Confirmar que você conferiu os ingredientes? O aplicativo substituirá SOMENTE a lista de ingredientes e removerá o alerta. O modo de preparo e o restante do documento serão preservados. Uma cópia de segurança será criada.'
-            + detail
-            + '\n\nFeche o documento no Word antes de continuar.',
-            parent=self.root,
+        if not feedback.ask(
+            self,
+            'Atualizar o documento?',
+            'Vou trocar somente a lista de ingredientes no Word e tirar o aviso "CONFERIR LISTA". '
+            'O modo de preparo e o resto do texto ficam como estão, e guardo uma cópia de segurança antes.'
+            + extra
+            + '\n\nAntes de continuar, feche o documento no Word.',
+            confirm='Atualizar documento',
+            cancel='Agora não',
         ):
             return
         if 'document_ingredients' not in r:
@@ -69,12 +89,12 @@ class WorkersMixin:
                 backup = update_ingredient_section(r['file'], r, backup_dir, bullets=s['ingredient_bullets'])
             except Exception as exc:
                 diagnostic(self.home, exc, 'atualizar documento')
-                r['note'] = (
-                    str(exc)
-                    if isinstance(exc, ValueError)
-                    else 'Não foi possível atualizar o documento. Feche o Word, confira permissões e espaço em disco e tente novamente.'
-                )
-                self.events.put(('notice', r['note']))
+                if isinstance(exc, ValueError):
+                    r['note'] = str(exc)
+                    self.notice(message=str(exc))
+                else:
+                    r['note'] = 'Não consegui atualizar o documento.'
+                    self.notice('disk')
                 self.emit(r)
                 continue
             remote = r.get('uploaded', '')
@@ -91,23 +111,26 @@ class WorkersMixin:
                     except Exception as exc:
                         diagnostic(self.home, exc, 'atualizar cópia Drive')
                         remote_issue = (
-                            'A cópia sincronizada não foi alterada. Feche o Word, abra a cópia do Drive e atualize a lista manualmente: '
-                            + remote
+                            'A cópia na pasta do Google Drive não mudou. Feche o Word, abra a cópia do Drive '
+                            'e atualize a lista à mão: ' + remote
                         )
             r.update(
                 approved=True,
                 export_warning=False,
+                error_kind='',
+                error_detail='',
                 status='uploaded' if remote else 'saved',
                 remote_update_required=bool(remote_issue),
-                note='Ingredientes atualizados. Cópia de segurança: '
+                note='Ingredientes atualizados. Cópia de segurança guardada em: '
                 + backup
                 + (' | ' + remote_issue if remote_issue else ''),
             )
             r.update(snapshot(r, bullets=s['ingredient_bullets']))
             self.emit(r)
             if remote_issue:
-                self.events.put(('notice', remote_issue))
+                self.notice(message=remote_issue)
 
+    # --- running a batch in the background ----------------------------------------
     def start(self, items, worker):
         if self.busy or not items or not self.check_edits() or not self.ensure_history_saved():
             self.auto_after_process = False
@@ -115,28 +138,27 @@ class WorkersMixin:
             return
         self.active_ids = set()
         self.worker_notices = []
+        self.batch_ids = []
         self.busy = True
-        self.tree.configure(selectmode='browse')
+        self.summary = None
         self.progress_failed = False
         self.stage = worker.__name__
+        self.stage_total = len(items)
         self.stop.clear()
         self.completed_count = 0
         self.progress.configure(maximum=len(items), value=0)
-        self.status.set(
-            {
-                'process_worker': f'Buscando {len(items)} receita(s)…',
-                'export_worker': f'Criando {len(items)} documento(s)…',
-                'upload_worker': f'Enviando {len(items)} documento(s)…',
-                'update_worker': 'Atualizando documento…',
-            }.get(self.stage, 'Processando…')
-        )
+        title, _ = STAGE_TITLES.get(self.stage, ('Trabalhando', ''))
+        self.progress_title.set(title)
+        self.activity.set('Começando…')
         self.input.configure(state='disabled')
         self.ingredients.configure(state='disabled')
         for w in self.lockables:
             w.configure(state='disabled')
         self.exportbtn.pack_forget()
-        self.stopbtn.pack(side='right', before=self.activity_label)
         self.stopbtn.configure(state='normal')
+        self.status.set('')
+        self.toaster.dismiss_all()
+        self.update_view()
         snapshots = copy.deepcopy(items)
         settings = copy.deepcopy(self.settings)
         keys = dict(self.keys)
@@ -150,16 +172,7 @@ class WorkersMixin:
                 worker(snapshots, settings, keys, iso)
             except Exception as e:
                 diagnostic(self.home, e, 'processamento')
-                self.events.put(
-                    (
-                        'notice',
-                        str(e)
-                        if isinstance(e, ServiceError)
-                        else 'Erro inesperado. Os documentos já salvos foram preservados. Consulte runtime.log em Mais opções → Abrir pasta de dados. ('
-                        + type(e).__name__
-                        + ')',
-                    )
-                )
+                self.notice(e.kind if isinstance(e, ServiceError) else 'unexpected')
             finally:
                 self.events.put(('done', None))
 
@@ -173,15 +186,12 @@ class WorkersMixin:
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico')
             self.stop.set()
-            self.events.put(
-                (
-                    'history_failed',
-                    'Não foi possível salvar o histórico. Confira o espaço em disco e as permissões. Os resultados desta sessão ainda estão na tela; use Salvar histórico em Mais opções após corrigir o problema.',
-                )
-            )
+            self.events.put(('history_failed', {'kind': 'disk', 'message': ''}))
         self.events.put(('row', r))
 
+    # --- fetching recipes ---------------------------------------------------------
     def process_worker(self, rows, s, k, iso):
+        s['_cancel'] = self.stop
         try:
             snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
         except Cancelled:
@@ -190,18 +200,17 @@ class WorkersMixin:
             for r in rows:
                 if self.stop.is_set():
                     break
+                keep = bool(r.get('ingredients') or r.get('file'))
                 r.update(
                     status='error',
-                    note=str(e)
-                    + (
-                        ' Lista e documento anteriores preservados.'
-                        if r.get('ingredients') or r.get('file')
-                        else ''
-                    ),
+                    error_kind=e.kind,
+                    error_detail=technical_details(e),
+                    note=str(e) + (' A lista anterior foi mantida.' if keep else ''),
                 )
-                if not r.get('ingredients') and not r.get('file'):
+                if not keep:
                     r.update(extraction_status='error', approved=False)
                 self.emit(r)
+            self.notice(e.kind)
             return
 
         def one(r):
@@ -209,7 +218,7 @@ class WorkersMixin:
             previous = copy.deepcopy(r)
             try:
                 if not sn:
-                    raise ServiceError('Vídeo indisponível, privado ou removido.')
+                    raise ServiceError('video_unavailable')
                 r.update(
                     channel=sn.get('channelTitle', ''),
                     description=sn.get('description', ''),
@@ -217,6 +226,8 @@ class WorkersMixin:
                     source_kind='description',
                     transcript='',
                     issues=[],
+                    error_kind='',
+                    error_detail='',
                 )
                 if not r['name']:
                     r['name'] = r['video_title']
@@ -224,12 +235,14 @@ class WorkersMixin:
                 result = fallback(r, result, s, k.get('GROQ_API_KEY'), extract)
                 if not result['ingredients'] and previous.get('ingredients'):
                     raise ServiceError(
-                        'Nova extração sem ingredientes; lista anterior preservada. Confira o vídeo e tente novamente.'
+                        'bad_response',
+                        detail='re-extraction empty',
+                        message='A nova busca não achou ingredientes, então mantive a lista anterior.',
                     )
                 r.update(result)
                 if not r['channel'] or not r['name']:
                     r['status'] = 'review'
-                    r['note'] += ' | Nome ou canal ausente.'
+                    r['note'] += ' | Falta o nome da receita ou do canal.'
                 r['extraction_status'] = r['status']
                 if previous.get('file'):
                     # Re-extraction is only a proposed edit when a document exists.
@@ -242,7 +255,7 @@ class WorkersMixin:
                         status='uploaded' if previous.get('uploaded') else 'saved',
                     )
                     r['note'] += (
-                        ' | Nova busca concluída. Confira e clique em Atualizar documento para aplicar.'
+                        ' | A nova busca terminou. Confira e clique em Atualizar documento para levar ao Word.'
                     )
                 else:
                     r.update(
@@ -261,17 +274,28 @@ class WorkersMixin:
             except ServiceError as e:
                 if previous.get('ingredients') or previous.get('file'):
                     r.update(previous)
-                    r.update(status='error', note=str(e) + ' Lista e documento anteriores preservados.')
+                    r.update(
+                        status='error',
+                        error_kind=e.kind,
+                        error_detail=technical_details(e),
+                        note=str(e) + ' A lista anterior foi mantida.',
+                    )
                 else:
-                    r.update(status='error', note=str(e), approved=False)
+                    r.update(
+                        status='error',
+                        error_kind=e.kind,
+                        error_detail=technical_details(e),
+                        note=str(e),
+                        approved=False,
+                    )
             except Exception as e:
                 diagnostic(self.home, e, 'extração')
                 r.update(previous)
                 r.update(
                     status='error',
-                    note='Falha inesperada na extração. Consulte runtime.log na pasta de dados ('
-                    + type(e).__name__
-                    + ').',
+                    error_kind='unexpected',
+                    error_detail=technical_details(e),
+                    note='Algo deu errado ao ler esta receita.',
                 )
             if r['status'] in ('grounded', 'review') or (
                 r['status'] == 'error' and not (previous.get('ingredients') or previous.get('file'))
@@ -301,9 +325,6 @@ class WorkersMixin:
 
             fill()
             while active:
-                self.events.put(
-                    ('working', f'{completed}/{len(rows)} concluídas · {len(active)} em andamento')
-                )
                 done, _ = wait(active, return_when=FIRST_COMPLETED)
                 for future in done:
                     active.pop(future)
@@ -318,21 +339,26 @@ class WorkersMixin:
             return
         if self.input.get('1.0', 'end').strip() and not self.add():
             return
-        if not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY')) and any(
-            r['status'] in ('pending', 'error') for r in self.rows
-        ):
+        missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
+        if missing and any(r['status'] in ('pending', 'error') for r in self.rows):
             if self.settings['auto_generate']:
-                if not messagebox.askyesno(
-                    'Chaves de API ausentes',
-                    'Uma ou mais chaves não foram configuradas. As receitas poderão ficar sem ingredientes e receberão CONFERIR LISTA:. Gerar assim mesmo?',
-                    parent=self.root,
+                if not feedback.ask(
+                    self,
+                    'Falta configurar as chaves',
+                    'Sem as chaves do YouTube e da Groq eu não consigo ler os ingredientes. '
+                    'Os documentos sairão sem a lista, com o aviso CONFERIR LISTA. Quer criar assim mesmo?',
+                    confirm='Criar assim mesmo',
+                    cancel='Configurar primeiro',
                 ):
+                    self.settings_window('keys')
                     return
             else:
-                if messagebox.askyesno(
-                    'Chaves de API',
-                    'Uma ou mais chaves de API não foram configuradas. Abrir o guia de configuração?',
-                    parent=self.root,
+                if feedback.ask(
+                    self,
+                    'Falta configurar as chaves',
+                    'Para buscar os ingredientes, o programa precisa das chaves do YouTube e da Groq. '
+                    'Quer abrir o guia que ensina a criar as duas?',
+                    confirm='Abrir o guia',
                 ):
                     self.onboarding()
                 return
@@ -341,22 +367,25 @@ class WorkersMixin:
             if self.settings['auto_generate'] and any(eligible_for_export(r, True) for r in self.rows):
                 self.export()
                 return
-            messagebox.showinfo(
-                'Tudo em dia',
-                'Não há links pendentes. Para refazer uma lista, selecione a receita e use Refazer extração.',
-            )
+            if self.rows:
+                self.toast('Todas as receitas já foram buscadas ♡', 'info')
+            else:
+                self.toast('Cole o e-mail com os links primeiro.', 'info')
             return
         self.auto_after_process = self.settings['auto_generate']
         self.start(rows, self.process_worker)
 
-    def retry(self):
-        r = self.get()
-        if not r:
+    def retry(self, vid=None, confirm=True):
+        r = self.get(vid)
+        if not r or self.busy:
             return
-        if r['approved'] or r['ingredients'] or r['file']:
-            if not messagebox.askyesno(
-                'Refazer extração',
-                'A busca substituirá a lista no aplicativo se encontrar ingredientes. Documentos existentes serão preservados até você confirmar Atualizar documento. Continuar?',
+        if confirm and (r['approved'] or r['ingredients'] or r['file']):
+            if not feedback.ask(
+                self,
+                'Buscar esta receita de novo?',
+                'Se eu encontrar ingredientes, a lista no programa será trocada. Documentos já criados '
+                'só mudam se você clicar em Atualizar documento depois.',
+                confirm='Buscar de novo',
             ):
                 return
         if not self.check_edits():
@@ -364,6 +393,7 @@ class WorkersMixin:
         self.auto_after_process = self.settings['auto_generate']
         self.start([r], self.process_worker)
 
+    # --- creating documents -------------------------------------------------------
     def export_worker(self, rows, s, k, iso):
         for r in rows:
             if self.stop.is_set():
@@ -382,34 +412,37 @@ class WorkersMixin:
                 )
                 r['status'] = 'saved'
                 r['export_warning'] = warning
+                r['error_kind'] = ''
+                r['error_detail'] = ''
                 r.update(snapshot(r, bullets=s['ingredient_bullets']))
                 if not warning:
-                    r['note'] = 'Documento local criado.'
+                    r['note'] = 'Documento criado.'
             except Exception as exc:
                 diagnostic(self.home, exc, 'exportação')
                 r['status'] = 'save_error'
-                r['note'] = (
-                    str(exc)
-                    if isinstance(exc, ValueError)
-                    else 'Não foi possível salvar o documento. Confira espaço, permissões e pasta local; tente Gerar restantes/aprovadas.'
-                )
+                if isinstance(exc, ValueError):
+                    r['error_kind'] = ''
+                    r['error_detail'] = ''
+                    r['note'] = str(exc)
+                else:
+                    r['error_kind'] = 'disk'
+                    r['error_detail'] = technical_details(exc)
+                    r['note'] = 'Não consegui criar o documento.'
             self.emit(r)
 
     def export(self):
         if self.busy or not self.check_edits():
             return
-        rows = [r for r in self.rows if eligible_for_export(r, self.settings['auto_generate'])]
+        rows = self.exportable()
         if not rows:
-            messagebox.showinfo(
-                'Gerar documentos',
-                'Não há receitas prontas para gerar. Busque ingredientes ou aprove as listas primeiro.',
-            )
+            self.toast('Nenhuma receita pronta ainda: confira e aprove as listas primeiro.', 'info')
             return
         self.auto_after_export = bool(
             self.settings['auto_upload'] and self.settings['drive_mode'] != 'off' and rows
         )
         self.start(rows, self.export_worker)
 
+    # --- Google Drive -----------------------------------------------------------------
     def upload_worker(self, rows, s, k, iso):
         # Reuse one authenticated Drive client for the entire batch.
         drive = None
@@ -422,9 +455,12 @@ class WorkersMixin:
                         break
                     r.update(
                         status='upload_error',
+                        error_kind=exc.kind,
+                        error_detail=technical_details(exc),
                         note=(r.get('note', '') + ' | ' if r.get('export_warning') else '') + str(exc),
                     )
                     self.emit(r)
+                self.notice(exc.kind)
                 return
         try:
             self.upload_rows(rows, s, k, iso, drive)
@@ -442,7 +478,7 @@ class WorkersMixin:
             self.events.put(('working', r['name'] or r['id']))
             try:
                 if not Path(r['file']).is_file():
-                    raise ServiceError('Documento local não encontrado.')
+                    raise ServiceError('file_missing')
                 old_note = r.get('note', '')
                 r['uploaded'] = (
                     sync_local(r['file'], s['sync_path'], iso)
@@ -450,17 +486,23 @@ class WorkersMixin:
                     else upload_drive(r['file'], s, iso, self.token, r['id'], drive=drive)
                 )
                 r['status'] = 'uploaded'
+                r['error_kind'] = ''
+                r['error_detail'] = ''
                 r['note'] = (
-                    'Copiado para pasta sincronizada (envio à nuvem depende do Drive).'
+                    'Copiado para a pasta do Google Drive (o Drive envia para a internet sozinho).'
                     if s['drive_mode'] == 'sync'
-                    else 'Arquivo enviado ao Google Drive.'
+                    else 'Enviado ao Google Drive.'
                 )
                 if r.get('export_warning'):
                     r['note'] = old_note + ' | ' + r['note']
             except (ServiceError, OSError) as e:
                 r['status'] = 'upload_error'
+                r['error_kind'] = e.kind if isinstance(e, ServiceError) else 'drive_failed'
+                r['error_detail'] = technical_details(e)
                 detail = (
-                    str(e) if isinstance(e, ServiceError) else 'Falha ao copiar. Documento local preservado.'
+                    str(e)
+                    if isinstance(e, ServiceError)
+                    else 'O envio falhou. O documento continua no computador.'
                 )
                 old = r.get('note', '') if r.get('export_warning') else ''
                 r['note'] = old if detail in old else ' | '.join(filter(None, [old, detail]))
@@ -468,16 +510,117 @@ class WorkersMixin:
 
     def upload(self):
         if self.settings['drive_mode'] == 'off':
-            messagebox.showinfo('Google Drive', 'Escolha o modo de envio em Configurações.')
+            if feedback.ask(
+                self,
+                'Google Drive desligado',
+                'O envio ao Google Drive está desligado. Quer ligar agora em Configurações?',
+                confirm='Abrir Configurações',
+            ):
+                self.settings_window('drive')
             return
         rows = [r for r in self.rows if r['file'] and not r['uploaded'] and not r.get('document_dirty')]
         if not rows:
-            messagebox.showinfo(
-                'Google Drive', 'Não há documentos prontos para envio. Atualize primeiro as listas editadas.'
-            )
+            self.toast('Não há documentos novos para enviar ao Google Drive.', 'info')
             return
         self.start(rows, self.upload_worker)
 
+    # --- end-of-batch summary -----------------------------------------------------------
+    def batch_summary(self, rows):
+        """Plain-language summary of the recipes touched by the batch that just ended."""
+        kinds = [card_state(r).kind for r in rows]
+        ready, look, need = kinds.count(READY), kinds.count(LOOK), kinds.count(ATTENTION)
+        parts = []
+        if ready:
+            parts.append(f'{ready} pronta{"s" if ready != 1 else ""}')
+        if look:
+            parts.append(f'{look} para dar uma olhadinha')
+        if need:
+            parts.append(f'{need} precisa{"m" if need != 1 else ""} de você')
+        return ready, look, need, ' · '.join(parts)
+
+    def finish_batch(self):
+        stage = self.stage
+        touched = [self.get(i) for i in getattr(self, 'batch_ids', []) if self.get(i)]
+        paused = self.stop.is_set()
+        ready, look, need, text = self.batch_summary(touched)
+        exportable = len(self.exportable())
+        notices = self.worker_notices
+        self.worker_notices = []
+        icon, title = 'check', ''
+        if paused:
+            pending = sum(r['status'] == 'pending' for r in self.rows)
+            icon, title = 'pause', 'Busca pausada'
+            text = (
+                f'{pending} receita{"s" if pending != 1 else ""} ficou na fila. Clique em Buscar receitas para continuar.'
+                if pending
+                else 'Clique no botão principal quando quiser continuar.'
+            )
+        elif stage == 'process_worker':
+            total = len(touched)
+            icon = 'alert' if need else 'check'
+            title = f'Pronto! {total} receita{"s" if total != 1 else ""} buscada{"s" if total != 1 else ""}'
+        elif stage == 'export_worker':
+            created = sum(bool(r.get('file')) and r['status'] in ('saved', 'uploaded') for r in touched)
+            failed = len(touched) - created
+            if not failed:
+                self.toast(
+                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""} ✓',
+                    action=self.open_folder,
+                    action_label='Abrir pasta',
+                )
+            else:
+                icon, title = (
+                    'alert',
+                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""}',
+                )
+                text = f'{failed} não deu certo. Toque na receita para entender o que aconteceu.'
+        elif stage == 'upload_worker':
+            sent = sum(bool(r.get('uploaded')) for r in touched)
+            if sent == len(touched):
+                self.toast(f'{sent} documento{"s" if sent != 1 else ""} no Google Drive ✓')
+            else:
+                icon, title = 'alert', 'Alguns documentos não foram para o Drive'
+                text = 'Eles continuam salvos no computador. Toque na receita para entender o que aconteceu.'
+        elif stage == 'update_worker' and touched and not notices:
+            self.toast('Documento atualizado ✓')
+        if title:
+            self.summary = {
+                'icon': icon,
+                'title': title,
+                'text': text,
+                'review': bool(look or need),
+                'export': exportable,
+            }
+            self.show_summary()
+        # Problems that affect the whole batch get the full explanation once.
+        kinds = [n['kind'] for n in notices if n.get('kind')]
+        messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
+        if kinds:
+            row = touched[0] if len(touched) == 1 else None
+            self.root.after_idle(lambda: feedback.show_error(self, kinds[0], actions=self.error_actions(row)))
+        elif messages:
+            self.root.after_idle(
+                lambda: self.inform('Atenção', '\n\n'.join(dict.fromkeys(messages)), icon='alert')
+            )
+
+    def show_summary(self):
+        s = self.summary
+        c = self.colors
+        tone = c['attention_ink'] if s['icon'] == 'alert' else c['accent']
+        self.summary_icon.configure(image=self.icon(s['icon'], 28, tone))
+        self.summary_title.set(s['title'])
+        self.summary_text.set(s['text'])
+        self.summary_review_btn.pack_forget()
+        self.summary_export_btn.pack_forget()
+        if s['export']:
+            n = s['export']
+            self.summary_export_btn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
+            self.summary_export_btn.pack(side='right', padx=(self.px(8), 0))
+        if s['review']:
+            self.summary_review_btn.pack(side='right', padx=(self.px(8), 0))
+        self.update_view()
+
+    # --- the event pump -------------------------------------------------------------------
     def poll(self):
         try:
             for _ in range(24):
@@ -485,26 +628,31 @@ class WorkersMixin:
                 if kind == 'row':
                     self.active_ids.discard(val['id'])
                     old = self.get(val['id'])
-                    old.update(val)
-                    self.refresh()
+                    if old is not None:
+                        old.update(val)
+                    self.batch_ids = getattr(self, 'batch_ids', []) + [val['id']]
                     self.completed_count += 1
+                    self.refresh()
                     if self.settings.get('reduce_motion'):
                         self.progress['value'] = self.completed_count
+                    _, template = STAGE_TITLES.get(self.stage, ('', ''))
+                    if template:
+                        self.activity.set(
+                            template.format(
+                                done=min(self.completed_count + 1, self.stage_total), total=self.stage_total
+                            )
+                        )
                     if self.current == val['id']:
                         self.load_editor(self.current)
                 elif kind == 'active':
                     self.active_ids.add(val)
                     self.refresh()
+                elif kind == 'thumb':
+                    self.refresh()
+                elif kind.startswith('update_'):
+                    self.on_update_event(kind, val)
                 elif kind == 'working':
-                    self.status.set(
-                        {
-                            'process_worker': 'Buscando: ',
-                            'export_worker': 'Gerando: ',
-                            'upload_worker': 'Enviando: ',
-                            'update_worker': 'Atualizando: ',
-                        }.get(self.stage, 'Processando: ')
-                        + val
-                    )
+                    self.activity.set(str(val))
                 elif kind in ('notice', 'history_failed'):
                     self.progress_failed = True
                     if kind == 'history_failed':
@@ -517,42 +665,18 @@ class WorkersMixin:
                     self.active_ids.clear()
                     self.busy = False
                     self.progress['value'] = self.completed_count
-                    self.tree.configure(selectmode='browse')
-                    self.stopbtn.configure(state='disabled')
+                    self.stopbtn.configure(state='normal')
                     self.ingredients.configure(state='normal')
                     self.input.configure(state='normal')
                     for w in self.lockables:
                         w.configure(state='normal')
-                    self.historybox.configure(state='readonly')
-                    sel = self.tree.selection()
-                    self.load_editor(sel[0] if sel else self.current)
-                    n = sum(
-                        r['status'] in ('review', 'error', 'save_error', 'upload_error')
-                        or r.get('export_warning', False)
-                        or r.get('document_dirty')
-                        or r.get('remote_update_required')
-                        or (r['status'] == 'grounded' and not self.settings['auto_generate'])
-                        for r in self.rows
-                    )
-                    saved = sum(bool(r['file']) for r in self.rows)
-                    self.status.set(
-                        (
-                            'Etapa com falhas. '
-                            if self.progress_failed
-                            else 'Pausado. '
-                            if self.stop.is_set()
-                            else 'Etapa concluída. '
-                        )
-                        + f'{n} para conferir ou com erro · {saved} documentos.'
-                    )
-                    self.refresh_history()
+                    self.load_editor(self.current)
+                    self.refresh()
+                    if not closing:
+                        self.finish_batch()
+                    self.batch_ids = []
                     self.update_controls()
-                    if self.worker_notices:
-                        notice = '\n\n'.join(self.worker_notices)
-                        self.worker_notices = []
-                        self.root.after_idle(
-                            lambda text=notice: messagebox.showwarning('Atenção', text, parent=self.root)
-                        )
+                    self.update_view()
                     if closing:
                         # The user asked to close while work was running.
                         self.auto_after_process = self.auto_after_export = False
@@ -578,11 +702,9 @@ class WorkersMixin:
                             self.upload()
         except queue.Empty:
             pass
-        except OSError:
-            messagebox.showerror(
-                'Erro ao salvar histórico',
-                'Não foi possível gravar o histórico local. Confira o espaço em disco.',
-            )
+        except OSError as exc:
+            diagnostic(self.home, exc, 'histórico')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
         finally:
             if not getattr(self, 'closed', False):
                 self.poll_id = self.root.after(80, self.poll)

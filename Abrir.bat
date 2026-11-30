@@ -7,7 +7,7 @@ set "PYW=%~dp0.venv\Scripts\pythonw.exe"
 if not exist "%APP%" goto missing
 if not exist "%PY%" goto setup
 if not exist "%PYW%" goto setup
-"%PY%" -c "import tkinter, requests, docx, googleapiclient, google_auth_oauthlib" >nul 2>&1
+"%PY%" -c "import tkinter, requests, docx, googleapiclient, google_auth_oauthlib, PIL.ImageTk" >nul 2>&1
 if errorlevel 1 goto setup
 goto check
 :setup

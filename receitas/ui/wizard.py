@@ -1,4 +1,4 @@
-"""A self-contained, scrollable, modal setup wizard; no network on Tk's thread."""
+"""The welcome guide: a calm, scrollable, step-by-step setup. No network on Tk's thread."""
 
 import os
 import queue
@@ -6,8 +6,9 @@ import sys
 import threading
 import tkinter as tk
 import webbrowser
+from datetime import date
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 
 from receitas.config.store import KEY_NAMES
 from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
@@ -16,16 +17,22 @@ from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.system.shortcut import create_desktop_shortcut
+from receitas.ui import feedback
 
 TITLES = [
     'Boas-vindas',
     'Seu nome e sua divulgação',
     'Chave do YouTube',
     'Chave da Groq',
-    'Sua rotina e arquivos',
+    'Onde guardar e como trabalhar',
     'Como usar no dia a dia',
     'Tudo pronto!',
 ]
+
+
+def on_site(label):
+    """Text exactly as it appears on another website, kept word for word so it can be found there."""
+    return label
 
 
 class SetupWizard:
@@ -39,14 +46,16 @@ class SetupWizard:
         self.pending = False
         self.closed = False
         self.poll_id = None
+        px = app.px
         self.w = tk.Toplevel(app.root)
         app.intro_dialog = self.w
         app.setup_wizard = self
         w = self.w
-        w.title('Primeiros passos • Esquematizador')
+        w.title('Boas-vindas ao Esquematizador')
+        w.configure(bg=app.colors['bg'])
         w.transient(app.root)
-        w.geometry(f'{min(790, w.winfo_screenwidth() - 50)}x{min(660, w.winfo_screenheight() - 65)}')
-        w.minsize(min(450, w.winfo_screenwidth() - 20), min(360, w.winfo_screenheight() - 50))
+        w.geometry(f'{min(px(800), w.winfo_screenwidth() - 50)}x{min(px(680), w.winfo_screenheight() - 65)}')
+        w.minsize(min(px(460), w.winfo_screenwidth() - 20), min(px(380), w.winfo_screenheight() - 50))
         w.grab_set()
         w.protocol('WM_DELETE_WINDOW', self.cancel)
         w.bind('<Escape>', lambda e: self.cancel())
@@ -56,7 +65,7 @@ class SetupWizard:
         self.auto = tk.BooleanVar(w, value=app.settings['auto_generate'])
         self.drive = tk.StringVar(w, value=app.settings['drive_mode'])
         self.sync = tk.StringVar(w, value=app.settings['sync_path'])
-        self.shortcut = tk.BooleanVar(w, value=False)
+        self.shortcut = tk.BooleanVar(w, value=sys.platform == 'win32')
         self.social = {
             k: tk.StringVar(w, value=app.settings[k]) for k in ('social_handle', 'social_url', 'social_text')
         }
@@ -68,41 +77,40 @@ class SetupWizard:
         self.messages = {
             k: tk.StringVar(
                 w,
-                value='Chave preenchida. Teste a conexão.'
+                value='Chave colada. Clique em Testar para conferir.'
                 if self.keys[k].get()
-                else 'Ainda não configurada.',
+                else 'Ainda sem chave.',
             )
             for k in KEY_NAMES
         }
         for k, v in self.keys.items():
             v.trace_add('write', lambda *_, k=k: self.changed(k))
-        outer = ttk.Frame(w, padding=16)
+        outer = ttk.Frame(w, padding=px(26))
         outer.pack(fill='both', expand=True)
         header = ttk.Frame(outer)
         header.pack(fill='x')
-        ttk.Label(header, text='Primeiros passos', style='Title.TLabel').pack(side='left')
         self.progress = tk.StringVar(w)
-        ttk.Label(header, textvariable=self.progress, style='Sub.TLabel').pack(side='right')
+        ttk.Label(header, textvariable=self.progress, style='Small.TLabel').pack(side='left')
         self.bar = ttk.Progressbar(outer, maximum=len(TITLES))
-        self.bar.pack(fill='x', pady=(8, 10))
-        self.title = ttk.Label(outer, style='Section.TLabel')
-        self.title.pack(anchor='w', pady=(0, 8))
+        self.bar.pack(fill='x', pady=(px(8), px(14)))
+        self.title = ttk.Label(outer, style='Title.TLabel')
+        self.title.pack(anchor='w', pady=(0, px(10)))
         footer = ttk.Frame(outer)
-        footer.pack(side='bottom', fill='x', pady=(10, 0))
-        self.prev = ttk.Button(footer, text='‹ Voltar', command=lambda: self.move(-1))
+        footer.pack(side='bottom', fill='x', pady=(px(16), 0))
+        self.prev = ttk.Button(footer, text='Voltar', style='Ghost.TButton', command=lambda: self.move(-1))
         self.prev.pack(side='left')
-        self.skip = ttk.Button(footer, text='Sair do guia', command=self.cancel)
-        self.skip.pack(side='left', padx=6)
+        self.skip = ttk.Button(footer, text='Fazer isso depois', style='Ghost.TButton', command=self.cancel)
+        self.skip.pack(side='left', padx=(px(6), 0))
         self.next = ttk.Button(
-            footer, text='Continuar ›', style='Primary.TButton', command=lambda: self.move(1)
+            footer, text='Continuar', style='Primary.TButton', command=lambda: self.move(1)
         )
         self.next.pack(side='right')
-        self.canvas = tk.Canvas(outer, bg=app.palette[0], highlightthickness=0)
+        self.canvas = tk.Canvas(outer, bg=app.colors['bg'], highlightthickness=0)
         sb = ttk.Scrollbar(outer, orient='vertical', command=self.canvas.yview)
         sb.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)
         self.canvas.configure(yscrollcommand=sb.set)
-        self.body = ttk.Frame(self.canvas, padding=(2, 2, 12, 10))
+        self.body = ttk.Frame(self.canvas, padding=(2, 2, px(14), px(10)))
         self.item = self.canvas.create_window((0, 0), window=self.body, anchor='nw')
         self.body.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>', self.resize)
@@ -110,12 +118,13 @@ class SetupWizard:
         self.show()
         self.bind_wheel(self.canvas, recursive=False)
 
+    # --- building blocks -----------------------------------------------------------
     def resize(self, e):
         self.canvas.itemconfigure(self.item, width=e.width)
         for label in self.labels:
             label.configure(wraplength=max(200, e.width - 30))
 
-    def text(self, s, style='TLabel'):
+    def text(self, s, style='TLabel', pady=(2, 8)):
         label = ttk.Label(
             self.body,
             text=s,
@@ -123,32 +132,46 @@ class SetupWizard:
             wraplength=max(280, self.canvas.winfo_width() - 30),
             justify='left',
         )
-        label.pack(anchor='w', fill='x', pady=(2, 7))
+        label.pack(anchor='w', fill='x', pady=pady)
         self.labels.append(label)
         return label
 
+    def step(self, number, s):
+        row = ttk.Frame(self.body)
+        row.pack(fill='x', pady=(self.app.px(6), self.app.px(4)))
+        badge = ttk.Label(row, text=str(number), style='Badge.working.TLabel', width=2, anchor='center')
+        badge.pack(side='left', anchor='n', padx=(0, self.app.px(10)))
+        label = ttk.Label(row, text=s, wraplength=max(240, self.canvas.winfo_width() - 80), justify='left')
+        label.pack(side='left', fill='x')
+        self.labels.append(label)
+
     def link(self, label, key):
-        ttk.Button(self.body, text=label, command=lambda: self.browser(LINKS[key])).pack(
-            anchor='w', pady=(0, 6)
-        )
+        ttk.Button(
+            self.body, text=label + '  ↗', style='Link.TButton', command=lambda: self.browser(LINKS[key])
+        ).pack(anchor='w', pady=(0, self.app.px(4)), padx=(self.app.px(30), 0))
 
     def browser(self, url):
         try:
             if not webbrowser.open(url):
                 raise OSError()
         except Exception:
-            messagebox.showinfo(
-                'Abrir no navegador', 'Copie este endereço para o navegador:\n\n' + url, parent=self.w
+            self.app.root.clipboard_clear()
+            self.app.root.clipboard_append(url)
+            feedback.choose(
+                self.app,
+                'Não consegui abrir o navegador',
+                'Copiei o endereço para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
+                [('Entendi', True, 'primary')],
             )
 
     def field(self, label, var, folder=False):
-        self.text(label, 'Section.TLabel')
+        self.text(label, 'Section.TLabel', pady=(self.app.px(10), self.app.px(4)))
         row = ttk.Frame(self.body)
-        row.pack(fill='x', pady=(0, 10))
+        row.pack(fill='x', pady=(0, self.app.px(6)))
         ttk.Entry(row, textvariable=var).pack(side='left', fill='x', expand=True)
         if folder:
             ttk.Button(row, text='Escolher…', command=lambda: self.choose(var)).pack(
-                side='right', padx=(5, 0)
+                side='right', padx=(self.app.px(8), 0)
             )
 
     def choose(self, var):
@@ -159,41 +182,38 @@ class SetupWizard:
             var.set(p)
 
     def diagram(self, steps):
-        # Native vector illustration: illustrative, not a screenshot of a changing website.
+        # A simple drawn illustration of the steps (not a picture of a website that may change).
         app = self.app
+        c = app.colors
         line = app.bodyfont.metrics('linespace')
-        height = max(68, line * 4 + 12)
-        cv = tk.Canvas(self.body, height=height, highlightthickness=0, bg=app.palette[0], takefocus=0)
-        cv.pack(fill='x', pady=(0, 8))
+        height = max(app.px(76), line * 4 + 14)
+        cv = tk.Canvas(self.body, height=height, highlightthickness=0, bg=c['bg'], takefocus=0)
+        cv.pack(fill='x', pady=(0, app.px(10)))
 
         def draw(e):
             cv.delete('all')
-            width = e.width
             n = len(steps)
-            cell = (width - 12) / n
-            for i, step in enumerate(steps):
+            cell = (e.width - 12) / n
+            for i, label in enumerate(steps):
                 x = 6 + i * cell
                 cv.create_rectangle(
-                    x + 2, 5, x + cell - 9, height - 7, fill=app.palette[4], outline=app.border
+                    x + 2, 5, x + cell - 12, height - 7, fill=c['surface'], outline=c['border']
                 )
                 cv.create_text(
-                    x + cell / 2 - 3, line / 2 + 9, text=str(i + 1), fill=app.palette[3], font=app.headingfont
+                    x + cell / 2 - 5, line / 2 + 10, text=str(i + 1), fill=c['accent'], font=app.headingfont
                 )
                 cv.create_text(
-                    x + cell / 2 - 3,
+                    x + cell / 2 - 5,
                     (height + line) / 2,
-                    text=step,
-                    fill=app.palette[1],
+                    text=label,
+                    fill=c['ink'],
                     font=app.bodyfont,
-                    width=max(45, cell - 18),
+                    width=max(45, cell - 22),
                 )
                 if i < n - 1:
-                    cv.create_text(
-                        x + cell - 3, height / 2, text='›', fill=app.palette[3], font=app.headingfont
-                    )
+                    cv.create_text(x + cell - 5, height / 2, text='›', fill=c['accent'], font=app.headingfont)
 
         cv.bind('<Configure>', draw)
-        self.text('Ilustração dos passos — a aparência dos sites pode mudar.', 'Sub.TLabel')
 
     def refresh_social(self):
         handle = self.social['social_handle'].get().strip()
@@ -214,68 +234,78 @@ class SetupWizard:
     def changed(self, k):
         self.tested.pop(k, None)
         self.messages[k].set(
-            'Chave alterada. Teste novamente.' if self.keys[k].get().strip() else 'Ainda não configurada.'
+            'Chave mudou. Clique em Testar para conferir.'
+            if self.keys[k].get().strip()
+            else 'Ainda sem chave.'
         )
 
+    # --- key pages ---------------------------------------------------------------
     def key_page(self, k):
         google = k == KEY_NAMES[0]
         if google:
             self.text(
-                'A chave do YouTube permite ler títulos e descrições públicas dos vídeos. Não é a sua senha do Google.'
+                'A chave do YouTube deixa o programa ler o título e a descrição dos vídeos. '
+                'Ela não é a sua senha do Google e não dá acesso à sua conta.'
             )
-            self.diagram(['Projeto', 'Ativar API', 'Criar chave', 'Colar'])
-            self.text(
-                '1. Entre com sua conta Google. Crie um projeto chamado Receitas ou selecione um projeto existente.'
+            self.diagram(['Criar projeto', 'Ligar o YouTube', 'Criar a chave', 'Colar aqui'])
+            self.step(1, 'Entre com sua conta Google e crie um projeto com o nome "Receitas".')
+            self.link('Abrir a página de criar projeto', 'project')
+            self.step(
+                2,
+                f'No mesmo projeto, procure "{on_site("YouTube Data API v3")}" e clique em "{on_site("Ativar")}".',
             )
-            self.link('Abrir Google Cloud — criar projeto', 'project')
-            self.text('2. No mesmo projeto, abra a biblioteca e clique em Ativar na YouTube Data API v3.')
-            self.link('Abrir YouTube Data API v3', 'youtube')
-            self.text(
-                '3. Abra Credenciais → Criar credenciais → Chave de API. Copie a chave. Em Restrições de API, limite a chave à YouTube Data API v3. Restrições de site ou aplicativo móvel não servem para este programa desktop.'
+            self.link('Abrir a página para ativar o YouTube', 'youtube')
+            self.step(
+                3,
+                f'Vá em "{on_site("Credenciais")}" → "{on_site("Criar credenciais")}" → "{on_site("Chave de API")}". '
+                'Copie a chave que aparecer.',
             )
-            self.link('Abrir Credenciais do Google', 'credentials')
-            self.link('Instruções oficiais do Google', 'google_help')
+            self.link('Abrir a página de credenciais', 'credentials')
+            self.link('Ver as instruções do próprio Google', 'google_help')
         else:
             self.text(
-                'A Groq é o serviço de inteligência artificial que lê e revisa os ingredientes. Você não precisa de uma assinatura do ChatGPT.'
+                'A Groq é o serviço de inteligência artificial que lê a descrição e separa os ingredientes. '
+                'Tem plano gratuito, e você não precisa de assinatura de nenhum outro serviço.'
             )
-            self.diagram(['Entrar', 'Criar chave', 'Copiar', 'Colar'])
-            self.text(
-                '1. Entre ou crie sua conta na Groq. Se necessário, selecione o projeto.\n2. Na página API Keys, clique em Create API Key (Criar chave). Dê o nome Receitas.\n3. Copie a chave imediatamente e volte a esta janela. Ela pode não ser exibida novamente.'
+            self.diagram(['Entrar', 'Criar a chave', 'Copiar', 'Colar aqui'])
+            self.step(1, 'Entre na Groq (ou crie sua conta, é rapidinho).')
+            self.step(
+                2,
+                f'Na página "{on_site("API Keys")}", clique em "{on_site("Create API Key")}" e dê o nome "Receitas".',
             )
-            self.link('Abrir Groq — API Keys', 'groq')
-            self.link('Instruções oficiais da Groq', 'groq_help')
-        self.text('4. Cole a chave abaixo (Ctrl+V) e clique em Testar conexão.', 'Section.TLabel')
+            self.step(3, 'Copie a chave na hora: depois ela não aparece de novo.')
+            self.link('Abrir a página de chaves da Groq', 'groq')
+            self.link('Ver as instruções da própria Groq', 'groq_help')
+        self.step(4, 'Cole a chave aqui embaixo (Ctrl+V) e clique em Testar.')
         row = ttk.Frame(self.body)
-        row.pack(fill='x', pady=(0, 5))
+        row.pack(fill='x', pady=(self.app.px(6), self.app.px(4)))
         entry = ttk.Entry(row, textvariable=self.keys[k], show='•')
         entry.pack(side='left', fill='x', expand=True)
+        self.testbtn = ttk.Button(row, text='Testar', style='Primary.TButton', command=lambda: self.test(k))
+        self.testbtn.pack(side='right', padx=(self.app.px(8), 0))
         show = tk.BooleanVar(self.w)
         ttk.Checkbutton(
             row,
             text='Mostrar',
             variable=show,
+            style='Switch.TCheckbutton',
             command=lambda: entry.configure(show='' if show.get() else '•'),
-        ).pack(side='right', padx=6)
+        ).pack(side='right', padx=(self.app.px(8), 0))
         if os.environ.get(k):
             entry.configure(state='readonly')
-            self.text(
-                'Esta chave vem de uma variável de ambiente. Ela tem prioridade; altere-a fora do aplicativo.',
-                'Sub.TLabel',
-            )
-        self.testbtn = ttk.Button(self.body, text='Testar conexão', command=lambda: self.test(k))
-        self.testbtn.pack(anchor='w', pady=5)
+            self.text('Esta chave foi definida por quem instalou o programa.', 'Small.TLabel')
         label = ttk.Label(
             self.body,
             textvariable=self.messages[k],
             wraplength=max(280, self.canvas.winfo_width() - 30),
             style='Section.TLabel',
         )
-        label.pack(anchor='w', fill='x', pady=5)
+        label.pack(anchor='w', fill='x', pady=self.app.px(6))
         self.labels.append(label)
         self.text(
-            'Não compartilhe chaves. O aplicativo guarda as chaves no computador (arquivo local não criptografado). Os serviços têm cotas e podem oferecer planos pagos; confira as condições antes de ativar cobranças.',
-            'Sub.TLabel',
+            'Guarde a chave com carinho: ela funciona como uma senha do programa. Ela fica só neste computador. '
+            'Os serviços têm limites de uso; confira as condições antes de ativar qualquer cobrança.',
+            'Small.TLabel',
         )
 
     def test(self, k):
@@ -294,13 +324,13 @@ class SetupWizard:
             models.append(self.app.settings['cleanup_model'])
         self.pending = True
         self.testbtn.configure(state='disabled')
-        self.messages[k].set('Testando conexão… você pode cancelar o guia.')
+        self.messages[k].set('Testando… um instantinho.')
 
         def run():
             try:
                 result = probe_key(k, key, models)
             except Exception:
-                result = (False, 'Não foi possível concluir o teste. Tente novamente.')
+                result = (False, 'Não deu para testar agora. Tente de novo em instantes.')
             self.results.put((k, key, result))
 
         threading.Thread(target=run, daemon=True).start()
@@ -325,122 +355,140 @@ class SetupWizard:
         if self.index in (2, 3):
             self.testbtn.configure(state='normal')
 
+    # --- pages ----------------------------------------------------------------------
     def show(self):
         for child in self.body.winfo_children():
             child.destroy()
         self.labels = []
         i = self.index
+        px = self.app.px
         self.title.configure(text=TITLES[i])
         self.progress.set(f'Passo {i + 1} de {len(TITLES)}')
         self.bar['value'] = i + 1
         self.prev.configure(state='normal' if i else 'disabled')
-        self.next.configure(text='Salvar e concluir' if i == len(TITLES) - 1 else 'Continuar ›')
+        self.next.configure(text='Salvar e começar' if i == len(TITLES) - 1 else 'Continuar')
         if i == 0:
-            self.text('Boas-vindas ao seu companheiro de receitas ♡', 'Section.TLabel')
+            self.text('Que bom ter você aqui ♡', 'Section.TLabel')
             self.text(
-                'Vamos configurar o aplicativo juntos. Você precisará de uma conta Google, uma conta Groq e uma pasta para guardar seus documentos. As duas chaves permitem que o aplicativo trabalhe sem você precisar abrir esses serviços todos os dias.'
+                'Vamos deixar tudo pronto juntos, em poucos minutos. Você vai precisar de uma conta Google '
+                '(a do Gmail serve), de uma conta na Groq e de uma pasta para guardar os documentos.'
             )
-            self.diagram(['Seu nome', 'Chaves', 'Sua rotina'])
+            self.diagram(['Seu nome', 'As duas chaves', 'Sua pasta'])
             self.text(
-                'Você pode voltar, sair ou abrir este guia novamente em Como usar → Introdução guiada. Nenhuma receita existente será apagada. Os ajustes só serão aplicados ao concluir.'
+                'Pode voltar a qualquer passo. Nada é salvo antes do final, e nenhuma receita sua é apagada. '
+                'Se quiser rever este guia depois, ele fica em Como usar.',
+                'Sub.TLabel',
             )
         elif i == 1:
             if not self.first and self.app.migrated:
                 self.text(
-                    'Esta versão não traz mais nomes nem perfis prontos. Confira abaixo como eles devem aparecer nos seus documentos.',
+                    'Esta versão não traz mais nomes nem perfis prontos. Confira abaixo como eles devem aparecer '
+                    'nos seus documentos.',
                     'Section.TLabel',
                 )
             self.text(
-                'Como seu nome deve aparecer no final das receitas? Não é o nome do canal do YouTube. Deixe em branco se não quiser crédito.'
+                'Como seu nome deve aparecer no final das receitas? (Não é o nome do canal do YouTube.) '
+                'Pode deixar em branco se não quiser essa linha.'
             )
-            self.field('Nome de quem escreve', self.author)
-            self.text('Exemplo de crédito:', 'Section.TLabel')
-            preview = ttk.Label(
-                self.body,
-                textvariable=self.author,
-                style='Section.TLabel',
-                wraplength=max(280, self.canvas.winfo_width() - 30),
+            self.field('Seu nome', self.author)
+            preview = self.app.card(self.body, 'Card.TFrame')
+            preview.pack(fill='x', pady=(px(4), px(8)))
+            credit = tk.StringVar(self.w)
+            self.author.trace_add(
+                'write',
+                lambda *_: credit.set(
+                    f'Receita escrita por {self.author.get().strip()} em {date.today():%d/%m/%Y}.'
+                    if self.author.get().strip()
+                    else '(sem linha de crédito)'
+                ),
             )
-            preview.pack(anchor='w')
-            self.labels.append(preview)
-            self.text('Receita escrita por [seu nome] em [data].')
-            self.text('Divulgação nas redes sociais (opcional)', 'Section.TLabel')
+            self.author.set(self.author.get())
+            ttk.Label(preview, textvariable=credit, style='CardSub.TLabel').pack(anchor='w')
+            self.text('Divulgação nas redes sociais (opcional)', 'Section.TLabel', pady=(px(14), px(2)))
             self.text(
-                'Se quiser convidar os leitores a seguir seu perfil, preencha abaixo. Deixe o perfil em branco para não incluir a frase.',
+                'Quer convidar quem lê a seguir seu perfil? Preencha abaixo. '
+                'Se deixar o perfil em branco, a frase não aparece.',
                 'Sub.TLabel',
             )
             self.field('Perfil (ex.: @seu_perfil)', self.social['social_handle'])
             self.field('Endereço do perfil (opcional, começa com https://)', self.social['social_url'])
             self.field('Frase de divulgação ($SocialHandle$ vira o seu perfil)', self.social['social_text'])
-            self.text('Prévia da frase:', 'Section.TLabel')
-            label = ttk.Label(
-                self.body,
-                textvariable=self.social_preview,
-                wraplength=max(280, self.canvas.winfo_width() - 30),
-            )
-            label.pack(anchor='w', fill='x')
-            self.labels.append(label)
+            sample = self.app.card(self.body, 'Card.TFrame')
+            sample.pack(fill='x', pady=(px(6), 0))
+            ttk.Label(sample, textvariable=self.social_preview, style='CardSub.TLabel').pack(anchor='w')
         elif i in (2, 3):
             self.key_page(KEY_NAMES[i - 2])
             self.testbtn.configure(state='disabled' if self.pending else 'normal')
         elif i == 4:
             self.field('Pasta para os documentos', self.output, True)
-            self.text('O aplicativo cria uma subpasta por dia. Os documentos existentes são preservados.')
-            ttk.Checkbutton(self.body, text='Gerar documentos automaticamente', variable=self.auto).pack(
-                anchor='w', pady=4
-            )
+            self.text('Dentro dela, o programa cria uma pasta para cada dia. Nada é apagado.', 'Sub.TLabel')
+            ttk.Checkbutton(
+                self.body,
+                text='  Criar os documentos sozinho, sem esperar minha conferência',
+                variable=self.auto,
+                style='Switch.TCheckbutton',
+            ).pack(anchor='w', pady=(px(12), px(2)))
             self.text(
-                'No modo automático, listas duvidosas recebem CONFERIR LISTA:. Sem essa opção, você confere e aprova antes de gerar.'
+                'Desligado (recomendado): você confere cada receita e depois cria os documentos. '
+                'Ligado: os documentos saem direto, e os que tiverem dúvida recebem o aviso CONFERIR LISTA.',
+                'Small.TLabel',
             )
-            self.text('Google Drive (opcional)', 'Section.TLabel')
-            ttk.Radiobutton(self.body, text='Somente arquivos locais', variable=self.drive, value='off').pack(
-                anchor='w'
-            )
+            self.text('Google Drive (opcional)', 'Section.TLabel', pady=(px(14), px(2)))
             ttk.Radiobutton(
-                self.body, text='Pasta sincronizada do Google Drive', variable=self.drive, value='sync'
+                self.body, text='Guardar só no computador', variable=self.drive, value='off'
+            ).pack(anchor='w')
+            ttk.Radiobutton(
+                self.body,
+                text='Copiar também para a pasta do Google Drive',
+                variable=self.drive,
+                value='sync',
             ).pack(anchor='w')
             if self.app.settings['drive_mode'] == 'api':
                 ttk.Radiobutton(
-                    self.body, text='Manter conexão direta já configurada', variable=self.drive, value='api'
+                    self.body,
+                    text='Manter o envio direto que já está configurado',
+                    variable=self.drive,
+                    value='api',
                 ).pack(anchor='w')
-            self.field('Pasta sincronizada (se escolhida)', self.sync, True)
-            self.link('Como instalar Google Drive para computador', 'drive')
+            self.field('Pasta do Google Drive (se escolheu copiar)', self.sync, True)
+            self.link('Como instalar o Google Drive no computador', 'drive')
         elif i == 5:
-            self.diagram(['Colar e-mail', 'Buscar / gerar', 'Conferir'])
-            self.text(
-                '1. Escolha a data no topo. Copie o e-mail com os links e clique em Colar e-mail.\n2. Clique em Buscar ingredientes ou Gerar receitas. A lista à esquerda mostra o andamento.\n3. Selecione uma receita. Compare a fonte e os ingredientes. Abra o vídeo se tiver dúvidas.\n4. Use Conferi e aprovo ou Atualizar documento. A atualização cria uma cópia de segurança e preserva o restante do documento.\n5. Use Limpar lista para começar novamente; os arquivos não são apagados.'
-            )
-            self.text('O guia Como usar está sempre disponível.', 'Sub.TLabel')
+            self.diagram(['Colar o e-mail', 'Buscar receitas', 'Conferir', 'Criar documentos'])
+            self.step(1, 'Copie o e-mail com os links e clique em "Colar do e-mail".')
+            self.step(2, 'Clique no botão grande, "Buscar receitas". As receitas vão aparecendo na lista.')
+            self.step(3, 'Clique numa receita para conferir os ingredientes ao lado da descrição do vídeo.')
+            self.step(4, 'Clique em "Conferi e aprovo" e, no final, em "Criar documentos".')
+            self.text('O guia Como usar fica sempre no alto da janela.', 'Sub.TLabel')
         else:
-            self.text('Revise os dados antes de salvar.', 'Section.TLabel')
-            self.text(
-                'Nome: '
-                + (self.author.get().strip() or 'Sem crédito')
-                + '\nPerfil: '
-                + (self.social['social_handle'].get().strip() or 'Sem divulgação')
-                + '\nPasta: '
-                + self.output.get()
-            )
-            for k, label in zip(KEY_NAMES, ('YouTube', 'Groq'), strict=True):
-                self.text(
-                    label
-                    + ': '
-                    + (
-                        'Conexão testada'
-                        if self.tested.get(k) == self.keys[k].get().strip() and self.keys[k].get().strip()
-                        else 'Não testada / pendente'
-                    )
-                )
+            self.text('Confira se está tudo certo:', 'Section.TLabel')
+            summary = self.app.card(self.body, 'Card.TFrame')
+            summary.pack(fill='x', pady=(px(4), px(10)))
+            tested = {
+                k: self.tested.get(k) == self.keys[k].get().strip() and bool(self.keys[k].get().strip())
+                for k in KEY_NAMES
+            }
+            for label, value in (
+                ('Seu nome', self.author.get().strip() or 'sem linha de crédito'),
+                ('Perfil', self.social['social_handle'].get().strip() or 'sem divulgação'),
+                ('Pasta', self.output.get()),
+                ('Chave do YouTube', 'testada ✓' if tested[KEY_NAMES[0]] else 'ainda não testada'),
+                ('Chave da Groq', 'testada ✓' if tested[KEY_NAMES[1]] else 'ainda não testada'),
+            ):
+                row = ttk.Frame(summary, style='Surface.TFrame')
+                row.pack(fill='x', pady=px(2))
+                ttk.Label(row, text=label, style='CardSmall.TLabel', width=18).pack(side='left')
+                ttk.Label(row, text=value, style='Card.TLabel').pack(side='left')
             if sys.platform == 'win32':
                 ttk.Checkbutton(
-                    self.body, text='Criar atalho na Área de Trabalho (sem CMD)', variable=self.shortcut
-                ).pack(anchor='w', pady=8)
-                self.text(
-                    'O atalho usa a instalação atual. Se mover a pasta do programa, será preciso criá-lo novamente.',
-                    'Sub.TLabel',
-                )
+                    self.body,
+                    text='  Criar um atalho na Área de Trabalho',
+                    variable=self.shortcut,
+                    style='Switch.TCheckbutton',
+                ).pack(anchor='w', pady=(px(4), px(2)))
+                self.text('Daqui em diante, é só abrir o programa pelo atalho.', 'Small.TLabel')
             self.text(
-                'Clique em Salvar e concluir. Se ainda não tiver as chaves, poderá terminar a configuração mais tarde pelo guia.'
+                'Ainda não tem as chaves? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
+                'Sub.TLabel',
             )
         self.canvas.yview_moveto(0)
         self.bind_wheel(self.body)
@@ -471,6 +519,9 @@ class SetupWizard:
         elif bottom > end * total:
             self.canvas.yview_moveto(max(0, (bottom - self.canvas.winfo_height() + 8) / total))
 
+    def warn(self, title, message):
+        feedback.choose(self.app, title, message, [('Entendi', True, 'primary')], icon='alert')
+
     def move(self, d):
         if self.index == len(TITLES) - 1 and d > 0:
             self.finish()
@@ -480,16 +531,14 @@ class SetupWizard:
                 editorial_name(self.author.get())
                 self.brand_settings()
             except SetupError as e:
-                messagebox.showwarning('Confira os dados', str(e), parent=self.w)
+                self.warn('Confira os dados', str(e))
                 return
         self.index = max(0, self.index + d)
         self.show()
 
     def finish(self):
         if self.pending:
-            messagebox.showinfo(
-                'Teste em andamento', 'Aguarde o teste terminar ou saia do guia.', parent=self.w
-            )
+            self.warn('Só um instantinho', 'Espere o teste da chave terminar.')
             return
         try:
             name = editorial_name(self.author.get())
@@ -500,25 +549,24 @@ class SetupWizard:
             if not output:
                 raise SetupError('Escolha uma pasta para os documentos.')
             if self.drive.get() == 'sync' and (not sync or not Path(sync).is_dir()):
-                raise SetupError(
-                    'Escolha uma pasta sincronizada existente ou selecione somente arquivos locais.'
-                )
+                raise SetupError('Escolha a pasta do Google Drive, ou marque "Guardar só no computador".')
             Path(output).expanduser().mkdir(parents=True, exist_ok=True)
         except (SetupError, OSError) as e:
-            messagebox.showwarning(
+            self.warn(
                 'Confira os ajustes',
                 str(e)
                 if isinstance(e, SetupError)
-                else 'Não foi possível criar a pasta de documentos. Confira as permissões e escolha outra pasta.',
-                parent=self.w,
+                else 'Não consegui criar essa pasta. Escolha outra, por favor.',
             )
             return
         if any(not keys[k] or self.tested.get(k) != keys[k] for k in KEY_NAMES):
-            if not messagebox.askyesno(
-                'Conexões pendentes',
-                'Uma ou mais chaves não foram testadas com sucesso. Você poderá corrigir isso mais tarde; a busca pode não funcionar até lá. Salvar assim mesmo?',
-                default='no',
-                parent=self.w,
+            if not feedback.ask(
+                self.app,
+                'Alguma chave ainda não foi testada',
+                'Sem as duas chaves funcionando, a busca dos ingredientes não vai dar certo. '
+                'Você pode salvar agora e terminar depois. Salvar assim mesmo?',
+                confirm='Salvar assim mesmo',
+                cancel='Voltar',
             ):
                 return
         settings = dict(
@@ -534,20 +582,17 @@ class SetupWizard:
             save_configuration(self.app, settings, keys)
         except (OSError, SetupError) as exc:
             diagnostic(self.app.home, exc, 'configuração inicial')
-            messagebox.showerror(
-                'Não foi possível salvar',
-                str(exc)
-                if isinstance(exc, SetupError)
-                else 'Confira espaço em disco e permissões. Seus ajustes continuam nesta janela; tente novamente.',
-                parent=self.w,
-            )
+            if isinstance(exc, SetupError):
+                self.warn('Confira os ajustes', str(exc))
+            else:
+                feedback.show_error(self.app, 'disk')
             return
         self.app.update_mode()
-        self.app.status.set('Configuração salva. Cole o e-mail para começar.')
+        self.app.status.set('Tudo pronto! Cole o e-mail para começar ♡')
         try:
             atomic_json(self.app.home / 'onboarding.json', {'offered': True, 'completed': True})
         except OSError:
-            self.app.status.set('Ajustes salvos; não foi possível registrar o guia concluído.')
+            pass
         if self.shortcut.get() and sys.platform == 'win32':
             self.pending = True
             self.shortcut_running = True
@@ -559,17 +604,18 @@ class SetupWizard:
             def run():
                 try:
                     create_desktop_shortcut()
-                    msg = 'Atalho criado na Área de Trabalho!'
+                    msg = 'Atalho criado na Área de Trabalho ✓'
                 except SetupError as exc:
                     msg = str(exc)
                 except Exception:
-                    msg = 'Não foi possível criar o atalho. Use Criar atalho.bat.'
+                    msg = 'Não deu para criar o atalho agora. Na pasta do programa, abra "Criar atalho.bat".'
                 self.shortcut_results.put(msg)
 
             threading.Thread(target=run, daemon=True).start()
             self.poll_id = self.w.after(100, self.poll_shortcut)
         else:
             self.w.destroy()
+            self.app.toast('Tudo pronto! ♡')
 
     def poll_shortcut(self):
         self.poll_id = None
@@ -581,22 +627,21 @@ class SetupWizard:
             self.poll_id = self.w.after(100, self.poll_shortcut)
             return
         self.pending = False
-        messagebox.showinfo('Configuração concluída', msg, parent=self.w)
         self.w.destroy()
+        self.app.toast(msg, 'success' if '✓' in msg else 'info')
 
     def cancel(self):
         if getattr(self, 'shortcut_running', False):
-            messagebox.showinfo(
-                'Criando atalho',
-                'Os ajustes já foram salvos. Aguarde a tentativa de criar o atalho terminar.',
-                parent=self.w,
+            self.warn(
+                'Criando o atalho', 'Seus ajustes já foram salvos. Espere só o atalho terminar de ser criado.'
             )
             return
-        if messagebox.askyesno(
-            'Sair do guia',
-            'Sair sem aplicar os ajustes ainda não salvos? Você pode voltar pelo botão Como usar.',
-            default='no',
-            parent=self.w,
+        if feedback.ask(
+            self.app,
+            'Fazer isso depois?',
+            'O que você preencheu agora não será salvo. Dá para voltar a este guia quando quiser, em Como usar.',
+            confirm='Sair do guia',
+            cancel='Continuar no guia',
         ):
             self.w.destroy()
 

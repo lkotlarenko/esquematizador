@@ -11,6 +11,8 @@ from unittest.mock import patch
 from receitas.domain.parsing import parse_email
 from receitas.storage.files import atomic_json
 from receitas.ui.app import App
+from receitas.ui.settings_window import TABS
+from receitas.ui.theme import palette_for
 from tests.gui_polish import descendants
 
 
@@ -29,15 +31,8 @@ def main():
         a.settings_window()
         root.update()
         w = next(x for x in root.winfo_children() if isinstance(x, tk.Toplevel))
-        tabs = next(x for x in descendants(w) if isinstance(x, tk.ttk.Notebook))
-        assert [tabs.tab(t, 'text') for t in tabs.tabs()] == [
-            'Rotina',
-            'Documentos',
-            'Aparência',
-            'IA e revisão',
-            'Google Drive',
-            'Avançado',
-        ]
+        tabs = a.settings_tabs
+        assert tabs.labels == [label for _, label in TABS]
         tabs.select(2)
         root.update()
         next(
@@ -51,13 +46,13 @@ def main():
         root.update()
         assert (
             a.settings['theme'] == 'dark'
-            and a.source.cget('background') == a.surface
-            and a.palette[0] == '#241e27'
+            and a.source.cget('background') == a.colors['surface_alt']
+            and a.palette[0] == palette_for(True)['bg']
         )
         assert str(a.menu.cget('background')) == a.surface
         a.rows = parse_email('\n'.join(f'https://youtu.be/{i:011d} (Receita {i})' for i in range(6)))[0]
         a.refresh()
-        a.tree.selection_set(a.rows[0]['id'])
+        a.recipes.selection_set(a.rows[0]['id'])
         root.update()
         assert str(a.videobtn.cget('state')) == 'normal'
         with patch('receitas.ui.app.webbrowser.open') as browser:

@@ -69,7 +69,7 @@ def main():
         with (
             patch('receitas.ui.workers.youtube', side_effect=fetch),
             patch('receitas.ui.workers.extract', side_effect=extract),
-            patch('receitas.ui.app.messagebox.askyesno', return_value=True) as ask,
+            patch('receitas.ui.feedback.ask', return_value=True) as ask,
         ):
             a.process()
             assert pump(root, entered.is_set), 'first recipe started'

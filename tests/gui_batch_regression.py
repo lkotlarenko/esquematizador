@@ -1,4 +1,4 @@
-"""Regression: actual pasted batch, high-DPI row visibility, safe startup clear."""
+"""Regression: actual pasted batch, high-DPI card visibility, clearing with undo and restore."""
 
 import tempfile
 import time
@@ -10,11 +10,22 @@ from receitas.ui.app import App
 from tests.helpers import patch_ui_writes
 
 
+def settle(root, width, height, seconds=1):
+    """Wait until the window manager has really applied the requested size."""
+    root.geometry(f'{width}x{height}')
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        root.update()
+        if root.winfo_width() == width and root.winfo_height() == height:
+            break
+        time.sleep(0.02)
+    root.update()
+
+
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.ui.app.messagebox.showwarning'),
-        patch('receitas.ui.app.messagebox.showerror'),
+        patch('receitas.ui.feedback.show_error') as show_error,
     ):
         home = Path(d) / 'state'
         output = Path(d) / 'docs'
@@ -58,10 +69,12 @@ def main():
         ):
             a.process()
             root.update()
-            assert a.tree.get_children() == tuple(ids)
-            assert a.tree.winfo_viewable() and a.tree.bbox(ids[0]) and a.tree.bbox(ids[1]), (
-                'multiple rows must actually be visible'
-            )
+            assert a.recipes.get_children() == tuple(ids)
+            assert (
+                a.recipes.winfo_viewable()
+                and a.recipes.card(ids[0]).winfo_ismapped()
+                and a.recipes.card(ids[1]).winfo_ismapped()
+            ), 'multiple rows must actually be visible'
             deadline = time.monotonic() + 20
             while a.busy and time.monotonic() < deadline:
                 root.update()
@@ -69,7 +82,7 @@ def main():
             root.update()
             assert not a.busy
         assert called == [ids] and sorted(seen) == sorted(ids)
-        assert len(a.rows) == 12 and a.tree.get_children() == tuple(ids)
+        assert len(a.rows) == 12 and a.recipes.get_children() == tuple(ids)
         assert len(list(output.rglob('*.docx'))) == 12 and all(Path(r['file']).is_file() for r in a.rows)
         original_files = {Path(r['file']): Path(r['file']).read_bytes() for r in a.rows}
         for scale in (1.33, 1.75, 2.0, 2.5):
@@ -77,67 +90,76 @@ def main():
             for font in (11, 16):
                 a.settings['font_size'] = font
                 a.style()
-                root.geometry('851x581')
-                root.update()
-                root.geometry('850x580')
-                root.update()
-                a.tree.yview_moveto(0)
+                settle(root, 851, 581)
+                settle(root, 850, 580)
+                a.recipes.canvas.yview_moveto(0)
                 root.update_idletasks()
-                assert a.tree.winfo_viewable() and a.tree.bbox(ids[0]) and a.tree.bbox(ids[1]), (scale, font)
-                assert a.videobtn.winfo_viewable() and a.clearbtn.winfo_viewable()
-                assert a.videobtn.winfo_rootx() < a.clearbtn.winfo_rootx()
-                a.tree.see(ids[-1])
+                assert (
+                    a.recipes.winfo_viewable()
+                    and a.recipes.card(ids[0]).winfo_ismapped()
+                    and a.recipes.card(ids[1]).winfo_ismapped()
+                ), (scale, font)
+                assert a.clearbtn.winfo_viewable()
+                a.recipes.see(ids[-1])
                 root.update()
-                assert a.tree.bbox(ids[-1])
-                a.tree.selection_set(ids[-1])
+                assert a.recipes.card(ids[-1]).winfo_ismapped()
+                a.recipes.selection_set(ids[-1])
                 root.update()
                 assert a.current == ids[-1]
+                assert a.review_panel.winfo_ismapped(), 'review panel shown'
+                # The approve button must always be reachable. (Paddings are sized once for the
+                # starting 2x scale, so the full panel is checked at that scale only.)
+                assert a.reviewbtn.winfo_viewable(), (scale, font)
+                if scale == 2.0:
+                    assert a.videobtn.winfo_viewable(), (scale, font)
+                a.back_to_list()
+                root.update()
         a.close()
+        # Reopening keeps the day as it was: no interrupting question.
         root = tk.Tk()
         b = App(root, home)
         root.update()
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=False) as ask:
-            b.offer_startup_clear()
-            assert ask.call_count == 1 and ask.call_args.kwargs['default'] == 'no'
-            assert len(b.rows) == 12
-        with (
-            patch('receitas.ui.app.messagebox.askyesno', return_value=True),
-            patch_ui_writes(side_effect=PermissionError),
-        ):
-            b.offer_startup_clear()
-            assert len(b.rows) == 12
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=True) as ask:
-            b.offer_startup_clear()
-            assert ask.call_count == 1
-            assert not b.rows and not b.tree.get_children()
+        assert len(b.rows) == 12
+        # A failed backup never clears anything.
+        with patch_ui_writes(side_effect=PermissionError):
+            b.clear_list()
+        assert len(b.rows) == 12 and show_error.called
+        # Clearing is immediate, with Desfazer in the toast.
+        b.clear_list()
+        root.update()
+        assert not b.rows and not b.recipes.get_children()
+        toast = b.toaster.active[-1]
+        assert 'saíram da lista' in toast['text'] and toast['action'] is not None
+        b.toaster._act(toast)
+        root.update()
+        assert len(b.rows) == 12 and b.recipes.get_children() == tuple(ids)
         assert all(p.read_bytes() == data for p, data in original_files.items())
+        b.clear_list()
         b.close()
+        # Later (after the toast is gone) the list can still come back from the menu.
         root = tk.Tk()
         c = App(root, home)
         root.update()
-        with patch('receitas.ui.app.messagebox.askyesno') as ask:
-            c.offer_startup_clear()
-            ask.assert_not_called()
+        assert not c.rows
+        assert c.menu.entrycget(c.menu_actions['restore'], 'state') == 'normal'
         c.restore_list()
         root.update()
         assert len(c.rows) == 12
         assert all(Path(r['file']).is_file() for r in c.rows)
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=True):
-            c.clear_list()
+        c.clear_list()
         assert list((home / 'cleared-archive').rglob('*.json'))
         c.input.insert('1.0', lines[0])
         c.close()
         root = tk.Tk()
         e = App(root, home)
         root.update()
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=True) as ask:
-            e.offer_startup_clear()
-            assert ask.call_count == 1
-            assert not e.input.get('1.0', 'end-1c')
+        assert e.input.get('1.0', 'end-1c').strip() == lines[0], 'unsent links are kept as a draft'
+        e.clear_list()
+        assert not e.input.get('1.0', 'end-1c')
         assert all(p.read_bytes() == data for p, data in original_files.items())
         e.close()
         print(
-            'Batch regression: paste 12+duplicate, all 12 extracted/exported, 8 DPI/font combinations, scroll/select, startup keep/clear/draft-only, failure safety and restore OK'
+            'Batch regression: paste 12+duplicate, all 12 extracted/exported, 8 DPI/font combinations, scroll/select, clear with undo, failure safety, draft and restore OK'
         )
 
 

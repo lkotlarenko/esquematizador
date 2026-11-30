@@ -79,11 +79,8 @@ def main():
         a.rows[0]['file'] = str(document)
         a.persist()
         a.input.insert('1.0', 'https://youtu.be/ABCDEFGHIJK')
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=False):
-            a.clear_list()
-        assert len(a.rows) == 12 and document.exists()
-        with patch('receitas.ui.app.messagebox.askyesno', return_value=True):
-            a.clear_list()
+        a.clear_list()  # immediate; Desfazer is offered in a toast instead of a question
+        assert a.toaster.active and a.toaster.active[-1]['action'] is not None
         assert not a.rows and not a.input.get('1.0', 'end-1c') and document.read_bytes() == b'preserved'
         a.close()
         root = tk.Tk()
@@ -96,7 +93,7 @@ def main():
         assert b.rows[0]['file'] == str(document)
         b.close()
         print(
-            'Parallel GUI: 3 concurrent, pause/resume, order, 12 completed, simultaneous review panes, clear/cancel/restore after restart OK'
+            'Parallel GUI: 3 concurrent, pause/resume, order, 12 completed, simultaneous review panes, clear with undo offer, restore after restart OK'
         )
 
 

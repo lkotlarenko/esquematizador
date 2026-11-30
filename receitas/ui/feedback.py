@@ -1,0 +1,281 @@
+"""Gentle feedback: toasts, friendly questions and the three-part error window.
+
+* ``toast``: a short confirmation in the corner ("3 documentos criados ✓"),
+  optionally with a "Desfazer" button.
+* ``choose`` / ``ask``: themed questions instead of the system message boxes.
+* ``show_error``: "O que aconteceu · Por que isso costuma acontecer · O que
+  tentar agora", with action buttons and hidden technical details.
+"""
+
+import tkinter as tk
+from tkinter import ttk
+
+from receitas.errors import (
+    OPEN_AI,
+    OPEN_DATA,
+    OPEN_DRIVE,
+    OPEN_KEYS,
+    OPEN_SETTINGS,
+    OPEN_VIDEO,
+    RETRY,
+    AppError,
+    describe,
+    technical_details,
+)
+
+ACTION_LABELS = {
+    RETRY: 'Tentar novamente',
+    OPEN_SETTINGS: 'Abrir Configurações',
+    OPEN_KEYS: 'Abrir Configurações',
+    OPEN_AI: 'Abrir Configurações',
+    OPEN_DRIVE: 'Abrir Configurações',
+    OPEN_VIDEO: 'Abrir vídeo',
+    OPEN_DATA: 'Abrir pasta de dados',
+}
+
+
+def _dialog(app, title):
+    """A themed, centred dialog window with a body and a button row."""
+    w = tk.Toplevel(app.root)
+    w.withdraw()
+    w.title(title)
+    w.transient(app.root)
+    w.resizable(False, False)
+    w.configure(bg=app.colors['bg'])
+    outer = ttk.Frame(w, padding=app.px(26))
+    outer.pack(fill='both', expand=True)
+    buttons = ttk.Frame(outer)
+    buttons.pack(side='bottom', fill='x', pady=(app.px(22), 0))
+    return w, outer, buttons
+
+
+def _show_centered(app, w):
+    w.update_idletasks()
+    try:
+        x = app.root.winfo_rootx() + (app.root.winfo_width() - w.winfo_reqwidth()) // 2
+        y = app.root.winfo_rooty() + max(40, (app.root.winfo_height() - w.winfo_reqheight()) // 3)
+        w.geometry(f'+{max(0, x)}+{max(0, y)}')
+    except tk.TclError:
+        pass
+    w.deiconify()
+    w.lift()
+
+
+def choose(app, title, message, options, icon='help', default=0, escape=None):
+    """Ask a question; ``options`` is a list of (label, value, kind). Returns the chosen value.
+
+    ``kind`` is 'primary', 'ghost' or 'danger'. Closing the window returns ``escape``.
+    """
+    w, outer, buttons = _dialog(app, title)
+    head = ttk.Frame(outer)
+    head.pack(fill='x')
+    tone = app.colors['attention_ink'] if icon == 'alert' else app.colors['accent']
+    ttk.Label(head, image=app.icon(icon, 30, tone)).pack(side='left', anchor='n', padx=(0, app.px(14)))
+    text = ttk.Frame(head)
+    text.pack(side='left', fill='x', expand=True)
+    ttk.Label(text, text=title, style='Section.TLabel', wraplength=app.px(420)).pack(anchor='w')
+    ttk.Label(text, text=message, wraplength=app.px(420), justify='left').pack(
+        anchor='w', pady=(app.px(8), 0)
+    )
+    result = {'value': escape}
+
+    def pick(value):
+        result['value'] = value
+        w.destroy()
+
+    widgets = []
+    for label, value, kind in reversed(options):
+        style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
+        b = ttk.Button(buttons, text=label, style=style, command=lambda v=value: pick(v))
+        b.pack(side='right', padx=(app.px(8), 0))
+        widgets.append(b)
+    widgets.reverse()
+    w.protocol('WM_DELETE_WINDOW', lambda: pick(escape))
+    w.bind('<Escape>', lambda e: pick(escape))
+    w.bind('<Return>', lambda e: pick(options[default][1]))
+    app.last_question = {'title': title, 'message': message, 'options': [o[0] for o in options], 'window': w}
+    _show_centered(app, w)
+    widgets[default].focus_set()
+    try:
+        w.grab_set()
+    except tk.TclError:
+        pass
+    app.root.wait_window(w)
+    return result['value']
+
+
+def ask(app, title, message, confirm='Sim', cancel='Agora não', danger=False, icon='help'):
+    """Yes/no question. Returns True only when the person confirms."""
+    return bool(
+        choose(
+            app,
+            title,
+            message,
+            [(confirm, True, 'danger' if danger else 'primary'), (cancel, False, 'ghost')],
+            icon='alert' if danger else icon,
+            escape=False,
+        )
+    )
+
+
+def show_error(app, error, actions=None, title=None):
+    """The calm three-part error window. ``error`` is an AppError or a kind string.
+
+    ``actions`` maps action ids (see receitas.errors) to callbacks; only the ones
+    offered for this kind *and* provided here become buttons.
+    """
+    kind = getattr(error, 'kind', error if isinstance(error, str) else 'unexpected')
+    friendly = describe(kind)
+    details = technical_details(error) if isinstance(error, BaseException) else ''
+    message = str(error) if isinstance(error, AppError) else ''
+    app.last_error = {'kind': kind, 'details': details}
+    dialog = ErrorDialog(app, friendly, details, actions or {}, title=title, message=message)
+    return dialog
+
+
+class ErrorDialog:
+    def __init__(self, app, friendly, details, actions, title=None, message=''):
+        self.app = app
+        w, outer, buttons = _dialog(app, title or friendly.title)
+        self.window = w
+        c = app.colors
+        head = ttk.Frame(outer)
+        head.pack(fill='x')
+        ttk.Label(head, image=app.icon('alert', 34, c['attention_ink'])).pack(
+            side='left', padx=(0, app.px(14))
+        )
+        ttk.Label(head, text=title or friendly.title, style='Section.TLabel', wraplength=app.px(440)).pack(
+            side='left', anchor='w'
+        )
+        wrap = app.px(480)
+        what = message if message and message != friendly.short else friendly.what
+        for heading, body in (
+            ('O que aconteceu', what),
+            ('Por que isso costuma acontecer', friendly.why),
+        ):
+            ttk.Label(outer, text=heading, style='Small.TLabel').pack(anchor='w', pady=(app.px(16), 0))
+            ttk.Label(outer, text=body, wraplength=wrap, justify='left').pack(anchor='w', pady=(app.px(2), 0))
+        ttk.Label(outer, text='O que tentar agora', style='Small.TLabel').pack(
+            anchor='w', pady=(app.px(16), 0)
+        )
+        for i, step in enumerate(friendly.steps, 1):
+            row = ttk.Frame(outer)
+            row.pack(fill='x', pady=(app.px(3), 0))
+            ttk.Label(row, text=f'{i}.', style='Sub.TLabel').pack(
+                side='left', anchor='n', padx=(0, app.px(6))
+            )
+            ttk.Label(row, text=step, wraplength=wrap - app.px(24), justify='left').pack(
+                side='left', anchor='w'
+            )
+        self.details_frame = None
+        if details:
+            self.toggle = ttk.Button(
+                outer, text='Mostrar detalhes técnicos', style='Link.TButton', command=self.toggle_details
+            )
+            self.toggle.pack(anchor='w', pady=(app.px(14), 0))
+            self.details_frame = ttk.Frame(outer)
+            text = tk.Text(self.details_frame, height=3, width=1, wrap='word', relief='flat', borderwidth=0)
+            text.insert('1.0', details)
+            text.configure(
+                state='disabled', bg=c['surface_alt'], fg=c['muted'], font=app.smallfont, padx=8, pady=6
+            )
+            text.pack(fill='x')
+            self.details_text = details
+        self.buttons = {}
+        ttk.Button(buttons, text='Fechar', style='Ghost.TButton', command=self.close).pack(side='right')
+        shown = set()
+        for action in friendly.actions:
+            callback = actions.get(action)
+            label = ACTION_LABELS[action]
+            if callback is None or label in shown:
+                continue
+            shown.add(label)
+            b = ttk.Button(
+                buttons,
+                text=label,
+                style='Primary.TButton' if not self.buttons else 'TButton',
+                command=lambda cb=callback: self.run(cb),
+            )
+            b.pack(side='right', padx=(0, app.px(8)))
+            self.buttons[action] = b
+        w.protocol('WM_DELETE_WINDOW', self.close)
+        w.bind('<Escape>', lambda e: self.close())
+        _show_centered(app, w)
+        (next(iter(self.buttons.values())) if self.buttons else w).focus_set()
+
+    def toggle_details(self):
+        if self.details_frame.winfo_manager():
+            self.details_frame.pack_forget()
+            self.toggle.configure(text='Mostrar detalhes técnicos')
+        else:
+            self.details_frame.pack(fill='x', pady=(self.app.px(6), 0), after=self.toggle)
+            self.toggle.configure(text='Ocultar detalhes técnicos')
+
+    def run(self, callback):
+        self.close()
+        callback()
+
+    def close(self):
+        if self.window.winfo_exists():
+            self.window.destroy()
+
+
+class Toaster:
+    """Short confirmations stacked in the lower-right corner of the main window."""
+
+    def __init__(self, app):
+        self.app = app
+        self.holder = ttk.Frame(app.root)
+        self.history = []
+        self.active = []
+
+    def show(self, text, kind='success', action=None, action_label='Desfazer', duration=None):
+        app = self.app
+        c = app.colors
+        icon = {'success': 'check', 'info': 'sparkle', 'warning': 'alert', 'undo': 'trash'}.get(kind, 'check')
+        frame = self.app.card(self.holder, 'Toast.TFrame')
+        ttk.Label(frame, image=app.icon(icon, 18, c['toast_ink']), style='Toast.TLabel').pack(
+            side='left', padx=(0, app.px(10))
+        )
+        ttk.Label(frame, text=text, style='Toast.TLabel', wraplength=app.px(360)).pack(side='left')
+        record = {'text': text, 'frame': frame, 'action': action}
+        if action:
+            ttk.Button(
+                frame, text=action_label, style='Toast.TButton', command=lambda: self._act(record)
+            ).pack(side='left', padx=(app.px(14), 0))
+        frame.pack(side='bottom', anchor='e', pady=(app.px(8), 0))
+        self.history.append(text)
+        self.active.append(record)
+        footer = getattr(app, 'footer', None)
+        lift = (
+            footer.winfo_height() + app.px(16)
+            if footer is not None and footer.winfo_ismapped()
+            else app.px(24)
+        )
+        self.holder.place(relx=1.0, rely=1.0, x=-app.px(28), y=-lift, anchor='se')
+        self.holder.lift()
+        delay = duration or (10000 if action else 3500)
+        record['timer'] = app.root.after(delay, lambda: self._dismiss(record))
+        return record
+
+    def _act(self, record):
+        action = record.get('action')
+        self._dismiss(record)
+        if action:
+            action()
+
+    def _dismiss(self, record):
+        if record in self.active:
+            self.active.remove(record)
+            try:
+                self.app.root.after_cancel(record['timer'])
+            except (tk.TclError, KeyError, ValueError):
+                pass
+            if record['frame'].winfo_exists():
+                record['frame'].destroy()
+        if not self.active and self.holder.winfo_exists():
+            self.holder.place_forget()
+
+    def dismiss_all(self):
+        for record in list(self.active):
+            self._dismiss(record)

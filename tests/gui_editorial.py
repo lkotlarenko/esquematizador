@@ -15,9 +15,9 @@ from tests.gui_polish import descendants
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.ui.app.messagebox.askyesno', return_value=True),
-        patch('receitas.ui.app.messagebox.showwarning'),
-        patch('receitas.ui.app.messagebox.showerror'),
+        patch('receitas.ui.feedback.ask', return_value=True),
+        patch('receitas.ui.feedback.show_error'),
+        patch('receitas.ui.feedback.show_error'),
     ):
         home = Path(d) / 'state'
         drive = Path(d) / 'drive'
@@ -39,7 +39,7 @@ def main():
         next(
             w
             for w in descendants(a.guide_dialog)
-            if isinstance(w, tk.ttk.Button) and w.cget('text') == 'Introdução guiada'
+            if isinstance(w, tk.ttk.Button) and w.cget('text') == 'Rever o guia de boas-vindas'
         ).invoke()
         root.update()
         assert a.intro_dialog.winfo_exists()
@@ -90,10 +90,10 @@ def main():
         r = a.rows[0]
         assert r['source_kind'] == 'transcript' and r['export_warning']
         assert Path(r['file']).name == 'Bolo de limão.docx'
-        assert a.tree.item(r['id'], 'text').endswith('Bolo de limão')
-        a.load_editor(r['id'])
+        assert a.recipes.card(r['id']).title_text.endswith('Bolo de limão')
+        a.recipes.selection_set(r['id'])
         root.update()
-        assert a.source_title.get() == 'Transcrição do vídeo'
+        assert a.source_title.get() == 'Legendas do vídeo'
         assert a.videobtn.winfo_ismapped() and a.clearbtn.winfo_ismapped()
         assert a.reviewbtn.cget('text') == 'Atualizar documento'
         paths = [Path(r['file']), Path(r['uploaded'])]
@@ -138,8 +138,12 @@ def main():
         assert '3 ovos' in [p.text for p in Document(paths[0]).paragraphs]
         root.geometry('850x580')
         root.update()
-        assert a.videobtn.winfo_ismapped() and a.clearbtn.winfo_ismapped()
-        assert a.videobtn.winfo_height() > 10 and a.clearbtn.winfo_height() > 10
+        # Small window: the open recipe gets the whole screen, with a way back to the list.
+        assert a.videobtn.winfo_ismapped() and a.reviewbtn.winfo_ismapped() and a.backbtn.winfo_ismapped()
+        assert a.videobtn.winfo_height() > 10
+        a.back_to_list()
+        root.update()
+        assert a.clearbtn.winfo_ismapped() and not a.review_panel.winfo_ismapped()
         a.close()
         root = tk.Tk()
         a = App(root, home)

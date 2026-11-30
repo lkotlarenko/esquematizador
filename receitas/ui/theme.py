@@ -1,4 +1,9 @@
-"""Colours, fonts and text-widget styling for light, dark and high-contrast themes."""
+"""Calm, rounded look for every screen: palette, fonts, ttk styles and drawn shapes.
+
+The theme follows the computer's light/dark mode by default ("Automático").
+Rounded cards, buttons, fields, badges and switches are Pillow-drawn images used
+as 9-slice ttk elements, so the classic Tk widgets keep working underneath.
+"""
 
 import base64
 import pkgutil
@@ -8,13 +13,17 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-# Light theme palette (dark and high-contrast palettes are defined in style()).
-BG = '#fff8f4'
-INK = '#392b38'
-MUTED = '#756471'
-ACCENT = '#9b4770'
-PALE = '#f5e2ea'
+from PIL import ImageTk
 
+from receitas.ui import assets
+from receitas.ui.system_theme import resolve_dark
+
+# Light palette defaults, also used before the first style() call.
+BG = '#faf6f3'
+INK = '#392b38'
+MUTED = '#6c5a67'
+ACCENT = '#9b4770'
+PALE = '#f2e4eb'
 
 # Preferred interface fonts per platform; the first installed one wins.
 FONT_CANDIDATES = {
@@ -38,6 +47,84 @@ def pick_font_family(root, platform=None):
     return tkfont.nametofont('TkDefaultFont', root=root).actual('family')
 
 
+def palette_for(dark, contrast=False):
+    """All colours used by the interface, as one dictionary."""
+    if dark:
+        c = dict(
+            bg='#1f1a22',
+            surface='#2a232d',
+            surface_alt='#332a36',
+            ink='#f7ecf3',
+            muted='#cdb9c7',
+            accent='#f2a7cf',
+            accent_ink='#2a1622',
+            accent_hover='#f7bddb',
+            accent_pressed='#e48fbd',
+            pale='#3b2f3e',
+            hover='#41344a',
+            pressed='#4b3c52',
+            border='#4a3d4c',
+            field='#251f28',
+            disabled_bg='#2e2831',
+            disabled_ink='#857684',
+            select='#5a4258',
+            highlight='#2f4a3a',
+            ready_bg='#20392f',
+            ready_ink='#9fe0bd',
+            look_bg='#47361f',
+            look_ink='#ffd59a',
+            attention_bg='#4c2433',
+            attention_ink='#ffb3c4',
+            queued_bg='#353038',
+            queued_ink='#d7c9d3',
+            toast_bg='#f7ecf3',
+            toast_ink='#2a1f2b',
+            toast_action='#8a3d63',
+            switch_off='#5b4d5e',
+        )
+        if contrast:
+            c.update(bg='#120e14', surface='#1d171f', ink='#ffffff', muted='#eadbe5', border='#a5859b')
+    else:
+        c = dict(
+            bg=BG,
+            surface='#ffffff',
+            surface_alt='#f6eef2',
+            ink=INK,
+            muted=MUTED,
+            accent=ACCENT,
+            accent_ink='#ffffff',
+            accent_hover='#8a3d63',
+            accent_pressed='#783455',
+            pale=PALE,
+            hover='#ead3df',
+            pressed='#dfbccd',
+            border='#e6d9e0',
+            field='#ffffff',
+            disabled_bg='#efe9ec',
+            disabled_ink='#a3949e',
+            select='#f0d9e5',
+            highlight='#e3f1d8',
+            ready_bg='#e3f3e8',
+            ready_ink='#1e6b43',
+            look_bg='#fff1d9',
+            look_ink='#8a5200',
+            attention_bg='#fde3e8',
+            attention_ink='#a1243f',
+            queued_bg='#f1ecef',
+            queued_ink='#6c5a67',
+            toast_bg='#2f2530',
+            toast_ink='#fbf3f8',
+            toast_action='#f7bddb',
+            switch_off='#d6cad1',
+        )
+        if contrast:
+            c.update(bg='#ffffff', ink='#140d15', muted='#3d2f39', accent='#74204c', border='#8f6f84')
+    return c
+
+
+BADGE_ICONS = {'ready': 'check', 'look': 'eye', 'attention': 'alert', 'queued': 'clock', 'working': 'spinner'}
+
+
 class ThemeMixin:
     def install_icon(self):
         # The image is embedded inside the zipapp, independent of the working directory.
@@ -50,207 +137,489 @@ class ThemeMixin:
                     ico = Path(sys.argv[0]).resolve().with_name('Receitas.ico')
                     if ico.is_file():
                         self.root.iconbitmap(default=str(ico))
-                self.header_icon = self.app_icon.subsample(8, 8)
+                self.header_icon = self.app_icon.subsample(6, 6)
         except (OSError, tk.TclError):
             pass
 
+    # --- drawing helpers -------------------------------------------------
+    def px(self, value):
+        """Scale a size for high-resolution screens."""
+        return max(1, round(value * getattr(self, 'ui_scale', 1.0)))
+
+    def icon(self, name, size=18, color=None, key=None):
+        """A cached PhotoImage icon in the current theme colours."""
+        color = color or self.colors['ink']
+        size = self.px(size)
+        cache_key = (name, size, color)
+        if cache_key not in self._icon_cache:
+            self._icon_cache[cache_key] = ImageTk.PhotoImage(assets.icon(name, size, color), master=self.root)
+        return self._icon_cache[cache_key]
+
+    def _image(self, pil):
+        photo = ImageTk.PhotoImage(pil, master=self.root)
+        self._theme_images.append(photo)
+        return photo
+
+    def _box(self, fill, parent, radius, outline=None, width=1):
+        """A 9-slice rounded box image, with the parent colour baked into the corners."""
+        r = self.px(radius)
+        size = 2 * r + 6
+        img = assets.rounded(size, size, 0, parent)
+        img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
+        return self._image(img), r + 2
+
+    def _element(self, name, states, radius, parent, sticky='nsew', kind=None):
+        """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
+        # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
+        element = f'{name}.e{self._theme_generation}' + (f'.{kind}' if kind else '')
+        images = {}
+        for spec, (fill, outline) in states.items():
+            images[spec], border = self._box(fill, parent, radius, outline)
+        default = images.pop('')
+        state_args = [(spec, img) for spec, img in images.items()]
+        # The slice border must not also become inner padding: styles set their own padding.
+        self.ttk_style.element_create(
+            element, 'image', default, *state_args, border=border, padding=0, sticky=sticky
+        )
+        return element
+
+    def _button_style(
+        self, style, parent, fill, ink, hover, pressed, radius=12, padding=(16, 9), outline=None
+    ):
+        c = self.colors
+        element = self._element(
+            style,
+            {
+                '': (fill, outline),
+                'disabled': (c['disabled_bg'] if fill != parent else parent, None),
+                'pressed': (pressed, outline),
+                'active': (hover, outline),
+                'focus': (fill, c['accent']),
+            },
+            radius,
+            parent,
+        )
+        st = self.ttk_style
+        st.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Button.padding',
+                                {'sticky': 'nsew', 'children': [('Button.label', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        st.configure(
+            style, padding=(self.px(padding[0]), self.px(padding[1])), foreground=ink, anchor='center'
+        )
+        st.map(style, foreground=[('disabled', c['disabled_ink'])])
+
+    def _frame_style(self, style, fill, parent, radius, outline=None, padding=16):
+        element = self._element(style, {'': (fill, outline)}, radius, parent)
+        self.ttk_style.layout(style, [(element, {'sticky': 'nsew'})])
+        self.ttk_style.configure(style, padding=self.px(padding), background=fill)
+
+    def _label_box_style(self, style, fill, parent, ink, radius, padding=(10, 4), font=None):
+        element = self._element(style, {'': (fill, None)}, radius, parent)
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Label.padding',
+                                {'sticky': 'nsew', 'children': [('Label.label', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(padding[0]), self.px(padding[1])),
+            foreground=ink,
+            background=fill,
+            font=font or self.smallboldfont,
+        )
+
+    def _entry_style(self, style, parent):
+        c = self.colors
+        element = self._element(
+            style,
+            {
+                '': (c['field'], c['border']),
+                'focus': (c['field'], c['accent']),
+                'disabled': (c['disabled_bg'], c['border']),
+            },
+            10,
+            parent,
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Entry.padding',
+                                {'sticky': 'nsew', 'children': [('Entry.textarea', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(12), self.px(8)),
+            foreground=c['ink'],
+            fieldbackground=c['field'],
+            insertcolor=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+        )
+
+    def _switch_style(self, style, parent):
+        c = self.colors
+        w, h = self.px(42), self.px(24)
+
+        def img(on, active=False):
+            base = assets.rounded(w, h, 0, parent)
+            track = c['accent_hover'] if (on and active) else c['accent'] if on else c['switch_off']
+            base.alpha_composite(assets.switch(w, h, on, track, track, '#ffffff'))
+            return self._image(base)
+
+        element = f'{style}.ind{self._theme_generation}'
+        self.ttk_style.element_create(
+            element,
+            'image',
+            img(False),
+            ('selected', 'active', img(True, True)),
+            ('selected', img(True)),
+            ('active', img(False, True)),
+            sticky='w',
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    'Checkbutton.padding',
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (element, {'side': 'left', 'sticky': ''}),
+                            ('Checkbutton.label', {'side': 'left', 'sticky': 'w'}),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style, background=parent, foreground=c['ink'], padding=(0, self.px(5)), font=self.bodyfont
+        )
+        self.ttk_style.map(
+            style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
+        )
+
+    def _progress_style(self, style, parent):
+        c = self.colors
+        trough = self._element(style + 'T', {'': (c['pale'], None)}, 5, parent)
+        bar = self._element(style + 'B', {'': (c['accent'], None)}, 5, c['pale'], kind='pbar')
+        self.ttk_style.layout(
+            style,
+            [(trough, {'sticky': 'nsew', 'children': [(bar, {'side': 'left', 'sticky': 'ns'})]})],
+        )
+        self.ttk_style.configure(style, thickness=self.px(10))
+
+    # --- the theme itself ----------------------------------------------------
     def style(self):
-        size = max(10, min(16, int(self.settings.get('font_size', 11))))
-        contrast = self.settings.get('high_contrast', False)
-        dark = self.settings.get('theme') == 'dark'
-        if dark:
-            bg, ink, muted, accent, pale = (
-                ('#17131b', '#fff5fc', '#e4cadb', '#ffafdb', '#39283a')
-                if contrast
-                else ('#241e27', '#f9edf4', '#ceb8c7', '#f4a9d0', '#3d2d3e')
-            )
-            surface = '#302634'
-            border = '#76556d' if contrast else '#594456'
-            primary = '#8d3e6b'
-            active = '#50364e'
-            pressed = '#66435f'
-            disabled = '#342d37'
-            thumb = '#8c7187'
-            trough = '#302633'
-            tab = '#302633'
-            select = '#65435d'
-            warning = '#4c3529'
-            error = '#4e2e39'
-            success = '#29423b'
-            highlight = '#314b3b'
-            note = '#ffc28f'
-        else:
-            bg, ink, muted, accent, pale = (
-                ('#ffffff', '#211823', '#453540', '#74204c', '#eed6e3')
-                if contrast
-                else ('#faf6f3', INK, '#6c5a67', '#9b4770', '#f2e4eb')
-            )
-            surface = '#ffffff'
-            border = '#98778c' if contrast else '#e1d4db'
-            primary = accent
-            active = '#e9cedd'
-            pressed = '#d9adc5'
-            disabled = '#eee9ec'
-            thumb = '#a6849a' if contrast else '#d5bfcc'
-            trough = '#f0e8ed'
-            tab = '#eee5e9'
-            select = '#e9c7da'
-            warning = '#fff0d8'
-            error = '#fce1df'
-            success = '#e8f2e7'
-            highlight = '#e7f1dc'
-            note = '#965129'
-        self.palette = (bg, ink, muted, accent, pale)
-        self.surface = surface
-        self.border = border
-        self.highlight = highlight
-        self.root.configure(bg=bg)
+        if not hasattr(self, '_icon_cache'):
+            self._icon_cache = {}
+        size = max(10, min(20, int(self.settings.get('font_size', 12))))
+        self.dark_mode = resolve_dark(self.settings.get('theme', 'auto'))
+        c = self.colors = palette_for(self.dark_mode, self.settings.get('high_contrast', False))
+        self._icon_cache.clear()
+        self._theme_images = []
+        self._theme_generation = getattr(self, '_theme_generation', 0) + 1
+        try:
+            self.ui_scale = max(1.0, self.root.winfo_fpixels('1i') / 96)
+        except tk.TclError:
+            self.ui_scale = 1.0
+        # Kept for older call sites: (bg, ink, muted, accent, pale).
+        self.palette = (c['bg'], c['ink'], c['muted'], c['accent'], c['pale'])
+        self.surface = c['surface']
+        self.border = c['border']
+        self.highlight = c['highlight']
+        self.root.configure(bg=c['bg'])
         if not hasattr(self, 'font_family'):
             self.font_family = pick_font_family(self.root)
-        if not hasattr(self, 'bodyfont'):
-            self.bodyfont = tkfont.Font(root=self.root, family=self.font_family, size=size)
-            self.headingfont = tkfont.Font(
-                root=self.root, family=self.font_family, size=size + 1, weight='bold'
-            )
-            self.titlefont = tkfont.Font(
-                root=self.root, family=self.font_family, size=size + 8, weight='bold'
-            )
-        else:
-            self.bodyfont.configure(size=size)
-            self.headingfont.configure(size=size + 1)
-            self.titlefont.configure(size=size + 8)
+        fonts = {
+            'bodyfont': (size, 'normal'),
+            'smallfont': (size - 1, 'normal'),
+            'smallboldfont': (size - 1, 'bold'),
+            'headingfont': (size + 2, 'bold'),
+            'titlefont': (size + 9, 'bold'),
+            'bigfont': (size + 3, 'normal'),
+        }
+        for attr, (pt, weight) in fonts.items():
+            if hasattr(self, attr):
+                getattr(self, attr).configure(size=pt, weight=weight)
+            else:
+                setattr(
+                    self, attr, tkfont.Font(root=self.root, family=self.font_family, size=pt, weight=weight)
+                )
         for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
             tkfont.nametofont(name, root=self.root).configure(family=self.font_family, size=size)
-        st = ttk.Style(self.root)
+
+        st = self.ttk_style = ttk.Style(self.root)
         st.theme_use('clam')
         st.configure(
             '.',
             font=self.bodyfont,
-            background=bg,
-            foreground=ink,
-            fieldbackground=surface,
-            bordercolor=border,
-            lightcolor=bg,
-            darkcolor=bg,
-            troughcolor=trough,
-            selectbackground=select,
-            selectforeground=ink,
+            background=c['bg'],
+            foreground=c['ink'],
+            fieldbackground=c['field'],
+            bordercolor=c['border'],
+            lightcolor=c['bg'],
+            darkcolor=c['bg'],
+            troughcolor=c['pale'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+            focuscolor=c['accent'],
         )
+        bg, surface = c['bg'], c['surface']
+        # Plain containers and text on the window background.
         st.configure('TFrame', background=bg)
-        st.configure('TLabel', background=bg, foreground=ink)
-        st.configure('Title.TLabel', font=self.titlefont, foreground=accent)
+        st.configure('TLabel', background=bg, foreground=c['ink'])
+        st.configure('Title.TLabel', font=self.titlefont, foreground=c['ink'])
         st.configure('Section.TLabel', font=self.headingfont)
-        st.configure('Sub.TLabel', foreground=muted)
-        st.configure('Warning.TLabel', foreground=note)
-        st.configure('Credit.TLabel', font=self.headingfont, foreground=accent)
+        st.configure('Sub.TLabel', foreground=c['muted'])
+        st.configure('Small.TLabel', foreground=c['muted'], font=self.smallfont)
+        st.configure('Warning.TLabel', foreground=c['look_ink'])
+        st.configure('Credit.TLabel', font=self.headingfont, foreground=c['accent'])
+        # Containers and text on cards.
+        st.configure('Surface.TFrame', background=surface)
+        for name, opts in {
+            'Card.TLabel': {},
+            'CardTitle.TLabel': {'font': self.headingfont},
+            'CardBig.TLabel': {'font': self.bigfont},
+            'CardSub.TLabel': {'foreground': c['muted']},
+            'CardSmall.TLabel': {'foreground': c['muted'], 'font': self.smallfont},
+        }.items():
+            st.configure(
+                name,
+                background=surface,
+                foreground=opts.get('foreground', c['ink']),
+                font=opts.get('font', self.bodyfont),
+            )
+        self._frame_style('Card.TFrame', surface, bg, 16, c['border'], padding=16)
+        self._frame_style('CardSelected.TFrame', surface, bg, 16, c['accent'], padding=16)
+        self._frame_style('Hero.TFrame', surface, bg, 20, c['border'], padding=24)
+        self._frame_style('Field.TFrame', c['field'], surface, 10, c['border'], padding=6)
+        self._frame_style('FieldFocus.TFrame', c['field'], surface, 10, c['accent'], padding=6)
+        self._frame_style('ReadonlyField.TFrame', c['surface_alt'], surface, 10, padding=6)
+        self._frame_style('Inset.TFrame', c['surface_alt'], surface, 12, padding=12)
+        st.configure('Inset.TLabel', background=c['surface_alt'], foreground=c['ink'], font=self.bodyfont)
+        st.configure('Card.TNotebook', background=surface, borderwidth=0)
         st.configure(
-            'TButton',
-            width=0,
-            padding=(10, 5),
-            background=pale,
-            borderwidth=1,
-            relief='flat',
-            bordercolor=pale,
-            lightcolor=pale,
-            darkcolor=pale,
+            'Card.TNotebook.Tab', padding=(self.px(12), self.px(6)), background=surface, foreground=c['muted']
         )
         st.map(
-            'TButton',
-            background=[('disabled', disabled), ('pressed', pressed), ('active', active)],
-            foreground=[('disabled', muted)],
-            bordercolor=[('focus', accent)],
+            'Card.TNotebook.Tab',
+            background=[('selected', c['pale']), ('active', c['hover'])],
+            foreground=[('selected', c['ink'])],
         )
+        # Tinted explanation boxes (inside cards) and their labels.
+        for kind in ('ready', 'look', 'attention', 'queued'):
+            tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
+            self._frame_style(f'{kind.title()}.TFrame', tint, surface, 12, padding=12)
+            st.configure(f'{kind.title()}.TLabel', background=tint, foreground=ink, font=self.bodyfont)
+            st.configure(
+                f'{kind.title()}Strong.TLabel', background=tint, foreground=ink, font=self.smallboldfont
+            )
+            self._button_style(
+                f'{kind.title()}.TButton',
+                tint,
+                tint,
+                ink,
+                c['surface_alt'],
+                c['pale'],
+                radius=10,
+                padding=(10, 4),
+            )
+        # Status badges (pills with an icon).
+        for kind in BADGE_ICONS:
+            if kind == 'working':
+                tint, ink = c['pale'], c['accent']
+            else:
+                tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
+            self._label_box_style(f'Badge.{kind}.TLabel', tint, surface, ink, 11)
+        # Toasts.
+        self._frame_style('Toast.TFrame', c['toast_bg'], bg, 14, padding=12)
+        st.configure('Toast.TLabel', background=c['toast_bg'], foreground=c['toast_ink'], font=self.bodyfont)
+        self._button_style(
+            'Toast.TButton',
+            c['toast_bg'],
+            c['toast_bg'],
+            c['toast_action'],
+            c['toast_bg'],
+            c['toast_bg'],
+            radius=8,
+            padding=(10, 4),
+        )
+        # Buttons, on the window background and on cards.
+        for prefix, parent in (('', bg), ('Card', surface)):
+            self._button_style(
+                f'{prefix}TButton' if not prefix else f'{prefix}.TButton',
+                parent,
+                c['pale'],
+                c['ink'],
+                c['hover'],
+                c['pressed'],
+            )
+            self._button_style(
+                f'{prefix}Primary.TButton',
+                parent,
+                c['accent'],
+                c['accent_ink'],
+                c['accent_hover'],
+                c['accent_pressed'],
+            )
+            self._button_style(
+                f'{prefix}Ghost.TButton', parent, parent, c['ink'], c['hover'], c['pressed'], padding=(12, 8)
+            )
+            self._button_style(
+                f'{prefix}Icon.TButton',
+                parent,
+                parent,
+                c['ink'],
+                c['hover'],
+                c['pressed'],
+                radius=10,
+                padding=(8, 8),
+            )
+            self._button_style(
+                f'{prefix}Link.TButton', parent, parent, c['accent'], parent, parent, padding=(2, 2)
+            )
+            self._entry_style(f'{prefix}.TEntry' if prefix else 'TEntry', parent)
+            self._switch_style(f'{prefix}Switch.TCheckbutton', parent)
+        self._button_style(
+            'Nav.TButton', bg, bg, c['ink'], c['hover'], c['pressed'], radius=10, padding=(14, 9)
+        )
+        self._button_style(
+            'NavActive.TButton', bg, c['pale'], c['ink'], c['pale'], c['pale'], radius=10, padding=(14, 9)
+        )
+        st.configure('Nav.TButton', anchor='w')
+        st.configure('NavActive.TButton', anchor='w', font=self.smallboldfont)
+        self._button_style(
+            'Hero.TButton',
+            surface,
+            c['accent'],
+            c['accent_ink'],
+            c['accent_hover'],
+            c['accent_pressed'],
+            radius=14,
+            padding=(26, 13),
+        )
+        st.configure('Hero.TButton', font=self.headingfont)
+        self._progress_style('Horizontal.TProgressbar', bg)
+        self._progress_style('Card.Horizontal.TProgressbar', surface)
+        # Remaining classic widgets, recoloured.
+        st.configure('TNotebook', background=bg, borderwidth=0, tabmargins=(0, 0, 0, self.px(6)))
         st.configure(
-            'Primary.TButton',
-            background=primary,
-            foreground='white',
-            bordercolor=primary,
-            lightcolor=primary,
-            darkcolor=primary,
-        )
-        st.map(
-            'Primary.TButton',
-            background=[('disabled', disabled), ('pressed', '#6f284c'), ('active', '#84375d')],
-            foreground=[('disabled', muted), ('!disabled', 'white')],
-            bordercolor=[('focus', accent)],
-        )
-        st.configure(
-            'Treeview',
-            rowheight=max(31, size * 3),
-            background=surface,
-            fieldbackground=surface,
-            borderwidth=1,
-            bordercolor=border,
-            foreground=ink,
-        )
-        st.map('Treeview', background=[('selected', select)], foreground=[('selected', ink)])
-        st.configure(
-            'Horizontal.TProgressbar',
-            background=accent,
-            troughcolor=pale,
-            thickness=8,
+            'TNotebook.Tab',
+            padding=(self.px(14), self.px(8)),
+            background=bg,
+            foreground=c['muted'],
             borderwidth=0,
-            lightcolor=accent,
-            darkcolor=accent,
         )
-        st.configure('TNotebook', background=bg, borderwidth=0)
-        st.configure('TNotebook.Tab', padding=(10, 6), background=tab, foreground=ink)
-        st.map('TNotebook.Tab', background=[('selected', pale)], foreground=[('selected', accent)])
-        for kind in ('TEntry', 'TCombobox', 'TSpinbox'):
+        st.map(
+            'TNotebook.Tab',
+            background=[('selected', c['pale']), ('active', c['hover'])],
+            foreground=[('selected', c['ink'])],
+        )
+        for kind in ('TCombobox', 'TSpinbox'):
             st.configure(
                 kind,
-                padding=6,
-                fieldbackground=surface,
-                foreground=ink,
-                bordercolor=border,
-                lightcolor=surface,
-                darkcolor=surface,
-                arrowcolor=accent,
-                arrowsize=14,
-                insertcolor=ink,
+                padding=self.px(6),
+                fieldbackground=c['field'],
+                foreground=c['ink'],
+                bordercolor=c['border'],
+                lightcolor=c['field'],
+                darkcolor=c['field'],
+                arrowcolor=c['accent'],
+                arrowsize=self.px(14),
+                background=c['pale'],
             )
             st.map(
                 kind,
-                fieldbackground=[('readonly', surface), ('disabled', disabled)],
-                foreground=[('disabled', muted), ('readonly', ink)],
-                bordercolor=[('focus', accent)],
-                selectbackground=select,
-                selectforeground=ink,
-                background=[('active', active), ('!active', pale)],
+                fieldbackground=[('readonly', c['field']), ('disabled', c['disabled_bg'])],
+                foreground=[('disabled', c['disabled_ink']), ('readonly', c['ink'])],
+                bordercolor=[('focus', c['accent'])],
+                background=[('active', c['hover'])],
             )
-        for kind in ('TCheckbutton', 'TRadiobutton'):
+        for kind, parent in (
+            ('TRadiobutton', bg),
+            ('Card.TRadiobutton', surface),
+            ('TCheckbutton', bg),
+            ('Card.TCheckbutton', surface),
+        ):
             st.configure(
                 kind,
-                background=bg,
-                foreground=ink,
-                indicatorbackground=surface,
-                indicatorforeground=accent,
-                indicatormargin=4,
+                background=parent,
+                foreground=c['ink'],
+                indicatorbackground=c['field'],
+                indicatorforeground=c['accent'],
+                indicatormargin=self.px(4),
+                indicatordiameter=self.px(15),
+                indicatorsize=self.px(15),
+                padding=(0, self.px(3)),
             )
             st.map(
                 kind,
-                background=[('active', pale)],
-                foreground=[('disabled', muted)],
-                indicatorbackground=[('selected', primary), ('!selected', surface)],
-                indicatorforeground=[('selected', 'white'), ('!selected', accent)],
+                background=[('active', parent)],
+                foreground=[('disabled', c['disabled_ink'])],
+                indicatorbackground=[('selected', c['accent']), ('!selected', c['field'])],
+                indicatorforeground=[('selected', c['accent_ink']), ('!selected', c['accent'])],
             )
-        st.configure('TMenubutton', padding=(9, 5), background=pale, borderwidth=0, arrowcolor=accent)
-        st.map('TMenubutton', background=[('active', active), ('disabled', disabled)])
+        st.configure(
+            'TMenubutton',
+            padding=(self.px(10), self.px(8)),
+            background=bg,
+            borderwidth=0,
+            arrowcolor=c['accent'],
+        )
+        st.map('TMenubutton', background=[('active', c['hover']), ('disabled', bg)])
+        st.configure('TSeparator', background=c['border'])
         for axis in ('Vertical', 'Horizontal'):
             st.configure(
                 axis + '.TScrollbar',
-                width=15 if not contrast else 18,
-                arrowsize=12,
-                background=thumb,
-                troughcolor=trough,
-                bordercolor=trough,
-                lightcolor=thumb,
-                darkcolor=thumb,
-                arrowcolor=muted,
+                width=self.px(10),
+                gripcount=0,
+                background=c['border'],
+                troughcolor=bg,
+                bordercolor=bg,
+                lightcolor=c['border'],
+                darkcolor=c['border'],
+                arrowcolor=c['muted'],
                 relief='flat',
                 borderwidth=0,
             )
-            st.map(axis + '.TScrollbar', background=[('pressed', accent), ('active', pressed)])
+            st.map(axis + '.TScrollbar', background=[('pressed', c['accent']), ('active', c['muted'])])
             st.layout(
                 axis + '.TScrollbar',
                 [
@@ -264,21 +633,23 @@ class ThemeMixin:
                 ],
             )
         st.configure('TPanedwindow', background=bg)
-        st.configure('Sash', sashthickness=7, gripcount=0)
+        st.configure('Sash', sashthickness=self.px(6), gripcount=0)
         for key, value in [
             ('font', self.bodyfont),
-            ('background', surface),
-            ('foreground', ink),
-            ('selectBackground', select),
-            ('selectForeground', ink),
+            ('background', c['field']),
+            ('foreground', c['ink']),
+            ('selectBackground', c['select']),
+            ('selectForeground', c['ink']),
         ]:
             self.root.option_add('*TCombobox*Listbox.' + key, value)
         for key, value in [
-            ('background', surface),
-            ('foreground', ink),
-            ('activeBackground', select),
-            ('activeForeground', ink),
-            ('disabledForeground', muted),
+            ('background', c['surface']),
+            ('foreground', c['ink']),
+            ('activeBackground', c['select']),
+            ('activeForeground', c['ink']),
+            ('disabledForeground', c['disabled_ink']),
+            ('font', self.bodyfont),
+            ('relief', 'flat'),
         ]:
             self.root.option_add('*Menu.' + key, value)
         for t in self.text_widgets[:]:
@@ -286,40 +657,58 @@ class ThemeMixin:
                 self.apply_text_style(t)
             else:
                 self.text_widgets.remove(t)
-        if hasattr(self, 'tree'):
-            for tag, color in [
-                ('warning', warning),
-                ('review', warning),
-                ('error', error),
-                ('save_error', error),
-                ('upload_error', error),
-                ('approved', success),
-                ('uploaded', success),
-                ('saved', success),
-            ]:
-                self.tree.tag_configure(tag, background=color, foreground=ink)
-            self.source.tag_configure('evidence', background=highlight, foreground=ink)
-            self.menu.configure(
-                background=surface,
-                foreground=ink,
-                activebackground=select,
-                activeforeground=ink,
-                disabledforeground=muted,
-            )
+        if hasattr(self, 'on_theme_changed'):
+            self.on_theme_changed()
+
+    def watch_system_theme(self):
+        """In "Automático", follow the computer when it switches between light and dark."""
+        if self.settings.get('theme', 'auto') == 'auto' and not getattr(self, 'closed', False):
+            if resolve_dark('auto') != getattr(self, 'dark_mode', False):
+                self.style()
+        if not getattr(self, 'closed', False):
+            self.theme_watch_id = self.root.after(5000, self.watch_system_theme)
+
+    CARD_PADDING = {
+        'Card.TFrame': 16,
+        'CardSelected.TFrame': 16,
+        'Hero.TFrame': 24,
+        'Field.TFrame': 6,
+        'FieldFocus.TFrame': 6,
+        'ReadonlyField.TFrame': 6,
+        'Inset.TFrame': 12,
+        'Toast.TFrame': (16, 10),
+        'Look.TFrame': (14, 10),
+        'Ready.TFrame': (14, 10),
+        'Attention.TFrame': (14, 10),
+        'Queued.TFrame': (14, 10),
+    }
+
+    def card(self, parent, style='Card.TFrame', padding=None):
+        """A rounded container; ttk frames take padding per widget, so it is set here."""
+        pad = self.CARD_PADDING.get(style, 12) if padding is None else padding
+        pad = tuple(self.px(p) for p in pad) if isinstance(pad, tuple) else self.px(pad)
+        return ttk.Frame(parent, style=style, padding=pad)
 
     def apply_text_style(self, t):
-        bg, ink, muted, accent, pale = self.palette
+        c = self.colors
+        readonly = getattr(t, 'readonly', False)
         t.configure(
             font=self.bodyfont,
-            bg=self.surface,
-            fg=ink,
-            insertbackground=ink,
-            selectbackground=pale,
-            selectforeground=ink,
-            highlightthickness=1,
-            highlightbackground=self.border,
-            highlightcolor=accent,
+            bg=c['field'] if not readonly else c['surface_alt'],
+            fg=c['ink'],
+            insertbackground=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+            highlightthickness=0,
+            borderwidth=0,
+            relief='flat',
         )
+        if getattr(t, 'container', None) is not None and not readonly:
+            t.container.configure(style='Field.TFrame')
+        if readonly and getattr(t, 'container', None) is not None:
+            t.container.configure(style='ReadonlyField.TFrame')
+        t.tag_configure('evidence', background=c['highlight'], foreground=c['ink'])
+        t.tag_configure('placeholder', foreground=c['muted'])
 
     def polish_text(self, t):
         self.text_widgets.append(t)
@@ -331,29 +720,28 @@ class ThemeMixin:
         )
         return t
 
-    def textbox(self, parent):
+    def textbox(self, parent, height=4, readonly=False, scroll=True):
+        """A multi-line text area inside a rounded field (focus shows an accent border)."""
+        container = self.card(parent, 'Field.TFrame')
         t = tk.Text(
-            parent,
-            wrap='word',
-            height=4,
-            width=1,
-            font=(self.font_family, 11),
-            bg='white',
-            fg=INK,
-            relief='flat',
-            padx=8,
-            pady=8,
-            undo=True,
+            container, wrap='word', height=height, width=1, padx=self.px(6), pady=self.px(4), undo=True
         )
-        sb = ttk.Scrollbar(parent, command=t.yview)
-        sb.pack(side='right', fill='y')
+        t.container = container
+        t.readonly = readonly
+        if scroll:
+            sb = ttk.Scrollbar(container, command=t.yview)
+            sb.pack(side='right', fill='y')
+            t.configure(yscrollcommand=sb.set)
         t.pack(side='left', fill='both', expand=True)
-        t.configure(yscrollcommand=sb.set)
+        container.pack(fill='both', expand=True)
+        if not readonly:
+            t.bind('<FocusIn>', lambda e: container.configure(style='FieldFocus.TFrame'), add='+')
+            t.bind('<FocusOut>', lambda e: container.configure(style='Field.TFrame'), add='+')
         return self.polish_text(t)
 
     def adjust_access_size(self):
-        size = self.settings.get('font_size', 11)
-        if size >= 14:
-            width = min(self.root.winfo_screenwidth() - 50, max(self.root.winfo_width(), 1050))
-            height = min(self.root.winfo_screenheight() - 70, max(self.root.winfo_height(), 720))
+        size = self.settings.get('font_size', 12)
+        if size >= 15:
+            width = min(self.root.winfo_screenwidth() - 50, max(self.root.winfo_width(), 1180))
+            height = min(self.root.winfo_screenheight() - 70, max(self.root.winfo_height(), 780))
             self.root.geometry(f'{width}x{height}')

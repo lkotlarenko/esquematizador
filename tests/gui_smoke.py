@@ -57,7 +57,7 @@ def main():
             a.process()
             wait()
         assert all(r['status'] == 'grounded' for r in a.rows)
-        a.tree.selection_set(a.rows[0]['id'])
+        a.recipes.selection_set(a.rows[0]['id'])
         root.update()
         a.approve()
         root.update()

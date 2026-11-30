@@ -1,0 +1,269 @@
+"""Recipe cards: thumbnail, name, channel, a plain-language badge and the reason inline."""
+
+import os
+import tempfile
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk
+
+from PIL import Image, ImageTk
+
+from receitas.ui import assets
+from receitas.ui.theme import BADGE_ICONS
+
+THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
+
+
+class ThumbnailCache:
+    """Video thumbnails on disk; downloaded quietly in the background, never blocking."""
+
+    def __init__(self, folder, on_ready):
+        self.folder = Path(folder)
+        self.on_ready = on_ready
+        self.pending = set()
+        self.failed = set()
+        self.lock = threading.Lock()
+        self.slots = threading.BoundedSemaphore(4)
+        self.enabled = not os.environ.get('ESQUEMATIZADOR_OFFLINE')
+
+    def path(self, vid):
+        return self.folder / f'{vid}.jpg'
+
+    def get(self, vid):
+        """The PIL image if it is already on disk; otherwise start a download and return None."""
+        path = self.path(vid)
+        if path.is_file():
+            try:
+                with Image.open(path) as img:
+                    img.load()
+                    return img.copy()
+            except OSError:
+                path.unlink(missing_ok=True)
+        with self.lock:
+            if not self.enabled or vid in self.pending or vid in self.failed:
+                return None
+            self.pending.add(vid)
+        threading.Thread(target=self._download, args=(vid,), daemon=True).start()
+        return None
+
+    def _download(self, vid):
+        import requests
+
+        ok = False
+        try:
+            with self.slots:
+                response = requests.get(THUMB_URL.format(vid), timeout=(5, 10))
+                if response.ok and response.headers.get('content-type', '').startswith('image/'):
+                    self.folder.mkdir(parents=True, exist_ok=True)
+                    fd, tmp = tempfile.mkstemp(dir=self.folder, suffix='.part')
+                    with os.fdopen(fd, 'wb') as out:
+                        out.write(response.content)
+                    os.replace(tmp, self.path(vid))
+                    ok = True
+        except (OSError, requests.RequestException):
+            ok = False
+        with self.lock:
+            self.pending.discard(vid)
+            if not ok:
+                self.failed.add(vid)
+        if ok:
+            self.on_ready(vid)
+
+
+class RecipeCard(ttk.Frame):
+    def __init__(self, recipe_list, vid):
+        super().__init__(recipe_list.inner, style='Card.TFrame', padding=recipe_list.app.px(14))
+        self.list = recipe_list
+        self.app = recipe_list.app
+        self.vid = vid
+        self.title_text = ''
+        self.state_kind = ''
+        app = self.app
+        self.columnconfigure(1, weight=1)
+        self.thumb = ttk.Label(self, style='Card.TLabel')
+        self.thumb.grid(row=0, column=0, rowspan=3, sticky='nw', padx=(0, app.px(14)))
+        self.title = ttk.Label(self, style='CardTitle.TLabel', anchor='w', justify='left')
+        self.title.grid(row=0, column=1, sticky='ew')
+        self.channel = ttk.Label(self, style='CardSmall.TLabel', anchor='w')
+        self.channel.grid(row=1, column=1, sticky='ew', pady=(app.px(1), app.px(6)))
+        self.badge = ttk.Label(self, compound='left')
+        self.badge.grid(row=2, column=1, sticky='w')
+        self.reason = ttk.Label(self, style='CardSub.TLabel', anchor='w', justify='left')
+        self.reason.grid(row=3, column=0, columnspan=2, sticky='ew', pady=(app.px(10), 0))
+        for widget in (self, self.thumb, self.title, self.channel, self.badge, self.reason):
+            widget.bind('<Button-1>', lambda e: self.list.click(self.vid), add='+')
+            widget.bind('<Double-1>', lambda e: self.list.activate(self.vid), add='+')
+            recipe_list.bind_wheel(widget)
+        self.bind('<Configure>', self._wrap, add='+')
+
+    def _wrap(self, event):
+        width = max(120, event.width - self.app.px(32))
+        self.reason.configure(wraplength=width)
+        self.title.configure(wraplength=max(100, width - self.app.px(126)))
+
+    def show(self, title, channel, state, thumb):
+        app = self.app
+        c = app.colors
+        self.title_text = title
+        self.state_kind = state.kind
+        self.title.configure(text=title)
+        self.channel.configure(text=channel)
+        tone = c['accent'] if state.kind == 'working' else c[f'{state.kind}_ink']
+        self.badge.configure(
+            text=' ' + state.label,
+            style=f'Badge.{state.kind}.TLabel',
+            image=app.icon(BADGE_ICONS[state.kind], 14, tone),
+        )
+        self.reason.configure(text=state.explanation)
+        self.thumb.configure(image=thumb)
+
+    def set_selected(self, selected):
+        self.configure(style='CardSelected.TFrame' if selected else 'Card.TFrame')
+
+
+class RecipeList(ttk.Frame):
+    """A scrolling column of RecipeCards with a Treeview-like selection API."""
+
+    def __init__(self, parent, app, on_select, on_activate):
+        super().__init__(parent)
+        self.app = app
+        self.on_select = on_select
+        self.on_activate = on_activate
+        self.cards = {}
+        self.order = []
+        self.selected = None
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, takefocus=1)
+        self.scroll = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self._scrollbar)
+        self.canvas.pack(side='left', fill='both', expand=True)
+        self.inner = ttk.Frame(self.canvas)
+        self.window = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
+        self.inner.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(self.window, width=e.width))
+        self.bind_wheel(self.canvas)
+        self.bind_wheel(self.inner)
+        self.canvas.bind('<Up>', lambda e: self.step(-1))
+        self.canvas.bind('<Down>', lambda e: self.step(1))
+        self.canvas.bind('<Return>', lambda e: self.selected and self.activate(self.selected))
+        self.recolor()
+
+    def recolor(self):
+        self.canvas.configure(bg=self.app.colors['bg'])
+
+    def _scrollbar(self, first, last):
+        if float(first) <= 0.0 and float(last) >= 1.0:
+            self.scroll.pack_forget()
+        elif not self.scroll.winfo_manager():
+            self.scroll.pack(side='right', fill='y', padx=(self.app.px(4), 0))
+        self.scroll.set(first, last)
+
+    def bind_wheel(self, widget):
+        def wheel(event):
+            if self.canvas.yview() == (0.0, 1.0):
+                return 'break'
+            delta = -1 if getattr(event, 'num', 0) == 4 or getattr(event, 'delta', 0) > 0 else 1
+            self.canvas.yview_scroll(delta * 2, 'units')
+            return 'break'
+
+        for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+            widget.bind(sequence, wheel, add='+')
+
+    # --- Treeview-like API used by the window ----------------------------
+    def get_children(self):
+        return tuple(self.order)
+
+    def exists(self, vid):
+        return vid in self.cards
+
+    def card(self, vid):
+        return self.cards.get(vid)
+
+    def selection(self):
+        return (self.selected,) if self.selected else ()
+
+    def selection_set(self, vid):
+        """Select (and announce) a card, like a Treeview selection change."""
+        self._mark(vid if vid in self.cards else None)
+        self.on_select(self.selected)
+
+    def selection_clear(self):
+        self._mark(None)
+
+    def _mark(self, vid):
+        if self.selected in self.cards:
+            self.cards[self.selected].set_selected(False)
+        self.selected = vid
+        if vid in self.cards:
+            self.cards[vid].set_selected(True)
+
+    def click(self, vid):
+        self.canvas.focus_set()
+        self.selection_set(vid)
+
+    def activate(self, vid):
+        if vid == self.selected:
+            self.on_activate(vid)
+
+    def step(self, offset):
+        if not self.order:
+            return 'break'
+        index = self.order.index(self.selected) + offset if self.selected in self.order else 0
+        target = self.order[max(0, min(len(self.order) - 1, index))]
+        self.selection_set(target)
+        self.see(target)
+        return 'break'
+
+    def see(self, vid):
+        card = self.cards.get(vid)
+        if not card:
+            return
+        self.update_idletasks()
+        total = max(1, self.inner.winfo_height())
+        top, bottom = card.winfo_y(), card.winfo_y() + card.winfo_height()
+        first, last = self.canvas.yview()
+        if top < first * total:
+            self.canvas.yview_moveto(max(0, (top - 8) / total))
+        elif bottom > last * total:
+            self.canvas.yview_moveto(max(0, (bottom - self.canvas.winfo_height() + 8) / total))
+
+    def sync(self, views):
+        """``views``: list of (vid, title, channel, CardState, thumb) in display order."""
+        wanted = [v[0] for v in views]
+        for vid in list(self.cards):
+            if vid not in wanted:
+                self.cards.pop(vid).destroy()
+                if self.selected == vid:
+                    self.selected = None
+        for vid, title, channel, state, thumb in views:
+            if vid not in self.cards:
+                self.cards[vid] = RecipeCard(self, vid)
+            self.cards[vid].show(title, channel, state, thumb)
+        if wanted != self.order:
+            for card in self.cards.values():
+                card.pack_forget()
+            for vid in wanted:
+                self.cards[vid].pack(fill='x', pady=(0, self.app.px(10)))
+            self.order = wanted
+        if self.selected in self.cards:
+            self.cards[self.selected].set_selected(True)
+
+
+def thumbnail_photo(app, cache, vid, size=(112, 63)):
+    """Rounded thumbnail as a PhotoImage (placeholder while it downloads)."""
+    w, h = app.px(size[0]), app.px(size[1])
+    key = (vid, w, app._theme_generation)
+    store = app.__dict__.setdefault('_thumb_photos', {})
+    if key in store:
+        return store[key]
+    source = cache.get(vid) if cache else None
+    if source is None:
+        ph_key = ('placeholder', w, app._theme_generation)
+        if ph_key not in store:
+            store[ph_key] = ImageTk.PhotoImage(
+                assets.placeholder(w, h, app.px(10), app.colors['pale'], app.colors['accent']),
+                master=app.root,
+            )
+        return store[ph_key]
+    store[key] = ImageTk.PhotoImage(assets.thumbnail(source, w, h, app.px(10)), master=app.root)
+    return store[key]

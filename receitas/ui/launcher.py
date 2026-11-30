@@ -1,11 +1,15 @@
-"""Start the desktop window with a single-instance lock and friendly error dialogs."""
+"""Start the desktop window with a single-instance lock and friendly error screens."""
 
 import sys
 import tkinter as tk
 from tkinter import messagebox
 
+from receitas.errors import OPEN_DATA, RETRY, AppError
 from receitas.storage.recovery import AlreadyRunning, InstanceLock, diagnostic
+from receitas.ui import feedback
 from receitas.ui.app import APP_HOME, App
+from receitas.update import installer
+from receitas.update.apply import clean_old_work
 
 
 def main():
@@ -18,7 +22,7 @@ def main():
         try:
             messagebox.showinfo(
                 'Esquematizador de Receitas',
-                'O aplicativo já está aberto. Use a janela existente para evitar conflitos no histórico.',
+                'O programa já está aberto. Procure a janela dele na barra de tarefas, lá embaixo.',
                 parent=root,
             )
         finally:
@@ -35,6 +39,8 @@ def run_desktop():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except (AttributeError, OSError):
             pass
+    if installer.is_packaged():
+        clean_old_work(installer.install_dir())
     root = tk.Tk()
     try:
         first = not any(
@@ -43,24 +49,28 @@ def run_desktop():
         )
         app = App(root)
         app.offer_onboarding(first)
-        if not first:
+        if (
+            not first
+            and app.migrated
+            and not (app.settings['author'].strip() and app.settings['social_handle'].strip())
+        ):
             # After an update from an older version, ask once for the details that are no longer built in.
-            if app.migrated and not (
-                app.settings['author'].strip() and app.settings['social_handle'].strip()
-            ):
-                root.after(300, lambda: app.onboarding(start=1))
-            else:
-                root.after_idle(app.offer_startup_clear)
+            root.after(300, lambda: app.onboarding(start=1))
+        app.schedule_update_check()
     except Exception:
         root.destroy()
         raise
 
     def callback_error(exc_type, exc, tb):
         diagnostic(APP_HOME, exc, 'interface')
-        messagebox.showerror(
-            'Erro inesperado',
-            'Não foi possível concluir a ação. Tente novamente. Se persistir, abra Mais opções → Abrir pasta de dados e logs e envie o arquivo runtime.log para quem cuida do aplicativo.',
-        )
+        try:
+            feedback.show_error(
+                app,
+                exc if isinstance(exc, AppError) else AppError('unexpected', detail=type(exc).__name__),
+                actions={RETRY: lambda: None, OPEN_DATA: app.open_data_folder},
+            )
+        except Exception:
+            messagebox.showerror('Algo deu errado', 'Aconteceu um problema inesperado. Tente de novo.')
 
     root.report_callback_exception = callback_error
     root.mainloop()

@@ -1,4 +1,11 @@
-"""Startup wrapper: errors are never silently lost under pythonw."""
+"""Startup wrapper: errors are never silently lost under pythonw.
+
+Modes:
+  (no arguments)     open the app
+  --check            import everything and exit (used by the installer and updater)
+  --shortcut         create the Windows desktop shortcut
+  --apply-update S A P   swap in the prepared version S into folder A after process P exits
+"""
 
 import os
 import sys
@@ -6,9 +13,23 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+FRIENDLY_STARTUP_ERROR = (
+    'O Esquematizador não conseguiu abrir.\n\n'
+    'Isso costuma acontecer quando a instalação ficou incompleta.\n\n'
+    'O que tentar agora:\n'
+    '1. Feche esta mensagem e dê dois cliques em Abrir.bat, dentro da pasta do programa.\n'
+    '2. Se continuar, abra Diagnostico.bat e mande uma foto da tela para quem cuida do programa.'
+)
+
 
 def main():
     try:
+        if '--apply-update' in sys.argv:
+            from receitas.update.apply import apply_update
+
+            i = sys.argv.index('--apply-update')
+            staging, app_dir, pid = sys.argv[i + 1 : i + 4]
+            return 0 if apply_update(staging, app_dir, int(pid)) else 1
         if '--shortcut' in sys.argv:
             from receitas.config.validation import SetupError
             from receitas.system.shortcut import create_desktop_shortcut
@@ -48,13 +69,10 @@ def main():
             with log.open('a', encoding='utf-8') as f:
                 f.write(f'\n{datetime.now().isoformat()}\n{details}\n')
         except OSError:
-            log = None
+            pass
         if sys.stderr:
             print(details, file=sys.stderr)
-        msg = 'Não foi possível abrir o aplicativo. Execute Abrir.bat para verificar a instalação, ou Diagnostico.bat para ver o erro. Confira espaço em disco e permissões da pasta de dados.'
-        if log:
-            msg += f'\n\nDiagnóstico: {log}'
-        if '--check' in sys.argv:
+        if '--check' in sys.argv or '--apply-update' in sys.argv:
             return 1
         try:
             import tkinter as tk
@@ -62,13 +80,15 @@ def main():
 
             root = tk.Tk()
             root.withdraw()
-            messagebox.showerror('Esquematizador de Receitas', msg, parent=root)
+            messagebox.showerror('Esquematizador de Receitas', FRIENDLY_STARTUP_ERROR, parent=root)
             root.destroy()
         except Exception:
             if sys.platform == 'win32':
                 import ctypes
 
-                ctypes.windll.user32.MessageBoxW(None, msg, 'Esquematizador de Receitas', 0x10)
+                ctypes.windll.user32.MessageBoxW(
+                    None, FRIENDLY_STARTUP_ERROR, 'Esquematizador de Receitas', 0x10
+                )
         return 1
 
 

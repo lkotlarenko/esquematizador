@@ -22,14 +22,14 @@ def main():
         root.update()
         a.rows = parse_email('https://youtu.be/abcdefghijk (EMPADÃO_DE_FRANGO)')[0]
         a.refresh()
-        assert a.tree.item('abcdefghijk', 'text').endswith('Empadão de frango')
+        assert a.recipes.card('abcdefghijk').title_text.endswith('Empadão de frango')
         a.settings_window()
         root.update()
         w = a.settings_dialog
-        tabs = next(x for x in descendants(w) if isinstance(x, tk.ttk.Notebook))
+        tabs = a.settings_tabs
         tabs.select(1)
         root.update()
-        assert tabs.tab(tabs.select(), 'text') == 'Documentos'
+        assert tabs.tab(tabs.select()) == 'Documentos'
         checkbox = next(
             x
             for x in descendants(w)

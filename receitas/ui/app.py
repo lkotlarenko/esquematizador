@@ -1,4 +1,4 @@
-"""Main window: days, the recipe list and the side-by-side review editor."""
+"""Main window: days, recipe cards and the side-by-side review panel."""
 
 import copy
 import queue
@@ -7,43 +7,40 @@ import tkinter as tk
 import webbrowser
 from datetime import date, datetime
 from pathlib import Path
-from tkinter import messagebox
 
-from receitas import __version__
 from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
 from receitas.documents.template import render_template
 from receitas.documents.updater import snapshot
 from receitas.domain.parsing import parse_email
-from receitas.domain.review import eligible_for_export, needs_warning, warning_summary
+from receitas.domain.review import ATTENTION, card_state, eligible_for_export, needs_warning
+from receitas.errors import (
+    OPEN_AI,
+    OPEN_DATA,
+    OPEN_DRIVE,
+    OPEN_KEYS,
+    OPEN_SETTINGS,
+    OPEN_VIDEO,
+    RETRY,
+    AppError,
+)
 from receitas.storage.files import atomic_json, atomic_text, day_name
 from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
 from receitas.system.desktop import open_path
+from receitas.ui import feedback
+from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.dialogs import Extras
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.settings_window import SettingsMixin
 from receitas.ui.theme import BG, ThemeMixin
+from receitas.ui.updates import UpdatesMixin
 from receitas.ui.workers import WorkersMixin
 
 APP_HOME = app_home()
 
 
-LABELS = {
-    'pending': 'Aguardando',
-    'processing': 'Processando…',
-    'grounded': 'Lista localizada',
-    'review': 'Revisão necessária',
-    'error': 'Erro — tentar novamente',
-    'approved': 'Aprovada',
-    'saved': 'Documento criado',
-    'uploaded': 'Enviada / copiada',
-    'save_error': 'Erro ao gerar',
-    'upload_error': 'Erro no envio',
-}
-
-
-class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
+class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, UpdatesMixin, Extras):
     def __init__(self, root, home=None):
         self.root = root
         self.home = Path(home or APP_HOME)
@@ -71,37 +68,61 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         self.text_widgets = []
         self.compact_layout = None
         self.completed_count = 0
-        root.title('Esquematizador de Receitas • ' + __version__)
+        self.summary = None
+        self.active_ids = set()
+        self.last_error = None
+        self.thumbs = ThumbnailCache(self.home / 'thumbs', lambda vid: self.events.put(('thumb', vid)))
+        root.title('Esquematizador de Receitas')
         root.geometry(
-            f'{min(1160, root.winfo_screenwidth() - 60)}x{min(790, root.winfo_screenheight() - 55)}'
+            f'{min(1240, root.winfo_screenwidth() - 60)}x{min(840, root.winfo_screenheight() - 60)}'
         )
-        root.minsize(850, 580)
+        root.minsize(760, 560)
         root.configure(bg=BG)
         self.install_icon()
         self.style()
         self.build()
-        self.style()
         self.load_day()
         self.update_mode()
         self.adjust_access_size()
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.poll_id = root.after(80, self.poll)
         self.anim_id = root.after(60, self.animate)
+        self.theme_watch_id = root.after(5000, self.watch_system_theme)
         self.draft_id = None
         self.restore_draft()
         self.input.bind('<<Modified>>', self.draft_changed, add='+')
         self.input.edit_modified(False)
+        self.update_placeholder()
         self.show_recovery()
+
+    def toaster_ready(self):
+        self.toaster = feedback.Toaster(self)
+
+    def toast(self, text, kind='success', action=None, action_label='Desfazer'):
+        return self.toaster.show(text, kind, action=action, action_label=action_label)
+
+    def inform(self, title, message, icon='help'):
+        feedback.choose(self, title, message, [('Entendi', True, 'primary')], icon=icon, escape=True)
+
+    def error_actions(self, row=None):
+        """Buttons the friendly error window can offer, wired to the right places."""
+        actions = {
+            OPEN_SETTINGS: lambda: self.settings_window('routine'),
+            OPEN_KEYS: lambda: self.settings_window('keys'),
+            OPEN_AI: lambda: self.settings_window('ai'),
+            OPEN_DRIVE: lambda: self.settings_window('drive'),
+            OPEN_DATA: self.open_data_folder,
+        }
+        if row is not None:
+            actions[RETRY] = lambda: self.retry(row['id'], confirm=False)
+            actions[OPEN_VIDEO] = lambda: self.video(row['id'])
+        return actions
 
     def choose_date(self):
         self.calendar_window()
 
-    def offer_startup_clear(self):
-        if not self.rows and not self.input.get('1.0', 'end-1c').strip():
-            return
-        self.clear_list(startup=True)
-
-    def clear_list(self, startup=False):
+    # --- clearing and restoring -------------------------------------------
+    def clear_list(self):
         if self.busy or not self.ensure_history_saved():
             return
         pasted = self.input.get('1.0', 'end-1c')
@@ -109,15 +130,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             return
         if not self.check_edits():
             return
-        title = 'Continuar ou começar uma nova lista?' if startup else 'Limpar lista'
-        message = (
-            f'Foram encontradas {len(self.rows)} receita(s) ou links salvos para {day_name(self.iso)}.\n\nDeseja limpar a lista e começar novamente?\n\nSim: limpa a lista. Não: continua de onde parou.'
-            if startup
-            else 'Limpar os links e as receitas deste dia?'
-        )
-        message += '\n\nOs documentos não serão apagados. A última lista poderá ser recuperada em Mais opções → Restaurar última lista limpa.'
-        if not messagebox.askyesno(title, message, parent=self.root, default=messagebox.NO):
-            return
+        count = len(self.rows)
         try:
             backup = self.home / 'cleared' / f'{self.iso}.json'
             if backup.exists():
@@ -131,28 +144,30 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                 self.draft_path().unlink(missing_ok=True)
             except OSError:  # The saved backup remains authoritative; debounce will retry clearing the draft.
                 pass
-        except OSError:
-            messagebox.showerror(
-                'Limpar lista', 'Não foi possível salvar a cópia de segurança. Nada foi limpo.'
-            )
+        except OSError as exc:
+            diagnostic(self.home, exc, 'limpar lista')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return
         self.rows = []
         self.current = None
+        self.summary = None
         self.input.delete('1.0', 'end')
         self.save_draft()
-        self.refresh()
         self.load_editor(None)
-        self.refresh_history()
+        self.refresh()
         self.completed_count = 0
         self.progress['value'] = 0
-        self.status.set('Lista limpa. Documentos preservados.')
+        self.status.set('Lista limpa. Os documentos continuam salvos.')
+        what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
+        self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)
 
     def restore_list(self):
         if self.busy or not self.ensure_history_saved():
             return
         if self.rows or self.input.get('1.0', 'end-1c').strip():
-            messagebox.showinfo(
-                'Restaurar lista', 'A lista precisa estar vazia para restaurar sem perder dados.'
+            self.inform(
+                'A lista precisa estar vazia',
+                'Para trazer de volta a lista apagada, primeiro limpe a lista atual. Assim nada se mistura.',
             )
             return
         data = load_recoverable(
@@ -160,21 +175,27 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         )
         self.show_recovery()
         if not data:
+            self.toast('Não há lista apagada para trazer de volta neste dia.', 'info')
             return
-        atomic_json(self.statefile(), data['rows'])
+        try:
+            atomic_json(self.statefile(), data['rows'])
+        except OSError as exc:
+            diagnostic(self.home, exc, 'restaurar lista')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return
         self.load_day()
         self.input.insert('1.0', data.get('input', ''))
         self.save_draft()
-        self.status.set('Lista restaurada.')
+        self.update_placeholder()
+        self.toast('A lista voltou.')
 
     def show_recovery(self):
         if self.recovery_notices:
             notices = '\n\n'.join(self.recovery_notices)
             self.recovery_notices.clear()
-            self.root.after_idle(
-                lambda: messagebox.showwarning('Dados recuperados', notices, parent=self.root)
-            )
+            self.root.after_idle(lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
 
+    # --- drafts and history ------------------------------------------------
     def draft_path(self):
         return self.home / 'drafts' / f'{self.iso}.json'
 
@@ -191,7 +212,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             return True
         except OSError as exc:
             diagnostic(self.home, exc, 'rascunho')
-            self.status.set('Não foi possível salvar os links. Confira o disco e as permissões.')
+            self.status.set('Não consegui guardar os links colados. Confira o espaço no computador.')
             return False
 
     def draft_changed(self, _=None):
@@ -213,38 +234,21 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
     def persist(self):
         atomic_json(self.statefile(), self.rows)
         self.history_unsaved = False
-        self.refresh_history()
 
     def refresh_history(self):
-        values = []
-        for path in sorted((self.home / 'days').glob('*.json'), reverse=True):
-            try:
-                values.append(day_name(date.fromisoformat(path.stem).isoformat()))
-            except ValueError:
-                continue
-        self.historybox.configure(values=values)
+        """Kept for compatibility: days with history are shown in the calendar."""
 
     def today(self):
         if self.busy:
             return
-        self.dayvar.set(day_name(date.today().isoformat()))
         self.change_day(date.today().isoformat())
-
-    def pick_history(self, _=None):
-        if self.busy:
-            return
-        value = self.historyvar.get()
-        self.historyvar.set('Histórico…')
-        if value:
-            self.dayvar.set(value)
-            self.change_day()
 
     def copy_ingredients(self):
         if self.busy or not self.get():
             return
         value = self.ingredients.get('1.0', 'end-1c').strip().lower()
         if not value:
-            self.status.set('Não há ingredientes para copiar.')
+            self.toast('Ainda não há ingredientes para copiar.', 'info')
             return
         # Keep the warning when copying an unapproved, uncertain ingredient list.
         r = self.get()
@@ -252,21 +256,29 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             value = 'CONFERIR LISTA:\n' + value
         self.root.clipboard_clear()
         self.root.clipboard_append(value)
-        self.status.set('Lista copiada. ♡')
+        self.toast('Ingredientes copiados ♡')
 
-    def open_selected_document(self, event):
-        vid = self.tree.identify_row(event.y)
+    def open_selected_document(self, vid):
         if vid and vid == self.current:
             r = self.get(vid)
             if r and r.get('file'):
                 self.open_document()
-            elif r and r['status'] in ('error', 'review', 'save_error', 'upload_error'):
+            elif r and card_state(r).kind == ATTENTION:
                 self.show_note()
 
+    def open_data_folder(self):
+        try:
+            open_path(self.home)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'abrir pasta de dados')
+            self.inform('Pasta de dados', 'Seus dados ficam nesta pasta:\n\n' + str(self.home))
+
+    # --- days ----------------------------------------------------------------
     def load_day(self):
         self.rows = load_rows(self.statefile(), self.recovery_notices)
         self.current = None
         self.editor_dirty = False
+        self.summary = None
         for r in self.rows:
             if r['status'] == 'processing':
                 r['status'] = 'pending'
@@ -275,33 +287,29 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                 r['status'] if r['status'] in ('pending', 'grounded', 'review', 'error') else 'review',
             )
             r.setdefault('export_warning', False)
+        self.recipes.selection_clear()
         self.refresh()
         self.load_editor(None)
-        if self.rows:
-            self.tree.selection_set(self.rows[0]['id'])
-            self.load_editor(self.rows[0]['id'])
-        self.refresh_history()
+        first = next((r['id'] for r in self.rows if card_state(r).kind == ATTENTION), None)
+        if first and not self.compact_layout:
+            self.recipes.selection_set(first)
+        count = len(self.rows)
         self.status.set(
-            f'{len(self.rows)} {"receita" if len(self.rows) == 1 else "receitas"} em {day_name(self.iso)}.'
+            f'{count} receita{"s" if count != 1 else ""} neste dia.'
+            if count
+            else 'Tudo pronto para começar ♡'
         )
         self.completed_count = 0
         self.progress['value'] = 0
         self.update_controls()
+        self.update_view()
 
-    def change_day(self, exact=None):
+    def change_day(self, target):
         if self.busy:
             return
         if not self.check_edits() or not self.ensure_history_saved():
-            self.dayvar.set(day_name(self.iso))
-            return
-        try:
-            target = exact or datetime.strptime(self.dayvar.get(), '%d-%m-%y').date().isoformat()
-        except ValueError:
-            messagebox.showerror('Data inválida', 'Use DD-MM-AA, por exemplo 25-11-26.')
-            self.dayvar.set(day_name(self.iso))
             return
         if target == self.iso:
-            self.dayvar.set(day_name(self.iso))
             return
         if self.draft_id is not None:
             self.root.after_cancel(self.draft_id)
@@ -317,195 +325,156 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             )
             # Preflight history before switching the UI to the new date.
             load_rows(self.home / 'days' / f'{target}.json', self.recovery_notices)
-        except OSError:
-            messagebox.showerror(
-                'Data', 'Não foi possível salvar os links deste dia. A data não foi alterada.'
-            )
-            self.dayvar.set(day_name(self.iso))
+        except OSError as exc:
+            diagnostic(self.home, exc, 'trocar de dia')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return
         self.iso = target
-        self.dayvar.set(day_name(self.iso))
         self.input.delete('1.0', 'end')
         self.input.insert('1.0', next_draft)
         self.load_day()
         self.show_recovery()
 
+    # --- cards -----------------------------------------------------------------
     def refresh(self):
-        ids = {r['id'] for r in self.rows}
-        for x in self.tree.get_children():
-            if x not in ids:
-                self.tree.delete(x)
+        views = []
         for r in self.rows:
-            warning = r.get('export_warning', False) and bool(r.get('file'))
-            label = LABELS.get(r['status'], r['status'])
-            if warning and r['status'] in ('saved', 'uploaded'):
-                label = 'Gerada • conferir' if r['status'] == 'saved' else 'No Drive • conferir'
-            tag = (
-                'warning'
-                if (warning or r.get('document_dirty') or r.get('remote_update_required'))
-                and r['status'] in ('saved', 'uploaded')
-                else r['status']
+            working = self.busy and r['id'] in self.active_ids
+            title = recipe_title(r['name']) or recipe_title(r.get('video_title', '')) or 'Receita sem nome'
+            channel = r['channel'] or 'Canal ainda não consultado'
+            views.append(
+                (r['id'], title, channel, card_state(r, working), thumbnail_photo(self, self.thumbs, r['id']))
             )
-            if r.get('document_dirty'):
-                label = 'Atualizar documento'
-            elif r.get('remote_update_required'):
-                label = 'Conferir cópia no Drive'
-            values = (recipe_title(r['name']) or '(nome do vídeo)', label)
-            if self.busy and r['id'] in getattr(self, 'active_ids', set()):
-                label = 'Processando…'
-                tag = 'processing'
-                values = (values[0], label)
-            mark = (
-                '…'
-                if tag == 'processing'
-                else '!'
-                if tag in ('warning', 'review', 'error', 'save_error', 'upload_error')
-                else '✓'
-                if tag in ('approved', 'saved', 'uploaded')
-                else '•'
-                if tag == 'grounded'
-                else '○'
-            )
-            text = f'{mark}  {values[0]}'
-            if self.tree.exists(r['id']):
-                if (
-                    self.tree.item(r['id'], 'text') != text
-                    or tuple(self.tree.item(r['id'], 'values')) != values
-                    or tuple(self.tree.item(r['id'], 'tags')) != (tag,)
-                ):
-                    self.tree.item(r['id'], text=text, values=values, tags=(tag,))
-            else:
-                self.tree.insert('', 'end', iid=r['id'], text=text, values=values, tags=(tag,))
+        self.recipes.sync(views)
         self.update_counts()
         self.update_controls()
 
     def update_counts(self):
-        pending = sum(r['status'] == 'pending' for r in self.rows)
-        warnings = sum(
-            bool(
-                r.get('export_warning')
-                or r.get('document_dirty')
-                or r.get('remote_update_required')
-                or r['status'] in ('review', 'error', 'save_error', 'upload_error')
-            )
-            for r in self.rows
-        )
-        saved = sum(bool(r['file']) for r in self.rows)
-        self.counts.set(
-            f'{len(self.rows)} {"receita" if len(self.rows) == 1 else "receitas"} · {warnings} {"alerta" if warnings == 1 else "alertas"}'
-            + (
-                ''
-                if self.compact_layout
-                else f'\n{pending} a buscar · {saved} {"arquivo" if saved == 1 else "arquivos"}'
-            )
-        )
+        total = len(self.rows)
+        need = sum(card_state(r).kind == ATTENTION for r in self.rows)
+        text = f'{total}'
+        if need:
+            text += f' · {need} precisa{"m" if need != 1 else ""} de você'
+        self.counts.set(text)
 
     def update_mode(self):
         auto = self.settings['auto_generate']
+        missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
         self.mode_text.set(
-            (
-                'Automático · Gere tudo de uma vez. Confira os alertas.'
-                if auto
-                else 'Revisão · Busque, compare e aprove as listas.'
-            )
-            + (
-                '  |  Configure as chaves de API.'
-                if not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
-                else ''
-            )
+            'Falta configurar as chaves: abra Configurações.'
+            if missing
+            else 'Modo automático: os documentos são criados sozinhos.'
+            if auto
+            else 'Você confere cada receita antes de criar o documento.'
         )
-        self.runbtn.configure(text='Gerar receitas' if auto else 'Buscar ingredientes')
-        self.exportbtn.configure(text='Gerar restantes' if auto else 'Gerar aprovadas')
+        self.runbtn.configure(text='Buscar e criar documentos' if auto else 'Buscar receitas')
         self.update_controls()
+
+    def exportable(self):
+        return [r for r in self.rows if eligible_for_export(r, self.settings['auto_generate'])]
 
     def update_controls(self):
         if self.busy:
             return
         row = self.get()
-        can_export = any(eligible_for_export(r, self.settings['auto_generate']) for r in self.rows)
-        for widget, enabled in (
-            (
-                self.reviewbtn,
-                bool(
-                    row
-                    and row['ingredients']
-                    and (row['channel'] or row.get('file'))
-                    and (
-                        not row.get('file')
-                        or row.get('document_dirty')
-                        or row.get('export_warning')
-                        or self.editor_dirty
-                    )
-                ),
-            ),
-            (self.nameentry, bool(row)),
-            (self.docbtn, bool(row and row.get('file'))),
-            (self.videobtn, bool(row)),
-            (self.detailsbtn, bool(row)),
-        ):
-            widget.configure(state='normal' if enabled else 'disabled')
-        self.reviewbtn.configure(
-            text='Atualizar documento' if row and row.get('file') else '✓ Conferi e aprovo'
+        ready = self.exportable()
+        can_review = bool(
+            row
+            and row['ingredients']
+            and (row['channel'] or row.get('file'))
+            and (
+                not row.get('file')
+                or row.get('document_dirty')
+                or row.get('export_warning')
+                or self.editor_dirty
+            )
         )
-        if row and row.get('file'):
-            self.nameentry.configure(state='readonly')
-        self.exportbtn.pack_forget()
-        self.stopbtn.pack_forget()
-        if can_export:
-            self.exportbtn.pack(side='right', before=self.activity_label)
+        self.reviewbtn.configure(
+            state='normal' if can_review else 'disabled',
+            text='Atualizar documento' if row and row.get('file') else 'Conferi e aprovo',
+        )
+        self.nameentry.configure(
+            state='readonly' if row and row.get('file') else 'normal' if row else 'disabled'
+        )
         self.docbtn.pack_forget()
         if row and row.get('file'):
-            self.docbtn.pack(side='left', padx=6)
-        self.menu.entryconfigure(self.menu_actions['next'], state='normal' if self.rows else 'disabled')
-        for key in ('note', 'original', 'copy', 'save', 'preview', 'retry', 'remove'):
-            self.menu.entryconfigure(self.menu_actions[key], state='normal' if row else 'disabled')
-        self.menu.entryconfigure(
-            self.menu_actions['remote'],
-            state='normal' if row and row.get('remote_update_required') else 'disabled',
-        )
-        self.menu.entryconfigure(
-            self.menu_actions['sync'],
-            state='normal'
-            if self.settings['drive_mode'] != 'off'
+            self.docbtn.pack(side='left')
+        if ready:
+            n = len(ready)
+            self.exportbtn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
+            if not self.exportbtn.winfo_manager():
+                self.exportbtn.pack(side='right')
+        else:
+            self.exportbtn.pack_forget()
+        menu_state = {
+            'next': bool(self.rows),
+            'remote': bool(row and row.get('remote_update_required')),
+            'sync': self.settings['drive_mode'] != 'off'
             and any(
                 r.get('file') and not r.get('uploaded') and not r.get('document_dirty') for r in self.rows
-            )
-            else 'disabled',
-        )
-        self.menu.entryconfigure(
-            self.menu_actions['restore'],
-            state='normal'
-            if not self.rows and (self.home / 'cleared' / f'{self.iso}.json').exists()
-            else 'disabled',
-        )
+            ),
+            'restore': not self.rows and (self.home / 'cleared' / f'{self.iso}.json').exists(),
+            'today': self.iso != date.today().isoformat(),
+        }
+        for key in ('note', 'original', 'copy', 'save', 'preview', 'retry', 'remove'):
+            menu_state[key] = bool(row)
+        for key, enabled in menu_state.items():
+            self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
         self.ingredients.configure(state='normal' if row else 'disabled')
+
+    def update_notebox(self, r):
+        if not r:
+            return
+        state = card_state(r, self.busy and r['id'] in self.active_ids)
+        tone = {'ready': 'Ready', 'look': 'Look', 'attention': 'Attention'}.get(state.kind, 'Queued')
+        ink = self.colors[f'{tone.lower()}_ink']
+        icon = {'Ready': 'check', 'Look': 'eye', 'Attention': 'alert'}.get(tone, 'clock')
+        self.notebox.configure(style=f'{tone}.TFrame')
+        self.note_icon.configure(style=f'{tone}.TLabel', image=self.icon(icon, 18, ink))
+        self.note_label.configure(style=f'{tone}.TLabel')
+        self.detailsbtn.configure(style=f'{tone}.TButton')
+        self.note.set(state.explanation)
+        explain = state.kind in ('attention', 'look') and (r.get('error_kind') or r.get('note'))
+        if explain and not self.detailsbtn.winfo_manager():
+            self.detailsbtn.pack(side='right', anchor='n', padx=(self.px(8), 0))
+        elif not explain:
+            self.detailsbtn.pack_forget()
 
     def show_note(self):
         r = self.get()
-        if r:
-            messagebox.showinfo(
-                'Detalhes da receita',
-                warning_summary(r) + '\n\n' + (r.get('note') or 'Sem observações adicionais.'),
-                parent=self.root,
-            )
+        if not r:
+            return
+        if r.get('error_kind') and r['status'] in ('error', 'save_error', 'upload_error'):
+            error = AppError(r['error_kind'], detail=r.get('error_detail', ''))
+            feedback.show_error(self, error, actions=self.error_actions(r))
+            return
+        state = card_state(r)
+        details = [part.strip() for part in (r.get('note') or '').split('|') if part.strip()]
+        message = state.explanation
+        if details:
+            message += '\n\n' + '\n'.join('• ' + part for part in details[:6])
+        self.inform('Sobre esta receita', message, icon='eye' if state.kind != 'attention' else 'alert')
 
     def show_original(self):
         r = self.get()
         if not r:
             return
         w = tk.Toplevel(self.root)
-        w.title('Descrição original do vídeo')
-        w.geometry('680x480')
-        t = self.textbox(w)
+        w.title('Descrição completa do vídeo')
+        w.geometry(f'{self.px(700)}x{self.px(520)}')
+        w.configure(bg=self.colors['bg'])
+        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
+        frame.pack(fill='both', expand=True)
+        holder = tk.Frame(frame, bg=self.colors['surface'])
+        holder.pack(fill='both', expand=True)
+        t = self.textbox(holder, readonly=True)
         t.insert('1.0', r['description'])
         t.configure(state='disabled')
-
-    def row_note(self, r):
-        return warning_summary(r)
 
     def next_review(self):
         if self.busy:
             return
+        self.dismiss_summary()
         ids = [
             r['id']
             for r in self.rows
@@ -515,23 +484,23 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             or r.get('remote_update_required')
         ]
         if not ids:
-            self.status.set('Nenhuma receita aguardando conferência.')
+            self.toast('Nenhuma receita esperando por você ♡', 'info')
             return
         target = ids[(ids.index(self.current) + 1) % len(ids)] if self.current in ids else ids[0]
-        self.tree.selection_set(target)
-        self.tree.see(target)
+        self.recipes.selection_set(target)
+        self.recipes.see(target)
 
     def open_document(self):
         r = self.get()
         if not r or not r.get('file'):
-            self.status.set('Selecione uma receita com documento criado.')
             return
         try:
             if not Path(r['file']).is_file():
                 raise FileNotFoundError(r['file'])
             open_path(r['file'])
-        except OSError:
-            messagebox.showerror('Documento', 'Não foi possível abrir o arquivo. Confira a pasta local.')
+        except OSError as exc:
+            diagnostic(self.home, exc, 'abrir documento')
+            feedback.show_error(self, 'file_missing', actions=self.error_actions(r))
 
     def get(self, vid=None):
         return next((r for r in self.rows if r['id'] == (vid or self.current)), None)
@@ -550,7 +519,17 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
     def check_edits(self):
         if not self.editor_dirty:
             return True
-        answer = messagebox.askyesnocancel('Alterações não salvas', 'Salvar as alterações da receita atual?')
+        answer = feedback.choose(
+            self,
+            'Guardar suas correções?',
+            'Você mudou esta receita e ainda não salvou.',
+            [
+                ('Salvar', True, 'primary'),
+                ('Descartar', False, 'ghost'),
+                ('Continuar editando', None, 'ghost'),
+            ],
+            escape=None,
+        )
         if answer is None:
             return False
         if answer:
@@ -558,59 +537,47 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         self.load_editor(self.current)
         return True
 
-    def select_row(self, _=None):
-        selected = self.tree.selection()
-        vid = selected[0] if selected else None
+    def select_row(self, vid=None):
         if vid == self.current:
+            self.update_view()
             return
         if not self.check_edits():
             if self.current:
-                self.tree.selection_set(self.current)
+                self.recipes._mark(self.current)
             return
         self.load_editor(vid)
+        self.update_view()
 
     def load_editor(self, vid):
         self.loading_editor = True
         self.current = vid
         r = self.get()
         self.name.set(r['name'] if r else '')
-        self.channel.set((r['channel'] or 'Canal ainda não consultado') if r else 'Selecione uma receita.')
-        self.note.set(self.row_note(r) if r else 'Selecione uma receita à esquerda para comparar as listas.')
-        self.note_label.configure(
-            style='Warning.TLabel'
-            if r
-            and (
-                r.get('export_warning')
-                or r.get('document_dirty')
-                or r.get('remote_update_required')
-                or r['status'] in ('review', 'error', 'save_error', 'upload_error')
-            )
-            else 'Sub.TLabel'
-        )
-        self.detailsbtn.configure(state='normal' if r else 'disabled')
+        self.channel.set((r['channel'] or 'Canal ainda não consultado') if r else '')
+        if r:
+            self.update_notebox(r)
         self.ingredients.configure(state='normal')
         self.ingredients.delete('1.0', 'end')
         self.ingredients.insert('1.0', r['ingredients'] if r else '')
         self.ingredients.edit_modified(False)
         self.source.configure(state='normal')
         self.source.delete('1.0', 'end')
+        evidence = set()
         if r:
             evidence = {x['line'] for x in r['evidence']}
-            self.source.tag_configure('evidence', background=self.highlight, foreground=self.palette[1])
+            transcript = r.get('source_kind') == 'transcript'
             self.source_title.set(
-                'Transcrição do vídeo' if r.get('source_kind') == 'transcript' else 'Descrição original'
+                'Legendas do vídeo'
+                if transcript
+                else 'Descrição do vídeo (em verde, o que virou ingrediente)'
             )
-            self.source.insert(
-                '1.0', r.get('transcript', '') if r.get('source_kind') == 'transcript' else r['description']
-            )
+            self.source.insert('1.0', r.get('transcript', '') if transcript else r['description'])
             for i in evidence:
                 self.source.tag_add('evidence', f'{i}.0', f'{i}.end +1c')
         if r and evidence:
             self.source.see(f'{min(evidence)}.0')
         elif r:
             self.source.yview_moveto(0)
-        if not r:
-            self.source_title.set('Descrição original')
         self.source.configure(state='disabled')
         self.ingredients.edit_reset()
         self.ingredients.edit_modified(False)
@@ -619,28 +586,37 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         if self.busy:
             self.ingredients.configure(state='disabled')
             self.videobtn.configure(state='normal' if r else 'disabled')
-            self.docbtn.configure(state='normal' if r and r.get('file') else 'disabled')
         else:
             self.update_controls()
 
+    # --- adding and removing -------------------------------------------------------
     def paste(self):
         try:
             text = self.root.clipboard_get()
         except tk.TclError:
-            messagebox.showinfo('Área de transferência', 'Copie o e-mail primeiro.')
+            self.toast('Copie o e-mail primeiro (Ctrl+C) e depois clique em Colar.', 'info')
             return
         existing = self.input.get('1.0', 'end-1c')
         self.input.insert('end', ('\n' if existing.strip() else '') + text)
         self.input.focus_set()
-        self.status.set('Links colados. Clique no botão principal para continuar.')
+        self.update_placeholder()
+        found = len(parse_email(text)[0])
+        self.status.set(
+            f'Encontrei {found} link{"s" if found != 1 else ""} de vídeo. Agora é só clicar em {self.runbtn.cget("text")}.'
+            if found
+            else 'Não encontrei links de vídeos do YouTube no texto colado.'
+        )
 
     def add(self):
         new, dup = parse_email(self.input.get('1.0', 'end'))
         known = {r['id'] for r in self.rows}
         fresh = [r for r in new if r['id'] not in known]
         if not new:
-            messagebox.showinfo('Nenhum link', 'Cole links válidos de vídeos do YouTube.')
-            return
+            self.inform(
+                'Não encontrei links de vídeos',
+                'O texto colado não tem links de vídeos do YouTube. Confira se copiou o e-mail inteiro e tente de novo.',
+            )
+            return False
         previous = self.rows[:]
         self.rows.extend(fresh)
         try:
@@ -648,32 +624,29 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         except OSError as exc:
             self.rows = previous
             diagnostic(self.home, exc, 'adicionar links')
-            messagebox.showerror(
-                'Não foi possível salvar',
-                'Confira o espaço e as permissões da pasta de dados. Os links continuam no campo.',
-            )
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return False
+        self.summary = None
         self.refresh()
+        repeated = dup + len(new) - len(fresh)
         self.status.set(
-            f'{len(fresh)} adicionada(s); {dup + len(new) - len(fresh)} duplicada(s) ignorada(s).'
+            f'{len(fresh)} receita{"s" if len(fresh) != 1 else ""} nova{"s" if len(fresh) != 1 else ""} na lista'
+            + (
+                f' ({repeated} repetida{"s" if repeated != 1 else ""} ignorada{"s" if repeated != 1 else ""}).'
+                if repeated
+                else '.'
+            )
         )
-        if fresh and not self.current:
-            self.tree.selection_set(fresh[0]['id'])
-            self.tree.see(fresh[0]['id'])
-            self.load_editor(fresh[0]['id'])
         self.input.delete('1.0', 'end')
         self.save_draft()
+        self.update_view()
         return True
 
     def remove(self):
         r = self.get()
-        if not r or not self.check_edits():
+        if not r or self.busy or not self.check_edits():
             return
-        if not messagebox.askyesno(
-            'Remover receita',
-            'Remover esta receita da lista do dia? Documentos já criados não serão apagados.',
-        ):
-            return
+        index = self.rows.index(r)
         previous = self.rows[:]
         self.rows.remove(r)
         try:
@@ -681,14 +654,33 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         except OSError as exc:
             self.rows = previous
             diagnostic(self.home, exc, 'remover receita')
-            messagebox.showerror(
-                'Não foi possível remover', 'Confira o espaço e as permissões. A receita foi mantida.'
-            )
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return
         self.current = None
+        self.recipes.selection_clear()
         self.refresh()
         self.load_editor(None)
+        self.update_view()
+        name = recipe_title(r['name']) or 'A receita'
+        self.toast(f'{name} saiu da lista.', 'undo', action=lambda: self.undo_remove(r, index))
 
+    def undo_remove(self, row, index):
+        if self.busy or self.get(row['id']):
+            return
+        self.rows.insert(min(index, len(self.rows)), row)
+        try:
+            self.persist()
+        except OSError as exc:
+            self.rows.remove(row)
+            diagnostic(self.home, exc, 'desfazer remoção')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
+            return
+        self.refresh()
+        self.recipes.selection_set(row['id'])
+        self.recipes.see(row['id'])
+        self.toast('A receita voltou para a lista.')
+
+    # --- reviewing ---------------------------------------------------------------
     def save_review(self):
         r = self.get()
         if not r or self.busy:
@@ -696,15 +688,17 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         name = self.name.get().strip()
         ing = self.ingredients.get('1.0', 'end-1c').strip().lower()
         if not name:
-            messagebox.showwarning('Nome necessário', 'Digite o nome da receita.')
+            self.inform(
+                'Falta o nome da receita', 'Escreva o nome da receita no campo de cima antes de salvar.'
+            )
             return False
         previous = copy.deepcopy(r)
         if name != r['name'] or ing != r['ingredients']:
             if r.get('file'):
                 if name != r['name']:
-                    messagebox.showwarning(
-                        'Nome do documento',
-                        'O nome de uma receita já exportada não pode ser alterado aqui. Renomeie no Word/Drive se necessário.',
+                    self.inform(
+                        'O nome já está no documento',
+                        'Esta receita já tem documento criado, então o nome não pode mudar aqui. Se precisar, renomeie o arquivo no Word.',
                     )
                     return False
                 if 'document_ingredients' not in r:
@@ -714,14 +708,14 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                     approved=False,
                     document_dirty=(ing != r['document_ingredients']),
                     extraction_status='review',
-                    note='Lista editada manualmente. Use Atualizar documento para aplicar as alterações ao arquivo existente.',
+                    note='Você mudou a lista. Clique em Atualizar documento para levar a mudança ao Word.',
                 )
                 if not r['document_dirty']:
                     r['approved'] = r.get('document_approved', False)
                     r['extraction_status'] = r.get(
                         'document_extraction_status', 'review' if r.get('export_warning') else 'grounded'
                     )
-                    r['note'] = 'A lista corresponde novamente ao documento salvo.'
+                    r['note'] = 'A lista voltou a ser igual à do documento.'
             else:
                 r.update(
                     name=name,
@@ -730,7 +724,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
                     status='review',
                     extraction_status='review',
                     export_warning=False,
-                    note='Lista ou nome editado manualmente. Confira no vídeo antes de aprovar.',
+                    note='Você editou a lista ou o nome. Confira no vídeo antes de aprovar.',
                 )
         try:
             self.persist()
@@ -738,19 +732,11 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             r.clear()
             r.update(previous)
             diagnostic(self.home, exc, 'salvar revisão')
-            messagebox.showerror(
-                'Não foi possível salvar',
-                'Confira o espaço e as permissões. Suas alterações continuam no editor.',
-            )
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return False
         self.editor_dirty = False
         self.refresh()
-        self.note.set(self.row_note(r))
-        self.note_label.configure(
-            style='Warning.TLabel'
-            if r.get('document_dirty') or r.get('export_warning') or r['status'] == 'review'
-            else 'Sub.TLabel'
-        )
+        self.update_notebox(r)
         return True
 
     def approve(self):
@@ -761,9 +747,9 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             return
         r = self.get()
         if not r['channel'] or not r['ingredients'].strip():
-            messagebox.showwarning(
-                'Informações incompletas',
-                'Busque os dados do vídeo e preencha os ingredientes antes de aprovar.',
+            self.inform(
+                'Ainda falta um pedacinho',
+                'Busque os dados do vídeo e escreva os ingredientes antes de aprovar.',
             )
             return
         # The explicitly labelled approval button is the human confirmation.
@@ -776,18 +762,16 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             r.clear()
             r.update(previous)
             diagnostic(self.home, exc, 'aprovar')
-            messagebox.showerror(
-                'Não foi possível aprovar', 'Confira o espaço e as permissões. Tente novamente.'
-            )
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return
         self.refresh()
-        self.status.set('Receita aprovada. Gere os documentos quando terminar.')
-        children = self.tree.get_children()
-        idx = children.index(r['id'])
+        self.update_notebox(r)
+        order = list(self.recipes.get_children())
+        idx = order.index(r['id'])
         next_id = next(
             (
                 x
-                for x in children[idx + 1 :] + children[:idx]
+                for x in order[idx + 1 :] + order[:idx]
                 if not self.get(x)['approved']
                 and (
                     self.get(x).get('export_warning')
@@ -799,17 +783,24 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             None,
         )
         if next_id:
-            self.tree.selection_set(next_id)
-            self.tree.see(next_id)
+            self.toast('Aprovada ✓ Indo para a próxima.')
+            self.recipes.selection_set(next_id)
+            self.recipes.see(next_id)
+        else:
+            ready = len(self.exportable())
+            self.toast(
+                f'Tudo conferido ✓ Clique em Criar documentos ({ready}).' if ready else 'Aprovada ✓',
+            )
 
     def confirm_remote(self):
         r = self.get()
         if self.busy or not r or not r.get('remote_update_required'):
             return
-        if not messagebox.askyesno(
-            'Cópia do Drive',
-            'Você já conferiu e atualizou a lista na cópia do Google Drive? Isso apenas remove o lembrete; nenhum arquivo será alterado.',
-            parent=self.root,
+        if not feedback.ask(
+            self,
+            'Cópia do Google Drive',
+            'Você já atualizou a lista na cópia do Google Drive? Isso só tira o lembrete; nenhum arquivo é alterado.',
+            confirm='Já atualizei',
         ):
             return
         previous = copy.deepcopy(r)
@@ -819,22 +810,24 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
         except OSError as exc:
             r.update(previous)
             diagnostic(self.home, exc, 'conferir cópia')
-            messagebox.showerror('Histórico', 'Não foi possível salvar. Tente novamente.')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return
         self.refresh()
-        self.note.set(self.row_note(r))
+        self.update_notebox(r)
 
-    def video(self):
-        r = self.get()
+    def video(self, vid=None):
+        r = self.get(vid)
         if r and r['id']:
+            url = 'https://www.youtube.com/watch?v=' + r['id']
             try:
-                if not webbrowser.open('https://www.youtube.com/watch?v=' + r['id']):
+                if not webbrowser.open(url):
                     raise OSError('browser unavailable')
             except (OSError, webbrowser.Error):
-                messagebox.showerror(
-                    'Navegador',
-                    'Não foi possível abrir o navegador. Configure um navegador padrão ou copie o link: https://www.youtube.com/watch?v='
-                    + r['id'],
+                self.root.clipboard_clear()
+                self.root.clipboard_append(url)
+                self.inform(
+                    'Não consegui abrir o navegador',
+                    'Copiei o link do vídeo para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
                 )
 
     def preview(self):
@@ -846,8 +839,13 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             draft.update(approved=False, extraction_status='review')
         w = tk.Toplevel(self.root)
         w.title('Prévia do documento')
-        w.geometry('680x650')
-        t = self.textbox(w)
+        w.geometry(f'{self.px(700)}x{self.px(680)}')
+        w.configure(bg=self.colors['bg'])
+        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
+        frame.pack(fill='both', expand=True)
+        holder = tk.Frame(frame, bg=self.colors['surface'])
+        holder.pack(fill='both', expand=True)
+        t = self.textbox(holder, readonly=True)
         t.insert(
             '1.0',
             render_template(
@@ -872,10 +870,7 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             return True
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico pendente')
-            messagebox.showerror(
-                'Histórico não salvo',
-                'Ainda há resultados sem salvar. Libere espaço ou corrija as permissões e tente novamente.',
-            )
+            feedback.show_error(self, 'disk', actions=self.error_actions())
             return False
 
     def save_history(self):
@@ -883,43 +878,50 @@ class App(ThemeMixin, LayoutMixin, WorkersMixin, SettingsMixin, Extras):
             return
         try:
             self.persist()
-            self.status.set('Histórico salvo.')
+            self.toast('Histórico salvo.')
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico manual')
-            messagebox.showerror('Histórico', 'Não foi possível salvar. Confira o disco e as permissões.')
+            feedback.show_error(self, 'disk', actions=self.error_actions())
 
     def open_folder(self):
         p = Path(self.settings['output']).expanduser() / day_name(self.iso)
         try:
             p.mkdir(parents=True, exist_ok=True)
             open_path(p)
-        except OSError:
-            messagebox.showerror('Pasta', 'Não foi possível abrir a pasta:\n' + str(p))
+        except OSError as exc:
+            diagnostic(self.home, exc, 'abrir pasta')
+            self.inform('Não consegui abrir a pasta', 'Seus documentos deste dia ficam em:\n\n' + str(p))
 
+    def dismiss_summary(self):
+        self.summary = None
+        self.update_view()
+
+    # --- closing ------------------------------------------------------------
     def close(self):
         if self.busy:
             if getattr(self, 'close_when_idle', False):
                 return
-            if messagebox.askyesno(
-                'Fechar o aplicativo',
-                'Algumas receitas ainda estão em andamento. Pausar e fechar assim que elas terminarem?\n\n'
-                'Nada do que já foi feito será perdido.',
-                parent=self.root,
+            if feedback.ask(
+                self,
+                'Fechar o programa?',
+                'Ainda tem receita sendo buscada. Posso pausar e fechar sozinho assim que ela terminar. Nada do que já foi feito se perde.',
+                confirm='Pausar e fechar',
+                cancel='Continuar aqui',
             ):
                 self.close_when_idle = True
                 self.pause()
                 self.status.set('Fechando assim que as receitas em andamento terminarem…')
             return
         if self.check_edits() and self.ensure_history_saved():
-            if not self.save_draft() and not messagebox.askyesno(
-                'Links não salvos', 'Não foi possível salvar os links. Fechar mesmo assim?'
-            ):
-                return
-            # Cancel pending layout, draft, guide and dialog callbacks before destroying Tk.
-            for callback in self.root.tk.splitlist(self.root.tk.call('after', 'info')):
-                try:
-                    self.root.after_cancel(callback)
-                except tk.TclError:
-                    pass
-            self.closed = True
-            self.root.destroy()
+            self.save_draft()
+            self.shutdown()
+
+    def shutdown(self):
+        # Cancel pending layout, draft, guide and dialog callbacks before destroying Tk.
+        for callback in self.root.tk.splitlist(self.root.tk.call('after', 'info')):
+            try:
+                self.root.after_cancel(callback)
+            except tk.TclError:
+                pass
+        self.closed = True
+        self.root.destroy()

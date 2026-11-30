@@ -1,230 +1,100 @@
-"""Window layout: builds the widgets and adapts them to small screens and large fonts."""
+"""The "Hoje" screen: paste card → one main button → progress, then cards and review.
+
+Only what is needed right now is visible: the review panel appears when a recipe
+is selected, the progress card while recipes are being fetched, and a summary
+card when a batch finishes. Rare actions live in the "⋯" menu.
+"""
 
 import tkinter as tk
+from datetime import date, datetime
 from tkinter import ttk
 
-from receitas.storage.files import day_name
-from receitas.system.desktop import open_path
-from receitas.ui.theme import INK
+from receitas.ui.cards import RecipeList
+
+WEEKDAYS = ('segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo')
+MONTHS_LOWER = (
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+)
+
+
+def friendly_date(iso):
+    d = date.fromisoformat(iso)
+    return f'{WEEKDAYS[d.weekday()]}, {d.day} de {MONTHS_LOWER[d.month - 1]}'
+
+
+def greeting(hour):
+    return 'Bom dia' if 5 <= hour < 12 else 'Boa tarde' if 12 <= hour < 18 else 'Boa noite'
+
+
+MENU_ITEMS = [
+    ('next', 'Ir para a próxima que precisa de você'),
+    ('note', 'Entender esta receita'),
+    ('original', 'Ver a descrição completa do vídeo'),
+    ('copy', 'Copiar os ingredientes'),
+    ('save', 'Salvar alterações da receita'),
+    ('preview', 'Ver prévia do documento'),
+    ('retry', 'Buscar esta receita de novo'),
+    ('remote', 'Já atualizei a cópia no Google Drive'),
+    ('remove', 'Tirar esta receita da lista'),
+    None,
+    ('folder', 'Abrir a pasta dos documentos'),
+    ('sync', 'Enviar documentos ao Google Drive'),
+    ('add', 'Adicionar links sem buscar'),
+    ('restore', 'Trazer de volta a lista apagada'),
+    None,
+    ('today', 'Voltar para hoje'),
+    ('date', 'Escolher outro dia…'),
+    ('historysave', 'Salvar o histórico agora'),
+    ('data', 'Abrir a pasta de dados (para pedir ajuda)'),
+    None,
+    ('updates', 'Procurar atualizações'),
+    ('help', 'Como usar'),
+    ('about', 'Sobre o Esquematizador'),
+]
 
 
 class LayoutMixin:
     def build(self):
-        main = ttk.Frame(self.root, padding=14)
+        px = self.px
+        main = ttk.Frame(self.root, padding=(px(28), px(20), px(28), px(16)))
         self.mainframe = main
         main.pack(fill='both', expand=True)
-        h = ttk.Frame(main)
-        self.header = h
-        h.pack(fill='x')
-        self.header_logo = ttk.Label(h, image=self.header_icon) if hasattr(self, 'header_icon') else None
-        if self.header_logo:
-            self.header_logo.pack(side='left', padx=(0, 8))
-        self.header_title = ttk.Label(h, text='Receitas do dia', style='Title.TLabel')
-        self.header_title.pack(side='left')
-        self.settings_btn = ttk.Button(h, text='Configurações', command=self.settings_window)
-        self.settings_btn.pack(side='right')
-        self.helpbtn = ttk.Button(h, text='Como usar', command=self.help)
-        self.helpbtn.pack(side='right', padx=6)
-        self.dayvar = tk.StringVar(value=day_name(self.iso))
-        self.historyvar = tk.StringVar(value='Histórico…')
-        self.historybox = ttk.Combobox(h, textvariable=self.historyvar, state='readonly', width=13)
-        self.historybox.bind('<<ComboboxSelected>>', self.pick_history)
-        self.displaydate = tk.StringVar(value=self.dayvar.get() + ' ▾')
-        self.dayvar.trace_add('write', lambda *_: self.displaydate.set(self.dayvar.get() + ' ▾'))
-        self.daylabel = ttk.Button(h, textvariable=self.displaydate, command=self.calendar_window)
-        self.daylabel.pack(side='right', padx=6)
-        self.todaybtn = ttk.Button(h, text='Hoje', command=self.today)
-        self.todaybtn.pack(side='right')
-        self.mode_text = tk.StringVar()
-        self.mode_label = ttk.Label(main, textvariable=self.mode_text, style='Sub.TLabel')
-        self.mode_label.pack(anchor='w', pady=(2, 12))
-        top = ttk.Frame(main)
-        self.input_section = top
-        top.pack(fill='x')
-        self.input_heading = ttk.Label(top, text='1. Cole o e-mail ou os links', style='Section.TLabel')
-        self.input_heading.pack(anchor='w')
-        inputrow = ttk.Frame(top)
-        inputrow.pack(fill='x', pady=(5, 9))
-        self.input = tk.Text(
-            inputrow,
-            height=2,
-            width=1,
-            wrap='word',
-            font=(self.font_family, 10),
-            bg='white',
-            fg=INK,
-            relief='flat',
-            padx=9,
-            pady=7,
-            undo=True,
-        )
-        ibar = ttk.Frame(inputrow)
-        self.input_actions = ibar
-        ibar.pack(side='right', fill='y', padx=(10, 0))
-        self.runbtn = ttk.Button(
-            ibar, text='Buscar ingredientes', style='Primary.TButton', command=self.process
-        )
-        self.runbtn.pack(fill='x')
-        self.pastebtn = ttk.Button(ibar, text='Colar e-mail', command=self.paste)
-        self.pastebtn.pack(fill='x', pady=(5, 0))
-        self.input.pack(side='left', fill='both', expand=True)
-        self.polish_text(self.input)
+        self._build_header(main)
         footer = ttk.Frame(main)
         self.footer = footer
-        footer.pack(side='bottom', fill='x', pady=(10, 0))
-        self.activity = tk.StringVar()
-        self.activity_label = ttk.Label(footer, textvariable=self.activity, style='Sub.TLabel')
-        self.activity_label.pack(side='left', padx=(0, 8))
-        self.status = tk.StringVar(value='Tudo pronto ♡')
-        self.status_label = ttk.Label(footer, textvariable=self.status, style='Sub.TLabel', wraplength=440)
+        footer.pack(side='bottom', fill='x', pady=(px(12), 0))
+        self.status = tk.StringVar(value='')
+        self.status_label = ttk.Label(footer, textvariable=self.status, style='Sub.TLabel')
         self.status_label.pack(side='left', fill='x', expand=True)
-        self.stopbtn = ttk.Button(footer, text='Pausar', command=self.pause, state='disabled')
         self.exportbtn = ttk.Button(
-            footer, text='Gerar documentos', style='Primary.TButton', command=self.export
+            footer, text='Criar documentos', style='Primary.TButton', compound='left', command=self.export
         )
-        self.progress = ttk.Progressbar(main, mode='determinate')
-        self.progress.pack(side='bottom', fill='x', pady=(8, 0))
-        split = ttk.Panedwindow(main, orient='horizontal')
-        self.main_split = split
-        split.pack(fill='both', expand=True)
-        left = ttk.Frame(split, width=300, padding=(0, 0, 8, 0))
-        self.list_panel = left
-        left.grid_propagate(False)
-        right = ttk.Frame(split, padding=(8, 0, 0, 0))
-        split.add(left, weight=0)
-        split.add(right, weight=1)
-        # Reserve the expanding row for the list, rather than stacking two full-width buttons.
-        left.columnconfigure(0, weight=1)
-        left.rowconfigure(2, weight=1)
-        lhead = ttk.Frame(left)
-        lhead.grid(row=0, column=0, sticky='ew')
-        ttk.Label(lhead, text='2. Receitas', style='Section.TLabel').pack(side='left')
-        self.counts = tk.StringVar()
-        self.count_label = ttk.Label(left, textvariable=self.counts, style='Sub.TLabel', wraplength=270)
-        self.count_label.grid(row=1, column=0, sticky='ew', pady=(2, 4))
-        treeframe = ttk.Frame(left)
-        treeframe.grid(row=2, column=0, sticky='nsew')
-        treeframe.rowconfigure(0, weight=1)
-        treeframe.columnconfigure(0, weight=1)
-        self.tree = ttk.Treeview(
-            treeframe,
-            columns=('name', 'status'),
-            displaycolumns=(),
-            show='tree',
-            selectmode='browse',
-            height=4,
-        )
-        self.tree.column('#0', width=250, minwidth=100, stretch=True)
-        self.tree.column('name', width=1)
-        self.tree.column('status', width=1)
-        self.tree.grid(row=0, column=0, sticky='nsew')
-        sb = ttk.Scrollbar(treeframe, orient='vertical', command=self.tree.yview)
-        sb.grid(row=0, column=1, sticky='ns')
-        self.tree.configure(yscrollcommand=sb.set)
-        self.tree.bind('<<TreeviewSelect>>', self.select_row)
-        self.tree.bind('<Double-1>', self.open_selected_document)
-        actions = ttk.Frame(left)
-        actions.grid(row=3, column=0, sticky='ew', pady=(5, 0))
-        actions.columnconfigure((0, 1), weight=1)
-        self.videobtn = ttk.Button(actions, text='Abrir vídeo', command=self.video, state='disabled')
-        self.videobtn.grid(row=0, column=0, sticky='ew', padx=(0, 3))
-        self.clearbtn = ttk.Button(actions, text='Limpar lista', command=self.clear_list)
-        self.clearbtn.grid(row=0, column=1, sticky='ew', padx=(3, 0))
-        for tag, color in [
-            ('warning', '#fff0d8'),
-            ('review', '#fff0d8'),
-            ('error', '#fce1df'),
-            ('save_error', '#fce1df'),
-            ('upload_error', '#fce1df'),
-            ('approved', '#e8f2e7'),
-            ('uploaded', '#e8f2e7'),
-            ('saved', '#e8f2e7'),
-        ]:
-            self.tree.tag_configure(tag, background=color)
-
-        rh = ttk.Frame(right)
-        self.review_header = rh
-        rh.pack(fill='x')
-        self.review_title = ttk.Label(rh, text='3. Conferir receita', style='Section.TLabel')
-        self.review_title.pack(side='left')
-        self.more = ttk.Menubutton(rh, text='Mais opções')
-        self.more.pack(side='right')
-        self.menu = tk.Menu(self.more, tearoff=False)
-        self.more.configure(menu=self.menu)
-        self.name = tk.StringVar()
-        self.name.trace_add('write', self.mark_dirty)
-        self.nameentry = ttk.Entry(right, textvariable=self.name)
-        self.nameentry.pack(fill='x', pady=(6, 3))
-        self.channel = tk.StringVar(value='Selecione uma receita.')
-        self.channel_label = ttk.Label(right, textvariable=self.channel, style='Sub.TLabel')
-        self.channel_label.pack(anchor='w')
-        self.note = tk.StringVar()
-        notebar = ttk.Frame(right)
-        self.notebar = notebar
-        notebar.pack(fill='x', pady=(4, 4))
-        self.detailsbtn = ttk.Button(notebar, text='Detalhes', command=self.show_note, state='disabled')
-        self.detailsbtn.pack(side='right', padx=(5, 0))
-        note_label = ttk.Label(notebar, textvariable=self.note, style='Sub.TLabel', wraplength=420)
-        self.note_label = note_label
-        note_label.pack(side='left', fill='x', expand=True)
-        notebar.bind(
-            '<Configure>',
-            lambda e: note_label.configure(
-                wraplength=0
-                if self.compact_layout
-                else max(100, e.width - self.detailsbtn.winfo_reqwidth() - 12)
-            ),
-        )
-        bar = ttk.Frame(right)
-        bar.pack(side='bottom', fill='x', pady=(8, 0))
-        self.reviewbtn = ttk.Button(
-            bar, text='✓ Conferi e aprovo', style='Primary.TButton', command=self.approve
-        )
-        self.reviewbtn.pack(side='right')
-        self.docbtn = ttk.Button(bar, text='Abrir documento', command=self.open_document)
-        compare = ttk.Panedwindow(right, orient='horizontal')
-        compare.pack(fill='both', expand=True)
-        a = ttk.Frame(compare, padding=(0, 0, 5, 0))
-        b = ttk.Frame(compare, padding=(5, 0, 0, 0))
-        compare.add(a, weight=1)
-        compare.add(b, weight=1)
-        self.source_title = tk.StringVar(value='Descrição original')
-        ttk.Label(a, textvariable=self.source_title, style='Section.TLabel').pack(anchor='w', pady=(0, 4))
-        ttk.Label(b, text='Ingredientes editáveis', style='Section.TLabel').pack(anchor='w', pady=(0, 4))
-        self.source = self.textbox(a)
-        self.source.configure(state='disabled')
-        self.ingredients = self.textbox(b)
-        self.ingredients.bind('<<Modified>>', self.on_edit)
-        split.bind('<Configure>', self.ensure_list_geometry, add='+')
-        split.bind('<ButtonRelease-1>', self.ensure_list_geometry, add='+')
-        self.root.after_idle(self.ensure_list_geometry)
-        self.root.bind('<Configure>', self.adapt_layout, add='+')
+        self.body = ttk.Frame(main)
+        self.body.pack(fill='both', expand=True)
+        self._build_compose(self.body)
+        self._build_progress(self.body)
+        self._build_summary(self.body)
+        self._build_content(self.body)
+        self.toaster_ready()
         self.menu_actions = {}
-        for key, label, cmd in [
-            ('next', 'Próxima pendência', self.next_review),
-            ('note', 'Ver detalhes da receita', self.show_note),
-            ('original', 'Ver descrição original', self.show_original),
-            ('remote', 'Marcar cópia do Drive conferida', self.confirm_remote),
-            ('copy', 'Copiar ingredientes', self.copy_ingredients),
-            ('save', 'Salvar alterações', self.save_review),
-            ('preview', 'Prévia do documento', self.preview),
-            ('retry', 'Refazer extração', self.retry),
-            ('remove', 'Remover receita', self.remove),
-            ('folder', 'Abrir pasta de documentos', self.open_folder),
-            ('data', 'Abrir pasta de dados e logs', lambda: open_path(self.home)),
-            ('historysave', 'Salvar histórico', self.save_history),
-            ('sync', 'Enviar ao Drive', self.upload),
-            ('add', 'Adicionar links sem processar', self.add),
-            ('today', 'Voltar para hoje', self.today),
-            ('date', 'Abrir outra data…', self.choose_date),
-            ('restore', 'Restaurar última lista limpa', self.restore_list),
-            ('help', 'Ajuda', self.help),
-            ('about', 'Sobre o Esquematizador', self.about),
-        ]:
-            self.menu.add_command(label=label, command=cmd)
-            self.menu_actions[key] = self.menu.index('end')
-            if key in ('remove', 'add', 'restore'):
+        for item in MENU_ITEMS:
+            if item is None:
                 self.menu.add_separator()
+                continue
+            key, label = item
+            self.menu.add_command(label=label, command=self.menu_command(key))
+            self.menu_actions[key] = self.menu.index('end')
         self.lockables = [
             self.settings_btn,
             self.pastebtn,
@@ -233,7 +103,6 @@ class LayoutMixin:
             self.reviewbtn,
             self.exportbtn,
             self.nameentry,
-            self.historybox,
             self.daylabel,
             self.todaybtn,
             self.more,
@@ -241,94 +110,416 @@ class LayoutMixin:
         self.root.bind('<Control-Return>', lambda e: self.process() if not self.busy else None)
         self.root.bind('<Control-s>', lambda e: self.save_review() if not self.busy and self.get() else None)
         self.root.bind('<F1>', lambda e: self.help())
+        self.root.bind('<Configure>', self.adapt_layout, add='+')
+        self.apply_icons()
 
-    def ensure_list_geometry(self, event=None):
-        split = self.main_split
-        if split.winfo_width() < 500 or not split.winfo_ismapped():
+    def menu_command(self, key):
+        commands = {
+            'next': self.next_review,
+            'note': self.show_note,
+            'original': self.show_original,
+            'copy': self.copy_ingredients,
+            'save': self.save_review,
+            'preview': self.preview,
+            'retry': self.retry,
+            'remote': self.confirm_remote,
+            'remove': self.remove,
+            'folder': self.open_folder,
+            'sync': self.upload,
+            'add': self.add,
+            'restore': self.restore_list,
+            'today': self.today,
+            'date': self.choose_date,
+            'historysave': self.save_history,
+            'data': self.open_data_folder,
+            'updates': self.check_updates_now,
+            'help': self.help,
+            'about': self.about,
+        }
+        return commands[key]
+
+    # --- header --------------------------------------------------------
+    def _build_header(self, main):
+        px = self.px
+        h = ttk.Frame(main)
+        self.header = h
+        h.pack(fill='x', pady=(0, px(16)))
+        self.header_logo = ttk.Label(h, image=self.header_icon) if hasattr(self, 'header_icon') else None
+        if self.header_logo:
+            self.header_logo.pack(side='left', padx=(0, px(12)))
+        titles = ttk.Frame(h)
+        titles.pack(side='left')
+        self.header_title = ttk.Label(titles, text='Receitas de hoje', style='Title.TLabel')
+        self.header_title.pack(anchor='w')
+        dates = ttk.Frame(titles)
+        dates.pack(anchor='w')
+        self.dayvar = tk.StringVar(value=friendly_date(self.iso))
+        self.daylabel = ttk.Button(
+            dates,
+            textvariable=self.dayvar,
+            style='Ghost.TButton',
+            compound='left',
+            command=self.calendar_window,
+        )
+        self.daylabel.pack(side='left')
+        self.todaybtn = ttk.Button(dates, text='Voltar para hoje', style='Link.TButton', command=self.today)
+        self.more = ttk.Menubutton(h, style='TMenubutton', direction='below')
+        self.more.pack(side='right')
+        self.menu = tk.Menu(self.more, tearoff=False)
+        self.more.configure(menu=self.menu)
+        self.settings_btn = ttk.Button(
+            h, text='Configurações', style='Ghost.TButton', compound='left', command=self.settings_window
+        )
+        self.settings_btn.pack(side='right', padx=(px(4), 0))
+        self.helpbtn = ttk.Button(
+            h, text='Como usar', style='Ghost.TButton', compound='left', command=self.help
+        )
+        self.helpbtn.pack(side='right')
+
+    # --- paste card ------------------------------------------------------
+    def _build_compose(self, parent):
+        card = self.card(parent, 'Hero.TFrame')
+        self.compose = card
+        card.pack(fill='x')
+        self.compose_title = ttk.Label(card, style='CardTitle.TLabel')
+        self.compose_hint = ttk.Label(
+            card,
+            text='Pode colar o e-mail inteiro: eu encontro os vídeos e ignoro os links repetidos.',
+            style='CardSub.TLabel',
+        )
+        self.compose_field = ttk.Frame(card, style='Surface.TFrame')
+        self.input = self.textbox(self.compose_field, height=4, scroll=False)
+        self.placeholder = ttk.Label(
+            self.input.container, text='Clique aqui e aperte Ctrl+V para colar…', style='Placeholder.TLabel'
+        )
+        self.placeholder.bind('<Button-1>', lambda e: self.input.focus_set())
+        for sequence in ('<KeyRelease>', '<FocusIn>', '<FocusOut>', '<<Paste>>'):
+            self.input.bind(sequence, lambda e: self.root.after_idle(self.update_placeholder), add='+')
+        self.compose_bar = ttk.Frame(card, style='Surface.TFrame')
+        self.mode_text = tk.StringVar()
+        self.mode_label = ttk.Label(self.compose_bar, textvariable=self.mode_text, style='CardSmall.TLabel')
+        self.runbtn = ttk.Button(
+            self.compose_bar,
+            text='Buscar receitas',
+            style='Hero.TButton',
+            compound='left',
+            command=self.process,
+        )
+        self.pastebtn = ttk.Button(
+            self.compose_bar,
+            text='Colar do e-mail',
+            style='CardGhost.TButton',
+            compound='left',
+            command=self.paste,
+        )
+        self.compose_mode = None
+        self.arrange_compose(compact=False)
+
+    def arrange_compose(self, compact):
+        """Big welcoming card when the day is empty; a single slim row once recipes exist."""
+        if compact == self.compose_mode:
             return
-        target = self.list_width()
-        current = split.sashpos(0)
-        # The pane can start at zero while Tk negotiates its initial geometry.
-        if current < target or current > split.winfo_width() - 240:
-            split.sashpos(0, target)
+        self.compose_mode = compact
+        px = self.px
+        for widget in (
+            self.compose_title,
+            self.compose_hint,
+            self.compose_field,
+            self.compose_bar,
+            self.mode_label,
+            self.runbtn,
+            self.pastebtn,
+        ):
+            widget.pack_forget()
+        if compact:
+            self.compose.configure(padding=(px(16), px(12)))
+            self.compose_bar.pack(side='right', padx=(px(12), 0))
+            self.compose_field.pack(side='left', fill='x', expand=True)
+            self.input.configure(height=1)
+            self.runbtn.configure(style='CardPrimary.TButton')
+            self.runbtn.pack(side='right')
+            self.pastebtn.pack(side='right', padx=(0, px(6)))
+        else:
+            self.compose.configure(padding=px(24))
+            self.compose_title.pack(anchor='w')
+            self.compose_hint.pack(anchor='w', pady=(px(2), px(12)))
+            self.compose_field.pack(fill='x')
+            self.compose_bar.pack(fill='x', pady=(px(14), 0))
+            self.input.configure(height=6)
+            self.runbtn.configure(style='Hero.TButton')
+            self.mode_label.pack(side='left')
+            self.runbtn.pack(side='right')
+            self.pastebtn.pack(side='right', padx=(0, px(10)))
+        self.root.after_idle(self.update_placeholder)
 
-    def list_width(self):
-        # Accommodate accessibility fonts and DPI without allowing the list to collapse.
-        desired = max(250, self.bodyfont.measure('Abrir vídeo   Limpar lista') + 68)
-        return min(max(230, self.main_split.winfo_width() // 2), desired)
+    def update_placeholder(self):
+        try:
+            empty = not self.input.get('1.0', 'end-1c').strip()
+        except tk.TclError:
+            return
+        if empty and self.root.focus_get() is not self.input:
+            self.placeholder.place(x=self.px(12), y=self.px(8))
+        else:
+            self.placeholder.place_forget()
+
+    # --- progress and summary ---------------------------------------------
+    def _build_progress(self, parent):
+        px = self.px
+        card = self.card(parent, 'Card.TFrame')
+        self.progress_card = card
+        top = ttk.Frame(card, style='Surface.TFrame')
+        top.pack(fill='x')
+        self.progress_icon = ttk.Label(top, style='Card.TLabel')
+        self.progress_icon.pack(side='left', padx=(0, px(12)))
+        texts = ttk.Frame(top, style='Surface.TFrame')
+        texts.pack(side='left', fill='x', expand=True)
+        self.progress_title = tk.StringVar()
+        ttk.Label(texts, textvariable=self.progress_title, style='CardTitle.TLabel').pack(anchor='w')
+        self.activity = tk.StringVar()
+        ttk.Label(texts, textvariable=self.activity, style='CardSub.TLabel').pack(anchor='w')
+        self.stopbtn = ttk.Button(
+            top, text='Pausar', style='Card.TButton', compound='left', command=self.pause
+        )
+        self.stopbtn.pack(side='right')
+        self.progress = ttk.Progressbar(card, mode='determinate', style='Card.Horizontal.TProgressbar')
+        self.progress.pack(fill='x', pady=(px(14), 0))
+
+    def _build_summary(self, parent):
+        px = self.px
+        card = self.card(parent, 'Card.TFrame')
+        self.summary_card = card
+        self.summary_icon = ttk.Label(card, style='Card.TLabel')
+        self.summary_icon.pack(side='left', padx=(0, px(14)))
+        texts = ttk.Frame(card, style='Surface.TFrame')
+        texts.pack(side='left', fill='x', expand=True)
+        self.summary_title = tk.StringVar()
+        self.summary_text = tk.StringVar()
+        ttk.Label(texts, textvariable=self.summary_title, style='CardTitle.TLabel').pack(anchor='w')
+        ttk.Label(texts, textvariable=self.summary_text, style='CardSub.TLabel', wraplength=px(560)).pack(
+            anchor='w'
+        )
+        self.summary_close = ttk.Button(card, style='CardIcon.TButton', command=self.dismiss_summary)
+        self.summary_close.pack(side='right', padx=(px(8), 0))
+        self.summary_export_btn = ttk.Button(card, style='Card.TButton', command=self.export)
+        self.summary_review_btn = ttk.Button(
+            card, text='Revisar agora', style='CardPrimary.TButton', command=self.next_review
+        )
+
+    # --- list + review panel ---------------------------------------------
+    def _build_content(self, parent):
+        px = self.px
+        content = ttk.Frame(parent)
+        self.content = content
+        content.columnconfigure(0, weight=0, minsize=px(360))
+        content.columnconfigure(1, weight=1)
+        content.rowconfigure(0, weight=1)
+        left = ttk.Frame(content)
+        self.list_panel = left
+        left.grid(row=0, column=0, sticky='nsew')
+        head = ttk.Frame(left)
+        head.pack(fill='x', pady=(0, px(8)))
+        self.list_title = ttk.Label(head, text='Receitas', style='Section.TLabel')
+        self.list_title.pack(side='left')
+        self.counts = tk.StringVar()
+        self.count_label = ttk.Label(head, textvariable=self.counts, style='Sub.TLabel')
+        self.count_label.pack(side='left', padx=(px(10), 0))
+        self.clearbtn = ttk.Button(
+            head, text='Limpar lista', style='Ghost.TButton', compound='left', command=self.clear_list
+        )
+        self.clearbtn.pack(side='right')
+        self.recipes = RecipeList(left, self, self.select_row, self.open_selected_document)
+        self.recipes.pack(fill='both', expand=True)
+
+        panel = self.card(content, 'Card.TFrame')
+        self.review_panel = panel
+        # Packed first so the main action stays visible even when the window is short.
+        bar = ttk.Frame(panel, style='Surface.TFrame')
+        bar.pack(side='bottom', fill='x', pady=(px(14), 0))
+        self.reviewbtn = ttk.Button(
+            bar, text='Conferi e aprovo', style='CardPrimary.TButton', compound='left', command=self.approve
+        )
+        self.reviewbtn.pack(side='right')
+        self.docbtn = ttk.Button(
+            bar,
+            text='Abrir documento',
+            style='CardGhost.TButton',
+            compound='left',
+            command=self.open_document,
+        )
+        top = ttk.Frame(panel, style='Surface.TFrame')
+        top.pack(fill='x')
+        self.backbtn = ttk.Button(
+            top, text='Lista', style='CardGhost.TButton', compound='left', command=self.back_to_list
+        )
+        self.closepanel = ttk.Button(top, style='CardIcon.TButton', command=self.back_to_list)
+        self.closepanel.pack(side='right')
+        self.name = tk.StringVar()
+        self.name.trace_add('write', self.mark_dirty)
+        self.nameentry = ttk.Entry(top, textvariable=self.name, style='Card.TEntry', font=self.headingfont)
+        self.nameentry.pack(side='left', fill='x', expand=True, padx=(0, px(8)))
+        meta = ttk.Frame(panel, style='Surface.TFrame')
+        meta.pack(fill='x', pady=(px(6), 0))
+        self.channel = tk.StringVar()
+        ttk.Label(meta, textvariable=self.channel, style='CardSub.TLabel').pack(side='left')
+        self.videobtn = ttk.Button(
+            meta, text='Abrir vídeo', style='CardGhost.TButton', compound='left', command=self.video
+        )
+        self.videobtn.pack(side='right')
+        self.notebox = self.card(panel, 'Look.TFrame')
+        self.notebox.pack(fill='x', pady=(px(10), px(12)))
+        self.note_icon = ttk.Label(self.notebox, style='Look.TLabel')
+        self.note_icon.pack(side='left', anchor='n', padx=(0, px(10)))
+        self.note = tk.StringVar()
+        self.note_label = ttk.Label(self.notebox, textvariable=self.note, style='Look.TLabel', justify='left')
+        self.note_label.pack(side='left', fill='x', expand=True)
+        self.notebox.bind(
+            '<Configure>', lambda e: self.note_label.configure(wraplength=max(160, e.width - px(190)))
+        )
+        self.detailsbtn = ttk.Button(
+            self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
+        )
+        compare = ttk.Frame(panel, style='Surface.TFrame')
+        compare.pack(fill='both', expand=True)
+        compare.columnconfigure((0, 1), weight=1, uniform='compare')
+        compare.rowconfigure(1, weight=1)
+        self.source_title = tk.StringVar(value='Descrição do vídeo')
+        ttk.Label(compare, textvariable=self.source_title, style='CardSmall.TLabel').grid(
+            row=0, column=0, sticky='w', pady=(0, px(4))
+        )
+        ttk.Label(
+            compare, text='Ingredientes (um por linha, pode corrigir à vontade)', style='CardSmall.TLabel'
+        ).grid(row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4)))
+        left_box = ttk.Frame(compare, style='Surface.TFrame')
+        left_box.grid(row=1, column=0, sticky='nsew')
+        right_box = ttk.Frame(compare, style='Surface.TFrame')
+        right_box.grid(row=1, column=1, sticky='nsew', padx=(px(12), 0))
+        self.source = self.textbox(left_box, readonly=True)
+        self.source.configure(state='disabled')
+        self.ingredients = self.textbox(right_box)
+        self.ingredients.bind('<<Modified>>', self.on_edit)
+
+    # --- icons follow the theme ----------------------------------------------
+    def apply_icons(self):
+        c = self.colors
+        ink, muted = c['ink'], c['muted']
+        self.daylabel.configure(image=self.icon('calendar', 16, muted))
+        self.settings_btn.configure(image=self.icon('gear', 18, ink))
+        self.helpbtn.configure(image=self.icon('help', 18, ink))
+        self.more.configure(image=self.icon('more', 20, ink))
+        self.runbtn.configure(image=self.icon('sparkle', 18, c['accent_ink']))
+        self.pastebtn.configure(image=self.icon('paste', 18, ink))
+        self.stopbtn.configure(image=self.icon('pause', 16, ink))
+        self.clearbtn.configure(image=self.icon('trash', 16, muted))
+        self.closepanel.configure(image=self.icon('close', 16, muted))
+        self.summary_close.configure(image=self.icon('close', 16, muted))
+        self.backbtn.configure(image=self.icon('back', 16, ink))
+        self.videobtn.configure(image=self.icon('play', 18, ink))
+        self.docbtn.configure(image=self.icon('doc', 18, ink))
+        self.reviewbtn.configure(image=self.icon('check', 18, c['accent_ink']))
+        self.exportbtn.configure(image=self.icon('doc', 18, c['accent_ink']))
+        self.ttk_style.configure(
+            'Placeholder.TLabel', background=c['field'], foreground=muted, font=self.bodyfont
+        )
+        self.recipes.recolor()
+        self.menu.configure(
+            background=c['surface'],
+            foreground=ink,
+            activebackground=c['select'],
+            activeforeground=ink,
+            disabledforeground=c['disabled_ink'],
+        )
+
+    def on_theme_changed(self):
+        if hasattr(self, 'recipes'):
+            self.apply_icons()
+            self.refresh()
+            self.update_view()
+            if self.current:
+                self.update_notebox(self.get())
+
+    # --- what is visible right now -------------------------------------------
+    def update_view(self):
+        px = self.px
+        has_rows = bool(self.rows)
+        now = datetime.now()
+        if self.iso == date.today().isoformat():
+            self.header_title.configure(text='Receitas de hoje')
+            self.todaybtn.pack_forget()
+        else:
+            self.header_title.configure(text='Receitas do dia')
+            if not self.todaybtn.winfo_manager():
+                self.todaybtn.pack(side='left', padx=(px(4), 0))
+        self.dayvar.set(friendly_date(self.iso))
+        self.compose_title.configure(
+            text=f'{greeting(now.hour)}! Cole aqui o e-mail com os links das receitas ♡'
+        )
+        self.arrange_compose(compact=has_rows)
+        # On small windows, reviewing a recipe gets the whole screen (the paste card steps aside).
+        reviewing_small = bool(self.compact_layout) and has_rows and self.current is not None
+        self._show(
+            self.compose,
+            not reviewing_small,
+            before=self.progress_card if self.progress_card.winfo_manager() else None,
+        )
+        self.placeholder.configure(
+            text='Tem mais links? Cole aqui (Ctrl+V)…'
+            if has_rows
+            else 'Clique aqui e aperte Ctrl+V para colar…'
+        )
+        self._show(self.progress_card, self.busy, pady=(px(14), 0))
+        self._show(
+            self.summary_card, bool(getattr(self, 'summary', None)) and not self.busy, pady=(px(14), 0)
+        )
+        self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
+        compact = bool(self.compact_layout)
+        panel = has_rows and self.current is not None
+        if compact:
+            if panel:
+                self.list_panel.grid_remove()
+                self.review_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+                if not self.backbtn.winfo_manager():
+                    self.backbtn.pack(side='left', before=self.nameentry, padx=(0, px(6)))
+                self.closepanel.pack_forget()
+            else:
+                self.review_panel.grid_remove()
+                self.list_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+        else:
+            self.backbtn.pack_forget()
+            if not self.closepanel.winfo_manager():
+                self.closepanel.pack(side='right')
+            self.list_panel.grid(row=0, column=0, columnspan=1 if panel else 2, sticky='nsew')
+            if panel:
+                self.review_panel.grid(row=0, column=1, sticky='nsew', padx=(px(18), 0))
+            else:
+                self.review_panel.grid_remove()
+        self.update_placeholder()
+
+    def _show(self, widget, visible, **pack):
+        if pack.get('before') is None:
+            pack.pop('before', None)
+        if visible and not widget.winfo_manager():
+            if widget is self.compose and 'before' not in pack:
+                children = [w for w in self.body.pack_slaves() if w is not widget]
+                if children:
+                    pack['before'] = children[0]
+            widget.pack(fill=pack.pop('fill', 'x'), **pack)
+        elif not visible and widget.winfo_manager():
+            widget.pack_forget()
+
+    def back_to_list(self):
+        if not self.check_edits():
+            return
+        self.recipes.selection_clear()
+        self.load_editor(None)
+        self.update_view()
 
     def adapt_layout(self, event):
         if event.widget is not self.root:
             return
-        font_px = self.bodyfont.metrics('linespace')
-        compact = event.height < 700 or event.height < font_px * 31 or event.width < 960
-        narrow = (
-            event.width
-            < self.header_title.winfo_reqwidth()
-            + sum(w.winfo_reqwidth() for w in (self.settings_btn, self.helpbtn, self.daylabel, self.todaybtn))
-            + 100
-        )
-        state = (compact, narrow, font_px)
-        if state == getattr(self, 'layout_state', None):
+        compact = event.width < self.px(1040)
+        if compact == self.compact_layout:
             return
-        self.layout_state = state
         self.compact_layout = compact
-        self.mainframe.configure(padding=8 if compact else 14)
-        self.input.configure(height=1 if compact else 2)
-        self.runbtn.pack_forget()
-        self.pastebtn.pack_forget()
-        if compact:
-            self.mode_label.pack_forget()
-            self.channel_label.pack_forget()
-            self.review_title.pack_forget()
-            self.nameentry.pack_forget()
-            self.nameentry.pack(in_=self.review_header, side='left', fill='x', expand=True, padx=(0, 4))
-            self.input_heading.configure(text='1. E-mail ou links')
-            self.footer.pack_configure(pady=(3, 0))
-            self.progress.pack_configure(pady=(3, 0))
-            self.notebar.pack_configure(pady=(2, 2))
-            self.note_label.configure(wraplength=0)
-            self.status_label.configure(wraplength=0)
-            self.runbtn.pack(side='right', fill='y')
-            self.pastebtn.pack(side='left', fill='y', padx=(0, 6))
-        else:
-            self.review_title.pack(side='left', before=self.more)
-            self.nameentry.pack_forget()
-            self.nameentry.pack(
-                before=self.channel_label if self.channel_label.winfo_manager() else self.notebar,
-                fill='x',
-                pady=(6, 3),
-            )
-            self.mode_label.pack(before=self.input_section, anchor='w', pady=(2, 12))
-            self.channel_label.pack(before=self.notebar, anchor='w')
-            self.input_heading.configure(text='1. Cole o e-mail ou os links')
-            self.footer.pack_configure(pady=(10, 0))
-            self.progress.pack_configure(pady=(8, 0))
-            self.notebar.pack_configure(pady=(4, 4))
-            self.note_label.configure(
-                wraplength=max(100, self.notebar.winfo_width() - self.detailsbtn.winfo_reqwidth() - 12)
-            )
-            self.status_label.configure(wraplength=440)
-            self.runbtn.pack(fill='x')
-            self.pastebtn.pack(fill='x', pady=(5, 0))
-        if narrow:
-            self.header_title.pack_forget()
-            if self.header_logo:
-                self.header_logo.pack_forget()
-            self.videobtn.configure(text='Vídeo')
-            self.clearbtn.configure(text='Limpar')
-            self.settings_btn.configure(text='Ajustes')
-            self.helpbtn.configure(text='Ajuda')
-            self.pastebtn.configure(text='Colar')
-        else:
-            if self.header_logo:
-                self.header_logo.pack(before=self.settings_btn, side='left', padx=(0, 8))
-            self.header_title.pack(before=self.settings_btn, side='left')
-            self.videobtn.configure(text='Abrir vídeo')
-            self.clearbtn.configure(text='Limpar lista')
-            self.settings_btn.configure(text='Configurações')
-            self.helpbtn.configure(text='Como usar')
-            self.pastebtn.configure(text='Colar e-mail')
-        self.count_label.configure(wraplength=0 if compact else 270)
-        self.update_counts()
-        self.root.after_idle(self.ensure_list_geometry)
+        self.helpbtn.configure(text='' if compact else 'Como usar')
+        self.settings_btn.configure(text='' if compact else 'Configurações')
+        self.update_view()

@@ -14,9 +14,9 @@ from receitas.ui.app import App
 def main():
     with (
         tempfile.TemporaryDirectory() as d,
-        patch('receitas.ui.wizard.messagebox.showwarning'),
-        patch('receitas.ui.wizard.messagebox.showerror'),
-        patch('receitas.ui.wizard.messagebox.askyesno', return_value=True),
+        patch('receitas.ui.feedback.show_error'),
+        patch('receitas.ui.feedback.show_error'),
+        patch('receitas.ui.feedback.ask', return_value=True),
     ):
         home = Path(d) / 'state'
         root = tk.Tk()
