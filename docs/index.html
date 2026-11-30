@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Esquematizador de Receitas</title>
+  <meta name="description" content="Cole o e-mail com os links das receitas do YouTube e receba um documento do Word para cada uma, com os ingredientes conferidos. Gratuito e de código aberto.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1f1a22" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Esquematizador de Receitas">
+  <meta property="og:description" content="Das receitas do e-mail ao documento pronto no Word, com a sua conferência em cada passo.">
+  <meta property="og:image" content="icon.png">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply a saved light/dark choice before the page paints (no flash).
+    try {
+      var saved = localStorage.getItem('tema');
+      if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+    } catch (e) {}
+    document.documentElement.classList.add('js');
+  </script>
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#">
+        <img src="icon.png" alt="" width="36" height="36">
+        <span>Esquematizador</span>
+      </a>
+      <nav aria-label="Seções">
+        <a href="#como-usar">Como usar</a>
+        <a href="#ia">Inteligência artificial</a>
+        <a href="#instalar">Instalar</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Mudar entre modo claro e escuro" title="Modo claro ou escuro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-text">
+          <p class="eyebrow">Gratuito · para Windows, Mac e Linux</p>
+          <h1>Das receitas do e-mail ao documento pronto no Word.</h1>
+          <p class="lead">Você cola o e-mail com os links das receitas do YouTube. O programa prepara um documento para cada uma, com o link do vídeo, o nome do canal e a lista de ingredientes. Você confere tudo antes, com calma.</p>
+
+          <div class="download" id="baixar">
+            <a class="btn primary" id="download-main" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+              <span id="download-label">Baixar para Windows</span>
+            </a>
+            <p class="download-note" id="download-note">Versão mais recente · Windows 10 ou 11</p>
+            <details class="others">
+              <summary>Baixar para outro sistema</summary>
+              <ul>
+                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">Windows <span>10 ou 11</span></a></li>
+                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg">Mac <span>com chip Apple (M1 ou mais novo)</span></a></li>
+                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage">Linux <span>arquivo AppImage</span></a></li>
+                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest">Todas as versões e novidades</a></li>
+              </ul>
+            </details>
+          </div>
+        </div>
+
+        <figure class="mock" aria-label="Exemplo da tela do programa">
+          <div class="mock-window">
+            <div class="mock-bar"><i></i><i></i><i></i></div>
+            <div class="mock-body">
+              <div class="mock-title">
+                <img src="icon.png" alt="" width="30" height="30">
+                <div><b>Receitas de hoje</b><small>segunda, 30 de novembro</small></div>
+              </div>
+              <div class="mock-card summary">
+                <span class="tick" aria-hidden="true">✓</span>
+                <div>
+                  <b>Pronto! 3 receitas buscadas</b>
+                  <small>2 prontas · 1 para dar uma olhadinha</small>
+                  <em>Você economizou cerca de 9 minutos nesta lista.</em>
+                </div>
+              </div>
+              <div class="mock-card recipe">
+                <span class="thumb" aria-hidden="true"></span>
+                <div><b>Bolo de cenoura</b><small>Cozinha da Vovó</small><span class="badge ready">✓ Pronta</span></div>
+              </div>
+              <div class="mock-card recipe">
+                <span class="thumb" aria-hidden="true"></span>
+                <div><b>Torta de frango</b><small>Sabor de Casa</small><span class="badge look">Dê uma olhadinha</span></div>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="como-usar">
+      <div class="wrap">
+        <h2>Como usar</h2>
+        <p class="section-lead">Três passos, todos os dias do mesmo jeito.</p>
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-num">1</span>
+            <h3>Copie os links</h3>
+            <p>No e-mail com as receitas, selecione tudo e copie. Pode vir com texto, assinatura e o que mais tiver: o programa encontra os links sozinho.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">2</span>
+            <h3>Cole ou deixe o app detectar sozinho</h3>
+            <p>Cole no quadro grande, ou só abra o programa: ele percebe que você copiou receitas e pergunta se quer colocá-las na lista. A busca só começa quando você clicar.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">3</span>
+            <h3>Receba o documento pronto no Word / Google Drive</h3>
+            <p>Confira cada lista lado a lado com a descrição do vídeo e clique em <b>Criar documentos</b>. Eles vão para a sua pasta e, se você quiser, para o Google Drive.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section alt" id="ia">
+      <div class="wrap ai-grid">
+        <div>
+          <h2>O que a inteligência artificial faz (e o que não faz)</h2>
+          <p class="ai-quote">O Esquematizador nunca inventa nem escreve receitas: isso não é o que ele faz. A inteligência artificial só lê os vídeos e links que você colou e organiza a lista de ingredientes exatamente como está neles.</p>
+        </div>
+        <ul class="facts">
+          <li class="reveal"><b>Mostra de onde veio cada ingrediente.</b> Cada item aparece pintado na descrição do vídeo, para você conferir num piscar de olhos.</li>
+          <li class="reveal"><b>Avisa em vez de completar.</b> Quando algo não aparece no vídeo, o programa diz isso e deixa a receita esperando por você.</li>
+          <li class="reveal"><b>A palavra final é sua.</b> Nenhum documento é criado ou enviado sem você aprovar.</li>
+          <li class="reveal"><b>Seus dados ficam com você.</b> Ajustes, chaves, histórico e estatísticas ficam só no seu computador.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="instalar">
+      <div class="wrap">
+        <h2>Instalar no Windows</h2>
+        <p class="section-lead">Baixe o instalador, dê dois cliques e siga os passos. Não precisa de senha de administrador.</p>
+        <div class="smartscreen">
+          <div class="ss-text">
+            <h3>Apareceu “O Windows protegeu o computador”?</h3>
+            <p>Não se preocupe: isso acontece com programas novos, que o Windows ainda não conhece.</p>
+            <ol class="ss-steps">
+              <li>Clique em <b>Mais informações</b>.</li>
+              <li>Depois, clique em <b>Executar assim mesmo</b>.</li>
+            </ol>
+            <p class="ss-note">É só desta primeira vez. As próximas versões chegam sozinhas, por dentro do programa, e ele pergunta antes de instalar.</p>
+          </div>
+          <div class="ss-mock" aria-hidden="true">
+            <div class="ss-panel one">
+              <b>O Windows protegeu o computador</b>
+              <p>O Microsoft Defender SmartScreen impediu a inicialização de um aplicativo não reconhecido.</p>
+              <span class="ss-link">Mais informações</span>
+              <span class="ss-button ghost">Não executar</span>
+            </div>
+            <div class="ss-arrow">→</div>
+            <div class="ss-panel two">
+              <b>O Windows protegeu o computador</b>
+              <p>Aplicativo: Esquematizador-Instalador-Windows.exe</p>
+              <span class="ss-button">Executar assim mesmo</span>
+              <span class="ss-button ghost">Não executar</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="other-os">
+          <div class="reveal">
+            <h3>No Mac</h3>
+            <p>Abra o arquivo baixado e arraste o Esquematizador para a pasta <b>Aplicativos</b>. Na primeira vez, clique nele com o botão direito e escolha <b>Abrir</b>, porque ele não vem da App Store.</p>
+          </div>
+          <div class="reveal">
+            <h3>No Linux</h3>
+            <p>Clique com o botão direito no arquivo, vá em <b>Propriedades</b> e marque <b>Permitir executar como programa</b>. Depois, dois cliques para abrir.</p>
+          </div>
+          <div class="reveal">
+            <h3>Do que você precisa</h3>
+            <p>Duas chaves gratuitas (do YouTube e da Groq). O guia de boas-vindas mostra, passo a passo, como pegar cada uma.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p class="credit">Criado com ❤️ por Elly</p>
+      <p class="links">
+        <a href="https://github.com/lkotlarenko/esquematizador">Código-fonte</a>
+        <a href="https://github.com/lkotlarenko/esquematizador/blob/main/LICENSE">Licença MIT</a>
+        <a href="https://github.com/lkotlarenko/esquematizador/blob/main/PRIVACY.md">Privacidade</a>
+        <a href="https://github.com/lkotlarenko/esquematizador/issues/new/choose">Relatar um problema</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -29,8 +29,28 @@ SKIP_DIRS = {
     '.pytest_cache',
     '.ruff_cache',
     '.claude',
+    'dont-commit',
 }
-TEXT_SUFFIXES = {'.py', '.md', '.txt', '.json', '.bat', '.sh', '.yml', '.yaml', '.toml', '.cfg', '.ini', ''}
+TEXT_SUFFIXES = {
+    '.py',
+    '.md',
+    '.txt',
+    '.json',
+    '.bat',
+    '.sh',
+    '.yml',
+    '.yaml',
+    '.toml',
+    '.cfg',
+    '.ini',
+    '',
+    '.html',
+    '.css',
+    '.js',
+    '.iss',
+    '.spec',
+    '.desktop',
+}
 LOCAL_PATH = re.compile(r'(/home/[a-z_][\w.-]*/|/Users/[A-Za-z][\w.-]*/|[A-Za-z]:\\+Users\\+[A-Za-z])')
 
 

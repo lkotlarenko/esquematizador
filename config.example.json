@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 5,
   "settings": {
     "author": "Seu Nome",
     "social_handle": "@seu_perfil",
@@ -12,7 +12,10 @@
     "active_template": "Modelo Padrão",
     "theme": "auto",
     "font_size": 11,
-    "workers": 3
+    "workers": 3,
+    "drive_folder_name": "Receitas",
+    "clipboard_check": true,
+    "reduce_motion": false
   },
   "keys": {
     "YOUTUBE_API_KEY": "",

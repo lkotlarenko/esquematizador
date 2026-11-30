@@ -1,0 +1,48 @@
+name: Algo deu errado
+description: Conte o que aconteceu, do seu jeito. Não precisa saber nada de técnico.
+title: "[Problema] "
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Que bom que você avisou! 💜 Escreva do seu jeito, como se estivesse contando para alguém da família.
+        **Não cole aqui as suas chaves** (do YouTube, da Groq ou do Google).
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu?
+      description: Por exemplo, "cliquei em Criar documentos e apareceu uma mensagem de erro".
+    validations:
+      required: true
+  - type: textarea
+    id: esperava
+    attributes:
+      label: O que você esperava que acontecesse?
+    validations:
+      required: false
+  - type: textarea
+    id: mensagem
+    attributes:
+      label: Apareceu alguma mensagem?
+      description: Se apareceu, copie o texto aqui ou arraste uma foto da tela para este quadro.
+    validations:
+      required: false
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Em qual computador?
+      options:
+        - Windows
+        - Mac
+        - Linux
+        - Não sei
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Qual versão do programa?
+      description: Está em Configurações → Créditos (por exemplo, 3.6.0). Se não souber, pode deixar em branco.
+    validations:
+      required: false

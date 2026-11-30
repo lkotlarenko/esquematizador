@@ -14,6 +14,12 @@ dependencies = [
     "pillow>=10.4,<13",
 ]
 
+[project.urls]
+Homepage = "https://lkotlarenko.github.io/esquematizador/"
+Source = "https://github.com/lkotlarenko/esquematizador"
+Issues = "https://github.com/lkotlarenko/esquematizador/issues"
+Changelog = "https://github.com/lkotlarenko/esquematizador/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 transcript = ["youtube-transcript-api>=1.2.4,<2"]
 

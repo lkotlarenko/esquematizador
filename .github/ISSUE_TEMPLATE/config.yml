@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Como usar o programa
+    url: https://lkotlarenko.github.io/esquematizador/#como-usar
+    about: Os três passos do dia a dia e como instalar.
+  - name: Guia completo
+    url: https://github.com/lkotlarenko/esquematizador#guia-de-uso
+    about: Respostas para as dúvidas mais comuns, com calma.

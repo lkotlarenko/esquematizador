@@ -1,5 +1,7 @@
 # Esquematizador de Receitas ♡
 
+<p align="center"><a href="https://lkotlarenko.github.io/esquematizador/"><b>🌐 Conheça o site do programa</b></a></p>
+
 Você cola o e-mail com os links das receitas do YouTube, e o programa prepara um documento do Word para cada uma, já com o link do vídeo, o nome do canal e a lista de ingredientes. Depois é só abrir e escrever o modo de preparo.
 
 Você continua no comando: o programa mostra tudo lado a lado para você conferir, e nada é publicado sozinho.
@@ -350,6 +352,7 @@ receitas/
   system/                open files, taskbar identity
   update/                release lookup, per-install-type updates, apply (swap + rollback)
 installer/               PyInstaller spec, Inno Setup script, AppImage files, build.py
+docs/                    the website (index.html, styles.css, site.js; published by .github/workflows/pages.yml) and TESTING.md
   ui/
     app.py               App: startup, list state, controls, closing (the mixins below do the rest)
     history.py           days: load/save, drafts, "Limpar lista" and its undo
@@ -378,7 +381,7 @@ User settings and API keys live in one file, managed only through the UI:
 | Windows | `%APPDATA%\EsquematizadorReceitas\config.json` |
 | Linux / macOS | `~/.config/EsquematizadorReceitas/config.json` |
 
-`config.example.json` documents the shape with placeholders. Document templates are JSON files in `templates/` next to `config.json`; the built-in "Modelo Padrão" lives in code. Config version 4 moves the old default second-reading model (gpt-oss-20b) to Qwen 3.8 27B unless it was chosen on purpose (`cleanup_model_chosen`). Config version 3 moved the 3.1 text template and its formatting switches into a template file (only when customized), producing byte-identical paragraphs (`tests/test_templates.py` checks this against a frozen copy of the 3.1 engine). Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
+`config.example.json` documents the shape with placeholders. Document templates are JSON files in `templates/` next to `config.json`; the built-in "Modelo Padrão" lives in code. Config version 5 sets the second reading back to GPT-OSS 20B for written descriptions (Qwen 3.8 27B now checks speech only), unless the model was chosen on purpose (`cleanup_model_chosen`); version 4 had moved it to Qwen. Config version 3 moved the 3.1 text template and its formatting switches into a template file (only when customized), producing byte-identical paragraphs (`tests/test_templates.py` checks this against a frozen copy of the 3.1 engine). Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
 
 ## Code signing policy
 

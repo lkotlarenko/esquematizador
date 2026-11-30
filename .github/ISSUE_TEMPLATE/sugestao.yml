@@ -1,0 +1,22 @@
+name: Tenho uma ideia
+description: Uma sugestão para o programa ficar mais fácil ou mais útil.
+title: "[Ideia] "
+labels: ["sugestão"]
+body:
+  - type: markdown
+    attributes:
+      value: Que bom que você pensou nisso! Toda ideia é bem-vinda. 💜
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a sua ideia?
+      description: Conte o que você gostaria que o programa fizesse.
+    validations:
+      required: true
+  - type: textarea
+    id: porque
+    attributes:
+      label: Em que isso ajudaria no seu dia a dia?
+      description: Por exemplo, "eu perco tempo arrumando o título de cada documento".
+    validations:
+      required: false
