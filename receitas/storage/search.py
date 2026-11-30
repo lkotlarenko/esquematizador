@@ -50,3 +50,20 @@ def search_days(home, query='', today=None, recent_days=7, limit=LIMIT):
                 if len(found) >= limit:
                     return found
     return found
+
+
+def all_days(home):
+    """Every day's saved recipes, ``{iso: [rows]}``, for the statistics. Unreadable days are skipped."""
+    folder = Path(home) / 'days'
+    days = {}
+    if not folder.is_dir():
+        return days
+    for path in sorted(folder.glob('*.json')):
+        try:
+            date.fromisoformat(path.stem)
+            rows = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError, UnicodeError):
+            continue
+        if isinstance(rows, list):
+            days[path.stem] = [r for r in rows if isinstance(r, dict)]
+    return days

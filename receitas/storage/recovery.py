@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from receitas.domain.parsing import ID_RE, parse_email
+from receitas.domain.stats import clean_metrics
 
 STATUSES = {
     'pending',
@@ -86,6 +87,13 @@ def clean_row(row, seen):
         for k in ('document_warning', 'document_approved', 'document_bullets')
     ):
         raise ValueError('Referência de documento inválida')
+    if 'metrics' in base:
+        # Statistics are a nice extra: a damaged record is dropped, never the recipe.
+        metrics = clean_metrics(base['metrics'])
+        if metrics is None:
+            del base['metrics']
+        else:
+            base['metrics'] = metrics
     if base['status'] == 'processing':
         base['status'] = 'pending'
     seen.add(row['id'])

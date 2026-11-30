@@ -57,6 +57,8 @@ def palette_for(dark, contrast=False):
             ink='#f7ecf3',
             muted='#cdb9c7',
             accent='#f2a7cf',
+            chart_a='#c9739f',  # chart colours: checked for colour-blind separation
+            chart_b='#b5852a',
             accent_ink='#2a1622',
             accent_hover='#f7bddb',
             accent_pressed='#e48fbd',
@@ -92,6 +94,8 @@ def palette_for(dark, contrast=False):
             ink=INK,
             muted=MUTED,
             accent=ACCENT,
+            chart_a=ACCENT,
+            chart_b='#b07a12',
             accent_ink='#ffffff',
             accent_hover='#8a3d63',
             accent_pressed='#783455',
@@ -441,14 +445,17 @@ class ThemeMixin:
         st.configure('Small.TLabel', foreground=c['muted'], font=self.smallfont)
         st.configure('Warning.TLabel', foreground=c['look_ink'])
         st.configure('Credit.TLabel', font=self.headingfont, foreground=c['accent'])
+        st.configure('CardCredit.TLabel', font=self.headingfont, foreground=c['accent'], background=surface)
         # Containers and text on cards.
         st.configure('Surface.TFrame', background=surface)
         for name, opts in {
             'Card.TLabel': {},
             'CardTitle.TLabel': {'font': self.headingfont},
             'CardBig.TLabel': {'font': self.bigfont},
+            'CardStat.TLabel': {'font': self.titlefont},
             'CardSub.TLabel': {'foreground': c['muted']},
             'CardSmall.TLabel': {'foreground': c['muted'], 'font': self.smallfont},
+            'CardAccent.TLabel': {'foreground': c['accent'], 'font': self.smallboldfont},
         }.items():
             st.configure(
                 name,

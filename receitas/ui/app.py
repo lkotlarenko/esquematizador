@@ -38,6 +38,7 @@ from receitas.ui.listening import ListeningMixin
 from receitas.ui.motion import Motion
 from receitas.ui.review import ReviewMixin
 from receitas.ui.settings_window import SettingsMixin
+from receitas.ui.stats_window import StatsMixin
 from receitas.ui.summary import SummaryMixin
 from receitas.ui.template_editor import TemplatesMixin
 from receitas.ui.theme import BG, ThemeMixin
@@ -54,6 +55,7 @@ class App(
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
+    StatsMixin,
     SettingsMixin,
     TemplatesMixin,
     ListeningMixin,

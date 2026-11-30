@@ -57,6 +57,7 @@ MENU_ITEMS = [
     ('restore', 'Trazer de volta a lista apagada'),
     None,
     ('search', 'Procurar receitas…  (Ctrl+F)'),
+    ('stats', 'Estatísticas'),
     ('today', 'Voltar para hoje'),
     ('date', 'Escolher outro dia…'),
     ('historysave', 'Salvar o histórico agora'),
@@ -149,6 +150,7 @@ class LayoutMixin:
             'restore': self.restore_list,
             'today': self.today,
             'search': self.search_window,
+            'stats': self.stats_window,
             'date': self.choose_date,
             'historysave': self.save_history,
             'data': self.open_data_folder,
@@ -318,6 +320,7 @@ class LayoutMixin:
         ttk.Label(texts, textvariable=self.summary_text, style='CardSub.TLabel', wraplength=px(560)).pack(
             anchor='w'
         )
+        self.summary_saved = ttk.Label(texts, style='CardAccent.TLabel', compound='left')
         self.summary_close = ttk.Button(card, style='CardIcon.TButton', command=self.dismiss_summary)
         self.summary_close.pack(side='right', padx=(px(8), 0))
         self.summary_export_btn = ttk.Button(card, style='Card.TButton', command=self.export)
@@ -479,6 +482,8 @@ class LayoutMixin:
             self.update_view()
             if self.current:
                 self.update_notebox(self.get())
+        if getattr(self, 'stats_dialog', None):
+            self.stats_render(animate=False)
 
     # --- what is visible right now -------------------------------------------
     def update_view(self):

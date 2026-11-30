@@ -11,7 +11,7 @@ from receitas.documents.formatting import recipe_title
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
-from receitas.texts import AI_NOTICE
+from receitas.texts import AI_NOTICE, CREDIT
 from receitas.ui import assets
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
@@ -390,7 +390,7 @@ class Extras:
             pady=(0, px(20))
         )
         ttk.Separator(frame).pack(fill='x', pady=(0, px(16)))
-        ttk.Label(frame, text='Criado com ❤ por Elly', style='Credit.TLabel').pack()
+        ttk.Label(frame, text=CREDIT, style='Credit.TLabel').pack()
         ttk.Button(frame, text='Fechar', style='Primary.TButton', command=w.destroy).pack(pady=(px(22), 0))
         w.bind('<Escape>', lambda e: w.destroy())
         w.bind('<Return>', lambda e: w.destroy())

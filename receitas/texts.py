@@ -8,3 +8,5 @@ AI_NOTICE = (
     'A inteligência artificial só lê os vídeos e links que você colou e organiza a lista de ingredientes '
     'exatamente como está neles. Quando algo não aparece no vídeo, o programa avisa em vez de completar.'
 )
+
+CREDIT = 'Criado com ❤ por Elly'

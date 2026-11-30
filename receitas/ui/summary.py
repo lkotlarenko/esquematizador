@@ -4,9 +4,19 @@ import json
 from datetime import date
 
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
+from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.ui import feedback
+
+
+def time_saved(rows):
+    """ "Você economizou cerca de 18 minutos nesta lista." for the recipes just read ('' if under a minute)."""
+    fresh = [r for r in rows if r.get('metrics') and r.get('status') != 'error']
+    minutes = sum(saved_minutes(r) for r in fresh)
+    if minutes < 1:
+        return ''
+    return f'Você economizou {format_minutes(minutes)} nesta lista.'
 
 
 class SummaryMixin:
@@ -44,7 +54,7 @@ class SummaryMixin:
         exportable = len(self.exportable())
         notices = self.worker_notices
         self.worker_notices = []
-        icon, title = 'check', ''
+        icon, title, saved = 'check', '', ''
         if paused:
             pending = sum(r['status'] == 'pending' for r in self.rows)
             icon, title = 'pause', 'Busca pausada'
@@ -57,6 +67,7 @@ class SummaryMixin:
             total = len(touched)
             icon = 'alert' if need else 'check'
             title = f'Pronto! {total} receita{"s" if total != 1 else ""} buscada{"s" if total != 1 else ""}'
+            saved = time_saved(touched)
             self.remember_quota(touched)
         elif stage == 'export_worker':
             created = sum(bool(r.get('file')) and r['status'] in ('saved', 'uploaded') for r in touched)
@@ -90,6 +101,7 @@ class SummaryMixin:
                 'review': bool(look or need),
                 'export': exportable,
                 'retry': len(self.failed_rows()) if not paused else 0,
+                'saved': saved,
             }
             self.show_summary()
         # Problems that affect the whole batch get the full explanation once.
@@ -110,6 +122,11 @@ class SummaryMixin:
         self.summary_icon.configure(image=self.icon(s['icon'], 28, tone))
         self.summary_title.set(s['title'])
         self.summary_text.set(s['text'])
+        if s.get('saved'):
+            self.summary_saved.configure(text=s['saved'], image=self.icon('clock', 16, c['accent']))
+            self.summary_saved.pack(anchor='w', pady=(self.px(6), 0))
+        else:
+            self.summary_saved.pack_forget()
         self.summary_review_btn.pack_forget()
         self.summary_export_btn.pack_forget()
         if s['export']:

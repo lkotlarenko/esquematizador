@@ -1,0 +1,211 @@
+"""Estatísticas: how many recipes, from where, the time saved, favourite channels and dishes.
+
+Everything is computed from the history on this computer; nothing is sent anywhere.
+"""
+
+import tkinter as tk
+from tkinter import ttk
+
+from receitas.domain import stats
+from receitas.storage.search import all_days
+from receitas.ui.charts import RankedBars, SplitBar
+
+HOW_WE_COUNT = (
+    'Para cada receita, contamos o que levaria para abrir o vídeo, ler ou ouvir '
+    'os ingredientes, digitá-los e montar o documento no Word. Depois descontamos o tempo que o programa '
+    'levou e o tempo da sua conferência. É uma conta feita para menos, nunca para mais.'
+)
+
+
+def plural(n, one, many):
+    return f'{n} {one if n == 1 else many}'
+
+
+def average(value):
+    """ "2 receitas", "2,5 receitas", "1 receita"."""
+    number = f'{value:.1f}'.replace('.', ',').removesuffix(',0')
+    return f'{number} receita' + ('' if number == '1' else 's')
+
+
+class StatsMixin:
+    stats_period = 'month'
+
+    def stats_days(self):
+        days = all_days(self.home)
+        if getattr(self, 'rows', None) is not None and getattr(self, 'iso', None):
+            days[self.iso] = list(self.rows)  # what is on screen is the newest version of that day
+        return days
+
+    def stats_window(self):
+        if getattr(self, 'stats_dialog', None) and self.stats_dialog.winfo_exists():
+            self.stats_dialog.lift()
+            return
+        px = self.px
+        w = tk.Toplevel(self.root)
+        self.stats_dialog = w
+        w.title('Estatísticas')
+        w.transient(self.root)
+        w.configure(bg=self.colors['bg'])
+        w.geometry(f'{px(840)}x{px(700)}')
+        w.minsize(px(560), px(480))
+        outer = ttk.Frame(w, padding=px(22))
+        outer.pack(fill='both', expand=True)
+        ttk.Label(outer, text='Estatísticas', style='Title.TLabel').pack(anchor='w')
+        ttk.Label(
+            outer,
+            text='Um resumo das receitas que você organizou. Esses números ficam só neste computador.',
+            style='Sub.TLabel',
+        ).pack(anchor='w', pady=(0, px(12)))
+        periods = ttk.Frame(outer)
+        periods.pack(fill='x', pady=(0, px(14)))
+        self.stats_period_buttons = {}
+        for key, label in stats.PERIODS:
+            b = ttk.Button(periods, text=label, command=lambda k=key: self.stats_choose(k))
+            b.pack(side='left', padx=(0, px(6)))
+            self.stats_period_buttons[key] = b
+        bottom = ttk.Frame(outer)
+        bottom.pack(side='bottom', fill='x', pady=(px(12), 0))
+        ttk.Button(bottom, text='Fechar', style='Primary.TButton', command=w.destroy).pack(side='right')
+        self.stats_body = ttk.Frame(outer)
+        self.stats_body.pack(fill='both', expand=True)
+        self.stats_data = self.stats_days()
+        w.bind('<Escape>', lambda e: w.destroy())
+        self.stats_render()
+        w.focus_set()
+
+    def stats_choose(self, period):
+        StatsMixin.stats_period = period
+        self.stats_render()
+
+    def stats_render(self, animate=True):
+        if not (getattr(self, 'stats_dialog', None) and self.stats_dialog.winfo_exists()):
+            return
+        px, c = self.px, self.colors
+        self.stats_dialog.configure(bg=c['bg'])
+        for key, b in self.stats_period_buttons.items():
+            b.configure(style='Primary.TButton' if key == self.stats_period else 'Ghost.TButton')
+        for child in self.stats_body.winfo_children():
+            child.destroy()
+        summary = stats.summarize(self.stats_data, self.stats_period)
+        self.stats_summary = summary
+        if not summary['recipes']:
+            self._stats_empty()
+            return
+        tiles = ttk.Frame(self.stats_body)
+        tiles.pack(fill='x')
+        for col in range(3):
+            tiles.columnconfigure(col, weight=1, uniform='tile')
+        n = summary['recipes']
+        first = self._stats_tile(tiles, 0, 'Receitas organizadas', str(n))
+        split = SplitBar(self, first)
+        split.canvas.pack(fill='x', pady=(px(10), 0))
+        split.set(
+            [
+                (
+                    summary['description'],
+                    plural(summary['description'], 'lida', 'lidas') + ' na descrição do vídeo',
+                ),
+                (summary['speech'], plural(summary['speech'], 'ouvindo', 'ouvindo') + ' o vídeo'),
+            ]
+        )
+        saved = self._stats_tile(tiles, 1, 'Tempo economizado', stats.short_minutes(summary['saved_minutes']))
+        ttk.Label(
+            saved, text='Uma estimativa cuidadosa, para menos.', style='CardSmall.TLabel', wraplength=px(200)
+        ).pack(anchor='w', pady=(px(6), 0))
+        self.stats_how = ttk.Button(
+            saved,
+            text='Como calculamos?',
+            style='CardLink.TButton',
+            command=lambda: self.inform('Como calculamos o tempo', HOW_WE_COUNT, icon='clock'),
+        )
+        self.stats_how.pack(anchor='w', pady=(px(4), 0))
+        days = self._stats_tile(tiles, 2, 'Dias com receitas', str(summary['days']))
+        per_day = n / summary['days'] if summary['days'] else 0
+        ttk.Label(
+            days,
+            text=f'Em média, {average(per_day)} por dia.',
+            style='CardSmall.TLabel',
+            wraplength=px(200),
+        ).pack(anchor='w', pady=(px(6), 0))
+        charts = ttk.Frame(self.stats_body)
+        charts.pack(fill='both', expand=True, pady=(px(14), 0))
+        charts.columnconfigure(0, weight=1, uniform='chart')
+        charts.columnconfigure(1, weight=1, uniform='chart')
+        self.stats_channels = self._stats_chart(
+            charts,
+            0,
+            'Canais mais frequentes',
+            summary['channels'][:6],
+            'Nenhum canal ainda.',
+            animate,
+        )
+        words = [(w.capitalize(), k) for w, k in summary['words'][:6]]
+        self.stats_words = self._stats_chart(
+            charts, 1, 'Palavras mais comuns nas receitas', words, 'Nenhuma palavra ainda.', animate
+        )
+
+    def _stats_tile(self, parent, col, title, value):
+        px = self.px
+        card = self.card(parent, 'Card.TFrame')
+        card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
+        ttk.Label(card, text=title, style='CardSub.TLabel').pack(anchor='w')
+        ttk.Label(card, text=value, style='CardStat.TLabel').pack(anchor='w', pady=(px(2), 0))
+        return card
+
+    def _stats_chart(self, parent, col, title, items, empty, animate):
+        px = self.px
+        card = self.card(parent, 'Card.TFrame')
+        card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
+        ttk.Label(card, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(0, px(8)))
+        if not items:
+            ttk.Label(card, text=empty, style='CardSub.TLabel').pack(anchor='w')
+            return None
+        hint = tk.StringVar(master=card, value='Clique numa barra para ver essas receitas.')
+
+        def hover(label, count):
+            hint.set(
+                f'{label}: {plural(count, "receita", "receitas")}. Clique para ver.'
+                if label
+                else 'Clique numa barra para ver essas receitas.'
+            )
+
+        chart = RankedBars(self, card, on_click=self.stats_open_search, on_hover=hover)
+        chart.canvas.pack(fill='x')
+        ttk.Label(card, textvariable=hint, style='CardSmall.TLabel').pack(anchor='w', pady=(px(8), 0))
+        chart.set(items, animate=animate)
+        chart.hint = hint
+        return chart
+
+    def _stats_empty(self):
+        px = self.px
+        box = self.card(self.stats_body, 'Card.TFrame')
+        box.pack(fill='both', expand=True)
+        inner = ttk.Frame(box, style='Surface.TFrame')
+        inner.place(relx=0.5, rely=0.45, anchor='center')
+        self.stats_empty_icon = self.icon('calendar', 40, self.colors['accent'])
+        ttk.Label(inner, image=self.stats_empty_icon, style='Card.TLabel').pack()
+        title = {
+            'week': 'Nenhuma receita nesta semana ainda',
+            'month': 'Nenhuma receita neste mês ainda',
+            'year': 'Nenhuma receita neste ano ainda',
+        }.get(self.stats_period, 'Ainda não há receitas por aqui')
+        ttk.Label(inner, text=title, style='CardTitle.TLabel').pack(pady=(px(10), px(4)))
+        ttk.Label(
+            inner,
+            text='Quando você buscar receitas, os números aparecem aqui sozinhos.',
+            style='CardSub.TLabel',
+            justify='center',
+        ).pack()
+        if self.stats_period != 'all' and stats.summarize(self.stats_data, 'all')['recipes']:
+            ttk.Button(
+                inner,
+                text='Ver todo o período',
+                style='Card.TButton',
+                command=lambda: self.stats_choose('all'),
+            ).pack(pady=(px(14), 0))
+
+    def stats_open_search(self, text):
+        self.search_window()
+        if getattr(self, 'search_dialog', None) and self.search_dialog.winfo_exists():
+            self.search_query.set(text)
+            self.search_dialog.lift()

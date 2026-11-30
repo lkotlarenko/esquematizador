@@ -7,6 +7,7 @@ Each finished recipe is saved to the day's history immediately.
 import copy
 import queue
 import threading
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from receitas.documents.updater import block_lines, list_changes, snapshot, upda
 from receitas.documents.writer import save_document
 from receitas.domain.audit import finish_list
 from receitas.domain.review import eligible_for_export, needs_warning
+from receitas.domain.stats import metrics_for
 from receitas.errors import technical_details
 from receitas.services import listen
 from receitas.services.components import Components
@@ -259,6 +261,7 @@ class WorkersMixin:
         def one(r):
             sn = snippets.get(r['id'])
             previous = copy.deepcopy(r)
+            started = time.monotonic()
             try:
                 if not sn:
                     raise ServiceError('video_unavailable')
@@ -300,6 +303,7 @@ class WorkersMixin:
                         message='A nova busca não achou ingredientes, então mantive a lista anterior.',
                     )
                 r.update(result)
+                r['metrics'] = metrics_for(r, time.monotonic() - started)
                 if not r['channel'] or not r['name']:
                     r['status'] = 'review'
                     r['note'] += ' | Falta o nome da receita ou do canal.'
