@@ -3,6 +3,16 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.2.0] — 2026-11-30
+
+- **Instaladores de verdade.** No Windows, baixe um arquivo, dê dois cliques e pronto: o programa ganha atalho na Área de Trabalho e no menu Iniciar. No Mac e no Linux também há um arquivo só, pronto para abrir.
+- **Monte o seu modelo de documento.** Em **Configurações → Documentos → Abrir modelos…** você escolhe a letra, o tamanho, negrito, cores suaves, alinhamento e listas de cada parte do documento, e muda a ordem das partes como quiser.
+- **Palavras mágicas.** Clique em *Nome da receita*, *Canal*, *Link do vídeo*, *Ingredientes* e outras para colocar a informação certa no texto, sem digitar nada estranho.
+- **Prévia na hora.** Cada mudança aparece na mesma hora numa receita de exemplo. O botão **Ver no Word** abre uma amostra de verdade.
+- **Vários modelos.** Duplique, renomeie e exclua modelos à vontade. O **Modelo Padrão** continua igualzinho e nunca se perde.
+- **Nada muda sem você querer.** Se você já tinha mexido no modelo, ele vira *Meu modelo* e os documentos continuam saindo exatamente iguais.
+- **Atualizar documento** agora funciona com qualquer modelo, mesmo sem o título "Ingredientes".
+
 ## [3.1.0] — 2026-11-30
 
 - **Tela nova, mais calma e bonita.** Um quadro grande para colar o e-mail, um botão principal e mais nada no caminho.

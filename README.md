@@ -134,12 +134,39 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 | Ctrl+S | Salva a correção da receita |
 | F1 | Abre o guia "Como usar" |
 
+### Montar o seu modelo de documento
+
+Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…**.
+
+- **Modelos**, à esquerda: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu e depois em **Usar este modelo**. O ✓ mostra qual modelo os documentos novos usam.
+- **Seções**: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). Use **↑** e **↓** para mudar a ordem, **+ Adicionar seção** para colocar uma parte nova e **Remover seção** para tirar.
+- **Texto da seção**: escreva o que quiser. Para colocar uma informação da receita, clique numa das **palavras mágicas**:
+
+  | Botão | No texto | Vira |
+  |---|---|---|
+  | Nome da receita | `{titulo}` | Bolo de cenoura |
+  | Nome em minúsculas | `{receita}` | bolo de cenoura |
+  | Canal | `{canal}` | o nome do canal |
+  | Link do vídeo | `{link}` | o endereço do vídeo |
+  | Data | `{data}` | a data do dia |
+  | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
+  | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
+  | Seu nome | `{autor}` | o seu nome |
+  | Perfil | `{perfil}` | o seu perfil nas redes |
+  | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
+
+  As linhas com o seu nome, o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações.
+- **Aparência desta seção**: letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
+- **Prévia**, à direita: mostra na hora como fica, com uma receita de exemplo. **Ver no Word** abre uma amostra de verdade.
+
+As mudanças são guardadas sozinhas. Documentos que já existem não mudam.
+
 ### Mudar os ajustes
 
 Clique em **Configurações**, no canto de cima:
 
 - **Rotina:** seu nome no final das receitas, a pasta dos documentos, o modo automático.
-- **Documentos:** marcadores na lista, links clicáveis, perfil e frase de divulgação.
+- **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive.
@@ -268,7 +295,12 @@ receitas/
     prompts.py           instructions sent to the AI model (not user-facing)
     audit.py language.py models.py
     review.py            card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
-  documents/             Word output (template, formatting, writer, safe ingredient updater)
+  documents/             Word output
+    templates.py         template schema (sections + styles), the built-in model, JSON library, 3.1 migration
+    template.py          fills a template with one recipe → styled paragraphs (shared by Word, preview)
+    writer.py            paragraphs → .docx, ingredient bookmark; never overwrites
+    updater.py           "Atualizar documento": finds the list by bookmark (or 3.1 headings), atomic swap
+    formatting.py        social/link helpers, legacy settings migration
   services/              network adapters: http (retries, cooldowns, cancellation, error kinds),
                          youtube, groq, drive, transcript, keys
   storage/               atomic files, per-row history recovery, single-instance lock
@@ -283,6 +315,7 @@ installer/               PyInstaller spec, Inno Setup script, AppImage files, bu
     system_theme.py      follows the computer's light/dark setting
     feedback.py          toasts, themed questions, the three-part error window
     workers.py           background jobs and the event pump
+    template_editor.py   template manager, section editor, wildcard chips, live page preview
     settings_window.py wizard.py dialogs.py updates.py launcher.py
 ```
 
@@ -297,7 +330,7 @@ User settings and API keys live in one file, managed only through the UI:
 | Windows | `%APPDATA%\EsquematizadorReceitas\config.json` |
 | Linux / macOS | `~/.config/EsquematizadorReceitas/config.json` |
 
-`config.example.json` documents the shape with placeholders. Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
+`config.example.json` documents the shape with placeholders. Document templates are JSON files in `templates/` next to `config.json`; the built-in "Modelo Padrão" lives in code. Config version 3 moved the 3.1 text template and its formatting switches into a template file (only when customized), producing byte-identical paragraphs (`tests/test_templates.py` checks this against a frozen copy of the 3.1 engine). Older `settings.json` / `keys.env` / `.env` files are migrated automatically on first launch. Environment variables `YOUTUBE_API_KEY` and `GROQ_API_KEY` override saved keys (developer convenience only; never written to the file).
 
 ## Code signing policy
 
