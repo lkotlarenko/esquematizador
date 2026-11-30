@@ -39,7 +39,10 @@ def main():
         assert any(t.startswith('Versão ') for t in texts)
         a.about()
         assert a.about_dialog is dialog, 'a second click reuses the open window'
-        dialog.event_generate('<Escape>')
+        # Key events depend on window focus (unreliable on headless CI), so click Fechar.
+        next(
+            x for x in descendants(dialog) if isinstance(x, tk.ttk.Button) and x.cget('text') == 'Fechar'
+        ).invoke()
         root.update()
         assert not dialog.winfo_exists()
 
