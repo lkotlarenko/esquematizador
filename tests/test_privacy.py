@@ -75,3 +75,19 @@ class PrivacyTests(unittest.TestCase):
     def test_no_local_machine_paths(self):
         hits = [str(rel) for rel, text in text_files() if LOCAL_PATH.search(text)]
         self.assertEqual(hits, [], 'Local machine paths found')
+
+
+class CreditLine(unittest.TestCase):
+    NEW = 'Criado com 💜 pela Elly'
+
+    def test_the_new_credit_is_used_everywhere_it_appears(self):
+        from receitas.texts import CREDIT
+
+        self.assertEqual(CREDIT, self.NEW)
+        for name in ('README.md', 'docs/index.html'):
+            self.assertIn(self.NEW, (ROOT / name).read_text(encoding='utf-8'), name)
+
+    def test_no_old_credit_variants_are_left(self):
+        old = re.compile(r'Criado com\s*(❤️|❤|♥)\s*por Elly|Criado com 💜 por Elly')
+        hits = [str(rel) for rel, text in text_files() if old.search(text)]
+        self.assertEqual(hits, [], 'old credit line found')
