@@ -6,16 +6,19 @@ automatically when possible ("Meu Drive" on a G: drive on Windows, CloudStorage 
 """
 
 import hashlib
+import json
 import os
+import re
 import shutil
 import string
 import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote_plus
 
 from receitas.services.http import ServiceError
-from receitas.storage.files import atomic_text, day_name, publish_file
+from receitas.storage.files import atomic_json, atomic_text, day_name, publish_file
 
 DRIVE_ROOTS = ('Meu Drive', 'My Drive')
 
@@ -313,6 +316,7 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
         drive = drive if drive is not None else connect_drive(settings, token_path)
         parent = target_folder(drive, settings)
         daily = folder(drive, parent, day_name(iso), iso)
+        remember_folders(Path(token_path).parent, parent, iso, daily)
         src = Path(path)
         marker = hashlib.sha256(
             (
@@ -343,3 +347,58 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
         return res.get('webViewLink') or 'https://drive.google.com/open?id=' + res['id']
     except Exception as exc:
         raise api_error(exc) from None
+
+
+FOLDERS_FILE = 'drive-pastas.json'
+
+
+def remember_folders(home, root_id, iso, day_id):
+    """Keep the Drive folder ids (only ids, nothing personal) so "Abrir pasta das receitas" can open them."""
+    path = Path(home) / FOLDERS_FILE
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        days = data.get('days', {}) if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        days = {}
+    days[iso] = day_id
+    days = dict(sorted(days.items())[-400:])
+    try:
+        atomic_json(path, {'root': root_id, 'days': days})
+    except OSError:
+        pass
+
+
+def folder_url(folder_id):
+    return f'https://drive.google.com/drive/folders/{folder_id}'
+
+
+def recipes_location(settings, home, iso):
+    """Where "Abrir pasta das receitas" goes: ``(web_url or None, local_folder)``.
+
+    * Envio direto (api): the day's Drive folder (or the main one), opened on drive.google.com.
+    * Google Drive para computador (sync): Drive on the web, searching for the folder (Drive for
+      desktop doesn't tell other programs the web address); the synced folder is the fallback.
+    * Só no computador: the day's folder in the documents folder.
+    """
+    local = Path(settings.get('output', '')).expanduser() / day_name(iso)
+    mode = settings.get('drive_mode', 'off')
+    if mode == 'api':
+        try:
+            data = json.loads((Path(home) / FOLDERS_FILE).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        days = data.get('days') if isinstance(data.get('days'), dict) else {}
+        target = days.get(iso) or data.get('root')
+        if isinstance(target, str) and re.fullmatch(r'[\w-]{10,}', target):
+            return folder_url(target), local
+        return None, local
+    if mode == 'sync' and settings.get('sync_path', '').strip():
+        synced = Path(settings['sync_path']).expanduser()
+        day = synced / day_name(iso)
+        name = synced.name or RECEITAS
+        return 'https://drive.google.com/drive/search?q=' + quote_plus(f'title:"{name}"'), (
+            day if day.is_dir() else synced
+        )
+    return None, local

@@ -52,7 +52,7 @@ MENU_ITEMS = [
     ('remote', 'Já atualizei a cópia no Google Drive'),
     ('remove', 'Tirar esta receita da lista'),
     None,
-    ('folder', 'Abrir a pasta dos documentos'),
+    ('folder', 'Abrir pasta das receitas'),
     ('sync', 'Enviar documentos ao Google Drive'),
     ('add', 'Adicionar links sem buscar'),
     ('restore', 'Trazer de volta a lista apagada'),
@@ -85,6 +85,13 @@ class LayoutMixin:
         self.status_label.pack(side='left', fill='x', expand=True)
         self.exportbtn = ttk.Button(
             footer, text='Criar documentos', style='Primary.TButton', compound='left', command=self.export
+        )
+        self.folderbtn = ttk.Button(
+            footer,
+            text='Abrir pasta das receitas',
+            style='Ghost.TButton',
+            compound='left',
+            command=self.open_recipes_folder,
         )
         self.body = ttk.Frame(main)
         self.body.pack(fill='both', expand=True)
@@ -146,7 +153,7 @@ class LayoutMixin:
             'retryfailed': self.retry_failed,
             'remote': self.confirm_remote,
             'remove': self.remove,
-            'folder': self.open_folder,
+            'folder': self.open_recipes_folder,
             'sync': self.upload,
             'add': self.add,
             'restore': self.restore_list,
@@ -480,6 +487,7 @@ class LayoutMixin:
         self.docbtn.configure(image=self.icon('doc', 18, ink))
         self.reviewbtn.configure(image=self.icon('check', 18, c['accent_ink']))
         self.exportbtn.configure(image=self.icon('doc', 18, c['accent_ink']))
+        self.folderbtn.configure(image=self.icon('folder', 18, c['accent']))
         self.ttk_style.configure(
             'Placeholder.TLabel', background=c['field'], foreground=muted, font=self.bodyfont
         )

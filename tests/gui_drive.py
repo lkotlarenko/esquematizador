@@ -52,6 +52,19 @@ def main():
         button(w, 'Salvar configurações').invoke()
         root.update()
         assert a.settings['drive_mode'] == 'sync'
+        # "Abrir pasta das receitas": Drive on the web, with the synced folder one click away.
+        opened = []
+        with (
+            patch('receitas.ui.app.webbrowser.open', side_effect=lambda url: opened.append(url) or True),
+            patch('receitas.ui.app.open_path', side_effect=lambda p: opened.append(str(p))),
+        ):
+            assert a.open_recipes_folder() == 'web'
+            assert opened == ['https://drive.google.com/drive/search?q=title%3A%22Receitas%22'], opened
+            a.toaster.active[-1]['action']()  # "Abrir no computador"
+            assert opened[-1] == str(drive_root / 'Receitas'), opened
+            a.settings['drive_mode'] = 'off'
+            assert a.open_recipes_folder() == 'local'
+            assert opened[-1].endswith(a.iso[8:10] + '-' + a.iso[5:7] + '-' + a.iso[2:4]), opened
         assert a.settings['sync_path'] == str(drive_root / 'Receitas')
         a.close()
     print('Drive settings: detected folder, one-click use, Testar envio, saved OK')

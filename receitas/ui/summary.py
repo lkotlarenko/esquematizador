@@ -75,8 +75,8 @@ class SummaryMixin:
             if not failed:
                 self.toast(
                     f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""} ✓',
-                    action=self.open_folder,
-                    action_label='Abrir pasta',
+                    action=self.open_recipes_folder,
+                    action_label='Abrir pasta das receitas',
                 )
             else:
                 icon, title = (
@@ -87,7 +87,11 @@ class SummaryMixin:
         elif stage == 'upload_worker':
             sent = sum(bool(r.get('uploaded')) for r in touched)
             if sent == len(touched):
-                self.toast(f'{sent} documento{"s" if sent != 1 else ""} no Google Drive ✓')
+                self.toast(
+                    f'{sent} documento{"s" if sent != 1 else ""} no Google Drive ✓',
+                    action=self.open_recipes_folder,
+                    action_label='Abrir no Drive',
+                )
             else:
                 icon, title = 'alert', 'Alguns documentos não foram para o Drive'
                 text = 'Eles continuam salvos no computador. Toque na receita para entender o que aconteceu.'

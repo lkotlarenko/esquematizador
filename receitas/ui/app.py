@@ -8,6 +8,7 @@ template_editor.py, updates.py and dialogs.py.
 import queue
 import threading
 import tkinter as tk
+import webbrowser
 from datetime import date
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from receitas.errors import (
     OPEN_VIDEO,
     RETRY,
 )
+from receitas.services.drive import recipes_location
 from receitas.storage.files import day_name
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
@@ -243,6 +245,12 @@ class App(
                 self.exportbtn.pack(side='right')
         else:
             self.exportbtn.pack_forget()
+        # Once there is something to look at, the way to the documents is one click away.
+        if any(r.get('file') for r in self.rows):
+            if not self.folderbtn.winfo_manager():
+                self.folderbtn.pack(side='right', padx=(0, self.px(8)))
+        else:
+            self.folderbtn.pack_forget()
         menu_state = {
             'next': bool(self.rows),
             'remote': bool(row and row.get('remote_update_required')),
@@ -386,6 +394,33 @@ class App(
         except OSError as exc:
             diagnostic(self.home, exc, 'abrir pasta')
             self.inform('Não consegui abrir a pasta', 'Seus documentos deste dia ficam em:\n\n' + str(p))
+
+    def open_recipes_folder(self):
+        """Where the documents are: Google Drive on the web when Drive is used, else this computer."""
+        web, local = recipes_location(self.settings, self.home, self.iso)
+        if web:
+            try:
+                opened = webbrowser.open(web)
+            except (OSError, webbrowser.Error):
+                opened = False
+            if opened:
+                self.toast(
+                    'Abri o Google Drive no navegador ♡',
+                    action=lambda: self.open_local_folder(local),
+                    action_label='Abrir no computador',
+                )
+                return 'web'
+        self.open_local_folder(local)
+        return 'local'
+
+    def open_local_folder(self, path):
+        path = Path(path)
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            open_path(path)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'abrir pasta')
+            self.inform('Não consegui abrir a pasta', 'Seus documentos ficam em:\n\n' + str(path))
 
     def dismiss_summary(self):
         self.summary = None
