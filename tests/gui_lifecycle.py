@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from receitas.storage.files import read_json
+from receitas.texts import CREDIT
 from receitas.ui.app import App
 from tests.gui_polish import descendants
 
@@ -35,7 +36,7 @@ def main():
         root.update()
         dialog = a.about_dialog
         texts = [str(x.cget('text')) for x in descendants(dialog) if isinstance(x, tk.ttk.Label)]
-        assert 'Criado com ❤ por Elly' in texts, texts
+        assert CREDIT in texts, texts
         assert any(t.startswith('Versão ') for t in texts)
         a.about()
         assert a.about_dialog is dialog, 'a second click reuses the open window'

@@ -61,6 +61,52 @@ def switch(w, h, on, track_on, track_off, knob):
     return _done(img, w, h)
 
 
+def checkbox(size, on, fill, border, accent, mark, hover=False):
+    """A rounded check box; checked = filled accent with a white tick."""
+    img = _new(size, size, accent if on else fill)
+    d = ImageDraw.Draw(img)
+    s = size * SS
+    w = max(1, round(size * SS / 11))
+    radius = round(s * 0.28)
+    if on:
+        d.rounded_rectangle((0, 0, s - 1, s - 1), radius=radius, fill=_hex(accent))
+        k = s / 24
+        d.line(
+            [(6 * k, 12.5 * k), (10.2 * k, 16.8 * k), (18 * k, 7.6 * k)],
+            fill=_hex(mark),
+            width=max(1, round(2.8 * k)),
+            joint='curve',
+        )
+    else:
+        d.rounded_rectangle(
+            (w // 2, w // 2, s - 1 - w // 2, s - 1 - w // 2),
+            radius=radius,
+            fill=_hex(fill),
+            outline=_hex(accent if hover else border),
+            width=w,
+        )
+    return _done(img, size, size)
+
+
+def radio(size, on, fill, border, accent, hover=False):
+    """A round option button; chosen = accent ring with a filled dot (easy to see)."""
+    img = _new(size, size, accent if on else fill)
+    d = ImageDraw.Draw(img)
+    s = size * SS
+    w = max(1, round(size * SS / (8 if on else 11)))
+    ring = accent if (on or hover) else border
+    d.ellipse((w // 2, w // 2, s - 1 - w // 2, s - 1 - w // 2), fill=_hex(fill), outline=_hex(ring), width=w)
+    if on:
+        gap = round(s * 0.27)
+        d.ellipse((gap, gap, s - 1 - gap, s - 1 - gap), fill=_hex(accent))
+    return _done(img, size, size)
+
+
+def pill(w, h, fill):
+    """A capsule on a transparent background (scrollbar thumbs)."""
+    return rounded(w, h, min(w, h) // 2, fill)
+
+
 # --- icons -----------------------------------------------------------------
 # Each painter draws on a 24×24 grid (scaled), with a stroke in ``c``.
 

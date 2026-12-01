@@ -373,6 +373,186 @@ class ThemeMixin:
             style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
         )
 
+    def _choice_style(self, style, parent, radio=False):
+        """Rounded check boxes and round option buttons (Pillow-drawn once per theme and size)."""
+        c = self.colors
+        size = self.px(18)
+
+        gap = self.px(8)  # room between the box and its text, part of the picture itself
+
+        def img(on, hover=False, disabled=False):
+            base = assets.rounded(size + gap, size, 0, parent)
+            fill = c['disabled_bg'] if disabled else c['field']
+            accent = c['disabled_ink'] if disabled else c['accent']
+            mark = (
+                assets.radio(size, on, fill, c['border'], accent, hover)
+                if radio
+                else (assets.checkbox(size, on, fill, c['border'], accent, c['accent_ink'], hover))
+            )
+            base.alpha_composite(mark, (0, 0))
+            return self._image(base)
+
+        element = f'{style}.ind{self._theme_generation}'
+        self.ttk_style.element_create(
+            element,
+            'image',
+            img(False),
+            ('disabled', 'selected', img(True, disabled=True)),
+            ('disabled', img(False, disabled=True)),
+            ('selected', 'active', img(True, True)),
+            ('selected', img(True)),
+            ('active', img(False, True)),
+            sticky='w',
+        )
+        part = 'Radiobutton' if radio else 'Checkbutton'
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    f'{part}.padding',
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (element, {'side': 'left', 'sticky': ''}),
+                            (
+                                f'{part}.focus',
+                                {
+                                    'side': 'left',
+                                    'sticky': 'w',
+                                    'children': [(f'{part}.label', {'sticky': 'nswe'})],
+                                },
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            background=parent,
+            foreground=c['ink'],
+            padding=(0, self.px(4)),
+            font=self.bodyfont,
+            focuscolor=parent,
+        )
+        self.ttk_style.map(
+            style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
+        )
+
+    def _combobox_style(self, style, parent):
+        """A rounded selector with a soft chevron (no square arrow box)."""
+        c = self.colors
+        field = self._element(
+            style + '.Field',
+            {
+                '': (c['field'], c['border']),
+                'focus': (c['field'], c['accent']),
+                'active': (c['field'], c['accent']),
+                'disabled': (c['disabled_bg'], c['border']),
+            },
+            10,
+            parent,
+        )
+        size = self.px(18)
+        arrow = f'{style}.e{self._theme_generation}.downarrow'
+        self.ttk_style.element_create(
+            arrow,
+            'image',
+            self.icon('chevron_down', 18, c['accent']),
+            ('disabled', self.icon('chevron_down', 18, c['disabled_ink'])),
+            sticky='',
+            padding=(0, 0, self.px(10), 0),
+            width=size + self.px(10),
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    field,
+                    {
+                        'sticky': 'nswe',
+                        'children': [
+                            (arrow, {'side': 'right', 'sticky': 'ns'}),
+                            (
+                                'Combobox.padding',
+                                {
+                                    'expand': '1',
+                                    'sticky': 'nswe',
+                                    'children': [('Combobox.textarea', {'sticky': 'nswe'})],
+                                },
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(12), self.px(7), self.px(4), self.px(7)),
+            fieldbackground=c['field'],
+            foreground=c['ink'],
+            selectbackground=c['field'],
+            selectforeground=c['ink'],
+            insertcolor=c['ink'],
+        )
+        self.ttk_style.map(
+            style,
+            fieldbackground=[('disabled', c['disabled_bg'])],
+            foreground=[('disabled', c['disabled_ink'])],
+            selectbackground=[('!focus', c['field']), ('focus', c['field'])],
+            selectforeground=[('!focus', c['ink']), ('focus', c['ink'])],
+        )
+
+    def _scrollbar_styles(self, troughs):
+        """Pill-shaped thumbs; each style's trough takes the colour of what is behind it."""
+        c = self.colors
+        thick = self.px(8)
+        r = thick // 2
+        length = 2 * r + self.px(16)
+        for axis in ('Vertical', 'Horizontal'):
+            vertical = axis == 'Vertical'
+            w, h = (thick, length) if vertical else (length, thick)
+            images = [
+                self._image(assets.pill(w, h, colour)) for colour in (c['border'], c['muted'], c['accent'])
+            ]
+            thumb = f'{axis}.Scrollbar.e{self._theme_generation}.thumb'
+            self.ttk_style.element_create(
+                thumb,
+                'image',
+                images[0],
+                ('pressed', images[2]),
+                ('active', images[1]),
+                border=(0, r, 0, r) if vertical else (r, 0, r, 0),
+                sticky='ns' if vertical else 'we',
+            )
+            for prefix, trough in troughs.items():
+                style = f'{prefix}{axis}.TScrollbar'
+                self.ttk_style.layout(
+                    style,
+                    [
+                        (
+                            f'{axis}.Scrollbar.trough',
+                            {
+                                'sticky': 'nswe',
+                                'children': [(thumb, {'sticky': 'ns' if vertical else 'we', 'expand': True})],
+                            },
+                        )
+                    ],
+                )
+                self.ttk_style.configure(
+                    style,
+                    width=self.px(12),
+                    troughcolor=trough,
+                    background=trough,
+                    bordercolor=trough,
+                    lightcolor=trough,
+                    darkcolor=trough,
+                    gripcount=0,
+                    relief='flat',
+                    borderwidth=0,
+                    arrowsize=self.px(12),
+                )
+
     def _progress_style(self, style, parent):
         c = self.colors
         # Thin bars: a small middle, since the image must not be taller than the bar itself.
@@ -472,19 +652,46 @@ class ThemeMixin:
         self._frame_style('Inset.TFrame', c['surface_alt'], surface, 12, padding=12)
         st.configure('Inset.TLabel', background=c['surface_alt'], foreground=c['ink'], font=self.bodyfont)
         st.configure('Card.TNotebook', background=surface, borderwidth=0)
+        tab = self._element(
+            'Card.TNotebook.Tab',
+            {
+                '': (c['surface_alt'], None),
+                'selected': (c['pale'], None),
+                'active': (c['hover'], None),
+            },
+            10,
+            surface,
+        )
+        st.layout(
+            'Card.TNotebook.Tab',
+            [
+                (
+                    tab,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Notebook.padding',
+                                {'sticky': 'nsew', 'children': [('Notebook.label', {'sticky': ''})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
         st.configure(
             'Card.TNotebook.Tab',
-            padding=(self.px(14), self.px(7)),
-            background=c['surface_alt'],
+            padding=(self.px(16), self.px(7)),
             foreground=c['muted'],
-            bordercolor=c['border'],
+            font=self.smallfont,
         )
         st.map(
             'Card.TNotebook.Tab',
-            background=[('selected', surface), ('active', c['hover'])],
             foreground=[('selected', c['ink'])],
             font=[('selected', self.smallboldfont)],
+            expand=[('selected', (0, 0, 0, 0))],
         )
+        st.configure('Card.TNotebook', tabmargins=(0, 0, 0, self.px(6)), tabposition='nw')
         # Tinted explanation boxes (inside cards) and their labels.
         for kind in ('ready', 'look', 'attention', 'queued'):
             tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
@@ -606,50 +813,14 @@ class ThemeMixin:
             background=[('selected', c['pale']), ('active', c['hover'])],
             foreground=[('selected', c['ink'])],
         )
-        for kind in ('TCombobox', 'TSpinbox'):
-            st.configure(
-                kind,
-                padding=self.px(6),
-                fieldbackground=c['field'],
-                foreground=c['ink'],
-                bordercolor=c['border'],
-                lightcolor=c['field'],
-                darkcolor=c['field'],
-                arrowcolor=c['accent'],
-                arrowsize=self.px(14),
-                background=c['pale'],
-            )
-            st.map(
-                kind,
-                fieldbackground=[('readonly', c['field']), ('disabled', c['disabled_bg'])],
-                foreground=[('disabled', c['disabled_ink']), ('readonly', c['ink'])],
-                bordercolor=[('focus', c['accent'])],
-                background=[('active', c['hover'])],
-            )
+        self._combobox_style('TCombobox', surface)
         for kind, parent in (
             ('TRadiobutton', bg),
             ('Card.TRadiobutton', surface),
             ('TCheckbutton', bg),
             ('Card.TCheckbutton', surface),
         ):
-            st.configure(
-                kind,
-                background=parent,
-                foreground=c['ink'],
-                indicatorbackground=c['field'],
-                indicatorforeground=c['accent'],
-                indicatormargin=self.px(4),
-                indicatordiameter=self.px(15),
-                indicatorsize=self.px(15),
-                padding=(0, self.px(3)),
-            )
-            st.map(
-                kind,
-                background=[('active', parent)],
-                foreground=[('disabled', c['disabled_ink'])],
-                indicatorbackground=[('selected', c['accent']), ('!selected', c['field'])],
-                indicatorforeground=[('selected', c['accent_ink']), ('!selected', c['accent'])],
-            )
+            self._choice_style(kind, parent, radio=kind.endswith('TRadiobutton'))
         st.configure(
             'TMenubutton',
             padding=(self.px(10), self.px(8)),
@@ -677,33 +848,9 @@ class ThemeMixin:
             ],
         )
         st.configure('TSeparator', background=c['border'])
-        for axis in ('Vertical', 'Horizontal'):
-            st.configure(
-                axis + '.TScrollbar',
-                width=self.px(10),
-                gripcount=0,
-                background=c['border'],
-                troughcolor=bg,
-                bordercolor=bg,
-                lightcolor=c['border'],
-                darkcolor=c['border'],
-                arrowcolor=c['muted'],
-                relief='flat',
-                borderwidth=0,
-            )
-            st.map(axis + '.TScrollbar', background=[('pressed', c['accent']), ('active', c['muted'])])
-            st.layout(
-                axis + '.TScrollbar',
-                [
-                    (
-                        axis + '.Scrollbar.trough',
-                        {
-                            'sticky': 'nswe',
-                            'children': [(axis + '.Scrollbar.thumb', {'sticky': 'nswe', 'expand': True})],
-                        },
-                    )
-                ],
-            )
+        self._scrollbar_styles(
+            {'': bg, 'Surface.': surface, 'Field.': c['field'], 'Inset.': c['surface_alt']}
+        )
         st.configure('TPanedwindow', background=bg)
         st.configure('Sash', sashthickness=self.px(6), gripcount=0)
         for key, value in [
@@ -801,7 +948,7 @@ class ThemeMixin:
         t.container = container
         t.readonly = readonly
         if scroll:
-            sb = ttk.Scrollbar(container, command=t.yview)
+            sb = ttk.Scrollbar(container, command=t.yview, style='Field.Vertical.TScrollbar')
             sb.pack(side='right', fill='y')
             t.configure(yscrollcommand=sb.set)
         t.pack(side='left', fill='both', expand=True)

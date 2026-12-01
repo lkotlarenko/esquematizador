@@ -234,7 +234,7 @@ Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e 
 - Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos.
 - O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive. A verificação de atualizações e as miniaturas podem ser desligadas em **Configurações**. Detalhes em [PRIVACY.md](PRIVACY.md).
 
-<p align="center"><br>Criado com ❤️ por Elly</p>
+<p align="center"><br>Criado com 💜 pela Elly</p>
 
 ---
 

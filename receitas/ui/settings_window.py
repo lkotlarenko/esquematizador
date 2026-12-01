@@ -122,7 +122,9 @@ class SettingsMixin:
             shell = self.card(tabs.host, 'Card.TFrame', padding=px(4))
             tabs.add(shell, label)
             canvas = tk.Canvas(shell, bg=c['surface'], highlightthickness=0)
-            bar = ttk.Scrollbar(shell, orient='vertical', command=canvas.yview)
+            bar = ttk.Scrollbar(
+                shell, orient='vertical', command=canvas.yview, style='Surface.Vertical.TScrollbar'
+            )
             bar.pack(side='right', fill='y')
             canvas.pack(side='left', fill='both', expand=True)
             canvas.configure(yscrollcommand=bar.set)

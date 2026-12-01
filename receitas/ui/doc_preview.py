@@ -60,7 +60,7 @@ class DocPreview:
             cursor='arrow',
             takefocus=0,
         )
-        bar = ttk.Scrollbar(holder, command=self.text.yview)
+        bar = ttk.Scrollbar(holder, command=self.text.yview, style='Inset.Vertical.TScrollbar')
         bar.pack(side='right', fill='y')
         self.text.configure(yscrollcommand=bar.set)
         self.text.pack(side='left', fill='both', expand=True)

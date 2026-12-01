@@ -33,7 +33,9 @@ class RowList(ttk.Frame):
             bg=app.colors['field'],
             takefocus=1,
         )
-        self.bar = ttk.Scrollbar(self.box, orient='vertical', command=self.canvas.yview)
+        self.bar = ttk.Scrollbar(
+            self.box, orient='vertical', command=self.canvas.yview, style='Field.Vertical.TScrollbar'
+        )
         self.canvas.configure(yscrollcommand=self._bar)
         self.bar.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)

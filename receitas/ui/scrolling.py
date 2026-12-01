@@ -96,7 +96,12 @@ class ScrollFrame(ttk.Frame):
             borderwidth=0,
             bg=background or app.colors['surface' if inner_style == 'Surface.TFrame' else 'bg'],
         )
-        self.bar = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
+        self.bar = ttk.Scrollbar(
+            self,
+            orient='vertical',
+            command=self.canvas.yview,
+            style='Surface.Vertical.TScrollbar' if inner_style == 'Surface.TFrame' else 'Vertical.TScrollbar',
+        )
         self.canvas.configure(yscrollcommand=self._bar)
         self.bar.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)

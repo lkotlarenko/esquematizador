@@ -9,4 +9,4 @@ AI_NOTICE = (
     'exatamente como está neles. Quando algo não aparece no vídeo, o programa avisa em vez de completar.'
 )
 
-CREDIT = 'Criado com ❤ por Elly'
+CREDIT = 'Criado com 💜 pela Elly'

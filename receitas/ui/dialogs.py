@@ -243,7 +243,7 @@ class Extras:
             highlightthickness=0,
             borderwidth=0,
         )
-        bar = ttk.Scrollbar(box, command=results.yview)
+        bar = ttk.Scrollbar(box, command=results.yview, style='Field.Vertical.TScrollbar')
         bar.pack(side='right', fill='y')
         results.configure(yscrollcommand=bar.set)
         results.pack(side='left', fill='both', expand=True)

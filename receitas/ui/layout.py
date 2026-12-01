@@ -603,10 +603,14 @@ class LayoutMixin:
     def adapt_layout(self, event):
         if event.widget is not self.root:
             return
+        # The header keeps its words until the window is really narrow; then icons, tightly spaced.
+        narrow = event.width < self.px(880)
+        if narrow != getattr(self, 'header_narrow', None):
+            self.header_narrow = narrow
+            for button, label in ((self.helpbtn, 'Como usar'), (self.settings_btn, 'Configurações')):
+                button.configure(text='' if narrow else label, width=0 if narrow else '')
         compact = event.width < self.px(1040)
         if compact == self.compact_layout:
             return
         self.compact_layout = compact
-        self.helpbtn.configure(text='' if compact else 'Como usar')
-        self.settings_btn.configure(text='' if compact else 'Configurações')
         self.update_view()
