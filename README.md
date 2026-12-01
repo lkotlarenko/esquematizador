@@ -74,12 +74,12 @@ Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, suas ch
 Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar a qualquer passo. Nada é salvo antes do final.
 
 1. **Boas-vindas.** Clique em **Continuar**.
-2. **Seu nome e sua divulgação.** Escreva seu nome do jeito que deve aparecer no final das receitas ("Receita escrita por…"). Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação. A prévia mostra como vai ficar. Pode deixar em branco: a linha simplesmente não aparece.
+2. **Seu nome e sua divulgação.** Conte como gostaria de ser chamada (aparece nas saudações, como *"Boa noite, Ana!"*). Escreva seu nome do jeito que deve aparecer no final das receitas ("Receita escrita por…"). Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação. A prévia mostra como vai ficar. Pode deixar em branco: a linha simplesmente não aparece.
 3. **Chave do YouTube.** Os botões do guia abrem as páginas certas do Google, na ordem. Copie a chave, cole no campo e clique em **Testar**. Apareceu **"Tudo certo ✓"**? Pronto!
 4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
 5. **Onde guardar e como trabalhar.** Escolha a pasta onde os documentos vão ficar. Recomendamos deixar desligado o "criar sozinho", assim você confere cada receita antes.
 6. **Como usar no dia a dia.** Um resumo rapidinho.
-7. **Tudo pronto!** Confira o resumo e clique em **Salvar e começar**.
+7. **Tudo pronto!** Confira o resumo e clique em **Salvar e começar**. Quer deixar os documentos com a sua cara? **Salvar e abrir os modelos** abre os modelos com um passo a passo.
 
 > 🔒 As chaves funcionam como senhas do programa. Não mande para ninguém. Elas ficam guardadas só no seu computador.
 
@@ -95,8 +95,19 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
    - na dúvida, clique em **Abrir vídeo**.
    
    Está tudo certo? Clique em **Conferi e aprovo**. O programa já pula para a próxima.
-6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia.
+6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia. O botão **Abrir pasta das receitas** leva direto até eles (no Google Drive, se você usa o Drive).
 7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo.
+
+### Mudar o dia
+
+Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o programa abre no dia de hoje, mas você pode trabalhar em outro dia, por exemplo para **organizar hoje as receitas de amanhã** ou terminar as de ontem:
+
+1. Clique na **data**, embaixo do título *Receitas de hoje* (ou em **⋯ → Escolher outro dia…**).
+2. No calendário, clique no dia que quiser. Os dias que já têm receitas aparecem marcados.
+3. O título muda para *Receitas do dia* e tudo o que você buscar e criar fica guardado naquele dia, na pasta dele.
+4. Para voltar, clique em **Voltar para hoje**, ao lado da data.
+
+As saudações e os temas das datas especiais sempre seguem a data de verdade do computador, mesmo quando você está olhando outro dia.
 
 ### O que as etiquetas querem dizer
 
@@ -135,9 +146,9 @@ Se quiser, o programa pode lembrar você de receitas da última semana que ainda
 
 ### Vídeos sem a lista na descrição
 
-Quando a descrição não tem os ingredientes, o programa procura nas **legendas** e também pode **ouvir o vídeo**: ele baixa só o áudio, manda para a Groq escrever o que foi falado, compara com as legendas e confere a lista com uma segunda leitura. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). Essas listas sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
+Quando a descrição não tem os ingredientes, o programa procura nas **legendas** e, se você deixar, **ouve o vídeo** (a *transcrição automática*): ele baixa só o áudio, manda para a Groq escrever o que foi falado, compara com as legendas e confere a lista com uma segunda leitura. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). Essas listas sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
 
-Na primeira vez, o programa pergunta se pode baixar duas peças extras (cerca de 60 MB, uma vez só). Elas são conferidas antes de usar e, se alguma estragar (um download interrompido, por exemplo), o programa baixa de novo sozinho. Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
+A primeira vez que um vídeo vier sem a lista, o programa pergunta **uma vez só** se pode usar a transcrição automática (recomendado para melhor qualidade). Se você disser que sim, ele baixa duas peças extras (cerca de 60 MB, uma vez só), ouve na hora os vídeos que ficaram sem lista e, daí em diante, faz isso sozinho, sem perguntar de novo. As peças são conferidas antes de usar e, se alguma estragar (um download interrompido, por exemplo), o programa baixa de novo sozinho. Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
 
 ### Achar uma receita de outro dia
 
@@ -148,6 +159,10 @@ Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, apar
 No fim de cada busca, o quadro de resumo mostra uma estimativa: *"Você economizou cerca de 18 minutos nesta lista."* A conta é feita para menos: ela considera o tempo de abrir o vídeo, ler ou ouvir os ingredientes, digitá-los e montar o documento, e desconta o tempo do programa e da sua conferência.
 
 Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
+
+### Datas especiais
+
+Nas semanas de **Natal**, **Ano Novo**, **Páscoa**, **Dia das Mães** e **Festa Junina**, o programa ganha cores e enfeites suaves no alto da janela (neve, brilhos, pétalas, coraçõezinhos ou bandeirinhas) e uma saudação especial, como *"Feliz Natal, Ana!"*. Os enfeites param enquanto o programa busca receitas e ficam parados com **Menos animação**. Prefere sem? **Configurações → Aparência → Desativar temas especiais (não recomendado)**.
 
 ### Pausar e fechar
 
@@ -208,7 +223,7 @@ Clique em **Configurações**, no canto de cima:
 
 - **Rotina:** seu nome no final das receitas, a pasta dos documentos, o modo automático.
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
-- **Aparência:** tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, miniaturas dos vídeos.
+- **Aparência:** como você gostaria de ser chamada, tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação, miniaturas dos vídeos e os **temas das datas especiais**.
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**.
 - **Atualizações:** verificação automática de versões novas.

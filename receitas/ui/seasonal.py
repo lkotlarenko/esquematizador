@@ -82,7 +82,9 @@ class SeasonBand(tk.Canvas):
                 x = self.rng.uniform(0, width)
                 y = self.rng.uniform(0, h)
                 size = self.rng.uniform(px(4), px(8))
-                palette = (second, second, first, accent) if self.season == 'natal' else (first, first, second)
+                palette = (
+                    (second, second, first, accent) if self.season == 'natal' else (first, first, second)
+                )
                 colour = palette[i % len(palette)]
                 item = self.shape(x, y, size, colour)
                 self.items.append(

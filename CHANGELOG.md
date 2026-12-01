@@ -3,6 +3,16 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.8.0] — 2026-12-01
+
+- **Do seu jeito.** Conte como gostaria de ser chamada (no guia de boas-vindas ou em **Configurações → Aparência**) e a tela inicial cumprimenta você pelo nome: *"Boa noite, Ana!"*.
+- **Datas especiais.** Nas semanas de Natal, Ano Novo, Páscoa, Dia das Mães e Festa Junina, o programa ganha cores e enfeites suaves e uma saudação especial. Sempre pela data de verdade do computador. Dá para desligar em **Configurações → Aparência**.
+- **Ouvir os vídeos: uma pergunta, uma vez só.** A primeira vez que um vídeo vier sem a lista, o programa pergunta se pode usar a transcrição automática. Se você disser que sim, ele ouve na hora esses vídeos e nunca mais pergunta.
+- **Abrir pasta das receitas.** Um botão leva direto aos documentos: no Google Drive, pelo navegador, quando você usa o Drive, ou na pasta do computador.
+- **Tudo arredondado e combinando.** Caixinhas de marcar, opções, listas de escolha, barras de rolagem e abas ficaram redondinhas e mais fáceis de ver, no modo claro e no escuro. A opção escolhida agora aparece com uma bolinha bem visível.
+- **Novo guia: mudar o dia.** Como organizar hoje as receitas de amanhã, no guia Como usar, no manual e no site.
+- **Créditos:** *Criado com 💜 pela Elly*.
+
 ## [3.7.0] — 2026-11-30
 
 - **Ouvir os vídeos voltou a funcionar no Windows.** As peças que ouvem os vídeos não instalavam no Windows e davam sempre "chegaram com defeito". Agora elas são conferidas do jeito certo, testadas antes de usar e, se alguma estragar, o programa baixa de novo sozinho.

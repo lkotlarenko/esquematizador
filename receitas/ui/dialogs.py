@@ -62,6 +62,14 @@ GUIDE = [
         'sempre sua.',
     ),
     (
+        'Mudar o dia',
+        'Cada dia tem a sua lista de receitas e a sua pasta de documentos.\n\n'
+        'Para organizar hoje as receitas de amanhã (ou terminar as de ontem), clique na data embaixo do título '
+        '"Receitas de hoje" e escolha o dia no calendário. Os dias que já têm receitas aparecem marcados.\n\n'
+        'Tudo o que você buscar e criar fica guardado naquele dia. Para voltar, clique em "Voltar para hoje", '
+        'ao lado da data.',
+    ),
+    (
         'Seus modelos de documento',
         'Para mudar a letra, as cores ou a ordem das partes dos documentos, abra Configurações → Documentos → '
         'Abrir modelos.\n\nNa janela dos modelos, clique em "Como funciona?" para ver um passo a passo, com calma. '
@@ -78,7 +86,7 @@ GUIDE = [
         'Desfazer e recuperar',
         'Tirou uma receita da lista ou limpou a lista sem querer? Clique em "Desfazer" no aviso que aparece no canto de '
         'baixo.\n\nPassou o tempo do aviso? No menu ⋯ (canto de cima), escolha "Trazer de volta a lista apagada". '
-        'Os documentos do Word nunca são apagados.\n\nPara ver outro dia, clique na data embaixo do título.',
+        'Os documentos do Word nunca são apagados.\n\nPara ver outro dia, veja a página "Mudar o dia".',
     ),
     (
         'Ajustes e ajuda',

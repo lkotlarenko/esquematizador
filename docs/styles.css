@@ -203,6 +203,17 @@ nav a:hover { color: var(--ink); }
   background: var(--surface); color: var(--accent); font-size: 1.2rem; font-weight: 700;
 }
 
+.tip.soft { background: var(--surface); border: 1px solid var(--border); }
+.day-guide {
+  display: grid; grid-template-columns: 1fr 1.2fr; gap: 28px; align-items: start; margin-top: 22px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 24px 26px; box-shadow: var(--shadow);
+}
+.day-guide p { color: var(--muted); margin: 0; }
+.day-guide ol { margin: 0; padding-left: 1.3em; color: var(--ink); }
+.day-guide li { margin-bottom: 6px; }
+@media (max-width: 900px) { .day-guide { grid-template-columns: 1fr; gap: 12px; } }
+
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
 .ai-quote {
   font-size: 1.15rem; border-left: 4px solid var(--accent); padding: 4px 0 4px 18px; color: var(--ink);
