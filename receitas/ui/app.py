@@ -28,7 +28,6 @@ from receitas.errors import (
     RETRY,
 )
 from receitas.services.drive import recipes_location
-from receitas.storage.files import day_name
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback, scrolling
@@ -123,7 +122,7 @@ class App(
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.poll_id = root.after(80, self.poll)
         self.anim_id = root.after(60, self.animate)
-        self.theme_watch_id = root.after(5000, self.watch_system_theme)
+        root.after(5000, self.watch_system_theme)
         self.draft_id = None
         self.restore_draft()
         self.input.bind('<<Modified>>', self.draft_changed, add='+')
@@ -392,15 +391,6 @@ class App(
         self.recipes.selection_set(row['id'])
         self.recipes.see(row['id'])
         self.toast('A receita voltou para a lista.')
-
-    def open_folder(self):
-        p = Path(self.settings['output']).expanduser() / day_name(self.iso)
-        try:
-            p.mkdir(parents=True, exist_ok=True)
-            open_path(p)
-        except OSError as exc:
-            diagnostic(self.home, exc, 'abrir pasta')
-            self.inform('Não consegui abrir a pasta', 'Seus documentos deste dia ficam em:\n\n' + str(p))
 
     def open_recipes_folder(self):
         """Where the documents are: Google Drive on the web when Drive is used, else this computer."""

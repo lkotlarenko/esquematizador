@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import requests
 
 from receitas.errors import AppError
-from receitas.update import ASSET_PREFIX, CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE
+from receitas.update import CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE
 from receitas.update.version import parse
 
 NATIVE_ASSETS = {
@@ -23,9 +23,6 @@ TECHNICAL_MARKER = re.compile(r'^\s*(-{3,}|<!--\s*technical\s*-->)\s*$', re.M)
 class Release:
     version: str
     notes: str
-    asset_name: str
-    asset_url: str
-    asset_size: int
     checksums_url: str
     page_url: str
     # Every downloadable file of the release: name -> (url, size).
@@ -33,10 +30,6 @@ class Release:
 
     def asset_for(self, kind):
         """(name, url, size) of the download that matches how the app was installed, or None."""
-        if kind == 'pyz':
-            if self.asset_name and self.asset_url:
-                return self.asset_name, self.asset_url, self.asset_size
-            return None
         name = NATIVE_ASSETS.get(kind)
         if name in self.assets:
             url, size = self.assets[name]
@@ -77,16 +70,11 @@ def release_from_json(data):
             downloads[asset['name']] = (url, int(asset.get('size') or 0))
     if CHECKSUMS_ASSET not in downloads:
         return None
-    legacy = f'{ASSET_PREFIX}{version}.zip'
-    zip_url, zip_size = downloads.get(legacy, ('', 0))
-    if not zip_url and not any(name in downloads for name in NATIVE_ASSETS.values()):
+    if not any(name in downloads for name in NATIVE_ASSETS.values()):
         return None
     return Release(
         version=version,
         notes=notes_from_body(data.get('body', '')),
-        asset_name=legacy if zip_url else '',
-        asset_url=zip_url,
-        asset_size=zip_size,
         checksums_url=downloads[CHECKSUMS_ASSET][0],
         page_url=str(data.get('html_url') or RELEASES_PAGE),
         assets=downloads,

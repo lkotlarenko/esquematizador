@@ -403,9 +403,6 @@ class WorkersMixin:
                     self.emit(future.result())
                 fill()
 
-    def keys_missing_for_search(self):
-        return not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
-
     def process(self):
         if self.root.grab_current() is not None:
             return

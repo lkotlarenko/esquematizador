@@ -79,7 +79,8 @@ class SideNav(ttk.Frame):
                 page.pack_forget()
         return index
 
-    def tab(self, index, option='text'):
+    def tab(self, index, _option='text'):
+        """ttk.Notebook-style access to a tab's label (only the text is kept)."""
         return self.labels[index]
 
 

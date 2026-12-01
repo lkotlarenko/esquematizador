@@ -4,7 +4,6 @@ import hashlib
 import io
 import os
 import stat
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,9 +45,6 @@ def native_release(**assets):
     return Release(
         version='9.9.9',
         notes='• Novidades.',
-        asset_name='',
-        asset_url='',
-        asset_size=0,
         checksums_url='https://example.test/SHA256SUMS.txt',
         page_url='https://example.test/release',
         assets=downloads,
@@ -69,23 +65,20 @@ def serve(files):
 
 class InstallKindTests(unittest.TestCase):
     def test_detects_each_layout(self):
-        self.assertEqual(install_kind('/x/esquematizador.pyz'), 'pyz')
-        self.assertEqual(install_kind('/x/__main__.py', frozen=False), 'source')
+        self.assertEqual(install_kind(frozen=False), 'source')
         with tempfile.TemporaryDirectory() as d:
             exe = Path(d) / 'Esquematizador.exe'
             exe.touch()
-            self.assertEqual(install_kind('x', executable=exe, frozen=True, platform='win32'), 'frozen')
+            self.assertEqual(install_kind(executable=exe, frozen=True, platform='win32'), 'frozen')
             (Path(d) / 'unins000.exe').touch()
-            self.assertEqual(install_kind('x', executable=exe, frozen=True, platform='win32'), 'windows')
+            self.assertEqual(install_kind(executable=exe, frozen=True, platform='win32'), 'windows')
         mac = '/Applications/Esquematizador.app/Contents/MacOS/Esquematizador'
-        self.assertEqual(install_kind('x', executable=mac, frozen=True, platform='darwin'), 'macos')
+        self.assertEqual(install_kind(executable=mac, frozen=True, platform='darwin'), 'macos')
         self.assertEqual(
-            install_kind('x', executable='/x/E', frozen=True, platform='linux', environ={'APPIMAGE': '/a'}),
+            install_kind(executable='/x/E', frozen=True, platform='linux', environ={'APPIMAGE': '/a'}),
             'appimage',
         )
-        self.assertEqual(
-            install_kind('x', executable='/x/E', frozen=True, platform='linux', environ={}), 'frozen'
-        )
+        self.assertEqual(install_kind(executable='/x/E', frozen=True, platform='linux', environ={}), 'frozen')
 
 
 class NativeReleaseTests(unittest.TestCase):
@@ -101,13 +94,7 @@ class NativeReleaseTests(unittest.TestCase):
             release.asset_for('windows'), (WINDOWS_INSTALLER, f'https://x/{WINDOWS_INSTALLER}', 5)
         )
         self.assertEqual(release.asset_for('appimage')[0], LINUX_APPIMAGE)
-        self.assertIsNone(release.asset_for('pyz'), 'no ZIP in this release')
-
-    def test_bridge_release_serves_old_zip_installs(self):
-        release = release_from_json(
-            self.payload(['Esquematizador_de_Receitas_3.2.0.zip', WINDOWS_INSTALLER, 'SHA256SUMS.txt'])
-        )
-        self.assertEqual(release.asset_for('pyz')[0], 'Esquematizador_de_Receitas_3.2.0.zip')
+        self.assertIsNone(release.asset_for('frozen'), 'only installed copies update themselves')
 
     def test_release_without_checksums_or_downloads_is_ignored(self):
         self.assertIsNone(release_from_json(self.payload([WINDOWS_INSTALLER])))
@@ -158,14 +145,6 @@ class WindowsInstallerTests(unittest.TestCase):
                 work.prepare()
         self.assertEqual(caught.exception.kind, 'update_damaged')
         self.assertFalse(list((self.root / 'dados').glob('*.exe')), 'nothing left to run')
-
-    def test_old_zip_install_on_windows_moves_to_the_installer(self):
-        release = native_release(**{WINDOWS_INSTALLER: self.exe})
-        work = Installer(
-            release, self.root / 'app', kind='pyz', work_dir=self.root / 'dados', platform='win32'
-        )
-        self.assertEqual(work.kind, 'windows')
-        self.assertEqual(work.asset_name, WINDOWS_INSTALLER)
 
     def test_missing_download_for_this_install_is_a_friendly_error(self):
         with self.assertRaises(AppError) as caught:
@@ -231,29 +210,5 @@ class MacTests(unittest.TestCase):
             self.assertTrue((Path(d) / 'dados' / 'atualizar.sh').is_file())
 
 
-class MigrationOfferTests(unittest.TestCase):
-    def setUp(self):
-        try:
-            from receitas.ui.updates import UpdatesMixin
-        except ImportError:
-            self.skipTest('Tk is not installed')
-        self.mixin = UpdatesMixin()
-
-    def test_only_old_zip_installs_on_windows_get_the_offer(self):
-        release = native_release(**{WINDOWS_INSTALLER: b'x'})
-        with (
-            patch('receitas.ui.updates.installer.install_kind', return_value='pyz'),
-            patch.object(sys, 'platform', 'win32'),
-        ):
-            self.assertTrue(self.mixin.migration_available(release))
-            self.assertFalse(self.mixin.migration_available(native_release(**{MACOS_INSTALLER: b'x'})))
-        with (
-            patch('receitas.ui.updates.installer.install_kind', return_value='windows'),
-            patch.object(sys, 'platform', 'win32'),
-        ):
-            self.assertFalse(self.mixin.migration_available(release))
-        with (
-            patch('receitas.ui.updates.installer.install_kind', return_value='pyz'),
-            patch.object(sys, 'platform', 'linux'),
-        ):
-            self.assertFalse(self.mixin.migration_available(release))
+if __name__ == '__main__':
+    unittest.main()

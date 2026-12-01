@@ -152,7 +152,6 @@ class TemplateEditor:
         self.tabs.add(self.text_page, text='  Texto  ')
         self.tabs.add(self.look_page, text='  Aparência  ')
         self.tabs.add(self.preview_tab, text='  Prévia  ')
-        self.editor_canvas = self.text_page.canvas
         self.build_editor(self.text_page.inner, self.look_page.inner)
         # The preview sits beside the tabs on wide windows, or in its own tab on narrow ones.
         self.preview_side = app.card(body, 'Card.TFrame')
@@ -542,7 +541,6 @@ class TemplateEditor:
         combo(2, 1, 'space_after', 'Espaço entre linhas', SPACING)
         combo(3, 0, 'list', 'Lista', LISTS)
         combo(3, 1, 'case', 'Letras', CASES)
-        self.look_grid = grid
         marks = ttk.Frame(look, style='Surface.TFrame')
         marks.pack(fill='x', pady=(px(2), 0))
         for key, label in (('bold', 'Negrito'), ('italic', 'Itálico'), ('underline', 'Sublinhado')):
@@ -993,7 +991,6 @@ class TemplateEditor:
             w.grab_set()
         except tk.TclError:
             pass
-        app.last_question = {'title': title, 'window': w, 'entry': var, 'done': done}
         app.root.wait_window(w)
         self.grab()
         return result['value']

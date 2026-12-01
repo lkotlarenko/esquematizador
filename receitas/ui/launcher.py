@@ -9,7 +9,6 @@ from receitas.storage.recovery import AlreadyRunning, InstanceLock, diagnostic
 from receitas.ui import feedback
 from receitas.ui.app import APP_HOME, App
 from receitas.update import installer
-from receitas.update.apply import clean_old_work
 
 
 def main():
@@ -39,8 +38,6 @@ def run_desktop():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         except (AttributeError, OSError):
             pass
-    if installer.install_kind() == 'pyz':
-        clean_old_work(installer.install_dir())
     root = tk.Tk()
     try:
         first = not any(
@@ -66,7 +63,7 @@ def run_desktop():
         root.destroy()
         raise
 
-    def callback_error(exc_type, exc, tb):
+    def callback_error(_exc_type, exc, _tb):
         diagnostic(APP_HOME, exc, 'interface')
         try:
             feedback.show_error(

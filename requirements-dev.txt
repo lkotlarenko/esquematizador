@@ -1,5 +1,2 @@
--r requirements.txt
--r requirements-transcricao.txt
-pytest>=8,<10
-ruff==0.17.6
-pyyaml>=6,<7
+# Everything to run, test and lint the app from source (see CONTRIBUTING.md).
+-e .[transcript,dev]

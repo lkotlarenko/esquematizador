@@ -129,7 +129,6 @@ class RecipeCard(ttk.Frame):
         for widget in (self, self.thumb, self.title, self.channel, self.badge, self.reason):
             widget.bind('<Button-1>', lambda e: self.list.click(self.vid), add='+')
             widget.bind('<Double-1>', lambda e: self.list.activate(self.vid), add='+')
-            recipe_list.bind_wheel(widget)
         self.bind('<Configure>', self._wrap, add='+')
 
     def _wrap(self, event):
@@ -183,8 +182,7 @@ class RecipeList(ttk.Frame):
         self.window = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
         self.inner.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(self.window, width=e.width))
-        self.bind_wheel(self.canvas)
-        self.bind_wheel(self.inner)
+        scrolling.register(self.canvas, self.app.px(40))  # the app-wide wheel works from any card
         self.canvas.bind('<Up>', lambda e: self.step(-1))
         self.canvas.bind('<Down>', lambda e: self.step(1))
         self.canvas.bind('<Return>', lambda e: self.selected and self.activate(self.selected))
@@ -199,10 +197,6 @@ class RecipeList(ttk.Frame):
         elif not self.scroll.winfo_manager():
             self.scroll.pack(side='right', fill='y', padx=(self.app.px(4), 0))
         self.scroll.set(first, last)
-
-    def bind_wheel(self, widget):
-        """The app-wide wheel (ui/scrolling.py) scrolls the list from any card; nothing to bind."""
-        scrolling.register(self.canvas, self.app.px(40))
 
     # --- Treeview-like API used by the window ----------------------------
     def get_children(self):

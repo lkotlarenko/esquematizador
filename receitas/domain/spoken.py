@@ -13,12 +13,6 @@ from receitas.domain.extraction import clean_text
 SOURCES = ('fala', 'legenda')
 
 
-SOURCE_LABELS = {
-    'fala': 'FALA (o que foi dito no vídeo, escrito automaticamente)',
-    'legenda': 'LEGENDA (do vídeo)',
-}
-
-
 UNITS = {
     'xicara',
     'xicaras',

@@ -135,7 +135,7 @@ def main():
         assert 'A receita voltou para a lista.' in a.toaster.history
 
         # Update window: "Depois" snoozes; "Atualizar agora" prepares, saves and hands over.
-        release = Release('99.0.0', '• Novidades boas.', 'x.zip', 'https://x', 1, 'https://x', 'https://x')
+        release = Release('99.0.0', '• Novidades boas.', 'https://x', 'https://x')
         dialog = a.show_update(release)
         root.update()
         assert 'Atualização encontrada' in label_texts(dialog.window)

@@ -1050,7 +1050,7 @@ class ThemeMixin:
             if resolve_dark('auto') != getattr(self, 'dark_mode', False):
                 self.style()
         if not getattr(self, 'closed', False):
-            self.theme_watch_id = self.root.after(5000, self.watch_system_theme)
+            self.root.after(5000, self.watch_system_theme)
 
     CARD_PADDING = {
         'Card.TFrame': 16,

@@ -22,7 +22,6 @@ class RowList(ttk.Frame):
         self.rows = []
         self.selected = None
         self.hover = None
-        self.min_rows = rows
         self.box = app.card(self, 'Field.TFrame', padding=4)
         self.box.pack(fill='both', expand=True)
         self.canvas = tk.Canvas(

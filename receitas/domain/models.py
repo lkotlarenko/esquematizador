@@ -23,9 +23,6 @@ MODELS = {
 EFFORTS = {'balanced': 'Equilibrado (recomendado)', 'fast': 'Mais rápido', 'careful': 'Mais cuidadoso'}
 
 
-DEFAULT_PRIMARY = 'openai/gpt-oss-120b'
-
-
 # Written descriptions: GPT-OSS 20B is as accurate as Qwen on real recipes and about five times
 # faster on Groq's free plan (Qwen is capped at 1,000 output tokens per minute there).
 DEFAULT_SECOND = 'openai/gpt-oss-20b'

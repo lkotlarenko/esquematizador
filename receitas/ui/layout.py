@@ -246,14 +246,26 @@ class LayoutMixin:
         self.compose_mode = None
         self.arrange_compose(compact=False)
 
-    def roomy_input_lines(self):
-        """The big paste box shrinks on short screens so the three welcome steps stay visible."""
-        height = self.root.winfo_height()
-        return 6 if height <= 1 or height >= self.px(760) else 3
+    # The big paste box shrinks on short screens so the three welcome steps stay visible. The two
+    # limits are far apart on purpose: changing the box's height changes the window's wanted
+    # height, and with one single limit the two could chase each other forever.
+    SHORT_BELOW = 720
+    ROOMY_FROM = 840
+
+    def roomy_input_lines(self, height=None):
+        height = self.root.winfo_height() if height is None else height
+        current = int(self.input.cget('height')) if hasattr(self, 'input') else 6
+        if height <= 1:
+            return current
+        if height < self.px(self.SHORT_BELOW):
+            return 3
+        if height >= self.px(self.ROOMY_FROM):
+            return 6
+        return current  # in between: keep whatever it is now
 
     def fit_compose(self, event):
         if event.widget is self.root and self.compose_mode is False:
-            lines = self.roomy_input_lines()
+            lines = self.roomy_input_lines(event.height)
             if int(self.input.cget('height')) != lines:
                 self.input.configure(height=lines)
 
@@ -360,6 +372,14 @@ class LayoutMixin:
             ('doc', '3. Confira e crie', 'Revise cada lista e receba os documentos prontos no Word.'),
         )
         self.welcome_icons = []
+
+        def rewrap(label, width):
+            # Re-wrapping changes the label's own width a little, which resizes the cell again:
+            # ignore changes of a few pixels so the two can't chase each other forever.
+            wrap = max(px(120), width - px(12))
+            if abs(wrap - int(label.cget('wraplength') or 0)) > px(6):
+                label.configure(wraplength=wrap)
+
         for col, (icon, title, text) in enumerate(steps):
             cell = ttk.Frame(self.welcome)
             cell.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(14), 0))
@@ -370,11 +390,7 @@ class LayoutMixin:
             ttk.Label(cell, text=title, style='Section.TLabel').pack(anchor='w', pady=(px(8), px(2)))
             note = ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left')
             note.pack(anchor='w', fill='x')
-            cell.bind(
-                '<Configure>',
-                lambda e, n=note: n.configure(wraplength=max(px(120), e.width - px(4))),
-                add='+',
-            )
+            cell.bind('<Configure>', lambda e, n=note: rewrap(n, e.width), add='+')
 
     def _build_content(self, parent):
         px = self.px

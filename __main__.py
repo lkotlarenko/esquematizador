@@ -2,8 +2,7 @@
 
 Modes:
   (no arguments)     open the app
-  --check            import everything and exit (used by the installer and updater)
-  --apply-update S A P   swap in the prepared version S into folder A after process P exits
+  --check            import everything and exit (used by the installer build smoke test)
 """
 
 import os
@@ -24,12 +23,6 @@ FRIENDLY_STARTUP_ERROR = (
 
 def main():
     try:
-        if '--apply-update' in sys.argv:
-            from receitas.update.apply import apply_update
-
-            i = sys.argv.index('--apply-update')
-            staging, app_dir, pid = sys.argv[i + 1 : i + 4]
-            return 0 if apply_update(staging, app_dir, int(pid)) else 1
         from receitas.ui.launcher import main as run
 
         if '--check' in sys.argv:
@@ -62,7 +55,7 @@ def main():
             pass
         if sys.stderr:
             print(details, file=sys.stderr)
-        if '--check' in sys.argv or '--apply-update' in sys.argv:
+        if '--check' in sys.argv:
             return 1
         try:
             import tkinter as tk

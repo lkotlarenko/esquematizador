@@ -128,7 +128,6 @@ class ClipboardMixin:
         if not fresh:
             return 0
         self.clip_offer = fresh
-        self.clip_source = text
         self.clip_text.set(message(len(fresh)))
         self.clip_icon.configure(image=self.icon('paste', 26, self.colors['accent']))
         self.update_view()

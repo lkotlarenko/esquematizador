@@ -131,12 +131,17 @@ class LockFileTests(unittest.TestCase):
             self.assertGreaterEqual(text.count('--hash=sha256:'), len(lines))
 
     def test_runtime_lock_covers_the_requirements(self):
+        try:
+            import tomllib
+        except ImportError:  # Python 3.10
+            self.skipTest('tomllib needs Python 3.11+')
+
         locked = {line.split('==')[0].lower() for line in self.requirements('requirements.lock')[0]}
-        for path in ('requirements.txt', 'requirements-transcricao.txt'):
-            for line in (ROOT / path).read_text(encoding='utf-8').splitlines():
-                name = re.split(r'[<>=!~ ]', line.strip())[0].lower()
-                if name:
-                    self.assertIn(name.replace('_', '-'), locked)
+        project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
+        wanted = project['dependencies'] + project['optional-dependencies']['transcript']
+        for line in wanted:
+            name = re.split(r'[<>=!~ \[]', line.strip())[0].lower()
+            self.assertIn(name.replace('_', '-'), locked)
         self.assertIn(
             'pyinstaller==', (ROOT / 'installer' / 'requirements-build.lock').read_text(encoding='utf-8')
         )

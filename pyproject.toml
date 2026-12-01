@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "esquematizador"
 dynamic = ["version"]
@@ -22,6 +26,16 @@ Changelog = "https://github.com/lkotlarenko/esquematizador/blob/main/CHANGELOG.m
 
 [project.optional-dependencies]
 transcript = ["youtube-transcript-api>=1.2.4,<2"]
+dev = ["pytest>=8,<10", "ruff==0.17.6", "pyyaml>=6,<7", "mypy>=1.13,<2", "types-requests"]
+
+[tool.setuptools.dynamic]
+version = { attr = "receitas.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["receitas*"]
+
+[tool.setuptools.package-data]
+receitas = ["*.png", "*.ico"]
 
 [tool.ruff]
 line-length = 110

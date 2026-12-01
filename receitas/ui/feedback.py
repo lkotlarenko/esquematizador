@@ -94,7 +94,6 @@ def choose(app, title, message, options, icon='help', default=0, escape=None):
     w.protocol('WM_DELETE_WINDOW', lambda: pick(escape))
     w.bind('<Escape>', lambda e: pick(escape))
     w.bind('<Return>', lambda e: pick(options[default][1]))
-    app.last_question = {'title': title, 'message': message, 'options': [o[0] for o in options], 'window': w}
     _show_centered(app, w)
     widgets[default].focus_set()
     try:
@@ -165,12 +164,6 @@ class CompareDialog:
         self.buttons.reverse()
         w.protocol('WM_DELETE_WINDOW', lambda: self.answer(escape))
         w.bind('<Escape>', lambda e: self.answer(escape))
-        app.last_question = {
-            'title': title,
-            'message': message,
-            'options': [o[0] for o in options],
-            'window': w,
-        }
         _show_centered(app, w)
         self.buttons[0].focus_set()
 

@@ -40,7 +40,7 @@ class WindowsHandoff(unittest.TestCase):
         return Installer(
             native_release(**{WINDOWS_INSTALLER: b'x'}),
             self.root / 'Programs' / 'Esquematizador',
-            kind=kwargs.pop('kind', 'windows'),
+            kind='windows',
             work_dir=self.root / 'dados' / 'atualizacao',
             platform='win32',
             **kwargs,
@@ -60,14 +60,6 @@ class WindowsHandoff(unittest.TestCase):
         self.assertNotIn('-Wait ', script)  # would also wait for the reopened program
         self.assertIn('Esquematizador.exe', script)
         self.assertIn(UPDATE_FAILED_FLAG, script)
-
-    def test_old_zip_copy_reopens_its_own_program(self):
-        work = self.installer(kind='pyz')
-        self.assertTrue(work.migrating)
-        with patch.object(installer, 'powershell', return_value=Path('powershell.exe')):
-            script = decoded(work.windows_command(self.root / 'setup.exe'))
-        self.assertIn('esquematizador.pyz', script)
-        self.assertNotIn('Esquematizador.exe', script)
 
     def test_without_powershell_the_installer_runs_directly(self):
         work = self.installer()
@@ -162,26 +154,6 @@ class PreviousVersionCleanup(unittest.TestCase):
             keep.write_bytes(b'x')
             self.assertEqual(clean_previous_version('windows', Path(d) / 'Esquematizador'), [])
             self.assertTrue(keep.exists())
-
-
-class ManualDownloadForZipCopies(unittest.TestCase):
-    def test_zip_copy_on_mac_or_linux_without_zip_asset(self):
-        from receitas.ui.updates import UpdatesMixin
-
-        app = UpdatesMixin()
-        release = native_release(**{WINDOWS_INSTALLER: b'x'})
-        with (
-            patch('receitas.ui.updates.installer.install_kind', return_value='pyz'),
-            patch('receitas.ui.updates.sys.platform', 'linux'),
-        ):
-            self.assertTrue(app.needs_manual_download(release))
-        with (
-            patch('receitas.ui.updates.installer.install_kind', return_value='pyz'),
-            patch('receitas.ui.updates.sys.platform', 'win32'),
-        ):
-            self.assertFalse(app.needs_manual_download(release))  # Windows moves to the installer
-        with patch('receitas.ui.updates.installer.install_kind', return_value='appimage'):
-            self.assertFalse(app.needs_manual_download(release))
 
 
 if __name__ == '__main__':

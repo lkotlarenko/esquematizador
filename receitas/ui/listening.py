@@ -9,8 +9,6 @@ from receitas.services.listen import prune_temp
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 
-PIECES_SIZE = 'cerca de 60 MB'
-
 
 class ListeningMixin:
     def listening_wanted(self):
