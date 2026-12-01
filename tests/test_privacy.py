@@ -89,5 +89,6 @@ class CreditLine(unittest.TestCase):
 
     def test_no_old_credit_variants_are_left(self):
         old = re.compile(r'Criado com\s*(❤️|❤|♥)\s*por Elly|Criado com 💜 por Elly')
-        hits = [str(rel) for rel, text in text_files() if old.search(text)]
+        this_file = Path(__file__).resolve().relative_to(ROOT)
+        hits = [str(rel) for rel, text in text_files() if rel != this_file and old.search(text)]
         self.assertEqual(hits, [], 'old credit line found')
