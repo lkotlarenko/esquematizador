@@ -603,13 +603,12 @@ class LayoutMixin:
             else below,
         )
         self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
-        if self._show(
+        self._show(
             self.summary_card,
             bool(getattr(self, 'summary', None)) and not self.busy,
             pady=(px(14), 0),
             before=below,
-        ):
-            self.slide_open(self.summary_card)
+        )
         compact = bool(self.compact_layout)
         panel = has_rows and self.current is not None
         if compact:
@@ -646,26 +645,6 @@ class LayoutMixin:
         if not visible and widget.winfo_manager():
             widget.pack_forget()
         return False
-
-    def slide_open(self, frame):
-        """A card that just appeared opens with a short height tween (instant with "Menos animação")."""
-        frame.pack_propagate(True)
-        if self.motion.reduced():
-            return
-        frame.update_idletasks()
-        full = frame.winfo_reqheight()
-        if full <= 2:
-            return
-        frame.pack_propagate(False)
-        frame.configure(height=1)
-        self.motion.tween(
-            1,
-            full,
-            180,
-            lambda v: frame.configure(height=max(1, int(v))),
-            lambda: frame.pack_propagate(True),
-            key=('open', str(frame)),
-        )
 
     def back_to_list(self):
         if not self.check_edits():

@@ -8,6 +8,12 @@ from PIL import ImageTk
 
 from receitas.ui import assets
 
+# ttk paints a rounded box by copying its flat middle tile over and over to fill the widget. On
+# Windows every card is repainted while the list scrolls, and each copy costs: a 200 px middle
+# made scrolling about a third faster than 48 px (3.10 measurements; 2 px was very slow).
+BOX_MIDDLE = 200
+DRAWN_MIDDLE = 16  # the part actually drawn; widening it afterwards is an exact pixel copy
+
 
 class ElementsMixin:
     """Builds the Pillow-drawn ttk elements (rounded boxes for each state)."""
@@ -17,25 +23,30 @@ class ElementsMixin:
         self._theme_images.append(photo)
         return photo
 
-    def _box(self, fill, parent, radius, outline=None, width=1, middle=48):
+    def _box(self, fill, parent, radius, outline=None, width=1, middle=None):
         """A 9-slice rounded box image, with the parent colour baked into the corners.
 
         ttk *tiles* the middle of the image to fill the widget. A roomy middle keeps that
         to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
         """
         r = self.px(radius)
+        middle = BOX_MIDDLE if middle is None else middle
         # Many styles share the same shape and colours: draw each one once per theme.
         key = (fill, parent, r, outline, width, middle)
         cached = self._box_cache.get(key)
         if cached is not None:
             return cached
-        size = 2 * r + 4 + middle
+        # Drawn small (smoothing the corners is the costly part), then the flat middle is widened.
+        drawn = min(middle, DRAWN_MIDDLE)
+        size = 2 * r + 4 + drawn
         img = assets.rounded(size, size, 0, parent)
         img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
+        if middle > drawn:
+            img = assets.widen_middle(img, r + 2, middle)
         self._box_cache[key] = result = (self._image(img), r + 2)
         return result
 
-    def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=48):
+    def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=None):
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
         # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
         element = f'{name}.e{self._theme_generation}' + (f'.{kind}' if kind else '')

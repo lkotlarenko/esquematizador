@@ -50,6 +50,9 @@ class HistoryMixin:
         self.refresh()
         self.completed_count = 0
         self.progress['value'] = 0
+        # Back to the welcome screen right away. (Before 3.10 nothing re-laid the screen out here, so
+        # the empty list stayed until something else, such as resizing the window, did.)
+        self.update_view()
         self.status.set('Lista limpa. Os documentos continuam salvos.')
         what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
         self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)

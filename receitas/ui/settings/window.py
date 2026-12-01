@@ -57,37 +57,15 @@ class SideNav(ttk.Frame):
         """Show a section by index; without arguments, return the current section index."""
         if index is None:
             return self.current
-        previous, self.current = self.current, index
+        self.current = index
         for i, (button, page) in enumerate(zip(self.buttons, self.pages, strict=True)):
             button.configure(style='NavActive.TButton' if i == index else 'Nav.TButton')
             if i != index:
                 page.pack_forget()
                 page.place_forget()
-        page = self.pages[index]
-        motion = getattr(self.app, 'motion', None)
-        if (
-            motion is None
-            or motion.reduced()
-            or previous == index
-            or page.winfo_manager()
-            or not self.winfo_viewable()
-            or self.host.winfo_width() <= 1
-        ):
-            page.pack(fill='both', expand=True)
-            return index
-        # Slide in from the side it comes from: the section moves as one piece (``place``), so
-        # nothing inside is laid out again; it settles back into the normal layout at the end.
-        shift = self.app.px(28) * (1 if index > previous else -1)
-        page.place(in_=self.host, x=shift, y=0, relwidth=1, relheight=1)
-
-        def settle() -> None:
-            if self.current == index and page.winfo_exists():
-                page.place_forget()
-                page.pack(fill='both', expand=True)
-
-        motion.tween(
-            shift, 0, 170, lambda v: page.place_configure(x=int(v)), settle, key=('settings', str(self.host))
-        )
+        # Shown at once: sliding a whole section moved every control in it on each frame, which
+        # Windows repaints one by one (it stuttered there).
+        self.pages[index].pack(fill='both', expand=True)
         return index
 
     def tab(self, index, _option='text'):

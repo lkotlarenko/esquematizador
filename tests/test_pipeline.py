@@ -117,6 +117,17 @@ class Pipeline(unittest.TestCase):
         )
         self.assertTrue(row['audio_offer'])
 
+    def test_a_pause_from_the_service_is_shown_and_the_recipe_still_finishes(self):
+        from receitas.services import http
+
+        def slow_then_found(*args):
+            http._notify_wait(30)  # what request() does while it waits out a "slow down"
+            return found(*args)
+
+        row = self.read(extract=slow_then_found)
+        self.assertIn((row['id'], pipeline.WAITING), self.steps)
+        self.assertEqual(row['status'], 'grounded')
+
     def test_search_settings_listen_only_after_consent(self):
         settings, ask = pipeline.search_settings(dict(DEFAULTS))
         self.assertTrue(ask)

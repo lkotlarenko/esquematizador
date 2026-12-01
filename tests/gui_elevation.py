@@ -1,10 +1,11 @@
-"""3.9 polish in the real window.
+"""Polish in the real window (3.9, made Windows-friendly in 3.10).
 
 New windows fade in and always end fully opaque; a card's border warms on hover without hiding
-the selection; the summary card opens with a short height tween; the spinner turns and the empty
-progress bar shimmers only while busy; Settings sections and wizard steps slide in and settle into
-the normal layout; every seasonal motif is drawn and moves. None of it redraws the recipe cards,
-and with "Menos animação" everything happens at once.
+the selection; the spinner turns and the empty progress bar shimmers only while busy; the
+special-week band draws and moves. Things that would move or resize whole containers (the summary
+card, Settings sections, wizard steps) appear at once instead, because Windows repaints every
+control inside them on each frame. None of it redraws the recipe cards, and with "Menos animação"
+everything happens at once.
 """
 
 import tempfile
@@ -90,14 +91,11 @@ def main():
         assert str(card.cget('style')) == 'CardHover.TFrame'
         card._set_hover(False)
 
-        # 3. The summary card opens with a short height tween, then keeps its natural size.
+        # 3. The summary card appears in place at once: nothing re-lays out the window frame by frame
+        #    (on Windows every frame repainted all the cards, which stuttered).
         a.summary = dict(SUMMARY)
         a.show_summary()
-        assert a.summary_card.winfo_manager() and a.motion.running
-        assert not a.summary_card.pack_propagate()
-        pump(root, 0.5)
-        assert a.summary_card.pack_propagate() and not a.motion.running
-        assert a.summary_card.winfo_height() >= a.summary_card.winfo_reqheight() - 1
+        assert a.summary_card.winfo_manager() and not a.motion.running
         a.dismiss_summary()
 
         # 4. Busy: the spinner turns and the empty bar shimmers; both stop once idle.
@@ -120,30 +118,23 @@ def main():
         pump(root, 0.3)
         assert a.anim_id is None, 'no timer while idle'
 
-        # 5. Settings: a section slides in as one piece, then settles into the normal layout.
+        # 5. Settings: a section is shown at once (no container moving under the pointer).
         a.settings_window('routine')
         pump(root, 0.5)
         tabs = a.settings_tabs
         tabs.select(3)
-        page = tabs.pages[3]
-        assert page.winfo_manager() == 'place' and a.motion.running
-        pump(root, 0.5)
-        assert page.winfo_manager() == 'pack'
-        assert not any(p.winfo_manager() for p in tabs.pages if p is not page)
+        assert tabs.pages[3].winfo_manager() == 'pack' and not a.motion.running
         tabs.select(1)
         tabs.select(5)  # quick clicks: only the last section stays
-        pump(root, 0.5)
         assert [i for i, p in enumerate(tabs.pages) if p.winfo_manager()] == [5]
         a.settings_dialog.destroy()
 
-        # 6. Wizard: the next step slides in (one canvas item moves) and ends in place.
+        # 6. Wizard: the next step is simply there.
         a.onboarding()
         pump(root, 0.4)
         wizard = a.setup_wizard
         wizard.move(1)
-        assert wizard.canvas.coords(wizard.item)[0] > 0
-        pump(root, 0.5)
-        assert wizard.canvas.coords(wizard.item)[0] == 0
+        assert wizard.canvas.coords(wizard.item)[0] == 0 and not a.motion.running
         wizard.w.destroy()
         pump(root, 0.1)
 
@@ -179,19 +170,8 @@ def main():
         fade_in(a, w)
         assert alpha(w) == 1.0
         w.destroy()
-        a.summary = dict(SUMMARY)
-        a.show_summary()
-        assert not a.motion.running and a.summary_card.pack_propagate()
-        a.dismiss_summary()
-        a.settings_window('routine')
-        pump(root, 0.2)
-        a.settings_tabs.select(4)
-        assert a.settings_tabs.pages[4].winfo_manager() == 'pack' and not a.motion.running
-        a.settings_dialog.destroy()
         a.close()
-    print(
-        'Polish: fade-in, card hover, summary opening, spinner and shimmer, page slides, seasonal motifs OK'
-    )
+    print('Polish: fade-in, card hover, instant summary and pages, spinner and shimmer, seasonal motifs OK')
 
 
 if __name__ == '__main__':

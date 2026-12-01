@@ -6,7 +6,8 @@ import math
 import random
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from email.utils import parsedate_to_datetime
 from threading import Event
 from typing import Any
@@ -112,24 +113,66 @@ def check_cancel(cancel: Event | None) -> None:
         raise Cancelled()
 
 
+# A service that asks us to slow down is waited for, then asked again, for up to this long in
+# total per request (a recipe is never skipped for a temporary pause). Beyond that, or when the
+# service asks for a wait longer than this (e.g. a daily limit), the recipe shows "busy".
+RATE_LIMIT_PATIENCE = 9 * 60.0
+SLICE = 0.2  # seconds between checks of Pausar/close while waiting
+_local = threading.local()
+
+
+@contextmanager
+def waiting_notice(callback: Callable[[float], object]) -> Iterator[None]:
+    """While inside, ``callback(seconds)`` is told (on this thread) whenever a service makes us wait."""
+    previous = getattr(_local, 'notice', None)
+    _local.notice = callback
+    try:
+        yield
+    finally:
+        _local.notice = previous
+
+
+def _notify_wait(seconds: float) -> None:
+    notice = getattr(_local, 'notice', None)
+    if notice is not None and seconds >= 1:
+        try:
+            notice(seconds)
+        except Exception:  # a closed window must not break the reading
+            pass
+
+
 def _sleep(seconds: float, cancel: Event | None = None) -> None:
-    """Sleep, but wake up immediately (and stop) when the user pauses."""
-    if cancel is None:
-        time.sleep(seconds)
-    elif cancel.wait(seconds):
-        raise Cancelled()
+    """Sleep in short slices, waking up at once (and stopping) when the user pauses or closes."""
+    end = time.monotonic() + max(0.0, seconds)
+    while True:
+        check_cancel(cancel)
+        left = end - time.monotonic()
+        if left <= 0:
+            return
+        if cancel is None:
+            time.sleep(min(SLICE, left))
+        elif cancel.wait(min(SLICE, left)):
+            raise Cancelled()
 
 
-def _wait_groq(model: str | None = None, cancel: Event | None = None) -> None:
+def _wait_groq(
+    model: str | None = None, cancel: Event | None = None, budget: float = RATE_LIMIT_PATIENCE
+) -> float:
+    """Wait out a cooldown Groq asked for (shared by all workers); returns how long it waited."""
+    waited = 0.0
     while True:
         check_cancel(cancel)
         with _gate_lock:
             delay = (_model_until.get(model, 0.0) if model else _groq_until) - time.monotonic()
         if delay <= 0:
-            return
-        if delay > 60:
+            return waited
+        if waited + delay > budget:
             raise ServiceError('busy', detail=f'cooldown {delay:.0f}s')
-        _sleep(min(delay, 1.0), cancel)
+        if not waited:
+            _notify_wait(delay)
+        step = min(delay, 1.0)
+        _sleep(step, cancel)
+        waited += step
 
 
 def _retry_seconds(value: str, default: float) -> float:
@@ -143,46 +186,79 @@ def _retry_seconds(value: str, default: float) -> float:
             return default
 
 
+def _rate_limited(status: int, service: str, reasons: set[str]) -> bool:
+    """A temporary "slow down" (worth waiting for), not a used-up daily quota or a refusal."""
+    if status == 429:
+        return not (reasons & {'quotaExceeded', 'dailyLimitExceeded'})
+    if service == 'youtube' and status == 403:
+        return bool(reasons & {'rateLimitExceeded', 'userRateLimitExceeded'})
+    return service == 'groq' and status == 503
+
+
 def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -> Any:
-    """Up to three attempts with backoff. ``cancel`` is a threading.Event set by Pause."""
+    """Ask a service, retrying what is temporary. ``cancel`` is the threading.Event set by Pause.
+
+    Lost connections and server hiccups get three attempts with backoff. A request to slow down
+    (rate limit) is waited out, honouring Retry-After (else 2, 4, 8… up to 60 s), and asked again
+    until it works, for up to ``RATE_LIMIT_PATIENCE`` in total; the wait can be paused at any moment.
+    """
     global _groq_until
     service = _service(url)
     groq = service == 'groq'
     model = (kwargs.get('json') or {}).get('model') if groq else None
-    for attempt in range(3):
+    attempt = slowed = 0
+    waited = 0.0
+    while True:
         check_cancel(cancel)
         if groq:
-            _wait_groq(model, cancel)
+            waited += _wait_groq(model, cancel, RATE_LIMIT_PATIENCE - waited)
         try:
             r = requests.request(method, url, timeout=(10, 65), **kwargs)
         except requests.RequestException as exc:
-            if attempt == 2:
+            attempt += 1
+            if attempt >= 3:
                 kind = 'slow' if isinstance(exc, requests.Timeout) else 'offline'
                 raise ServiceError(kind, detail=f'{type(exc).__name__} {service}') from None
-        else:
-            if r.ok:
-                try:
-                    return r.json()
-                except ValueError:
-                    raise ServiceError('bad_response', detail=f'invalid body {service}') from None
-            delay = max(2**attempt, _retry_seconds(r.headers.get('Retry-After', ''), 0)) + random.uniform(
+            _sleep(2 ** (attempt - 1) + random.uniform(0.1, 0.6), cancel)
+            continue
+        if r.ok:
+            try:
+                return r.json()
+            except ValueError:
+                raise ServiceError('bad_response', detail=f'invalid body {service}') from None
+        reasons = error_reasons(r)
+        if _rate_limited(r.status_code, service, reasons):
+            backoff = min(60.0, 2.0 ** (slowed + 1))
+            delay = max(_retry_seconds(r.headers.get('Retry-After', ''), backoff), 1.0) + random.uniform(
                 0.1, 0.6
             )
-            if r.status_code == 429 and groq:
-                # Don't issue another burst during the server's requested cooldown.
+            if groq:
+                # Every worker waits out the same cooldown instead of trying again in a burst.
                 with _gate_lock:
                     until = time.monotonic() + delay
                     if model:
                         _model_until[model] = max(_model_until.get(model, 0.0), until)
                     else:
                         _groq_until = max(_groq_until, until)
-            if r.status_code not in (429, 500, 502, 503, 504) or attempt == 2 or delay > 60:
-                reasons = error_reasons(r)
-                raise ServiceError(
-                    _kind_for_status(r.status_code, service, reasons),
-                    detail=f'status {r.status_code} {service} ' + ','.join(sorted(reasons))[:120],
-                )
-            _sleep(delay, cancel)
-            continue
-        _sleep(2**attempt + random.uniform(0.1, 0.6), cancel)
-    raise AssertionError('not reached: the last attempt always returns or raises')
+            if waited + delay <= RATE_LIMIT_PATIENCE:
+                if groq:
+                    waited += _wait_groq(model, cancel, RATE_LIMIT_PATIENCE - waited)
+                else:
+                    _notify_wait(delay)
+                    _sleep(delay, cancel)
+                    waited += delay
+                slowed += 1
+                continue
+            raise ServiceError('busy', detail=f'status {r.status_code} {service} waited {waited:.0f}s')
+        if r.status_code in (500, 502, 503, 504) and attempt < 2:
+            attempt += 1
+            delay = max(2**attempt, _retry_seconds(r.headers.get('Retry-After', ''), 0)) + random.uniform(
+                0.1, 0.6
+            )
+            if delay <= 60:
+                _sleep(delay, cancel)
+                continue
+        raise ServiceError(
+            _kind_for_status(r.status_code, service, reasons),
+            detail=f'status {r.status_code} {service} ' + ','.join(sorted(reasons))[:120],
+        )

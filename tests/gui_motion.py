@@ -41,16 +41,15 @@ def main():
         a.toaster.dismiss_all()
         pump(root, 0.3)
 
-        # Cards: a removed one collapses smoothly and leaves nothing behind.
+        # Cards: a removed one goes at once and leaves nothing behind (no list-wide re-layout per frame).
         a.rows = parse_email('https://youtu.be/Abc123xyz_0 (Bolo)\nhttps://youtu.be/Def456uvw-1 (Torta)')[0]
         a.refresh()
         pump(root, 0.4)
         children = len(a.recipes.inner.winfo_children())
         a.rows = a.rows[:1]
         a.refresh()
-        assert a.motion.running
-        pump(root, 0.4)
-        assert len(a.recipes.inner.winfo_children()) == children - 1, 'the space closed and went away'
+        assert not a.motion.running
+        assert len(a.recipes.inner.winfo_children()) == children - 1, 'the card went away'
 
         # "Menos animação": everything is immediate.
         a.settings['reduce_motion'] = True
@@ -60,7 +59,7 @@ def main():
         assert not record['frame'].winfo_exists()
         a.close()
     print(
-        'Motion: idle timer stops, toast slide in/out, overlapping toasts, card collapse, reduced motion OK'
+        'Motion: idle timer stops, toast slide in/out, overlapping toasts, instant card removal, reduced motion OK'
     )
 
 

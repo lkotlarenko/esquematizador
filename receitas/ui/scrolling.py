@@ -28,19 +28,24 @@ def register(widget: W, step: int | None = None) -> W:
     return widget
 
 
+# One notch of a mouse wheel moves three lines, as in Windows' own lists and documents (one line
+# per notch made long lists crawl and repaint three times as often for the same distance).
+LINES_PER_NOTCH = 3
+
+
 def units(event: tk.Event) -> int:
     """Lines to scroll: negative = up."""
     num = getattr(event, 'num', 0)
     if num == 4:
-        return -1
+        return -LINES_PER_NOTCH
     if num == 5:
-        return 1
+        return LINES_PER_NOTCH
     delta = int(getattr(event, 'delta', 0) or 0)
     if not delta:
         return 0
-    if abs(delta) >= 120:  # Windows: one notch = 120
-        steps = abs(delta) // 120
-    else:  # macOS and precise touchpads send small values
+    if abs(delta) >= 120:  # a mouse wheel: one notch = 120
+        steps = abs(delta) // 120 * LINES_PER_NOTCH
+    else:  # macOS and precise touchpads send many small values: follow them closely
         steps = max(1, min(abs(delta), 6) // 2 or 1)
     return -steps if delta > 0 else steps
 
@@ -80,8 +85,28 @@ def wheel(event: tk.Event) -> str | None:
     widget, handles_itself = target(under, amount)
     if widget is None or handles_itself:
         return None  # nothing to move here, or a text box / list scrolls itself
-    widget.yview_scroll(amount, 'units')
+    # A quick spin sends many events before the window gets to paint: add them up and move once
+    # when Tk is idle, so the list is repainted once instead of once per event.
+    key = str(widget)
+    pending = _PENDING.get(key)
+    if pending is None:
+        _PENDING[key] = [widget, amount]
+        widget.after_idle(lambda: _flush(key))
+    else:
+        pending[1] += amount
     return 'break'
+
+
+_PENDING: dict[str, list[Any]] = {}
+
+
+def _flush(key: str) -> None:
+    widget, amount = _PENDING.pop(key, (None, 0))
+    try:
+        if widget is not None and amount and widget.winfo_exists():
+            widget.yview_scroll(amount, 'units')
+    except tk.TclError:
+        pass
 
 
 def install(root: tk.Misc) -> None:

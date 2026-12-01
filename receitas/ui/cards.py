@@ -157,10 +157,11 @@ class RecipeCard(ttk.Frame):
         self.title.configure(text=title)
         self.channel.configure(text=channel)
         tone = c['accent'] if state.kind == 'working' else c[f'{state.kind}_ink']
+        tint = c['pale'] if state.kind == 'working' else c[f'{state.kind}_bg']
         self.badge.configure(
             text=' ' + state.label,
             style=f'Badge.{state.kind}.TLabel',
-            image=app.icon(BADGE_ICONS[state.kind], 14, tone),
+            image=app.icon(BADGE_ICONS[state.kind], 14, tone, background=tint),
         )
         self.reason.configure(text=state.explanation)
         self.thumb.configure(image=thumb)
@@ -209,12 +210,25 @@ class RecipeList(ttk.Frame):
         self.inner = ttk.Frame(self.canvas)
         self.window = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
         self.inner.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-        self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(self.window, width=e.width))
+        self.canvas.bind('<Configure>', self._resized)
+        self.width_job = None
         scrolling.register(self.canvas, self.app.px(40))  # the app-wide wheel works from any card
         self.canvas.bind('<Up>', lambda e: self.step(-1))
         self.canvas.bind('<Down>', lambda e: self.step(1))
         self.canvas.bind('<Return>', lambda e: self.selected and self.activate(self.selected))
         self.recolor()
+
+    def _resized(self, event):
+        # While the window is being resized, Windows sends a size change for every pixel; each one
+        # re-wraps the text of every card. Follow the size once it settles for a moment instead.
+        if self.width_job is not None:
+            self.after_cancel(self.width_job)
+        self.width_job = self.after(40, lambda w=event.width: self._apply_width(w))
+
+    def _apply_width(self, width):
+        self.width_job = None
+        if int(self.canvas.itemcget(self.window, 'width') or 0) != width:
+            self.canvas.itemconfigure(self.window, width=width)
 
     def recolor(self):
         self.canvas.configure(bg=self.app.colors['bg'])
@@ -233,22 +247,6 @@ class RecipeList(ttk.Frame):
 
     def card(self, vid):
         return self.cards.get(vid)
-
-    def _collapse(self, card, gap):
-        """Replace a removed card by an empty space of its size that closes smoothly."""
-        height = card.winfo_height() + gap
-        spacer = ttk.Frame(self.inner, height=height, style=self.inner.cget('style') or 'TFrame')
-        spacer.pack_propagate(False)
-        spacer.pack(fill='x', before=card)
-        card.destroy()
-        self.app.motion.tween(
-            height,
-            0,
-            180,
-            lambda v: spacer.configure(height=max(1, int(v))),
-            spacer.destroy,
-            key=('gap', id(spacer)),
-        )
 
     def selection_set(self, vid):
         """Select (and announce) a card, like a Treeview selection change."""
@@ -299,41 +297,29 @@ class RecipeList(ttk.Frame):
         """``views``: list of (vid, title, channel, CardState, thumb) in display order."""
         wanted = [v[0] for v in views]
         gap = self.app.px(10)
-        motion = getattr(self.app, 'motion', None)
-        # A day full of recipes appears at once; a few new or removed ones move gently.
-        gentle = motion is not None and bool(self.order) and abs(len(wanted) - len(self.order)) <= 6
+        # Cards appear and go at once. (Until 3.10 a few moved gently, but every frame re-laid out
+        # the whole list, which Windows repaints card by card: it stuttered there.)
         for vid in list(self.cards):
             if vid not in wanted:
-                card = self.cards.pop(vid)
-                if gentle and card.winfo_manager():
-                    self._collapse(card, gap)
-                else:
-                    card.destroy()
+                self.cards.pop(vid).destroy()
                 if self.selected == vid:
                     self.selected = None
-        new = []
         for vid, title, channel, state, thumb in views:
             if vid not in self.cards:
                 self.cards[vid] = RecipeCard(self, vid)
-                new.append(vid)
             self.cards[vid].show(title, channel, state, thumb)
-        if wanted != self.order:
+        kept = [vid for vid in self.order if vid in self.cards]
+        if wanted[: len(kept)] == kept:
+            # The usual case (recipes added at the end, or some removed): only the new cards are
+            # packed; the others stay where they are instead of all being taken out and put back.
+            for vid in wanted[len(kept) :]:
+                self.cards[vid].pack(fill='x', pady=(0, gap))
+        elif wanted != self.order:
             for card in self.cards.values():
                 card.pack_forget()
             for vid in wanted:
                 self.cards[vid].pack(fill='x', pady=(0, gap))
-            self.order = wanted
-            if gentle:
-                for vid in new:
-                    card = self.cards[vid]
-                    # Slide into place from a little higher up (only its spacing changes).
-                    motion.tween(
-                        self.app.px(16),
-                        0,
-                        220,
-                        lambda v, c=card: c.pack_configure(pady=(int(v), gap)) if c.winfo_exists() else None,
-                        key=('card', vid),
-                    )
+        self.order = wanted
         if self.selected in self.cards:
             self.cards[self.selected].set_selected(True)
 
@@ -350,9 +336,13 @@ def thumbnail_photo(app, cache, vid, size=(112, 63)):
         ph_key = ('placeholder', w, app._theme_generation)
         if ph_key not in store:
             store[ph_key] = ImageTk.PhotoImage(
-                assets.placeholder(w, h, app.px(10), app.colors['pale'], app.colors['accent']),
+                assets.flatten(
+                    assets.placeholder(w, h, app.px(10), app.colors['pale'], app.colors['accent']),
+                    app.colors['surface'],
+                ),
                 master=app.root,
             )
         return store[ph_key]
-    store[key] = ImageTk.PhotoImage(source, master=app.root)
+    # Opaque on the card's own colour: a plain copy when the list is painted (see assets.flatten).
+    store[key] = ImageTk.PhotoImage(assets.flatten(source, app.colors['surface']), master=app.root)
     return store[key]

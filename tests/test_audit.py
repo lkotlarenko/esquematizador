@@ -126,7 +126,8 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(out['status'], 'review')
 
     def test_model_rate_limits_are_isolated(self):
-        limited = SimpleNamespace(ok=False, status_code=429, headers={'Retry-After': '120'})
+        # A wait longer than the app's patience: that model is reported busy, the other one works.
+        limited = SimpleNamespace(ok=False, status_code=429, headers={'Retry-After': '3600'})
         success = SimpleNamespace(ok=True, json=lambda: {'ok': True})
         try:
             with (

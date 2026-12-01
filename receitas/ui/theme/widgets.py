@@ -5,11 +5,12 @@ import base64
 import pkgutil
 import sys
 import tkinter as tk
-from pathlib import Path
 from tkinter import ttk
 
 from PIL import ImageTk
 
+from receitas.storage.recovery import diagnostic
+from receitas.system.desktop import icon_file, set_windows_icon
 from receitas.ui import assets
 
 # One spacing scale for the whole app, in pixels at 100 % (``space()`` scales them for the screen).
@@ -20,19 +21,42 @@ class WidgetsMixin:
     """Small building blocks: icon, scaled sizes, spacing, cards, text boxes, text size."""
 
     def install_icon(self):
-        # Read through the package, so it works from the source files and from the installed app.
+        """The app icon on every window: the main one now, each dialog as it first appears.
+
+        On Windows the multi-size ``.ico`` is what the titlebar and taskbar use; it is applied on its
+        own (a problem with the picture used inside the app can't leave Windows with the default
+        icon), set as the default for new windows, and given again to each window when it is shown.
+        """
         try:
             data = pkgutil.get_data('receitas', 'icon.png')
             if data:
                 self.app_icon = tk.PhotoImage(data=base64.b64encode(data).decode('ascii'))
                 self.root.iconphoto(True, self.app_icon)
-                if sys.platform == 'win32':
-                    # The .ico sits in the receitas package folder (receitas/ui/theme/ → receitas/).
-                    ico = Path(__file__).resolve().parents[2] / 'Receitas.ico'
-                    if ico.is_file():
-                        self.root.iconbitmap(default=str(ico))
                 self.header_icon = self.app_icon.subsample(6, 6)
-        except (OSError, tk.TclError):
+        except (OSError, tk.TclError) as exc:
+            diagnostic(self.home, exc, 'ícone (imagem)')
+        self.icon_path = icon_file() if sys.platform == 'win32' else None
+        if self.icon_path is not None:
+            try:
+                self.root.iconbitmap(default=str(self.icon_path))
+            except tk.TclError as exc:
+                diagnostic(self.home, exc, 'ícone do Windows')
+            self.dress_window(self.root)
+            # The main window and every dialog, guide and editor window get it the moment they appear.
+            for window_class in ('Tk', 'Toplevel'):
+                self.root.bind_class(window_class, '<Map>', lambda e: self.dress_window(e.widget), add='+')
+
+    def dress_window(self, window):
+        """Put the app icon on one window's titlebar (Windows); harmless to repeat."""
+        if self.icon_path is None or not isinstance(window, (tk.Tk, tk.Toplevel)):
+            return
+        if getattr(window, '_icon_done', False):
+            return
+        try:
+            window.iconbitmap(str(self.icon_path))
+            # Windows creates the window's frame when it is first shown; until then only Tk's icon is set.
+            window._icon_done = set_windows_icon(int(window.wm_frame(), 16), self.icon_path)
+        except (tk.TclError, ValueError, OSError):
             pass
 
     # --- drawing helpers -------------------------------------------------
@@ -44,13 +68,20 @@ class WidgetsMixin:
         """A step of the spacing scale (``'xs'`` 4 … ``'xxl'`` 32), scaled for the screen."""
         return self.px(SPACE[size])
 
-    def icon(self, name, size=18, color=None, key=None):
-        """A cached PhotoImage icon in the current theme colours."""
+    def icon(self, name, size=18, color=None, key=None, background=None):
+        """A cached PhotoImage icon in the current theme colours.
+
+        With ``background`` (the colour it always sits on) it is made opaque, which Windows paints
+        much faster in places that are repainted often, such as the recipe cards.
+        """
         color = color or self.colors['ink']
         size = self.px(size)
-        cache_key = (name, size, color)
+        cache_key = (name, size, color, background)
         if cache_key not in self._icon_cache:
-            self._icon_cache[cache_key] = ImageTk.PhotoImage(assets.icon(name, size, color), master=self.root)
+            img = assets.icon(name, size, color)
+            if background:
+                img = assets.flatten(img, background)
+            self._icon_cache[cache_key] = ImageTk.PhotoImage(img, master=self.root)
         return self._icon_cache[cache_key]
 
     # Inner padding of every rounded container, all on the spacing scale (``SPACE``).

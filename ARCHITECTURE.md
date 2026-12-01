@@ -146,10 +146,17 @@ on jargon in user-facing strings.
   elements, drawn once per theme (`_box` caches them).
 - **Spacing.** One scale — `SPACE` in `ui/theme/widgets.py`: 4 / 8 / 12 / 16 / 24 / 32 — used
   through `app.space('md')` for card padding, dialog margins and section gaps.
-- **Motion** (`ui/motion.py`). One shared timer runs only while something moves; each frame changes
-  one thing on one container (a `place` offset, a height, a canvas item, a window's opacity).
-  Most tweens last 120–240 ms (the statistics bars grow in a little slower). With **Menos animação**
-  everything happens at once.
+- **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
+  canvas items, a window's opacity (fade-in), and the small toast. Most tweens last 120–240 ms (the
+  statistics bars grow in a little slower). With **Menos animação** everything happens at once.
+- **How Windows paints Tk** (measured on a real Windows desktop in 3.10). Every widget is a native
+  window that Windows paints separately, so anything that moves or resizes a container full of
+  controls repaints all of them on every frame — it looks like the screen drawing itself. Hence:
+  no height/slide animations of cards, pages or panels (they appear at once); rounded boxes use a
+  200 px middle tile, because ttk fills a box by copying that tile over and over (a 48 px tile made
+  every scroll step about a third slower); the mouse wheel moves three lines per notch and adds
+  quick bursts up into one scroll; the recipe list follows a window resize once it settles; the
+  welcome guide builds each step once. `tests/gui_render_budget.py` counts this work.
 - **The budget — never redraw images per frame.** The 3.7 lag came from a ttk progress bar redrawn
   from stretched pictures on every step. Anything that animates is a canvas shape moved with
   `move`/`coords`/`itemconfigure` (progress bar, spinner, seasonal band) or window opacity.

@@ -3,6 +3,14 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.10.0] — 2026-12-01
+
+- **Rolar a lista ficou leve no Windows.** A lista de receitas e os guias não parecem mais estar se desenhando aos pouquinhos: cada volta da rodinha do mouse anda três linhas, como nos outros programas, e a tela é desenhada de uma vez só, também com zoom de 125% e 150%.
+- **Sem tremidas.** O quadro de resumo, as páginas das Configurações e os passos do guia de boas-vindas agora aparecem direto, sem deslizar (era isso que fazia a tela tremer no Windows). O guia de boas-vindas também passa de um passo para o outro na hora.
+- **O ícone do programa em todas as janelas.** A janela principal e todas as outras janelas mostram o ícone das receitas na barra de título e na barra de tarefas do Windows.
+- **Quando o serviço pede uma pausa, o programa espera.** Antes, as receitas que pegavam esse momento eram puladas. Agora o cartão mostra *"O serviço pediu uma pausa: aguardando para continuar esta receita…"*, o programa espera o tempo pedido e tenta de novo até dar certo. Dá para pausar ou fechar a qualquer momento. Só se a espera passar de uns nove minutos a receita fica para você tentar depois.
+- **Limpar lista volta para o começo na hora.** Às vezes a tela ficava parada numa lista vazia. Agora ela volta sempre para a tela de boas-vindas, e **Desfazer** traz as receitas de volta.
+
 ## [3.9.1] — 2026-12-01
 
 - **Um nome só.** O seu nome agora fica num lugar só, em **Configurações → Aparência** (e no guia de boas-vindas). Ele vai no final de cada receita, como quem a escreveu, e o primeiro nome aparece na saudação da tela inicial.

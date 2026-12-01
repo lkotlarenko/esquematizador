@@ -23,8 +23,9 @@ class FakeArea:
 
 class Units(unittest.TestCase):
     def test_windows_notches(self):
-        self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=120)), -1)
-        self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=-240)), 2)
+        # A mouse notch moves three lines, like Windows' own lists.
+        self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=120)), -3)
+        self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=-240)), 6)
 
     def test_mac_and_touchpads(self):
         self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=1)), -1)
@@ -32,8 +33,8 @@ class Units(unittest.TestCase):
         self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=-40)), 3)
 
     def test_x11_buttons(self):
-        self.assertEqual(scrolling.units(SimpleNamespace(num=4, delta=0)), -1)
-        self.assertEqual(scrolling.units(SimpleNamespace(num=5, delta=0)), 1)
+        self.assertEqual(scrolling.units(SimpleNamespace(num=4, delta=0)), -3)
+        self.assertEqual(scrolling.units(SimpleNamespace(num=5, delta=0)), 3)
         self.assertEqual(scrolling.units(SimpleNamespace(num=0, delta=0)), 0)
 
 

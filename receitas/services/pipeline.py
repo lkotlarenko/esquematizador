@@ -24,7 +24,10 @@ from receitas.errors import technical_details
 from receitas.services import listen
 from receitas.services.components import Components
 from receitas.services.groq import extract
-from receitas.services.http import Cancelled, ServiceError
+from receitas.services.http import Cancelled, ServiceError, waiting_notice
+
+# Shown on the card while a service asked us to wait (the recipe is never skipped for that).
+WAITING = 'O serviço pediu uma pausa: aguardando para continuar esta receita…'
 
 Row = dict[str, Any]
 
@@ -80,7 +83,8 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
     previous = copy.deepcopy(row)
     started = time.monotonic()
     try:
-        _read(row, snippet, ctx, previous, started)
+        with waiting_notice(lambda seconds: ctx.step(row['id'], WAITING)):
+            _read(row, snippet, ctx, previous, started)
     except Cancelled:
         row.clear()
         row.update(previous)

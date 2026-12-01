@@ -3,7 +3,7 @@
 import os
 import subprocess
 import sys
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 # Windows taskbar identity; the installer gives its shortcuts the same ID.
 APP_ID = 'EsquematizadorReceitas.Desktop'
@@ -73,3 +73,50 @@ def dpi_awareness() -> int | None:
         except (AttributeError, OSError):
             return DPI_UNAWARE
     return value.value
+
+
+ICON_NAME = 'Receitas.ico'
+
+
+def icon_file(frozen_root: str | None = None, executable: str | None = None) -> Path | None:
+    """The app's multi-size ``.ico`` (16–256 px), from the source files or the installed app.
+
+    Looked for inside the ``receitas`` package (source files, and ``_internal/receitas`` in the
+    installed app), in PyInstaller's unpack folder, and next to the program itself.
+    """
+    candidates = [Path(__file__).resolve().parents[1] / ICON_NAME]
+    root = frozen_root if frozen_root is not None else getattr(sys, '_MEIPASS', None)
+    if root:
+        candidates.append(Path(root) / 'receitas' / ICON_NAME)
+    exe = Path(executable or sys.executable).resolve().parent
+    candidates += [exe / '_internal' / 'receitas' / ICON_NAME, exe / ICON_NAME]
+    return next((p for p in candidates if p.is_file()), None)
+
+
+def set_windows_icon(hwnd: int, ico: str | Path) -> bool:
+    """Give one Windows window its titlebar and taskbar icons at the screen's real sizes.
+
+    Tk's own icon call picks one size and lets Windows stretch it; loading the ``.ico`` at the
+    system's small and large icon sizes keeps it sharp at 125 % and 150 %. False outside Windows
+    or when Windows refuses (the icon Tk set stays).
+    """
+    if sys.platform != 'win32' or not hwnd:
+        return False
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    image_icon, load_from_file, wm_seticon = 1, 0x10, 0x80
+    done = False
+    for which, metric_x, metric_y in ((0, 49, 50), (1, 11, 12)):  # ICON_SMALL/SM_CXSMICON, ICON_BIG/SM_CXICON
+        handle = user32.LoadImageW(
+            None,
+            str(ico),
+            image_icon,
+            user32.GetSystemMetrics(metric_x),
+            user32.GetSystemMetrics(metric_y),
+            load_from_file,
+        )
+        if handle:
+            user32.SendMessageW(hwnd, wm_seticon, which, handle)
+            done = True
+    return done

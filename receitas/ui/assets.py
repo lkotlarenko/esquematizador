@@ -300,6 +300,44 @@ def placeholder(w: int, h: int, radius: int, bg: str, fg: str) -> Image.Image:
     return base
 
 
+def widen_middle(img: Image.Image, border: int, middle: int) -> Image.Image:
+    """A 9-slice box with its flat middle widened to ``middle`` pixels (corners kept as drawn).
+
+    The edges and centre of a rounded box are uniform along their length, so stretching them is
+    an exact copy: the result looks the same as drawing the big box, at a fraction of the cost.
+    """
+    w, h = img.size
+    big = 2 * border + middle
+    out = Image.new(img.mode, (big, big))
+    for x0, x1, nx0, nx1 in (
+        (0, border, 0, border),
+        (border, w - border, border, big - border),
+        (w - border, w, big - border, big),
+    ):
+        for y0, y1, ny0, ny1 in (
+            (0, border, 0, border),
+            (border, h - border, border, big - border),
+            (h - border, h, big - border, big),
+        ):
+            piece = img.crop((x0, y0, x1, y1))
+            if (nx1 - nx0, ny1 - ny0) != piece.size:
+                piece = piece.resize((nx1 - nx0, ny1 - ny0), Image.Resampling.NEAREST)
+            out.paste(piece, (nx0, ny0))
+    return out
+
+
+def flatten(img: Image.Image, background: str) -> Image.Image:
+    """``img`` laid on a solid ``background`` (no transparency left).
+
+    Tk on Windows paints pictures that have see-through pixels by blending them with what is
+    behind, every time they are drawn; an opaque picture is a plain copy. Pictures that sit on a
+    known colour (the cards) are flattened once, so scrolling repaints them cheaply.
+    """
+    base = Image.new('RGBA', img.size, _hex(background))
+    base.alpha_composite(img.convert('RGBA'))
+    return base.convert('RGB')
+
+
 def thumbnail(source: Image.Image, w: int, h: int, radius: int) -> Image.Image:
     """Crop a video thumbnail to ``w``×``h`` with rounded corners."""
     img = ImageOps.fit(source.convert('RGBA'), (w * SS, h * SS), Image.Resampling.LANCZOS)

@@ -118,9 +118,16 @@ class SetupWizard:
         sb.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)
         self.canvas.configure(yscrollcommand=sb.set)
-        self.body = ttk.Frame(self.canvas, padding=(2, 2, px(14), px(10)))
-        self.item = self.canvas.create_window((0, 0), window=self.body, anchor='nw')
-        self.body.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.content = ttk.Frame(self.canvas, padding=(2, 2, px(14), px(10)))
+        self.item = self.canvas.create_window((0, 0), window=self.content, anchor='nw')
+        self.content.bind(
+            '<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all'))
+        )
+        # Each step is built once and kept (rebuilding every control on each step was slow on
+        # Windows); ``self.body`` is the step being shown, where the building helpers add things.
+        self.pages = {}
+        self.key_buttons = {}
+        self.body = self.content
         self.canvas.bind('<Configure>', self.resize)
         self.labels = []
         self.show()
@@ -129,6 +136,7 @@ class SetupWizard:
     # --- building blocks -----------------------------------------------------------
     def resize(self, e):
         self.canvas.itemconfigure(self.item, width=e.width)
+        self.labels = [label for label in self.labels if label.winfo_exists()]
         for label in self.labels:
             label.configure(wraplength=max(200, e.width - 30))
 
@@ -349,16 +357,30 @@ class SetupWizard:
 
     # --- pages ----------------------------------------------------------------------
     def show(self):
-        for child in self.body.winfo_children():
-            child.destroy()
-        self.labels = []
         i = self.index
+        last = len(TITLES) - 1
+        for page in self.pages.values():
+            page.pack_forget()
+        if i == last and i in self.pages:  # the summary always shows the latest choices
+            self.pages.pop(i).destroy()
+        page = self.pages.get(i)
+        built = page is not None
+        if page is None:
+            page = self.pages[i] = ttk.Frame(self.content)
+        self.body = page
+        page.pack(fill='both', expand=True)
         px = self.app.px
         self.title.configure(text=TITLES[i])
         self.progress.set(f'Passo {i + 1} de {len(TITLES)}')
         self.bar['value'] = i + 1
         self.prev.configure(state='normal' if i else 'disabled')
         self.next.configure(text='Salvar e começar' if i == len(TITLES) - 1 else 'Continuar')
+        if built:
+            if i in self.key_buttons:
+                self.testbtn = self.key_buttons[i]
+                self.testbtn.configure(state='disabled' if self.pending else 'normal')
+            self.canvas.yview_moveto(0)
+            return
         if i == 0:
             self.text('Que bom ter você aqui ♡', 'Section.TLabel')
             self.text(
@@ -411,6 +433,7 @@ class SetupWizard:
             ttk.Label(sample, textvariable=self.social_preview, style='CardSub.TLabel').pack(anchor='w')
         elif i in (2, 3):
             self.key_page(KEY_NAMES[i - 2])
+            self.key_buttons[i] = self.testbtn
             self.testbtn.configure(state='disabled' if self.pending else 'normal')
         elif i == 4:
             self.field('Pasta para os documentos', self.output, True)
@@ -473,7 +496,7 @@ class SetupWizard:
                 for k in KEY_NAMES
             }
             for label, value in (
-                ('Seu nome', self.author.get().strip() or 'sem linha de crédito'),
+                ('Seu nome', self.author.get().strip() or 'falta escrever'),
                 ('Perfil', self.social['social_handle'].get().strip() or 'sem divulgação'),
                 ('Pasta', self.output.get()),
                 ('Chave do YouTube', 'testada ✓' if tested[KEY_NAMES[0]] else 'ainda não testada'),
@@ -521,8 +544,8 @@ class SetupWizard:
 
     def reveal(self, widget):
         self.canvas.update_idletasks()
-        total = max(1, self.body.winfo_height())
-        top = widget.winfo_rooty() - self.body.winfo_rooty()
+        total = max(1, self.content.winfo_height())
+        top = widget.winfo_rooty() - self.content.winfo_rooty()
         bottom = top + widget.winfo_height()
         start, end = self.canvas.yview()
         if top < start * total:
@@ -546,23 +569,6 @@ class SetupWizard:
                 return
         self.index = max(0, self.index + d)
         self.show()
-        self.slide(d)
-
-    def slide(self, direction: int) -> None:
-        """The new step slides in from the side it comes from (moves one canvas item; no re-layout)."""
-        motion = self.app.motion
-        if motion.reduced() or not direction:
-            return
-        shift = self.app.px(28) * (1 if direction > 0 else -1)
-        self.canvas.coords(self.item, shift, 0)
-        motion.tween(
-            shift,
-            0,
-            170,
-            lambda v: self.canvas.coords(self.item, int(v), 0),
-            lambda: self.canvas.coords(self.item, 0, 0),
-            key=('wizard', str(self.canvas)),
-        )
 
     def finish(self, then_templates=False):
         if self.pending:

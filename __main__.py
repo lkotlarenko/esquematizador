@@ -27,7 +27,11 @@ def main():
 
         if '--check' in sys.argv:
             from receitas import __version__
+            from receitas.system.desktop import icon_file
 
+            if sys.platform == 'win32' and icon_file() is None:
+                # The titlebar and taskbar icon must ship with the app (multi-size .ico).
+                raise FileNotFoundError('Receitas.ico')
             print(f'Esquematizador {__version__}: importacao OK')
             return 0
         run()
