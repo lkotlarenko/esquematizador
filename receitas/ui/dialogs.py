@@ -72,8 +72,11 @@ GUIDE = [
     ),
     (
         'Seus modelos de documento',
-        'Para mudar a letra, as cores ou a ordem das partes dos documentos, abra Configurações → Documentos → '
-        'Abrir modelos.\n\nNa janela dos modelos, clique em "Como funciona?" para ver um passo a passo, com calma. '
+        'Os documentos saem no Modelo Padrão: letra Calibri, títulos em azul-escuro, ingredientes em lista com '
+        'marcadores e, no final, "Receita escrita por" com o seu nome.\n\n'
+        'Para mudar a letra, as cores ou a ordem das partes, abra Configurações → Documentos → Abrir modelos e '
+        'clique em "Duplicar" para criar o seu (o Modelo Padrão vem com o programa e não muda). '
+        'Na janela dos modelos, "Como funciona?" mostra um passo a passo, com calma. '
         'Os documentos que já existem não mudam.',
     ),
     (
@@ -91,8 +94,12 @@ GUIDE = [
     ),
     (
         'Ajustes e ajuda',
-        'Em Configurações você muda o tamanho das letras, o tema claro ou escuro, seu nome no final das receitas, '
-        'a pasta dos documentos e o Google Drive.\n\n'
+        'Seu nome fica em Configurações → Aparência. Ele é obrigatório, porque aparece no final de cada receita '
+        '("Receita escrita por…") e, com o primeiro nome, na saudação da tela inicial.\n\n'
+        'Também em Configurações: o tamanho das letras e o tema claro ou escuro (Aparência), a pasta dos documentos '
+        '(Rotina) e o Google Drive.\n\n'
+        'Quando sai uma versão nova, o programa avisa. Em "Atualizar agora", ele baixa e confere a versão nova e abre '
+        'o instalador, que fecha o programa, atualiza e abre de novo. Seus ajustes e receitas continuam do mesmo jeito.\n\n'
         'Se algo der errado, o programa explica o que aconteceu e o que tentar, com um botão para tentar de novo.\n\n'
         'Atalhos: Ctrl+Enter começa a busca · Ctrl+S salva a correção · F1 abre este guia.',
     ),

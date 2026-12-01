@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import os
 import shutil
 import subprocess
@@ -33,27 +32,30 @@ def pdf_path(docx: Path) -> Path:
     return path
 
 
-def _ps(value: Path) -> str:
-    return "'" + str(value).replace("'", "''") + "'"
+# Asks Word (in the background, read-only) to export the PDF; Word always closes. The script is
+# fixed, plain text: the two file names travel in environment variables (which keep accents and
+# apostrophes intact), so nothing is encoded or generated per document.
+WORD_SCRIPT = '; '.join(
+    [
+        "$ErrorActionPreference = 'Stop'",
+        '$word = New-Object -ComObject Word.Application',
+        '$word.Visible = $false',
+        '$word.DisplayAlerts = 0',
+        'try { $doc = $word.Documents.Open($env:ESQ_WORD_DOCX, $false, $true)',
+        '$doc.ExportAsFixedFormat($env:ESQ_WORD_PDF, 17)',  # 17 = PDF
+        '$doc.Close($false) } finally { $word.Quit() }',
+    ]
+)
 
 
-def word_script(docx: Path, pdf: Path) -> str:
-    """PowerShell that asks Word (hidden, read-only) to export the PDF; Word always closes."""
-    return '\n'.join(
-        [
-            "$ErrorActionPreference = 'Stop'",
-            '$word = New-Object -ComObject Word.Application',
-            '$word.Visible = $false',
-            '$word.DisplayAlerts = 0',
-            'try {',
-            f'  $doc = $word.Documents.Open({_ps(docx)}, $false, $true)',
-            f'  $doc.ExportAsFixedFormat({_ps(pdf)}, 17)',  # 17 = PDF
-            '  $doc.Close($false)',
-            '} finally {',
-            '  $word.Quit()',
-            '}',
-        ]
-    )
+def word_command(shell: Path) -> list[str]:
+    """How PowerShell is asked to run ``WORD_SCRIPT`` (no hidden-window or encoded-command switches)."""
+    return [str(shell), '-NoProfile', '-NonInteractive', '-Command', WORD_SCRIPT]
+
+
+def word_environment(docx: Path, pdf: Path) -> dict[str, str]:
+    """The environment for ``word_command``: this process's, plus the two file names."""
+    return dict(os.environ, ESQ_WORD_DOCX=str(docx), ESQ_WORD_PDF=str(pdf))
 
 
 def libreoffice() -> Path | None:
@@ -69,9 +71,12 @@ def powershell() -> Path | None:
     """Windows PowerShell (it asks Word to save the PDF); None elsewhere."""
     if os.name != 'nt':
         return None
-    from receitas.update.installer import powershell as find
-
-    return find()
+    root = os.environ.get('SystemRoot') or r'C:\Windows'
+    candidate = Path(root) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
+    if candidate.is_file():
+        return candidate
+    found = shutil.which('powershell')
+    return Path(found) if found else None
 
 
 def save_pdf(docx: Path, run: Callable[..., Any] = subprocess.run) -> Path:
@@ -82,17 +87,7 @@ def save_pdf(docx: Path, run: Callable[..., Any] = subprocess.run) -> Path:
     target = pdf_path(docx)
     shell = powershell()
     if shell is not None:
-        encoded = base64.b64encode(word_script(docx, target).encode('utf-16-le')).decode('ascii')
-        command = [
-            str(shell),
-            '-NoProfile',
-            '-NonInteractive',
-            '-WindowStyle',
-            'Hidden',
-            '-EncodedCommand',
-            encoded,
-        ]
-        result = _run(run, command)
+        result = _run(run, word_command(shell), env=word_environment(docx, target))
         if target.is_file():
             return target
         office = libreoffice()  # no Word (or it failed): try LibreOffice before giving up
@@ -114,9 +109,12 @@ def save_pdf(docx: Path, run: Callable[..., Any] = subprocess.run) -> Path:
     return target
 
 
-def _run(run: Callable[..., Any], command: list[str]) -> Any:
+def _run(run: Callable[..., Any], command: list[str], env: dict[str, str] | None = None) -> Any:
+    extra: dict[str, Any] = {'env': env} if env is not None else {}
     try:
-        return run(command, capture_output=True, timeout=TIMEOUT, creationflags=NO_WINDOW, check=False)
+        return run(
+            command, capture_output=True, timeout=TIMEOUT, creationflags=NO_WINDOW, check=False, **extra
+        )
     except subprocess.TimeoutExpired:
         raise AppError('pdf_failed', detail='timeout') from None
     except OSError as exc:

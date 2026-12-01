@@ -121,7 +121,7 @@ development. Installs, updates and uninstalls never touch it.
 | `componentes/` | yt-dlp and Deno for listening to videos |
 | `audio-temp/` | audio being transcribed (removed afterwards and at start-up) |
 | `document-backups/` | the previous version of every document **Atualizar documento** changed |
-| `atualizacao/` | downloaded updates (removed at the next start) and the installer log |
+| (update cache) | downloaded updates and the installer log live in the per-user *cache* folder instead (`%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao`, `~/Library/Caches/…`, `~/.cache/…`), removed at the next start |
 | `onboarding.json`, `update-state.json`, `limite-diario.json`, `lembrete.json` | small remembered states |
 | `drive-token.json` | Google Drive sign-in (API mode only) |
 | `runtime.log`, `startup.log` | technical details for someone helping her (never shown raw) |

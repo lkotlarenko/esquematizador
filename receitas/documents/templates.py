@@ -1,8 +1,10 @@
 """Document templates: a list of sections, each with its own text and look.
 
 A template is plain JSON, kept one file per template in the user-data ``templates``
-folder. The built-in "Modelo Padrão" lives only in code, is read-only and produces
-exactly the documents earlier versions made. Users duplicate it to customize.
+folder. The built-in "Modelo Padrão" lives only in code and is read-only; users duplicate it
+to customize. Since 3.11 it is the layout made with the app by the person it was written for
+(Calibri, dark-blue headings, ingredients in a bulleted list); the layout of earlier versions
+is ``classic_template`` and is still used to bring 3.1 settings over unchanged.
 
 Section text uses wildcards in braces, replaced for each recipe::
 
@@ -11,8 +13,9 @@ Section text uses wildcards in braces, replaced for each recipe::
 
 ``{ingredientes}`` must stand alone on its line and becomes the ingredient list.
 ``{preparo}`` alone on its line leaves an empty line to write the method in Word.
-Lines with ``{autor}``, ``{perfil}`` or ``{divulgacao}`` are left out while those
-details are empty, so no half sentence is printed.
+Lines with ``{perfil}`` or ``{divulgacao}`` are left out while those details are empty, so no
+half sentence is printed. ``{autor}`` is "Seu nome", which is required, so its line always shows
+(it is still left out if an old configuration ever had it empty).
 """
 
 from __future__ import annotations
@@ -51,7 +54,7 @@ WILDCARDS = (
     ('{data}', 'Data', 'A data do dia em que o documento foi criado.'),
     ('{ingredientes}', 'Ingredientes', 'A lista de ingredientes. Fica sozinha em uma linha.'),
     ('{preparo}', 'Espaço do preparo', 'Uma linha vazia para você escrever o modo de preparo no Word.'),
-    ('{autor}', 'Seu nome', 'O seu nome, como está em Configurações → Rotina.'),
+    ('{autor}', 'Seu nome', 'O seu nome, como está em Configurações → Aparência.'),
     ('{perfil}', 'Perfil', 'O seu perfil nas redes sociais.'),
     ('{divulgacao}', 'Frase de divulgação', 'A frase de divulgação com o seu perfil.'),
 )
@@ -171,10 +174,19 @@ class TemplateError(ValueError):
     """A template that cannot be used. The message is plain Portuguese for the user."""
 
 
-def section(kind: str) -> dict[str, Any]:
-    """A new section as offered by "+ Adicionar seção"."""
+def section(kind: str, template: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A new section as offered by "+ Adicionar seção".
+
+    With ``template``, it takes the letter most of that template uses (a new part in a Calibri
+    model is Calibri too, not the general default).
+    """
     label, text, extra = KINDS[kind]
-    return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **extra)}
+    style = dict(STYLE_DEFAULTS, **extra)
+    fonts = [s['style'].get('font') for s in (template or {}).get('sections', []) if isinstance(s, dict)]
+    fonts = [f for f in fonts if f in FONTS]
+    if fonts and 'font' not in extra:
+        style['font'] = max(fonts, key=fonts.count)  # ties: the first one used
+    return {'kind': kind, 'text': text, 'style': style}
 
 
 def plain(kind: str, text: str, **style: Any) -> dict[str, Any]:
@@ -182,8 +194,47 @@ def plain(kind: str, text: str, **style: Any) -> dict[str, Any]:
     return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **style)}
 
 
+HEADING_BLUE = '1F3864'
+
+
+def _calibri(kind: str, text: str, **style: Any) -> dict[str, Any]:
+    """A section in the built-in model's look: Calibri 11 unless said otherwise."""
+    return {'kind': kind, 'text': text, 'style': {**STYLE_DEFAULTS, 'font': 'Calibri', 'size': 11, **style}}
+
+
 def default_template() -> dict[str, Any]:
-    """The built-in model. Paragraph for paragraph the same as the 3.1 default."""
+    """The built-in "Modelo Padrão".
+
+    Video link and channel; the recipe title; dark-blue headings in Calibri 13 ("Como fazer…",
+    "Ingredientes da receita de…", "Modo de preparo"); the ingredients as a bulleted list in
+    lowercase; room for the method; the promotion line; the author line (always filled in, since
+    "Seu nome" is required) and the reference link.
+    """
+    heading = {'size': 13, 'bold': True, 'color': HEADING_BLUE, 'blank_after': False}
+    return {
+        'version': FORMAT_VERSION,
+        'name': BUILTIN_NAME,
+        'options': dict(OPTION_DEFAULTS),
+        'sections': [
+            _calibri('video', '{link}\n\nCanal {canal}'),
+            _calibri('title', '{titulo}'),
+            _calibri('text', 'Como fazer {receita}', **heading),
+            _calibri('text', 'Para a receita de {receita},', size=13),
+            _calibri('text', 'Ingredientes da receita de {receita}', **heading),
+            _calibri('ingredients', '{ingredientes}', list='bullet', case='lower'),
+            _calibri('preparation', 'Modo de preparo', **heading),
+            _calibri('text', '{preparo}'),
+            _calibri('text', '{divulgacao}'),
+            _calibri('text', 'SUBTITULO'),
+            _calibri('footer', 'Receita escrita por {autor} em {data}.'),
+            _calibri('footer', 'Referência:\n{link}', blank_after=False),
+        ],
+    }
+
+
+def classic_template() -> dict[str, Any]:
+    """The built-in model of versions up to 3.10 (Arial 11), paragraph for paragraph the 3.1
+    default. Used to bring 3.1 settings over without changing how their documents look."""
     return {
         'version': FORMAT_VERSION,
         'name': BUILTIN_NAME,
@@ -495,7 +546,7 @@ def from_legacy(template: str | None, flags: dict[Any, Any] | None = None) -> di
     if untouched and flags == LEGACY_FLAGS:
         return None
     if untouched:
-        result = default_template()
+        result = classic_template()
         if not flags['channel_on_next_line']:
             result['sections'][0]['text'] = '{link} - {canal}'
         result['sections'][4]['style']['list'] = bullets

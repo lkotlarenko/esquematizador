@@ -1,12 +1,7 @@
 """Update safety: a failed Windows update reopens the old version; leftovers are cleaned."""
 
-import base64
-import os
-import shutil
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -15,103 +10,28 @@ from receitas.errors import AppError
 from receitas.update import installer
 from receitas.update.installer import (
     UPDATE_FAILED_FLAG,
-    WINDOWS_INSTALLER,
-    Installer,
     clean_previous_version,
-    powershell,
-    windows_waiter,
 )
-from tests.test_native_updates import native_release
 
 ACCENTED = "Pasta João D'Ávila"
 
 
-def decoded(command):
-    return base64.b64decode(command[-1]).decode('utf-16-le')
+@unittest.skipUnless(sys.platform == 'win32', 'Windows signature check')
+class WindowsSignature(unittest.TestCase):
+    """The real WinVerifyTrust call: a signed program, and an unsigned one."""
+
+    def test_python_is_signed_and_a_fresh_file_is_not(self):
+        self.assertIn(installer.authenticode(Path(sys.executable)), ('signed', 'unverified'))
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / 'Esquematizador-Instalador-Windows.exe'
+            fake.write_bytes(b'MZ' + b'\0' * 4000)
+            self.assertEqual(installer.authenticode(fake), 'unsigned')
 
 
-class WindowsHandoff(unittest.TestCase):
-    def setUp(self):
-        t = tempfile.TemporaryDirectory()
-        self.addCleanup(t.cleanup)
-        self.root = Path(t.name) / ACCENTED
-
-    def installer(self, **kwargs):
-        return Installer(
-            native_release(**{WINDOWS_INSTALLER: b'x'}),
-            self.root / 'Programs' / 'Esquematizador',
-            kind='windows',
-            work_dir=self.root / 'dados' / 'atualizacao',
-            platform='win32',
-            **kwargs,
-        )
-
-    def test_silent_install_with_log_and_reopen_on_failure(self):
-        work = self.installer()
-        with patch.object(installer, 'powershell', return_value=Path('powershell.exe')):
-            command = work.windows_command(self.root / 'setup.exe')
-        self.assertEqual(
-            command[1:6], ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand']
-        )
-        script = decoded(command)
-        self.assertIn('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RELAUNCH=1 /LOG="', script)
-        self.assertIn("D''Ávila", script)  # the apostrophe is escaped, the accent kept
-        self.assertIn('WaitForExit()', script)
-        self.assertNotIn('-Wait ', script)  # would also wait for the reopened program
-        self.assertIn('Esquematizador.exe', script)
-        self.assertIn(UPDATE_FAILED_FLAG, script)
-
-    def test_without_powershell_the_installer_runs_directly(self):
-        work = self.installer()
-        with patch.object(installer, 'powershell', return_value=None):
-            command = work.windows_command(self.root / 'setup.exe')
-        self.assertEqual(command[0], self.root / 'setup.exe')
-        self.assertIn('/RELAUNCH=1', command)
-
-    def test_launch_apply_starts_the_helper_detached(self):
-        work = self.installer()
-        with (
-            patch.object(installer, 'powershell', return_value=Path('powershell.exe')),
-            patch('receitas.update.installer.subprocess.Popen') as popen,
-        ):
-            work.launch_apply(self.root / 'setup.exe', pid=10)
-        self.assertEqual(popen.call_args.args[0][0], 'powershell.exe')
-
-
-@unittest.skipUnless(os.name == 'nt' and powershell(), 'needs Windows PowerShell')
-class WindowsHelperForReal(unittest.TestCase):
-    """Runs the generated PowerShell on Windows, in a folder with spaces, accents and an apostrophe."""
-
-    def run_helper(self, installer_args, exit_note):
-        folder = Path(tempfile.mkdtemp()) / ACCENTED
-        folder.mkdir(parents=True)
-        self.addCleanup(shutil.rmtree, folder.parent, True)
-        marker = folder / 'reaberto.txt'
-        reopen_script = folder / 'reabrir.py'
-        reopen_script.write_text(
-            f'import sys\nopen(r"{marker}", "w", encoding="utf-8").write(" ".join(sys.argv[1:]))\n',
-            encoding='utf-8',
-        )
-        script = windows_waiter(Path(sys.executable), installer_args, [Path(sys.executable), reopen_script])
-        encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
-        subprocess.run(
-            [str(powershell()), '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-            check=True,
-            timeout=120,
-        )
-        for _ in range(100):
-            if marker.exists() and marker.read_text(encoding='utf-8'):
-                return marker.read_text(encoding='utf-8')
-            time.sleep(0.2)
-        return None
-
-    def test_failed_installer_reopens_old_version(self):
-        # python.exe stands in for the installer: "-c exit(7)" fails like a broken install.
-        note = self.run_helper(['-c', 'exit(7)'], 7)
-        self.assertEqual(note, f'{UPDATE_FAILED_FLAG} 7')
-
-    def test_successful_installer_reopens_nothing(self):
-        self.assertIsNone(self.run_helper(['-c', 'exit(0)'], 0))
+class Elsewhere(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'not Windows')
+    def test_signature_check_says_unknown_outside_windows(self):
+        self.assertEqual(installer.authenticode(Path(sys.executable)), 'unknown')
 
 
 class FailedUpdateMessage(unittest.TestCase):

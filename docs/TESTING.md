@@ -43,15 +43,15 @@ since that is where most path problems appear.
    - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows its own decoration; shapes fade in and out at the edges and stop during a search. (Kept as a surprise: never describe them in user-facing docs.)
 3. **Update from the previous release** (install the previous version first)
    - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).
-   - [ ] "Atualizar agora" → the program closes, installs silently and **reopens by itself**.
+   - [ ] "Atualizar agora" → Setup's small progress window appears (no console window), the program closes, installs and **reopens by itself**; the antivirus (Windows Security, and any other installed) raises no warning during the whole update.
    - [ ] *Configurações → Aplicativos* shows the new version; the program folder has no leftover `.update` files.
    - [ ] Settings, keys, templates and today's recipes are unchanged.
-   - [ ] After the next start, `%APPDATA%\EsquematizadorReceitas\atualizacao` has no `.exe` left.
+   - [ ] After the next start, `%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao` has no `.exe` left, and no `.ps1`, `.bat`, `.cmd` or `.sh` file was created anywhere.
 4. **Failed update** (simulates a broken install)
    - [ ] On the program folder (`%LOCALAPPDATA%\Programs\Esquematizador`): *Propriedades → Segurança →
          Editar*, select your user and tick **Negar** for *Gravar*. Then update from the app.
    - [ ] The old version **reopens by itself** with "Não deu para concluir a atualização".
-   - [ ] `%APPDATA%\EsquematizadorReceitas\atualizacao\instalacao.log` exists.
+   - [ ] `%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao\instalacao.log` exists.
    - [ ] Remove the **Negar** tick again afterwards.
 5. **Uninstall**
    - [ ] *Configurações → Aplicativos → Desinstalar* removes the program and shortcuts;

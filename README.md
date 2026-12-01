@@ -167,7 +167,7 @@ Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de 
 
 ### Atualizações
 
-Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa, confere se o arquivo chegou perfeito, instala e abre de novo sozinho. Seus ajustes, chaves e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
+Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa a versão nova, confere se o arquivo chegou perfeito e abre o instalador de sempre. No Windows aparece uma janelinha de instalação: ela fecha o programa, atualiza e abre de novo sozinha. Se algo der errado no meio, a versão de antes volta e explica o que aconteceu. Seus ajustes, chaves, modelos e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
 
 Em **Configurações → Atualizações** você pode desligar a verificação automática ou procurar uma versão nova na hora.
 
@@ -182,6 +182,8 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 | F1 | Abre o guia "Como usar" |
 
 ### Montar o seu modelo de documento
+
+Os documentos saem no **Modelo Padrão**: o link do vídeo e o canal, o nome da receita, títulos em azul-escuro (*Como fazer…*, *Ingredientes da receita de…*, *Modo de preparo*) em letra Calibri, os ingredientes numa lista com marcadores, espaço para o modo de preparo e, no final, *"Receita escrita por"* com o **seu nome** (o de **Configurações → Aparência**).
 
 Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…** (ou, no fim do guia de boas-vindas, em **Salvar e abrir os modelos**).
 
@@ -200,7 +202,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Data | `{data}` | a data do dia |
   | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
   | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
-  | Seu nome | `{autor}` | o seu nome |
+  | Seu nome | `{autor}` | o seu nome, de **Configurações → Aparência** |
   | Perfil | `{perfil}` | o seu perfil nas redes |
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
@@ -327,13 +329,14 @@ git push origin vX.Y.Z
 ## How the updater works
 
 - On startup (5 s later, in the background, at most once every 20 h) an installed copy asks the GitHub API for the latest release. **Depois** snoozes that version for a day; **Configurações → Atualizações** turns the automatic check off.
-- **Atualizar agora** downloads the file that matches how this copy was installed (`receitas/update/installer.py`, `install_kind()`), into the user-data folder, and verifies it against `SHA256SUMS.txt` before anything changes:
+- **Atualizar agora** downloads the file that matches how this copy was installed (`receitas/update/installer.py`, `install_kind()`) into a per-user cache folder (`%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao`, `~/Library/Caches/…`, `~/.cache/…`), with the app's User-Agent. Nothing changes until the file has the size GitHub announced, starts like the right kind of program (`MZ`, ELF, a `.dmg` trailer), matches `SHA256SUMS.txt` and, on Windows, carries no broken Authenticode signature (unsigned is accepted until code signing is approved).
+- The update never writes or runs scripts and never starts hidden shells (the patterns antivirus programs flag in updaters; `tests/test_native_updates.py` guards this):
 
 | Installed as | Update |
 |---|---|
-| Windows installer | A hidden PowerShell runs the new installer with `/VERYSILENT /RELAUNCH=1 /LOG=…`; Inno closes the app, upgrades in place and reopens it. If the installer fails (Inno rolls back), the helper reopens the old version with `--update-failed <code>`, which shows the friendly error; the log is `<dados>/atualizacao/instalacao.log`. |
-| AppImage | Replaces the AppImage file (old one kept as `.anterior` until the new version has started) and reopens after the app exits. |
-| macOS `.app` | Mounts the `.dmg`, swaps the `.app` with a backup (restored on failure, removed once the new version starts) and reopens it; if the image can't be mounted the old app reopens. |
+| Windows installer | The installer is opened the normal Windows way (`os.startfile`, a visible window) with Inno Setup's standard switches `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH=1 /LOG=…`. Setup (`CloseApplications=yes`, fixed `AppId`) closes the app, upgrades in place and reopens it. If it fails, Setup rolls back and reopens the old version with `--update-failed`, which shows the friendly error; the log is `instalacao.log` in the update cache. |
+| AppImage | The file is replaced in Python (old one kept as `.anterior` until the new version has started); the launcher `exec`s the new one after the app has closed and released its lock. |
+| macOS `.app` | `hdiutil`/`ditto` (plain argument lists) copy the new `.app` next to the old one and swap them, rolling back on failure; the launcher runs `open -n` on it after the app has closed. If the image can't be opened, nothing changes and the app explains why. |
 
 - Downloaded installers are deleted at the next start; the update folder never grows.
 - Copies run from the source files (or the old ZIP from before 3.3) don't update themselves; the download page has the installers.

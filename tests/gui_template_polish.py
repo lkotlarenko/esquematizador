@@ -63,12 +63,12 @@ def main():
         assert e.selected == 2
         e.undo()
         assert [s['kind'] for s in e.data['sections']] == kinds
-        # The mouse handler maps a position to a row and goes through the same path
+        # Dragging in the parts list maps the pointer to a row and goes through the same path
         # (row 0 dragged onto row 0: nothing moves).
         e.section_list.selection_clear(0, 'end')
         e.section_list.selection_set(0)
         e.section_clicked()
-        assert e.drag_section(type('Event', (), {'y': 0})()) == 'break'
+        e.drag_to_row(e.section_list.nearest(0))
         assert [s['kind'] for s in e.data['sections']] == kinds
 
         # "Letras": the title in capitals, in the preview too.

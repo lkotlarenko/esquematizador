@@ -488,8 +488,8 @@ class EditorLayout:
         self.word_button.pack(side='right')
         note = ttk.Label(
             parent,
-            text='Com uma receita de exemplo. Seu nome e o perfil vêm de Configurações; '
-            'as linhas com eles somem enquanto estiverem vazios.',
+            text='Com uma receita de exemplo. Seu nome vem de Configurações → Aparência; o perfil e a frase de '
+            'divulgação, de Configurações → Documentos (as linhas com eles somem enquanto estiverem vazios).',
             style='CardSmall.TLabel',
             wraplength=px(300),
             justify='left',

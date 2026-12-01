@@ -6,8 +6,12 @@
 ;   Configurações → Aplicativos for a clean uninstall.
 ; - Upgrades in place (fixed AppId). Settings, keys, templates and history live in
 ;   %APPDATA%\EsquematizadorReceitas and are never touched by install or uninstall.
-; - The in-app updater runs:  /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH=1
-;   and the app reopens by itself when the update is done.
+; - The in-app updater opens this installer the normal Windows way (a visible window, no
+;   command prompt, no helper scripts) with Inno Setup's standard upgrade switches:
+;     /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH=1 /LOG=...
+;   Setup closes the program, updates it in place and reopens it. If installing fails, Setup
+;   puts the old files back and reopens the old version with --update-failed, which explains
+;   the problem calmly (see [Code] below).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -58,8 +62,8 @@ Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=force
-RestartApplications=no
+CloseApplications=yes
+RestartApplications=yes
 ShowLanguageDialog=no
 InfoBeforeFile=privacidade.txt
 
@@ -160,4 +164,31 @@ function ShouldRelaunch: Boolean;
 begin
   { Set by the in-app updater, so the program reopens after a silent update. }
   Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+var
+  InstallSucceeded: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssDone then
+    InstallSucceeded := True;
+end;
+
+procedure DeinitializeSetup;
+var
+  Exe: String;
+  Code: Integer;
+begin
+  { An update that didn't finish: Setup has put the old files back. Reopen the old version so
+    it can explain what happened, instead of leaving her with the program closed. }
+  if ShouldRelaunch and not InstallSucceeded then
+  begin
+    try
+      Exe := ExpandConstant('{app}\{#AppExe}');
+      if FileExists(Exe) then
+        Exec(Exe, '--update-failed 1', '', SW_SHOWNORMAL, ewNoWait, Code);
+    except
+    end;
+  end;
 end;

@@ -19,6 +19,8 @@ def main() -> None:
     try:
         with InstanceLock(APP_HOME / 'app.lock'):
             run_desktop()
+        # macOS/Linux update: the new version starts now that this copy has let go of its lock.
+        installer.relaunch_after_exit()
     except AlreadyRunning:
         root = tk.Tk()
         root.withdraw()

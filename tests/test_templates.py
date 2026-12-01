@@ -20,6 +20,7 @@ from receitas.documents.templates import (
     MIGRATED_NAME,
     TemplateError,
     TemplateLibrary,
+    classic_template,
     clean_template,
     default_template,
     from_legacy,
@@ -99,7 +100,7 @@ class MigrationKeepsDocumentsIdentical(unittest.TestCase):
                                 old = legacy_engine.build(
                                     r, source, ISO, warning, author, dict(brand, **flags)
                                 )
-                                template = from_legacy(source, flags) or default_template()
+                                template = from_legacy(source, flags) or classic_template()
                                 new = build_document(
                                     render(r, template, ISO, warning, author, options(brand))
                                 )
@@ -114,7 +115,7 @@ class MigrationKeepsDocumentsIdentical(unittest.TestCase):
         migrated = from_legacy(LEGACY_TEMPLATE, {'ingredient_bullets': False})
         self.assertEqual(migrated['name'], MIGRATED_NAME)
         self.assertEqual(migrated['sections'][4]['style']['list'], 'none')
-        self.assertEqual(len(migrated['sections']), len(default_template()['sections']))
+        self.assertEqual(len(migrated['sections']), len(classic_template()['sections']))
 
     def test_hand_edited_template_keeps_its_lines(self):
         migrated = from_legacy(self.HAND_EDITED)
@@ -206,7 +207,7 @@ class SectionStyles(unittest.TestCase):
         self.root = Path(t.name)
 
     def test_font_size_marks_colors_alignment_spacing(self):
-        data = default_template()
+        data = classic_template()
         title = data['sections'][1]['style']
         title.update(
             font='Georgia',
@@ -232,7 +233,7 @@ class SectionStyles(unittest.TestCase):
         self.assertIsNone(other.runs[0].font.name)  # other sections keep the document default
 
     def test_numbered_list_and_listed_text_section(self):
-        data = default_template()
+        data = classic_template()
         data['sections'][4]['style']['list'] = 'number'
         extra = section('text')
         extra['text'] = 'Dica um\n\nDica dois'
@@ -481,7 +482,7 @@ class Polish(unittest.TestCase):
         self.root = Path(t.name)
 
     def test_each_numbered_section_starts_at_one(self):
-        data = default_template()
+        data = classic_template()
         data['sections'][4]['style']['list'] = 'number'
         tips = section('text')
         tips['text'] = 'Dica A\nDica B'
@@ -497,7 +498,7 @@ class Polish(unittest.TestCase):
         self.assertEqual(num.lvlOverride_lst[0].startOverride.val, 1)
 
     def test_headings_inside_the_list_keep_the_section_look(self):
-        data = default_template()
+        data = classic_template()
         data['sections'][4]['style'].update(font='Verdana', color='1F3864')
         row = recipe(ingredients='Para a massa:\n2 ovos')
         path = Path(save_document(row, data, ISO, self.root))

@@ -3,6 +3,14 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.11.0] — 2026-12-01
+
+- **Atualizar sem susto com o antivírus.** A atualização agora usa o jeito de sempre do Windows: o programa baixa a versão nova, confere se ela chegou perfeita e abre o instalador, numa janelinha de instalação que fecha o programa, atualiza e abre de novo. Nada de comandos escondidos, que alguns antivírus estranhavam. Se algo der errado no meio, a versão de antes volta e explica o que aconteceu.
+- **Um Modelo Padrão novo.** Os documentos agora saem com letra Calibri, títulos em azul-escuro (*Como fazer…*, *Ingredientes da receita de…*, *Modo de preparo*), os ingredientes numa lista com marcadores e, no final, *"Receita escrita por"* com o seu nome. Os modelos que você criou continuam exatamente como estão, e os documentos que já existem não mudam.
+- **Partes novas combinando.** Ao adicionar uma parte num modelo, ela já vem com a mesma letra do resto do modelo.
+- **Guias em dia.** O guia Como usar, o passo a passo dos modelos, o manual e o site agora dizem certinho que o seu nome fica em **Configurações → Aparência**, como funciona o Modelo Padrão e como a atualização acontece.
+- **Salvar em PDF mais discreto.** O programa pede o PDF ao Word de um jeito mais simples e transparente, que os antivírus não estranham.
+
 ## [3.10.0] — 2026-12-01
 
 - **Rolar a lista ficou leve no Windows.** A lista de receitas e os guias não parecem mais estar se desenhando aos pouquinhos: cada volta da rodinha do mouse anda três linhas, como nos outros programas, e a tela é desenhada de uma vez só, também com zoom de 125% e 150%.

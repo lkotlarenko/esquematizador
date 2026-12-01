@@ -8,3 +8,10 @@ REPOSITORY = 'lkotlarenko/esquematizador'
 LATEST_RELEASE_API = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases/latest'
 CHECKSUMS_ASSET = 'SHA256SUMS.txt'
+
+
+def user_agent() -> str:
+    """How the app introduces itself to GitHub when it checks for and downloads updates."""
+    from receitas import __version__
+
+    return f'Esquematizador/{__version__} (+https://github.com/{REPOSITORY})'

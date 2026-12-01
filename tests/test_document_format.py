@@ -7,7 +7,12 @@ from docx import Document
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings, legacy_template
 from receitas.documents.formatting import recipe_title, validate_options
-from receitas.documents.templates import LEGACY_TEMPLATE, default_template, from_legacy, list_style
+from receitas.documents.templates import (
+    LEGACY_TEMPLATE,
+    default_template,
+    from_legacy,
+    list_style,
+)
 from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
@@ -53,7 +58,8 @@ class FormattingTests(unittest.TestCase):
 
     def test_hyperlinks_precise(self):
         d = Document(self.export())
-        self.assertEqual(d.paragraphs[1].text, 'Canal de receitas')
+        # Modelo Padrão: the link, an empty line, then "Canal" and the channel's name.
+        self.assertEqual([q.text for q in d.paragraphs[1:3]], ['', 'Canal Canal de receitas'])
         top = d.paragraphs[0].hyperlinks[0]
         self.assertEqual(top.address, 'https://www.youtube.com/watch?v=abcdefghijk')
         self.assertEqual(top.text, top.address)

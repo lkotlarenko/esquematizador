@@ -67,7 +67,9 @@ class InnoSetupTests(unittest.TestCase):
     def test_silent_update_reopens_the_app(self):
         self.assertIn("ExpandConstant('{param:relaunch|0}') = '1'", self.text)
         self.assertIn('Check: ShouldRelaunch', self.text)
-        self.assertEqual(self.setting('CloseApplications'), 'force')
+        self.assertEqual(self.setting('CloseApplications'), 'yes')
+        self.assertEqual(self.setting('RestartApplications'), 'yes')
+        self.assertIn('procedure DeinitializeSetup', self.text)  # a failed update reopens the old version
 
 
 class PyInstallerTests(unittest.TestCase):

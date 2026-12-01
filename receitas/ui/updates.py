@@ -63,7 +63,8 @@ class UpdatesMixin:
     # --- checking ------------------------------------------------------------
     def schedule_update_check(self, delay_ms=5000):
         """Called once at startup: check quietly in the background, at most once a day."""
-        installer.prune_downloads(self.home / 'atualizacao')
+        installer.prune_downloads(installer.cache_dir())
+        installer.prune_downloads(self.home / 'atualizacao')  # where versions before 3.11 downloaded
         if not self.settings.get('auto_update_check', True) or not installer.is_packaged():
             return False
         if not self.update_check_due():
@@ -136,13 +137,13 @@ class UpdatesMixin:
                 feedback.show_error(self, data, actions={RETRY: self.check_updates_now})
 
     def report_failed_update(self, argv=None):
-        """Opened again by the Windows update helper after the installer failed."""
+        """Reopened by the Windows installer after an update could not be completed."""
         argv = sys.argv if argv is None else argv
         if installer.UPDATE_FAILED_FLAG not in argv:
             return False
         i = argv.index(installer.UPDATE_FAILED_FLAG)
         code = argv[i + 1] if i + 1 < len(argv) else '?'
-        log = self.home / 'atualizacao' / installer.WINDOWS_LOG
+        log = installer.cache_dir() / installer.WINDOWS_LOG
         diagnostic(self.home, AppError('update_failed', detail=f'installer exit {code}'), 'instalador')
         self.root.after(
             700,
@@ -177,8 +178,7 @@ class UpdatesMixin:
             installer.install_dir(),
             progress=lambda fraction, text: self.events.put(('update_progress', (fraction, text))),
             cancel=self.update_cancel,
-            # Downloads go to the user's data folder (the program folder may be read-only).
-            work_dir=self.home / 'atualizacao',
+            # Downloads go to the per-user update cache (the program folder may be read-only).
         )
         self.update_installer = work
 
@@ -196,13 +196,19 @@ class UpdatesMixin:
         return True
 
     def finish_update(self, staging):
-        """New version is ready: save everything, start the swap, and close."""
+        """New version is ready: save everything, hand over to the installer, and close."""
         self.save_draft()
         try:
             self.update_installer.launch_apply(staging)
+        except AppError as exc:  # e.g. the Mac disk image couldn't be opened: nothing was changed
+            diagnostic(self.home, exc, 'iniciar a instalação')
+            self.on_update_event('update_failed', exc)
+            return
         except OSError as exc:
-            diagnostic(self.home, exc, 'iniciar troca de versão')
-            self.on_update_event('update_failed', AppError('update_failed', detail='could not start swap'))
+            diagnostic(self.home, exc, 'iniciar a instalação')
+            self.on_update_event(
+                'update_failed', AppError('update_failed', detail='could not start installer')
+            )
             return
         self.shutdown()
 

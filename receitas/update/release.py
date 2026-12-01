@@ -9,7 +9,7 @@ from typing import Any
 import requests
 
 from receitas.errors import AppError
-from receitas.update import CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE
+from receitas.update import CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE, user_agent
 from receitas.update.version import parse
 
 NATIVE_ASSETS = {
@@ -91,7 +91,7 @@ def latest_release(timeout: tuple[int, int] = (5, 10)) -> Release | None:
     try:
         response = requests.get(
             LATEST_RELEASE_API,
-            headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'esquematizador-updater'},
+            headers={'Accept': 'application/vnd.github+json', 'User-Agent': user_agent()},
             timeout=timeout,
         )
     except requests.Timeout:

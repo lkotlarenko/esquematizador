@@ -8,7 +8,7 @@ from docx import Document
 
 from receitas.documents.casing import apply_case, apply_to_pieces, problems, spans, strip_tags
 from receitas.documents.template import render, render_text
-from receitas.documents.templates import clean_template, default_template, ingredient_case
+from receitas.documents.templates import classic_template, clean_template, ingredient_case
 from receitas.documents.updater import snapshot, update_ingredient_section
 from receitas.documents.writer import build_document, save_document
 
@@ -74,7 +74,7 @@ class Tags(unittest.TestCase):
 
 class Rendering(unittest.TestCase):
     def template(self, changes):
-        data = default_template()
+        data = classic_template()  # these checks address sections by their place in the classic layout
         for index, (text, case) in changes.items():
             if text is not None:
                 data['sections'][index]['text'] = text
@@ -127,12 +127,12 @@ class Rendering(unittest.TestCase):
         self.assertEqual(word, render_text(recipe(), data, ISO, brand=BRAND).split('\n'))
 
     def test_default_template_is_untouched(self):
-        self.assertTrue(all(s['style']['case'] == 'original' for s in default_template()['sections']))
+        self.assertTrue(all(s['style']['case'] == 'original' for s in classic_template()['sections']))
 
 
 class UpdateWithCase(unittest.TestCase):
     def test_capitalised_list_updates_and_stays_capitalised(self):
-        data = default_template()
+        data = classic_template()
         data['sections'][4]['style']['case'] = 'upper'
         with tempfile.TemporaryDirectory() as d:
             row = recipe()

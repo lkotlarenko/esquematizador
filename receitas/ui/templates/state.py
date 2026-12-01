@@ -237,7 +237,7 @@ class EditorState:
     def add(self, kind):
         if self.readonly or len(self.data['sections']) >= MAX_SECTIONS:
             return
-        self.data['sections'].insert(self.selected + 1, section(kind))
+        self.data['sections'].insert(self.selected + 1, section(kind, self.data))
         self.selected += 1
         self.refresh_sections()
         self.show_section()
@@ -262,11 +262,6 @@ class EditorState:
         self.refresh_sections()
         self.show_section()
         self.changed()
-
-    def drag_section(self, event):
-        """Drag a section up or down the list to move it."""
-        self.drag_to(self.section_list.nearest(event.y))
-        return 'break'
 
     def drag_to(self, target):
         if self.readonly:

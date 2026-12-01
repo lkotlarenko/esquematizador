@@ -128,7 +128,7 @@ class InstallerTests(unittest.TestCase):
         self.app = Path(t.name) / APPIMAGE
         self.app.write_bytes(b'old program')
         self.release = fake_release()
-        self.new = b'new program ' * 100
+        self.new = b'\x7fELF' + b'new program ' * 100  # starts like a real Linux program
 
     def serve(self, data=None, checksum=None, fail_after=None, length=None):
         data = self.new if data is None else data
@@ -143,6 +143,7 @@ class InstallerTests(unittest.TestCase):
         return patch('receitas.update.installer.requests.get', side_effect=get)
 
     def make(self, **kwargs):
+        kwargs.setdefault('work_dir', self.app.parent / '.update')  # never the real cache folder
         return installer.Installer(self.release, self.app, kind='appimage', platform='linux', **kwargs)
 
     def untouched(self):
