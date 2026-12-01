@@ -81,7 +81,8 @@ def main():
             a.process()
             root.update()
             assert a.recipes.get_children() == tuple(ids)
-            # The card list needs a few layout passes; slower machines may need more than one.
+            # The card list needs a few layout passes; a busy CI machine (Windows, while the batch
+            # starts) can take several seconds, so wait generously: this checks behaviour, not speed.
             assert eventually(
                 root,
                 lambda: (
@@ -89,6 +90,7 @@ def main():
                     and a.recipes.card(ids[0]).winfo_ismapped()
                     and a.recipes.card(ids[1]).winfo_ismapped()
                 ),
+                seconds=15,
             ), 'multiple rows must actually be visible'
             deadline = time.monotonic() + 20
             while a.busy and time.monotonic() < deadline:
