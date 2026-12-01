@@ -223,7 +223,7 @@ class RecipeList(ttk.Frame):
         # re-wraps the text of every card. Follow the size once it settles for a moment instead.
         if self.width_job is not None:
             self.after_cancel(self.width_job)
-        self.width_job = self.after(40, lambda w=event.width: self._apply_width(w))
+        self.width_job = self.after(120, lambda w=event.width: self._apply_width(w))
 
     def _apply_width(self, width):
         self.width_job = None
