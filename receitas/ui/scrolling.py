@@ -85,7 +85,7 @@ def install(root):
 
 
 class ScrollFrame(ttk.Frame):
-    """A vertically scrolling area. Put content in ``.inner``; the bar hides when not needed."""
+    """A vertically scrolling area. Put content in ``.inner``."""
 
     def __init__(self, parent, app, inner_style='TFrame', padding=0, background=None):
         super().__init__(parent, style='Surface.TFrame' if inner_style == 'Surface.TFrame' else 'TFrame')
@@ -98,6 +98,7 @@ class ScrollFrame(ttk.Frame):
         )
         self.bar = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._bar)
+        self.bar.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)
         self.inner = ttk.Frame(self.canvas, style=inner_style, padding=padding)
         self.item = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
@@ -106,10 +107,8 @@ class ScrollFrame(ttk.Frame):
         register(self.canvas, app.px(24))
 
     def _bar(self, first, last):
-        if float(first) <= 0.0 and float(last) >= 1.0:
-            self.bar.pack_forget()
-        elif not self.bar.winfo_manager():
-            self.bar.pack(side='right', fill='y', before=self.canvas)
+        # The bar always keeps its place: hiding it when the content just fits would change the width,
+        # re-wrap the text and show it again, over and over.
         self.bar.set(first, last)
 
     def _content_changed(self, _event=None):

@@ -4,6 +4,7 @@ Guards against the 3.6 lag: every progress line used to redraw every card. The m
 redraws (stable on any computer); the timing check uses generous limits so slow CI machines pass.
 """
 
+import faulthandler
 import statistics
 import tempfile
 import threading
@@ -23,6 +24,8 @@ STEPS = 50  # progress lines per recipe, like yt-dlp's "[download]  37.2%"
 
 
 def main():
+    # If anything ever hangs on a CI machine, print where instead of a silent timeout.
+    faulthandler.dump_traceback_later(100, exit=True)
     with tempfile.TemporaryDirectory() as d:
         root = tk.Tk()
         a = App(root, Path(d))
@@ -76,6 +79,26 @@ def main():
             if a.busy:
                 root.after(10, beat)
 
+        def idle_baseline(seconds=1.5):
+            """The same heartbeat with nothing running: this machine's own timer behaviour."""
+            samples, prev = [], [time.perf_counter()]
+
+            def tick():
+                now = time.perf_counter()
+                samples.append(now - prev[0])
+                prev[0] = now
+
+            end = time.perf_counter() + seconds
+            while time.perf_counter() < end:
+                root.after(10, tick)
+                start = time.perf_counter()
+                while len(samples) == 0 or time.perf_counter() - start < 0.011:
+                    root.update()
+                    time.sleep(0.001)
+                    if time.perf_counter() - start > 0.5:
+                        break
+            return sorted(1000 * (g - 0.010) for g in samples[1:])
+
         with (
             patch('receitas.ui.cards.assets.thumbnail', watched),
             patch('receitas.ui.workers.youtube', fetch),
@@ -84,7 +107,13 @@ def main():
             patch('receitas.ui.workers.finish_list', lambda r, s, src: r),
         ):
             a.refresh()
+            settle_end = time.monotonic() + 1
+            while time.monotonic() < settle_end:
+                root.update()
+                time.sleep(0.005)
+            idle = idle_baseline()
             a.refresh_count = 0
+            last[0] = time.perf_counter()
             a.process()
             root.after(10, beat)
             started = time.perf_counter()
@@ -111,15 +140,18 @@ def main():
         assert decoded_on and not any(decoded_on), decoded_on
         assert all(str(a.recipes.cards[v].thumb.cget('image')) for v in ids)
 
-        # 3. The window kept answering (generous limits for slow CI machines).
-        late = sorted(1000 * (g - 0.010) for g in gaps)
+        # 3. The window kept answering, compared with this same machine at rest (CI timers differ a lot).
+        late = sorted(1000 * (g - 0.010) for g in gaps[1:])
         p95 = late[int(0.95 * len(late))]
+        idle_median = statistics.median(idle) if idle else 0.0
+        idle_p95 = idle[int(0.95 * len(idle))] if idle else 0.0
         print(
             f'{refreshes} redraws for {steps_sent[0]} progress lines in {took:.1f}s; '
-            f'delay median {statistics.median(late):.1f} ms, p95 {p95:.1f} ms, max {late[-1]:.1f} ms'
+            f'delay median {statistics.median(late):.1f} ms (idle {idle_median:.1f}), '
+            f'p95 {p95:.1f} ms (idle {idle_p95:.1f}), max {late[-1]:.1f} ms'
         )
-        assert statistics.median(late) < 40, late
-        assert p95 < 150, p95
+        assert statistics.median(late) < idle_median + 60, (statistics.median(late), idle_median)
+        assert p95 < idle_p95 + 200, (p95, idle_p95)
         a.shutdown()
     print('ok')
 

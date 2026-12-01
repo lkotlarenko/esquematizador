@@ -35,6 +35,7 @@ class RowList(ttk.Frame):
         )
         self.bar = ttk.Scrollbar(self.box, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._bar)
+        self.bar.pack(side='right', fill='y')
         self.canvas.pack(side='left', fill='both', expand=True)
         self.inner = tk.Frame(self.canvas, bg=app.colors['field'])
         self.item = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
@@ -102,10 +103,8 @@ class RowList(ttk.Frame):
 
     # --- drawing ----------------------------------------------------------------------
     def _bar(self, first, last):
-        if float(first) <= 0.0 and float(last) >= 1.0:
-            self.bar.pack_forget()
-        elif not self.bar.winfo_manager():
-            self.bar.pack(side='right', fill='y', before=self.canvas)
+        # The bar always keeps its place: hiding it when the content just fits would change the width,
+        # re-wrap the text and show it again, over and over.
         self.bar.set(first, last)
 
     def _rebuild(self):

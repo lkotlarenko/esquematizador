@@ -1,5 +1,6 @@
 """Template editor on a small laptop screen (1366×768) at 100/125/150 % text, the tour, the wizard hook."""
 
+import faulthandler
 import tempfile
 import time
 import tkinter as tk
@@ -112,6 +113,8 @@ def check_scale(scale, home):
 
 
 def main():
+    # If anything ever hangs on a CI machine, print where instead of a silent timeout.
+    faulthandler.dump_traceback_later(100, exit=True)
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
         ConfigStore(home).save(dict(DEFAULTS, theme='light', output=str(home / 'out')), {})
