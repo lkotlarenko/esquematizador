@@ -4,7 +4,10 @@ Guards against the 3.6 lag: every progress line used to redraw every card. The m
 redraws (stable on any computer); the timing check uses generous limits so slow CI machines pass.
 """
 
+import cProfile
 import faulthandler
+import io
+import pstats
 import statistics
 import tempfile
 import threading
@@ -114,12 +117,15 @@ def main():
             idle = idle_baseline()
             a.refresh_count = 0
             last[0] = time.perf_counter()
+            profile = cProfile.Profile()  # the window's own thread only: shown if the test fails
             a.process()
             root.after(10, beat)
             started = time.perf_counter()
+            profile.enable()
             while a.busy and time.perf_counter() - started < 90:
                 root.update()
                 time.sleep(0.001)
+            profile.disable()
             took = time.perf_counter() - started
             # Let the last thumbnails land.
             deadline = time.monotonic() + 5
@@ -150,6 +156,10 @@ def main():
             f'delay median {statistics.median(late):.1f} ms (idle {idle_median:.1f}), '
             f'p95 {p95:.1f} ms (idle {idle_p95:.1f}), max {late[-1]:.1f} ms'
         )
+        report = io.StringIO()
+        pstats.Stats(profile, stream=report).sort_stats('tottime').print_stats(18)
+        pstats.Stats(profile, stream=report).sort_stats('cumtime').print_stats(25)
+        print(report.getvalue()[:12000])
         assert statistics.median(late) < idle_median + 60, (statistics.median(late), idle_median)
         assert p95 < idle_p95 + 200, (p95, idle_p95)
         a.shutdown()
