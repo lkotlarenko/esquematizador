@@ -11,13 +11,30 @@ from datetime import date
 from pathlib import Path
 
 
+READABLE_LIMIT = 20_000  # characters; bigger files (a day's history) are written compact
+
+
+def json_text(data):
+    """JSON in one piece, made by Python's fast built-in encoder.
+
+    ``json.dump(..., indent=2)`` uses the slow pure-Python encoder and writes thousands of tiny
+    pieces; done in the background for every finished recipe it kept Python busy enough to make
+    the window stutter on Windows. Small files keep the indented, readable layout.
+    """
+    text = json.dumps(data, ensure_ascii=False)
+    if len(text) <= READABLE_LIMIT:
+        text = json.dumps(data, ensure_ascii=False, indent=2)
+    return text
+
+
 def atomic_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = json_text(data)
     fd, tmp = tempfile.mkstemp(prefix='.tmp-', dir=path.parent)
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)

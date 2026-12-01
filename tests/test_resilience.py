@@ -179,3 +179,20 @@ class FontTests(unittest.TestCase):
             patch.object(self.theme.tkfont, 'nametofont', return_value=default),
         ):
             self.assertEqual(self.theme.pick_font_family(None, 'darwin'), 'Fallback Sans')
+
+
+class FastSaves(unittest.TestCase):
+    def test_big_files_are_compact_small_files_readable(self):
+        from receitas.storage.files import READABLE_LIMIT, atomic_json, json_text
+
+        small = {'a': 1, 'nome': 'açúcar'}
+        self.assertIn('\n  ', json_text(small))
+        big = [{'description': 'x' * 1000, 'n': i} for i in range(40)]
+        text = json_text(big)
+        self.assertGreater(len(text), READABLE_LIMIT)
+        self.assertNotIn('\n', text)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'dia.json'
+            atomic_json(path, big)
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), big)
+            self.assertEqual([p.name for p in Path(d).iterdir()], ['dia.json'])
