@@ -17,7 +17,7 @@ from receitas.documents.writer import save_document
 from receitas.domain.audit import finish_list
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.domain.stats import metrics_for
-from receitas.errors import technical_details
+from receitas.errors import AppError, technical_details
 from receitas.services import listen
 from receitas.services.components import Components
 from receitas.services.drive import connect_drive, sync_local, upload_drive
@@ -130,6 +130,14 @@ class WorkersMixin:
                 backup_dir = self.home / 'document-backups' / iso
                 replace = bool(r.pop('_replace_edits', False))
                 backup = update_ingredient_section(r['file'], r, backup_dir, replace_edits=replace)
+            except AppError as exc:
+                # e.g. the document is open in Word: the calm three-part explanation, once.
+                r['note'] = str(exc)
+                r['error_kind'] = ''
+                r['error_detail'] = ''
+                self.notice(exc.kind)
+                self.emit(r)
+                continue
             except Exception as exc:
                 diagnostic(self.home, exc, 'atualizar documento')
                 if isinstance(exc, ValueError):

@@ -181,7 +181,8 @@ class Tutorial:
         for widget in (*self.ring, self.card):
             if widget.winfo_exists():
                 widget.destroy()
-        self.editor.tabs.select(self.editor.text_page)
+        if self.editor.window.winfo_exists():
+            self.editor.tabs.select(self.editor.text_page)
         if finished or self.never.get():
             self.app.settings['template_tutorial_seen'] = True
             try:

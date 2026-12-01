@@ -3,11 +3,13 @@
 Everything is computed from the history on this computer; nothing is sent anywhere.
 """
 
+import copy
 import tkinter as tk
 from tkinter import ttk
 
 from receitas.domain import stats
 from receitas.storage.search import all_days
+from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
 from receitas.ui.scrolling import ScrollFrame
 
@@ -32,9 +34,17 @@ class StatsMixin:
     stats_period = 'month'
 
     def stats_days(self):
-        days = all_days(self.home)
-        if getattr(self, 'rows', None) is not None and getattr(self, 'iso', None):
-            days[self.iso] = list(self.rows)  # what is on screen is the newest version of that day
+        """Every saved day, with the day on screen taken from memory (its newest version)."""
+        today_rows = copy.deepcopy(list(getattr(self, 'rows', None) or []))
+        iso = getattr(self, 'iso', None)
+        return self.load_stats_days(self.home, iso, today_rows)
+
+    @staticmethod
+    def load_stats_days(home, iso, rows):
+        """Read all history files (runs in the background: years of history take a moment)."""
+        days = all_days(home)
+        if iso:
+            days[iso] = rows
         return days
 
     def stats_window(self):
@@ -72,10 +82,23 @@ class StatsMixin:
         self.stats_scroll = ScrollFrame(outer, self)
         self.stats_scroll.pack(fill='both', expand=True)
         self.stats_body = self.stats_scroll.inner
-        self.stats_data = self.stats_days()
         w.bind('<Escape>', lambda e: w.destroy())
+        # History is read in the background; a calm "Carregando…" shows meanwhile.
+        self.stats_data = None
         self.stats_render()
+        rows = copy.deepcopy(list(getattr(self, 'rows', None) or []))
+        run_in_background(
+            self,
+            lambda: self.load_stats_days(self.home, getattr(self, 'iso', None), rows),
+            self.stats_loaded,
+        )
         w.focus_set()
+
+    def stats_loaded(self, days, error):
+        if error is not None:
+            days = {}
+        self.stats_data = days
+        self.stats_render()
 
     def stats_choose(self, period):
         StatsMixin.stats_period = period
@@ -92,6 +115,11 @@ class StatsMixin:
             b.configure(style='Primary.TButton' if key == self.stats_period else 'Ghost.TButton')
         for child in self.stats_body.winfo_children():
             child.destroy()
+        if self.stats_data is None:
+            ttk.Label(self.stats_body, text='Carregando os números…', style='Sub.TLabel').pack(
+                anchor='w', pady=(px(20), 0)
+            )
+            return
         summary = stats.summarize(self.stats_data, self.stats_period)
         self.stats_summary = summary
         if not summary['recipes']:

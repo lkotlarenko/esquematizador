@@ -51,6 +51,8 @@ exe = EXE(
     upx=False,
     icon=str(ICON_ICO if sys.platform == 'win32' else ICON_PNG),
     version=VERSION_FILE if sys.platform == 'win32' else None,
+    # DPI aware (sharp at 125 %/150 %), common controls v6, long paths: see the manifest file.
+    manifest=str(ROOT / 'installer' / 'windows' / 'esquematizador.manifest') if sys.platform == 'win32' else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, upx=False, name=NAME)
 

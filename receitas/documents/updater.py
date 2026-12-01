@@ -13,6 +13,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
+from receitas.errors import AppError
 from receitas.storage.files import xml_safe
 
 TRANSCRIPT_LABEL = 'Fonte: transcrição do vídeo — confira as quantidades e os ingredientes.'
@@ -251,7 +252,7 @@ def update_ingredient_section(path, row, backup_dir, bullets=None, replace_edits
     if not path.is_file() or path.suffix.lower() != '.docx' or path.is_symlink():
         raise ValueError('Documento original não encontrado ou inválido. Abra a pasta e confira o arquivo.')
     if any((path.parent / name).exists() for name in ('~$' + path.name, '~$' + path.name[2:])):
-        raise ValueError('O documento parece estar aberto no Word. Feche-o antes de atualizar.')
+        raise AppError('document_open', detail='word lock file present')
     original = path.read_bytes()
     digest = hashlib.sha256(original).digest()
     from io import BytesIO
@@ -340,7 +341,11 @@ def update_ingredient_section(path, row, backup_dir, bullets=None, replace_edits
             raise ValueError(
                 'O documento mudou durante a atualização. Feche o Word e tente novamente; a cópia original foi preservada.'
             )
-        os.replace(tmp, path)
+        try:
+            os.replace(tmp, path)
+        except PermissionError:
+            # Windows: Word (or WPS, a sync tool…) holds the file without a "~$" lock file.
+            raise AppError('document_open', detail='replace refused') from None
     finally:
         Path(tmp).unlink(missing_ok=True)
     return str(backup)

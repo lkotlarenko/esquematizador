@@ -22,6 +22,7 @@ from receitas.errors import (
     describe,
     technical_details,
 )
+from receitas.ui.modal import owner, run_modal
 from receitas.ui.motion import ease_in_cubic
 
 ACTION_LABELS = {
@@ -51,10 +52,12 @@ def _dialog(app, title):
 
 
 def _show_centered(app, w):
+    """Centre ``w`` over the window it belongs to (the open dialog, if any) and show it."""
     w.update_idletasks()
+    base = owner(app)
     try:
-        x = app.root.winfo_rootx() + (app.root.winfo_width() - w.winfo_reqwidth()) // 2
-        y = app.root.winfo_rooty() + max(40, (app.root.winfo_height() - w.winfo_reqheight()) // 3)
+        x = base.winfo_rootx() + (base.winfo_width() - w.winfo_reqwidth()) // 2
+        y = base.winfo_rooty() + max(40, (base.winfo_height() - w.winfo_reqheight()) // 3)
         w.geometry(f'+{max(0, x)}+{max(0, y)}')
     except tk.TclError:
         pass
@@ -95,12 +98,7 @@ def choose(app, title, message, options, icon='help', default=0, escape=None):
     w.bind('<Escape>', lambda e: pick(escape))
     w.bind('<Return>', lambda e: pick(options[default][1]))
     _show_centered(app, w)
-    widgets[default].focus_set()
-    try:
-        w.grab_set()
-    except tk.TclError:
-        pass
-    app.root.wait_window(w)
+    run_modal(app, w, focus=widgets[default])
     return result['value']
 
 
@@ -176,11 +174,7 @@ class CompareDialog:
 def compare(app, title, message, left, right, options, changed=(), escape=None):
     """Show a CompareDialog and wait for the answer."""
     dialog = CompareDialog(app, title, message, left, right, options, changed, escape)
-    try:
-        dialog.window.grab_set()
-    except tk.TclError:
-        pass
-    app.root.wait_window(dialog.window)
+    run_modal(app, dialog.window, focus=dialog.buttons[0])
     return dialog.result
 
 

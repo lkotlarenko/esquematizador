@@ -21,6 +21,8 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -31,6 +33,15 @@ from receitas.errors import AppError
 from receitas.storage.files import atomic_json
 
 FOLDER = 'componentes'
+
+
+# One download/repair at a time in this program: the quiet startup refresh and a repair during a
+# search would otherwise write the same half-downloaded files at once.
+PIECES_LOCK = threading.RLock()
+
+
+NETWORK_TRIES = 2  # a dropped connection is tried once more after a short pause
+NETWORK_WAIT = 1.5
 
 
 YTDLP_API = 'https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest'
@@ -239,6 +250,10 @@ class Components:
         ``recheck`` runs each piece again even if it worked before (used after a failed download).
         Returns True when something was repaired; raises AppError if it still doesn't work.
         """
+        with PIECES_LOCK:
+            return self._heal(progress, cancel, recheck)
+
+    def _heal(self, progress=None, cancel=None, recheck=False):
         if recheck:
             self.save_state(verified={})
         repaired = False
@@ -273,7 +288,18 @@ class Components:
         }
         return str(data.get('tag_name', '')), assets
 
-    def _download(self, url, target, progress=None, cancel=None, share=(0.0, 1.0)):
+    def _download(self, url, target, progress=None, cancel=None, share=(0.0, 1.0), sleep=time.sleep):
+        """Stream to ``<target>.part``; a dropped connection is tried once more."""
+        for attempt in range(NETWORK_TRIES):
+            try:
+                return self._download_once(url, target, progress, cancel, share)
+            except AppError as exc:
+                if exc.kind != 'components_offline' or attempt == NETWORK_TRIES - 1:
+                    raise
+                sleep(NETWORK_WAIT)
+        raise AssertionError('unreachable')
+
+    def _download_once(self, url, target, progress=None, cancel=None, share=(0.0, 1.0)):
         part = target.with_name(target.name + '.part')
         try:
             with requests.get(
@@ -396,10 +422,11 @@ class Components:
 
     def install(self, progress=None, cancel=None):
         """Download what is missing or broken (about 60 MB). Raises AppError with a friendly kind."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        self.clean_leftovers()
-        self.heal(progress, cancel)
-        self.save_state(checked=datetime.now().isoformat(timespec='seconds'))
+        with PIECES_LOCK:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self.clean_leftovers()
+            self._heal(progress, cancel)
+            self.save_state(checked=datetime.now().isoformat(timespec='seconds'))
         if progress:
             progress(1.0)
 
@@ -407,9 +434,11 @@ class Components:
         """Quiet background refresh: newer yt-dlp, and repair of a broken piece. Never raises."""
         if not self.ready() or not self.update_due():
             return False
+        if not PIECES_LOCK.acquire(blocking=False):
+            return False  # a download or repair is already running: try another day
         try:
             self.clean_leftovers()
-            self.heal()
+            self._heal()
             tag, _ = self._release(YTDLP_API)
             if tag and tag != self.state().get('ytdlp'):
                 self.install_ytdlp()
@@ -417,3 +446,5 @@ class Components:
             return True
         except (AppError, OSError):
             return False
+        finally:
+            PIECES_LOCK.release()

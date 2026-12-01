@@ -25,6 +25,7 @@ class SeasonBand(tk.Canvas):
         self.tick_count = 0
         self.rng = random.Random(7)
         self.bind('<Configure>', lambda e: self.draw(), add='+')
+        self.bind('<Destroy>', lambda e: self.stop() if e.widget is self else None, add='+')
 
     # --- public ---------------------------------------------------------------------
     def set_season(self, season):

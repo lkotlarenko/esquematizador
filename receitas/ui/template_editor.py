@@ -36,6 +36,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.doc_preview import SAMPLES, DocPreview, prune_samples, sample_paragraphs
+from receitas.ui.modal import run_modal
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.theme import bind_shortcut
@@ -836,9 +837,7 @@ class TemplateEditor:
             cancel='Manter',
             danger=True,
         ):
-            self.grab()
             return
-        self.grab()
         del sections[self.selected]
         self.refresh_sections()
         self.show_section()
@@ -985,14 +984,8 @@ class TemplateEditor:
         w.bind('<Escape>', lambda e: done(None))
         w.protocol('WM_DELETE_WINDOW', lambda: done(None))
         feedback._show_centered(app, w)
-        entry.focus_set()
         entry.select_range(0, 'end')
-        try:
-            w.grab_set()
-        except tk.TclError:
-            pass
-        app.root.wait_window(w)
-        self.grab()
+        run_modal(app, w, focus=entry)
         return result['value']
 
     def rename(self):
@@ -1030,7 +1023,6 @@ class TemplateEditor:
             cancel='Manter',
             danger=True,
         )
-        self.grab()
         if not confirmed:
             return
         if self._save_job is not None:
@@ -1101,9 +1093,9 @@ class TemplateEditor:
                 icon='alert',
                 escape=True,
             )
-            self.grab()
             if keep:
                 return
+        self.stop_timers()
         if self.window.winfo_exists():
             self.window.grab_release()
             self.window.destroy()
@@ -1112,6 +1104,19 @@ class TemplateEditor:
                 self.parent.grab_set()
             except tk.TclError:
                 pass
+
+    def stop_timers(self):
+        """Cancel pending saves/previews and the tour before the window goes away."""
+        for name in ('_save_job', '_preview_job'):
+            job = getattr(self, name, None)
+            if job is not None:
+                try:
+                    self.window.after_cancel(job)
+                except tk.TclError:
+                    pass
+                setattr(self, name, None)
+        if getattr(self, 'tutorial', None) is not None:
+            self.tutorial.close()
 
 
 class TemplatesMixin:

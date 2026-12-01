@@ -27,6 +27,15 @@ def recipe(i, name, channel, speech=False):
     return r
 
 
+def wait_loaded(root, a, seconds=5):
+    deadline = time.monotonic() + seconds
+    while a.stats_data is None and time.monotonic() < deadline:
+        root.update()
+        time.sleep(0.01)
+    root.update()
+    assert a.stats_data is not None, 'statistics never loaded'
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
@@ -89,6 +98,9 @@ def main():
         # Estatísticas: from the menu, this month by default.
         a.menu.invoke(a.menu_actions['stats'])
         root.update()
+        # History is read in the background: first a calm "Carregando…", then the numbers.
+        assert a.stats_data is None and 'Carregando os números…' in labels(a.stats_dialog)
+        wait_loaded(root, a)
         w = a.stats_dialog
         assert w.winfo_exists() and w.title() == 'Estatísticas'
         texts = labels(w)
@@ -145,6 +157,7 @@ def main():
         # Nothing at all yet.
         (days / f'{old}.json').unlink()
         a.stats_window()
+        wait_loaded(root, a)
         a.stats_choose('all')
         root.update()
         assert 'Ainda não há receitas por aqui' in labels(a.stats_dialog)

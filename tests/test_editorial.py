@@ -13,6 +13,7 @@ from receitas.documents.updater import TRANSCRIPT_LABEL, snapshot, update_ingred
 from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import card_state, needs_warning
+from receitas.errors import AppError
 from receitas.services.http import ServiceError
 from receitas.services.listen import fallback
 from receitas.services.transcript import TranscriptUnavailable, fetch_transcript
@@ -93,9 +94,10 @@ class EditorialTests(unittest.TestCase):
     def test_refuse_open_document(self):
         p = self.export()
         (p.parent / ('~$' + p.name[2:])).touch()
-        self.assertRaisesRegex(
-            ValueError, 'aberto', update_ingredient_section, p, self.row, self.root / 'backup'
-        )
+        with self.assertRaises(AppError) as caught:
+            update_ingredient_section(p, self.row, self.root / 'backup')
+        self.assertEqual(caught.exception.kind, 'document_open')
+        self.assertIn('aberto no Word', str(caught.exception))
 
     def test_empty_list_can_be_corrected(self):
         self.row['ingredients'] = ''
@@ -117,7 +119,9 @@ class EditorialTests(unittest.TestCase):
         old = p.read_bytes()
         self.row['ingredients'] = '3 ovos'
         with patch('receitas.documents.updater.os.replace', side_effect=PermissionError):
-            self.assertRaises(PermissionError, update_ingredient_section, p, self.row, self.root / 'backup')
+            with self.assertRaises(AppError) as caught:  # Windows: the file is held by Word
+                update_ingredient_section(p, self.row, self.root / 'backup')
+        self.assertEqual(caught.exception.kind, 'document_open')
         self.assertEqual(p.read_bytes(), old)
         self.assertEqual(len(list((self.root / 'backup').glob('*.docx'))), 1)
 

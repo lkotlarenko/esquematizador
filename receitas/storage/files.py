@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import unicodedata
 from datetime import date
 from pathlib import Path
@@ -26,6 +27,29 @@ def json_text(data):
     return text
 
 
+REPLACE_TRIES = 4
+REPLACE_WAIT = 0.12  # seconds; doubled after each try
+
+
+def replace_file(source, target, sleep=None):
+    """``os.replace``, tried a few times when Windows says the target is in use.
+
+    An antivirus, the search indexer or a sync tool (OneDrive, Google Drive) may hold a file
+    for a fraction of a second right after it changes; one refusal shouldn't become an error.
+    """
+    sleep = sleep or time.sleep
+    wait = REPLACE_WAIT
+    for attempt in range(REPLACE_TRIES):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            sleep(wait)
+            wait *= 2
+
+
 def atomic_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,7 +60,7 @@ def atomic_json(path, data):
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        replace_file(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -121,6 +145,6 @@ def atomic_text(path, text):
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temp, path)
+        replace_file(temp, path)
     finally:
         Path(temp).unlink(missing_ok=True)

@@ -177,6 +177,7 @@ class RecipeList(ttk.Frame):
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, takefocus=1)
         self.scroll = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._scrollbar)
+        self.scroll.pack(side='right', fill='y', padx=(self.app.px(4), 0))
         self.canvas.pack(side='left', fill='both', expand=True)
         self.inner = ttk.Frame(self.canvas)
         self.window = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
@@ -192,10 +193,8 @@ class RecipeList(ttk.Frame):
         self.canvas.configure(bg=self.app.colors['bg'])
 
     def _scrollbar(self, first, last):
-        if float(first) <= 0.0 and float(last) >= 1.0:
-            self.scroll.pack_forget()
-        elif not self.scroll.winfo_manager():
-            self.scroll.pack(side='right', fill='y', padx=(self.app.px(4), 0))
+        # The bar always keeps its place: hiding it when the cards just fit would change the width,
+        # re-wrap the cards and bring it back, over and over (see tests/gui_layout_settles.py).
         self.scroll.set(first, last)
 
     # --- Treeview-like API used by the window ----------------------------

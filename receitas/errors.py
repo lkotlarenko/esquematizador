@@ -228,6 +228,17 @@ CATALOG = {
         short='Documento não encontrado. Ele pode ter sido movido ou apagado.',
         actions=(),
     ),
+    'document_open': Friendly(
+        title='O documento está aberto no Word',
+        what='Não consegui atualizar o documento porque ele está aberto em outro programa.',
+        why='Enquanto o documento fica aberto, o Word (ou outro programa) não deixa ninguém mexer no arquivo.',
+        steps=(
+            'Feche o documento no Word. Se pedir para salvar, salve.',
+            'Volte aqui e clique em Atualizar documento de novo.',
+        ),
+        short='O documento está aberto no Word. Feche-o e clique em Atualizar documento de novo.',
+        actions=(),
+    ),
     'disk': Friendly(
         title='Não consegui salvar no computador',
         what='Não foi possível gravar o arquivo no computador.',

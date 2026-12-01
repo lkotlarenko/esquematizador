@@ -6,12 +6,14 @@ from tkinter import messagebox
 
 from receitas.errors import OPEN_DATA, RETRY, AppError
 from receitas.storage.recovery import AlreadyRunning, InstanceLock, diagnostic
+from receitas.system.desktop import enable_dpi_awareness
 from receitas.ui import feedback
 from receitas.ui.app import APP_HOME, App
 from receitas.update import installer
 
 
 def main():
+    enable_dpi_awareness()  # before the first window: sharp text at 125 %/150 % on Windows
     try:
         with InstanceLock(APP_HOME / 'app.lock'):
             run_desktop()
