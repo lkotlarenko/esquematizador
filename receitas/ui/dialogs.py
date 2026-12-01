@@ -62,6 +62,12 @@ GUIDE = [
         'sempre sua.',
     ),
     (
+        'Seus modelos de documento',
+        'Para mudar a letra, as cores ou a ordem das partes dos documentos, abra Configurações → Documentos → '
+        'Abrir modelos.\n\nNa janela dos modelos, clique em "Como funciona?" para ver um passo a passo, com calma. '
+        'Os documentos que já existem não mudam.',
+    ),
+    (
         'Estatísticas',
         'No fim de cada busca, o quadro de resumo mostra quanto tempo você economizou (uma conta feita para menos).\n\n'
         'No menu ⋯ (canto de cima), escolha "Estatísticas" para ver a semana, o mês, o ano ou todo o período: '

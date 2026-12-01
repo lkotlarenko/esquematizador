@@ -137,7 +137,7 @@ Se quiser, o programa pode lembrar você de receitas da última semana que ainda
 
 Quando a descrição não tem os ingredientes, o programa procura nas **legendas** e também pode **ouvir o vídeo**: ele baixa só o áudio, manda para a Groq escrever o que foi falado, compara com as legendas e confere a lista com uma segunda leitura. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). Essas listas sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
 
-Na primeira vez, o programa pergunta se pode baixar duas peças extras (cerca de 60 MB, uma vez só). Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
+Na primeira vez, o programa pergunta se pode baixar duas peças extras (cerca de 60 MB, uma vez só). Elas são conferidas antes de usar e, se alguma estragar (um download interrompido, por exemplo), o programa baixa de novo sozinho. Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
 
 ### Achar uma receita de outro dia
 
@@ -172,11 +172,13 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 
 ### Montar o seu modelo de documento
 
-Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…**.
+Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…** (ou, no fim do guia de boas-vindas, em **Salvar e abrir os modelos**).
 
-- **Modelos**, à esquerda: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu, ou em **+ Começar de um modelo pronto** (*Elegante*, *Simples* ou *Para imprimir*), e depois em **Usar este modelo**. O ✓ mostra qual modelo os documentos novos usam.
-- **Seções**: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). **Arraste** uma seção (ou use **↑** e **↓**) para mudar a ordem, **+ Adicionar seção** para colocar uma parte nova e **Remover seção** para tirar.
-- **Texto da seção**: escreva o que quiser. Para colocar uma informação da receita, clique numa das **palavras mágicas**:
+> 🧭 **Passo a passo:** na primeira vez, o programa mostra *"Como montar e editar seus modelos"*, cinco passos que apontam para os botões de verdade. Para ver de novo, clique em **Como funciona?**, no alto da janela. Se preferir, marque **Não mostrar novamente**.
+
+- **Modelo**, no alto: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu, ou em **Mais opções → Começar de um modelo pronto** (*Elegante*, *Simples* ou *Para imprimir*), e depois em **Usar este modelo**. Renomear, excluir e enviar um modelo para alguém também ficam em **Mais opções**.
+- **Partes do documento**, à esquerda: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). Clique numa parte e use **↑ Subir** e **↓ Descer** (ou arraste pelos pontinhos ⋮⋮) para mudar a ordem; **+ Adicionar** coloca uma parte nova e **Remover** tira a escolhida. A lista sempre mostra pelo menos sete partes e rola com a rodinha do mouse.
+- **Texto** (primeira aba): escreva o que quiser. Para colocar uma informação da receita, clique numa das **palavras mágicas**:
 
   | Botão | No texto | Vira |
   |---|---|---|
@@ -193,8 +195,10 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 
   As linhas com o seu nome, o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações.
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
-- **Aparência desta seção**: letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
-- **Prévia**, à direita: mostra na hora como fica, com uma receita de exemplo. **Ver no Word** abre uma amostra de verdade.
+- **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
+- **Prévia**: mostra na hora como fica, com uma receita de exemplo. Em telas largas ela fica ao lado; em telas menores, na aba **Prévia**. **Ver no Word** abre uma amostra de verdade.
+
+A janela cabe em telas pequenas (1366×768), também com o texto do Windows aumentado para 125% ou 150%.
 
 As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / Ctrl+Y) voltam atrás. Documentos que já existem não mudam.
 

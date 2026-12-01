@@ -3,6 +3,14 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.7.0] — 2026-11-30
+
+- **Ouvir os vídeos voltou a funcionar no Windows.** As peças que ouvem os vídeos não instalavam no Windows e davam sempre "chegaram com defeito". Agora elas são conferidas do jeito certo, testadas antes de usar e, se alguma estragar, o programa baixa de novo sozinho.
+- **Janela leve enquanto trabalha.** Com muitas receitas sendo buscadas (e vídeos sendo ouvidos), a janela continua rápida: rolar, clicar, pausar e abrir menus não travam mais.
+- **Modelos mais fáceis de mexer.** A janela de modelos foi reorganizada e cabe em telas pequenas: as partes do documento ficam numa lista grande, com **Subir** e **Descer**, e o texto, a aparência e a prévia ficam em abas.
+- **Passo a passo dos modelos.** *"Como montar e editar seus modelos"* mostra, em cinco passos, como escolher ou duplicar um modelo, mudar as partes, colocar as informações automáticas, trocar letras e cores e conferir no Word. Fica no botão **Como funciona?** e o guia de boas-vindas tem um atalho para ele.
+- **Arrumações por toda parte.** A rodinha do mouse rola certinho em todas as janelas, as Estatísticas cabem na tela, o teste da pasta do Google Drive não trava a janela e cliques repetidos não fazem a mesma coisa duas vezes.
+
 ## [3.6.0] — 2026-11-30
 
 - **Quanto tempo você economizou.** No fim de cada busca, o quadro de resumo mostra uma estimativa cuidadosa, por exemplo: *"Você economizou cerca de 18 minutos nesta lista."*

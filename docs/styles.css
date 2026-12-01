@@ -192,6 +192,17 @@ nav a:hover { color: var(--ink); }
   background: var(--pale); color: var(--accent); font-weight: 750; margin-bottom: 16px;
 }
 
+.tip {
+  display: flex; gap: 18px; align-items: flex-start; margin-top: 22px;
+  background: var(--pale); border-radius: var(--radius); padding: 22px 24px;
+}
+.tip h3 { margin-bottom: .3em; }
+.tip p { color: var(--muted); margin: 0; }
+.tip-icon {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--surface); color: var(--accent); font-size: 1.2rem; font-weight: 700;
+}
+
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
 .ai-quote {
   font-size: 1.15rem; border-left: 4px solid var(--accent); padding: 4px 0 4px 18px; color: var(--ink);
