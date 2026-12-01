@@ -142,10 +142,16 @@ def main():
         applied = []
         original_apply = a.recipes._apply_width
         with patch.object(a.recipes, '_apply_width', lambda w: applied.append(w) or original_apply(w)):
-            for width in range(1180, 1140, -2):  # 20 size changes, as while dragging the window edge
-                root.geometry(f'{width}x780')
+            # Sizes that fit any screen (a CI screen may be only 1024 wide, which would clamp them).
+            root.geometry('980x700')
+            settle(root, 30)
+            applied.clear()
+            before = canvas.winfo_width()
+            for width in range(980, 940, -2):  # 20 size changes, as while dragging the window edge
+                root.geometry(f'{width}x700')
                 root.update()
             settle(root, 30)
+            assert canvas.winfo_width() < before, (before, canvas.winfo_width())
         # Once when the size settles (a slow test machine may see a pause or two in the burst).
         assert 1 <= len(applied) <= 3, f'the cards were re-wrapped {len(applied)} times for 20 size changes'
         assert int(canvas.itemcget(a.recipes.window, 'width')) == canvas.winfo_width()

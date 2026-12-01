@@ -21,7 +21,8 @@ class IconFile(unittest.TestCase):
 
     def test_found_in_the_installed_app_layouts(self):
         shipped = desktop.icon_file()
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = str(Path(tmp).resolve())  # macOS /private and Windows short names
             # PyInstaller --onedir: <app>/_internal/receitas/Receitas.ico, the program in <app>.
             internal = Path(d) / '_internal' / 'receitas'
             internal.mkdir(parents=True)

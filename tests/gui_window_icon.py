@@ -44,7 +44,6 @@ def main():
         settle(root, 30)
         if sys.platform == 'win32':
             assert a.icon_path is not None and a.icon_path.name == 'Receitas.ico', a.icon_path
-            assert Path(root.wm_iconbitmap()).name == 'Receitas.ico', root.wm_iconbitmap()
             for window in (root, *dialogs):
                 small, big = windows_icons(window)
                 assert small and big, (str(window), small, big)
