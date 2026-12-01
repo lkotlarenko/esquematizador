@@ -249,8 +249,11 @@ class App(
                 self.exportbtn.pack(side='right')
         else:
             self.exportbtn.pack_forget()
-        # Once there is something to look at, the way to the documents is one click away.
-        if any(r.get('file') for r in self.rows):
+        # Once there is something to look at, the way to the documents is one click away
+        # (on very short windows it stays in the ⋯ menu, so the list keeps its room).
+        height = self.root.winfo_height()
+        roomy = height <= 1 or height >= self.px(520)
+        if roomy and any(r.get('file') for r in self.rows):
             if not self.folderbtn.winfo_manager():
                 self.folderbtn.pack(side='right', padx=(0, self.px(8)))
         else:

@@ -89,7 +89,7 @@ class LayoutMixin:
         self.folderbtn = ttk.Button(
             footer,
             text='Abrir pasta das receitas',
-            style='Ghost.TButton',
+            style='Link.TButton',  # slim: the footer keeps its height on small screens
             compound='left',
             command=self.open_recipes_folder,
         )
@@ -640,6 +640,10 @@ class LayoutMixin:
             self.header_narrow = narrow
             for button, label in ((self.helpbtn, 'Como usar'), (self.settings_btn, 'Configurações')):
                 button.configure(text='' if narrow else label, width=0 if narrow else '')
+        short = event.height < self.px(520)
+        if short != getattr(self, 'short_window', None):
+            self.short_window = short
+            self.update_controls()
         compact = event.width < self.px(1040)
         if compact == self.compact_layout:
             return

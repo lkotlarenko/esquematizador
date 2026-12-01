@@ -145,10 +145,12 @@ class ApiFolder(unittest.TestCase):
                     doc,
                     {'drive_folder_name': 'Receitas', 'drive_convert': False},
                     '2026-11-30',
-                    'token',
+                    str(Path(t) / 'token'),
                     'id',
                     drive=drive,
                 )
+            # Only the folder ids are remembered, next to the token (for "Abrir pasta das receitas").
+            self.assertTrue((Path(t) / d.FOLDERS_FILE).is_file())
         for call in files.create.return_value.execute.call_args_list:
             self.assertEqual(call.kwargs.get('num_retries'), d.RETRIES)
 
@@ -168,7 +170,7 @@ class ApiFolder(unittest.TestCase):
                     doc,
                     {'drive_folder_name': 'Receitas', 'drive_convert': False},
                     '2026-11-30',
-                    't',
+                    str(Path(t) / 'token'),
                     'id',
                     drive=drive,
                 )
