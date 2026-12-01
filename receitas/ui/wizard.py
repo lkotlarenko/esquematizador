@@ -62,6 +62,7 @@ class SetupWizard:
         w.bind('<Escape>', lambda e: self.cancel())
         w.bind('<Destroy>', self.destroyed, add='+')
         self.author = tk.StringVar(w, value='' if first else app.settings['author'])
+        self.nickname = tk.StringVar(w, value='' if first else app.settings.get('nickname', ''))
         self.output = tk.StringVar(w, value=app.settings['output'])
         self.auto = tk.BooleanVar(w, value=app.settings['auto_generate'])
         self.drive = tk.StringVar(w, value=app.settings['drive_mode'])
@@ -390,6 +391,8 @@ class SetupWizard:
                     'nos seus documentos.',
                     'Section.TLabel',
                 )
+            self.field('Como você gostaria de ser chamada? (opcional)', self.nickname)
+            self.text('Ex.: Ana — usado nas saudações da tela inicial.', 'Small.TLabel', pady=(0, px(14)))
             self.text(
                 'Como seu nome deve aparecer no final das receitas? (Não é o nome do canal do YouTube.) '
                 'Pode deixar em branco se não quiser essa linha.'
@@ -597,6 +600,7 @@ class SetupWizard:
             self.app.settings,
             **brand,
             author=name,
+            nickname=self.nickname.get().strip()[:30],
             output=str(Path(output).expanduser()),
             auto_generate=self.auto.get(),
             drive_mode=self.drive.get(),

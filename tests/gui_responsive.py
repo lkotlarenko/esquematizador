@@ -13,11 +13,13 @@ import tempfile
 import threading
 import time
 import tkinter as tk
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image
 
+from receitas.domain import seasons
 from receitas.domain.parsing import parse_email
 from receitas.ui import assets
 from receitas.ui.app import App
@@ -29,7 +31,8 @@ STEPS = 50  # progress lines per recipe, like yt-dlp's "[download]  37.2%"
 def main():
     # If anything ever hangs on a CI machine, print where instead of a silent timeout.
     faulthandler.dump_traceback_later(100, exit=True)
-    with tempfile.TemporaryDirectory() as d:
+    # Christmas week: the seasonal band is on, so this also proves it adds no lag.
+    with patch.object(seasons, 'today', lambda: date(2026, 12, 24)), tempfile.TemporaryDirectory() as d:
         root = tk.Tk()
         a = App(root, Path(d))
         root.geometry('1100x760')
@@ -139,6 +142,7 @@ def main():
             root.update()
         assert not a.busy, 'batch did not finish'
         assert all(r['status'] == 'review' for r in a.rows)
+        assert a.active_season == 'natal' and a.season_band.items
         assert steps_sent[0] == RECIPES * STEPS
 
         # 1. Redraws are gathered: far fewer than the progress lines, and only a few per second.

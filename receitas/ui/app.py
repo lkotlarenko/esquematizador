@@ -15,6 +15,7 @@ from pathlib import Path
 from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
+from receitas.domain import seasons
 from receitas.domain.parsing import parse_email
 from receitas.domain.review import ATTENTION, CardState, card_state, eligible_for_export
 from receitas.errors import (
@@ -113,6 +114,9 @@ class App(
         self.install_icon()
         self.style()
         self.build()
+        self.season_day_key = seasons.season()
+        self.show_season()
+        self.root.after(15 * 60 * 1000, self.watch_season)
         self.load_day()
         self.update_mode()
         self.adjust_access_size()

@@ -9,8 +9,10 @@ import tkinter as tk
 from datetime import date, datetime
 from tkinter import ttk
 
+from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
 from receitas.ui.charts import ProgressBar
+from receitas.ui.seasonal import SeasonBand
 from receitas.ui.theme import bind_shortcut
 
 WEEKDAYS = ('segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo')
@@ -33,10 +35,6 @@ MONTHS_LOWER = (
 def friendly_date(iso):
     d = date.fromisoformat(iso)
     return f'{WEEKDAYS[d.weekday()]}, {d.day} de {MONTHS_LOWER[d.month - 1]}'
-
-
-def greeting(hour):
-    return 'Bom dia' if 5 <= hour < 12 else 'Boa tarde' if 12 <= hour < 18 else 'Boa noite'
 
 
 MENU_ITEMS = [
@@ -73,6 +71,8 @@ MENU_ITEMS = [
 class LayoutMixin:
     def build(self):
         px = self.px
+        # The special weeks' decorative band (hidden on ordinary days); it sits above everything.
+        self.season_band = SeasonBand(self.root, self)
         main = ttk.Frame(self.root, padding=(px(28), px(20), px(28), px(16)))
         self.mainframe = main
         main.pack(fill='both', expand=True)
@@ -512,8 +512,31 @@ class LayoutMixin:
         editor = getattr(self, 'template_window', None)
         if editor is not None:
             editor.restyle()
+        self.show_season()
         if hasattr(self, 'progress'):
             self.progress.restyle()
+
+    def show_season(self):
+        """Show the special week's band (or hide it), following the real date."""
+        band = getattr(self, 'season_band', None)
+        if band is None:
+            return
+        season = getattr(self, 'active_season', None)
+        if season:
+            if not band.winfo_manager():
+                band.pack(side='top', fill='x', before=self.mainframe)
+        elif band.winfo_manager():
+            band.pack_forget()
+        band.set_season(season)
+
+    def watch_season(self):
+        """The app may stay open across midnight into (or out of) a special week."""
+        if getattr(self, 'closed', False):
+            return
+        if seasons.season() != getattr(self, 'season_day_key', None):
+            self.season_day_key = seasons.season()
+            self.style()
+        self.root.after(15 * 60 * 1000, self.watch_season)
 
     # --- what is visible right now -------------------------------------------
     def update_view(self):
@@ -528,9 +551,9 @@ class LayoutMixin:
             if not self.todaybtn.winfo_manager():
                 self.todaybtn.pack(side='left', padx=(px(4), 0))
         self.dayvar.set(friendly_date(self.iso))
-        self.compose_title.configure(
-            text=f'{greeting(now.hour)}! Cole aqui o e-mail com os links das receitas ♡'
-        )
+        # Greeting from the real date and clock, never from the day being viewed.
+        hello = seasons.greeting(seasons.display_name(self.settings), now, seasons.season())
+        self.compose_title.configure(text=f'{hello} Cole aqui o e-mail com os links das receitas ♡')
         self.arrange_compose(compact=has_rows)
         # The paste card steps aside while a batch runs (the progress card takes its place) and,
         # on small windows, while a recipe is being reviewed.

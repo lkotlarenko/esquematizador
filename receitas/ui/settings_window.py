@@ -401,11 +401,17 @@ def tab_appearance(app, form, page):
         form.choice,
     )
     access = page
+    heading(access, 'Você', top=0)
+    form.field(
+        access,
+        'nickname',
+        'Como você gostaria de ser chamada?',
+        hint='Ex.: Ana — usado nas saudações da tela inicial. Pode deixar em branco.',
+    )
     heading(
         access,
         'Tema',
         'No automático, o programa fica escuro quando o computador está no modo escuro, e claro quando está no claro.',
-        top=0,
     )
     choice(
         access,
@@ -443,6 +449,14 @@ def tab_appearance(app, form, page):
         'show_thumbnails',
         'Mostrar miniaturas dos vídeos',
         hint='As miniaturas vêm do YouTube. Desligado, os cartões mostram um desenho no lugar.',
+    )
+    heading(access, 'Datas especiais')
+    switch(
+        access,
+        'seasonal_themes_off',
+        'Desativar temas especiais (não recomendado)',
+        hint='Nas semanas de Natal, Ano Novo, Páscoa, Dia das Mães e Festa Junina, o programa ganha cores e '
+        'enfeites suaves. Os enfeites ficam parados com "Menos animação".',
     )
     note(access, 'As mudanças aparecem assim que você clicar em Salvar configurações.')
 
