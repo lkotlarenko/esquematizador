@@ -1,10 +1,7 @@
 """The Settings window: everyday choices first, technical ones last."""
 
 import os
-import queue
-import threading
 import tkinter as tk
-import webbrowser
 from pathlib import Path
 from tkinter import filedialog, ttk
 from tkinter import font as tkfont
@@ -27,6 +24,7 @@ from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE, AI_TITLE, CREDIT
 from receitas.ui import feedback, scrolling
+from receitas.ui.background import run_in_background
 from receitas.ui.theme import safe_grab
 from receitas.update import REPOSITORY, installer
 
@@ -566,30 +564,21 @@ def tab_drive(app, form, page):
             return
         test_btn.configure(state='disabled')
         status.set('Testando a pasta do Google Drive…')
-        results = queue.Queue()
         folder = sync_var.get().strip()
 
-        def run():
-            try:
-                where = test_sync(folder)
-                results.put(f'Tudo certo ✓ Consegui gravar um arquivo de teste em {where} (e já apaguei).')
-            except ServiceError as exc:
-                results.put(str(exc))
-            except Exception as exc:
-                diagnostic(app.home, exc, 'teste do Google Drive')
-                results.put('Não consegui testar a pasta agora. Tente de novo em alguns minutos.')
-
-        def check():
-            if not w.winfo_exists():
-                return
-            try:
-                status.set(results.get_nowait())
+        def done(where, error):
+            if isinstance(error, ServiceError):
+                text = str(error)
+            elif error is not None:
+                diagnostic(app.home, error, 'teste do Google Drive')
+                text = 'Não consegui testar a pasta agora. Tente de novo em alguns minutos.'
+            else:
+                text = f'Tudo certo ✓ Consegui gravar um arquivo de teste em {where} (e já apaguei).'
+            if w.winfo_exists():
+                status.set(text)
                 test_btn.configure(state='normal')
-            except queue.Empty:
-                w.after(150, check)
 
-        threading.Thread(target=run, daemon=True).start()
-        w.after(150, check)
+        run_in_background(app, lambda: test_sync(folder), done, poll_ms=150)
 
     use_btn.configure(command=use_detected)
     test_btn.configure(command=test)
@@ -612,43 +601,36 @@ def tab_drive(app, form, page):
     switch(drive, 'drive_convert', 'Transformar em Google Docs ao enviar')
     msg = tk.StringVar(master=w)
 
-    def run_in_background(job, busy_text, done_text):
+    def drive_job(job, busy_text, done_text):
         local = dict(app.settings)
         local.update({k: v.get() for k, v in vals.items() if k in app.settings})
         for b in (authbtn, apitest):
             b.configure(state='disabled')
         msg.set(busy_text)
-        results = queue.Queue()
 
-        def run():
-            try:
-                results.put(done_text(job(local)))
-            except ServiceError as e:
-                results.put(str(e))
-            except Exception as exc:
-                diagnostic(app.home, exc, 'Google Drive')
-                results.put('Não deu para falar com o Google Drive agora. Tente de novo em alguns minutos.')
-
-        def check():
-            try:
-                msg.set(results.get_nowait())
+        def done(value, error):
+            if isinstance(error, ServiceError):
+                text = str(error)
+            elif error is not None:
+                diagnostic(app.home, error, 'Google Drive')
+                text = 'Não deu para falar com o Google Drive agora. Tente de novo em alguns minutos.'
+            else:
+                text = done_text(value)
+            if w.winfo_exists():
+                msg.set(text)
                 for b in (authbtn, apitest):
                     b.configure(state='normal')
-            except queue.Empty:
-                if w.winfo_exists():
-                    w.after(200, check)
 
-        threading.Thread(target=run, daemon=True).start()
-        w.after(200, check)
+        run_in_background(app, lambda: job(local), done, poll_ms=200)
 
     def auth():
         def connect(local):
             connect_drive(local, app.token, True).close()
 
-        run_in_background(connect, 'Abrindo o navegador para você autorizar…', lambda _: 'Conta conectada ✓')
+        drive_job(connect, 'Abrindo o navegador para você autorizar…', lambda _: 'Conta conectada ✓')
 
     def api_test():
-        run_in_background(
+        drive_job(
             lambda local: test_api(local, app.token),
             'Testando o envio…',
             lambda name: f'Tudo certo ✓ Consegui enviar e apagar um arquivo de teste na pasta "{name}".',
@@ -891,13 +873,7 @@ def tab_credits(app, form, page):
     )
 
     def open_repository():
-        url = f'https://github.com/{REPOSITORY}'
-        try:
-            opened = webbrowser.open(url)
-        except (OSError, webbrowser.Error):
-            opened = False
-        if not opened:
-            app.inform('Não consegui abrir o navegador', f'Você pode copiar este endereço:\n\n{url}')
+        app.open_link(f'https://github.com/{REPOSITORY}')
 
     ttk.Button(
         page, text='Ver o código e a licença', style='CardGhost.TButton', command=open_repository

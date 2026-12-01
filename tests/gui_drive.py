@@ -7,20 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from receitas.ui.app import App
-from tests.gui_polish import descendants
-
-
-def labels(window):
-    out = []
-    for x in descendants(window):
-        if isinstance(x, tk.ttk.Label):
-            var = str(x.cget('textvariable'))
-            out.append(x.getvar(var) if var else str(x.cget('text')))
-    return out
-
-
-def button(window, text):
-    return next(x for x in descendants(window) if isinstance(x, tk.ttk.Button) and x.cget('text') == text)
+from tests.helpers import button, labels
 
 
 def main():
@@ -55,7 +42,7 @@ def main():
         # "Abrir pasta das receitas": Drive on the web, with the synced folder one click away.
         opened = []
         with (
-            patch('receitas.ui.app.webbrowser.open', side_effect=lambda url: opened.append(url) or True),
+            patch('webbrowser.open', side_effect=lambda url: opened.append(url) or True),
             patch('receitas.ui.app.open_path', side_effect=lambda p: opened.append(str(p))),
         ):
             assert a.open_recipes_folder() == 'web'

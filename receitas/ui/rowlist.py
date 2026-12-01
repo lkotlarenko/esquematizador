@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from receitas.ui import scrolling
+from receitas.ui.textfit import fit_text
 
 
 class RowList(ttk.Frame):
@@ -134,13 +135,8 @@ class RowList(ttk.Frame):
     def _fit(self, _event=None):
         """Long names end in "…" instead of being cut in the middle of a word."""
         room = self.canvas.winfo_width() - self.app.px(48)
-        font = self.app.bodyfont
         for row, text in zip(self.rows, self.items, strict=True):
-            shown = text
-            if room > 40 and font.measure(text) > room:
-                while shown and font.measure(shown + '…') > room:
-                    shown = shown[:-1]
-                shown = shown.rstrip() + '…'
+            shown = fit_text(text, self.app.bodyfont, room) if room > 40 else text
             if row.label.cget('text') != shown:
                 row.label.configure(text=shown)
 

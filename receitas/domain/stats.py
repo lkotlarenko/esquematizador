@@ -6,9 +6,10 @@ with the same estimate and no app time.
 """
 
 import re
-import unicodedata
 from collections import Counter
 from datetime import date, timedelta
+
+from receitas.domain.text import plain
 
 # Minutes it takes to do one recipe by hand (deliberately on the low side):
 OPEN_VIDEO = 0.5  # open the link, find the recipe, check the channel
@@ -120,11 +121,6 @@ def period_start(period, today):
     if period == 'year':
         return today.replace(month=1, day=1)
     return date.min
-
-
-def plain(word):
-    text = unicodedata.normalize('NFKD', word.casefold())
-    return ''.join(c for c in text if not unicodedata.combining(c))
 
 
 _STOP_PLAIN = {plain(w) for w in STOPWORDS}

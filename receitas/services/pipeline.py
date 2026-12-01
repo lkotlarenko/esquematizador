@@ -1,0 +1,180 @@
+"""Reading one recipe, start to finish, without any window.
+
+    YouTube details ─► first reading of the description ─► (no list?) captions / audio
+                    ─► final checks (glossary, casing, order) ─► the row, ready for review
+
+The window's worker (``ui/workers.py``) only runs this in a thread pool and turns the results into
+events for the cards. Everything here is plain Python, so it can be tested without Tk.
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from receitas.documents.updater import snapshot
+from receitas.domain.audit import finish_list
+from receitas.domain.stats import metrics_for
+from receitas.errors import technical_details
+from receitas.services import listen
+from receitas.services.components import Components
+from receitas.services.groq import extract
+from receitas.services.http import Cancelled, ServiceError
+
+Row = dict[str, Any]
+
+
+def _ignore(*_args: Any) -> None:
+    return None
+
+
+@dataclass
+class ReadContext:
+    """What every recipe of one search shares."""
+
+    settings: dict[str, Any]
+    groq_key: str
+    home: Path
+    cancel: threading.Event = field(default_factory=threading.Event)
+    components: Components | None = None
+    #: The audio question hasn't been answered yet: mark recipes that would need listening.
+    ask_later: bool = False
+    #: ``step(video_id, text)``: what is happening right now (shown on the card).
+    step: Callable[[str, str], None] = _ignore
+    #: ``notice(kind)``: a problem to explain once when the search ends.
+    notice: Callable[[str], None] = _ignore
+    #: ``report(exception, where)``: write an unexpected problem to the diagnostic log.
+    report: Callable[[Exception, str], None] = _ignore
+
+
+def search_settings(settings: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """The settings one search uses, and whether recipes needing audio should be marked.
+
+    Audio is transcribed only after she said yes once (``auto_transcribe_audio``); until then the
+    captions are used and those recipes are marked so the window can ask one time.
+    """
+    settings = dict(settings)
+    ask_later = bool(
+        settings.get('transcript_fallback', True)
+        and settings.get('listen_videos', True)
+        and not settings.get('audio_consent_asked', False)
+    )
+    settings['listen_videos'] = bool(
+        settings.get('listen_videos', True) and settings.get('auto_transcribe_audio', False)
+    )
+    return settings, ask_later
+
+
+def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> Row:
+    """Read one recipe and update ``row`` in place (also returned).
+
+    Never raises for the expected problems: they end up in ``status``/``error_kind``/``note``,
+    and a recipe that already had a list or a document keeps it. A pause (``Cancelled``) puts the
+    row back exactly as it was, so the search can resume later.
+    """
+    previous = copy.deepcopy(row)
+    started = time.monotonic()
+    try:
+        _read(row, snippet, ctx, previous, started)
+    except Cancelled:
+        row.clear()
+        row.update(previous)
+        return row
+    except ServiceError as exc:
+        kept = bool(previous.get('ingredients') or previous.get('file'))
+        if kept:
+            row.update(previous)
+        row.update(
+            status='error',
+            error_kind=exc.kind,
+            error_detail=technical_details(exc),
+            note=str(exc) + (' A lista anterior foi mantida.' if kept else ''),
+        )
+        if not kept:
+            row['approved'] = False
+    except Exception as exc:
+        ctx.report(exc, 'extração')
+        row.update(previous)
+        row.update(
+            status='error',
+            error_kind='unexpected',
+            error_detail=technical_details(exc),
+            note='Algo deu errado ao ler esta receita.',
+        )
+    if row['status'] in ('grounded', 'review') or (
+        row['status'] == 'error' and not (previous.get('ingredients') or previous.get('file'))
+    ):
+        row['extraction_status'] = row['status']
+    return row
+
+
+def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: Row, started: float) -> None:
+    if not snippet:
+        raise ServiceError('video_unavailable')
+    row.update(
+        channel=snippet.get('channelTitle', ''),
+        description=snippet.get('description', ''),
+        video_title=snippet.get('title', ''),
+        source_kind='description',
+        transcript='',
+        issues=[],
+        error_kind='',
+        error_detail='',
+    )
+    if not row['name']:
+        row['name'] = row['video_title']
+    settings = ctx.settings
+    result = extract(row, settings, ctx.groq_key)
+    row['audio_offer'] = bool(ctx.ask_later and not result.get('ingredients', '').strip())
+    video_id = row['id']
+    result = listen.fallback(
+        dict(row, duration=snippet.get('duration', '')),
+        result,
+        settings,
+        ctx.groq_key,
+        step=lambda text: ctx.step(video_id, text),
+        components=ctx.components,
+        home=ctx.home,
+        cancel=ctx.cancel,
+    )
+    for kind in result.pop('listen_problems', []):
+        ctx.notice(kind)
+    source = result.get('transcript') if result.get('source_kind') == 'transcript' else row['description']
+    result = finish_list(result, settings, source or '')
+    if not result['ingredients'] and previous.get('ingredients'):
+        raise ServiceError(
+            'bad_response',
+            detail='re-extraction empty',
+            message='A nova busca não achou ingredientes, então mantive a lista anterior.',
+        )
+    row.update(result)
+    row['metrics'] = metrics_for(row, time.monotonic() - started)
+    if not row['channel'] or not row['name']:
+        row['status'] = 'review'
+        row['note'] += ' | Falta o nome da receita ou do canal.'
+    row['extraction_status'] = row['status']
+    if previous.get('file'):
+        # Re-reading is only a proposed edit when a document exists: the exported version stays
+        # addressable and is never overwritten here.
+        if 'document_ingredients' not in previous:
+            row.update(snapshot(previous))
+        row.update(
+            approved=False,
+            document_dirty=True,
+            status='uploaded' if previous.get('uploaded') else 'saved',
+        )
+        row['note'] += ' | A nova busca terminou. Confira e clique em Atualizar documento para levar ao Word.'
+    else:
+        row.update(
+            approved=False,
+            file='',
+            uploaded='',
+            export_warning=False,
+            document_dirty=False,
+            remote_update_required=False,
+        )

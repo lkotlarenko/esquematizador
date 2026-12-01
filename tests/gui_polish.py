@@ -11,13 +11,10 @@ from receitas.domain.parsing import parse_email
 from receitas.storage.files import atomic_json as real_write
 from receitas.ui.app import App
 from receitas.ui.dialogs import GUIDE
-from tests.helpers import patch_ui_writes
-
-
-def descendants(w):
-    for child in w.winfo_children():
-        yield child
-        yield from descendants(child)
+from tests.helpers import (
+    descendants,  # noqa: F401  (others import it from here)
+    patch_ui_writes,
+)
 
 
 def main():
@@ -100,7 +97,7 @@ def main():
 
         with (
             patch('receitas.ui.workers.youtube', fetch),
-            patch('receitas.ui.workers.extract', extraction),
+            patch('receitas.services.pipeline.extract', extraction),
             patch_ui_writes(slow_write),
         ):
             a.process()

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from receitas.ui.app import App
 from receitas.ui.layout import friendly_date
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def main():

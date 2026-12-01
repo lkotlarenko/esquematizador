@@ -12,11 +12,7 @@ from receitas.documents.writer import save_document
 from receitas.domain.parsing import parse_email
 from receitas.ui.app import App
 from tests import QUESTIONS
-from tests.gui_polish import descendants
-
-
-def button(window, text):
-    return next(x for x in descendants(window) if isinstance(x, ttk.Button) and x.cget('text') == text)
+from tests.helpers import button, descendants
 
 
 def label_texts(window):

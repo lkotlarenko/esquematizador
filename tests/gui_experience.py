@@ -11,7 +11,7 @@ from receitas.errors import RETRY
 from receitas.services.http import ServiceError
 from receitas.ui.app import App
 from receitas.update.release import Release
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def wait(root, app, seconds=10):
@@ -67,7 +67,7 @@ def main():
 
         with (
             patch('receitas.ui.workers.youtube', side_effect=fetch),
-            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.pipeline.extract', side_effect=extract),
             patch('receitas.ui.feedback.show_error') as show_error,
         ):
             a.process()
@@ -114,7 +114,7 @@ def main():
         with (
             patch('receitas.ui.workers.youtube', side_effect=fetch),
             patch(
-                'receitas.ui.workers.extract',
+                'receitas.services.pipeline.extract',
                 return_value={'ingredients': '3 ovos', 'evidence': [], 'status': 'review', 'note': ''},
             ),
         ):

@@ -76,7 +76,7 @@ def main():
 
         with (
             patch('receitas.ui.workers.youtube', side_effect=fetch),
-            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.pipeline.extract', side_effect=extract),
         ):
             a.process()
             root.update()

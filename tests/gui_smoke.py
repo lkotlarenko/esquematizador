@@ -53,7 +53,7 @@ def main():
                 time.sleep(0.02)
             assert not a.busy, 'timed out'
 
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.ui.workers.extract', ex):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.pipeline.extract', ex):
             a.process()
             wait()
         assert all(r['status'] == 'grounded' for r in a.rows)

@@ -10,7 +10,7 @@ from unittest.mock import patch
 from receitas.storage.files import read_json
 from receitas.texts import CREDIT
 from receitas.ui.app import App
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def pump(root, condition, seconds=10):
@@ -69,7 +69,7 @@ def main():
         a.settings['workers'] = 1
         with (
             patch('receitas.ui.workers.youtube', side_effect=fetch),
-            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.pipeline.extract', side_effect=extract),
             patch('receitas.ui.feedback.ask', return_value=True) as ask,
         ):
             a.process()

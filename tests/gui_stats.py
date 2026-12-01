@@ -12,7 +12,7 @@ from receitas import __version__
 from receitas.domain.parsing import parse_email
 from receitas.texts import AI_NOTICE, CREDIT
 from receitas.ui.app import App
-from tests.gui_drive import button, labels
+from tests.helpers import button, labels
 
 
 def recipe(i, name, channel, speech=False):
@@ -76,7 +76,7 @@ def main():
                 'note': 'Lista localizada.',
             }
 
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.ui.workers.extract', ex):
+        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.pipeline.extract', ex):
             a.process()
             deadline = time.monotonic() + 10
             while a.busy and time.monotonic() < deadline:
@@ -169,7 +169,7 @@ def main():
         texts = labels(a.settings_dialog)
         assert CREDIT in texts and f'Versão {__version__}' in texts and AI_NOTICE in texts, texts
         assert any('licença MIT' in t for t in texts)
-        with patch('receitas.ui.settings_window.webbrowser.open', return_value=True) as browser:
+        with patch('webbrowser.open', return_value=True) as browser:
             button(a.settings_dialog, 'Ver o código e a licença').invoke()
         assert browser.call_args[0][0].startswith('https://github.com/')
         a.settings_dialog.destroy()

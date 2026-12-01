@@ -7,7 +7,7 @@ from pathlib import Path
 from receitas.texts import AI_NOTICE
 from receitas.ui.app import App
 from receitas.ui.dialogs import GUIDE
-from tests.gui_drive import labels
+from tests.helpers import labels
 
 
 def main():

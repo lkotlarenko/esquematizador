@@ -14,15 +14,12 @@ from pathlib import Path
 from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
-from receitas.domain.audit import finish_list
 from receitas.domain.review import eligible_for_export, needs_warning
-from receitas.domain.stats import metrics_for
 from receitas.errors import AppError, technical_details
-from receitas.services import listen
 from receitas.services.components import Components
 from receitas.services.drive import connect_drive, sync_local, upload_drive
-from receitas.services.groq import extract
 from receitas.services.http import Cancelled, ServiceError
+from receitas.services.pipeline import ReadContext, read_recipe, search_settings
 from receitas.services.youtube import youtube
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
@@ -243,15 +240,14 @@ class WorkersMixin:
 
     # --- fetching recipes ---------------------------------------------------------
     def process_worker(self, rows, s, k, iso):
+        """Fetch the YouTube details for the batch, then read each recipe in a small thread pool.
+
+        The reading itself lives in ``services/pipeline.py`` (no Tk); here we only run it and turn
+        the results into events for the window.
+        """
         s['_cancel'] = self.stop
-        # Audio is transcribed only after she said yes once; until then captions are used and the
-        # recipes that would need listening are marked, so the window can ask (one time).
-        ask_later = (
-            s.get('transcript_fallback', True)
-            and s.get('listen_videos', True)
-            and not s.get('audio_consent_asked', False)
-        )
-        s['listen_videos'] = s.get('listen_videos', True) and s.get('auto_transcribe_audio', False)
+        settings, ask_later = search_settings(s)
+        s.update(settings)
         components = Components(self.home) if s['listen_videos'] else None
         try:
             snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
@@ -273,116 +269,20 @@ class WorkersMixin:
                 self.emit(r)
             self.notice(e.kind)
             return
+        ctx = ReadContext(
+            settings=s,
+            groq_key=k.get('GROQ_API_KEY'),
+            home=self.home,
+            cancel=self.stop,
+            components=components,
+            ask_later=ask_later,
+            step=lambda vid, text: self.events.put(('step', (vid, text))),
+            notice=self.notice,
+            report=lambda exc, where: diagnostic(self.home, exc, where),
+        )
 
         def one(r):
-            sn = snippets.get(r['id'])
-            previous = copy.deepcopy(r)
-            started = time.monotonic()
-            try:
-                if not sn:
-                    raise ServiceError('video_unavailable')
-                r.update(
-                    channel=sn.get('channelTitle', ''),
-                    description=sn.get('description', ''),
-                    video_title=sn.get('title', ''),
-                    source_kind='description',
-                    transcript='',
-                    issues=[],
-                    error_kind='',
-                    error_detail='',
-                )
-                if not r['name']:
-                    r['name'] = r['video_title']
-                result = extract(r, s, k.get('GROQ_API_KEY'))
-                r['audio_offer'] = bool(ask_later and not result.get('ingredients', '').strip())
-                result = listen.fallback(
-                    dict(r, duration=sn.get('duration', '')),
-                    result,
-                    s,
-                    k.get('GROQ_API_KEY'),
-                    step=lambda text, vid=r['id']: self.events.put(('step', (vid, text))),
-                    components=components,
-                    home=self.home,
-                    cancel=self.stop,
-                )
-                for kind in result.pop('listen_problems', []):
-                    self.notice(kind)
-                source = (
-                    result.get('transcript')
-                    if result.get('source_kind') == 'transcript'
-                    else r['description']
-                )
-                result = finish_list(result, s, source or '')
-                if not result['ingredients'] and previous.get('ingredients'):
-                    raise ServiceError(
-                        'bad_response',
-                        detail='re-extraction empty',
-                        message='A nova busca não achou ingredientes, então mantive a lista anterior.',
-                    )
-                r.update(result)
-                r['metrics'] = metrics_for(r, time.monotonic() - started)
-                if not r['channel'] or not r['name']:
-                    r['status'] = 'review'
-                    r['note'] += ' | Falta o nome da receita ou do canal.'
-                r['extraction_status'] = r['status']
-                if previous.get('file'):
-                    # Re-extraction is only a proposed edit when a document exists.
-                    # The exported version remains addressable and is never overwritten here.
-                    if 'document_ingredients' not in previous:
-                        r.update(snapshot(previous))
-                    r.update(
-                        approved=False,
-                        document_dirty=True,
-                        status='uploaded' if previous.get('uploaded') else 'saved',
-                    )
-                    r['note'] += (
-                        ' | A nova busca terminou. Confira e clique em Atualizar documento para levar ao Word.'
-                    )
-                else:
-                    r.update(
-                        approved=False,
-                        file='',
-                        uploaded='',
-                        export_warning=False,
-                        document_dirty=False,
-                        remote_update_required=False,
-                    )
-            except Cancelled:
-                # Paused mid-way: keep the recipe exactly as it was so it can be resumed.
-                r.clear()
-                r.update(previous)
-                return r
-            except ServiceError as e:
-                if previous.get('ingredients') or previous.get('file'):
-                    r.update(previous)
-                    r.update(
-                        status='error',
-                        error_kind=e.kind,
-                        error_detail=technical_details(e),
-                        note=str(e) + ' A lista anterior foi mantida.',
-                    )
-                else:
-                    r.update(
-                        status='error',
-                        error_kind=e.kind,
-                        error_detail=technical_details(e),
-                        note=str(e),
-                        approved=False,
-                    )
-            except Exception as e:
-                diagnostic(self.home, e, 'extração')
-                r.update(previous)
-                r.update(
-                    status='error',
-                    error_kind='unexpected',
-                    error_detail=technical_details(e),
-                    note='Algo deu errado ao ler esta receita.',
-                )
-            if r['status'] in ('grounded', 'review') or (
-                r['status'] == 'error' and not (previous.get('ingredients') or previous.get('file'))
-            ):
-                r['extraction_status'] = r['status']
-            return r
+            return read_recipe(r, snippets.get(r['id']), ctx)
 
         workers = max(1, min(6, int(s.get('workers', 3))))
         remaining = iter(rows)

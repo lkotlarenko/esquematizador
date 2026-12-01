@@ -6,9 +6,9 @@ it was really said in the quoted piece. Otherwise the quote is shown, minus fill
 """
 
 import re
-import unicodedata
 
 from receitas.domain.extraction import clean_text
+from receitas.domain.text import plain
 
 SOURCES = ('fala', 'legenda')
 
@@ -130,11 +130,6 @@ FILLERS = re.compile(
     r'bota(?:r)?|usar|usei|precisa(?:r)?|pegar?|pega|aqui|n[eé]|t[aá]|tipo|mais)\b[\s,]*)+',
     re.I,
 )
-
-
-def plain(text):
-    text = unicodedata.normalize('NFKD', text.casefold())
-    return ''.join(c for c in text if not unicodedata.combining(c))
 
 
 _FRACTIONS = {'½': ' 1/2 ', '¼': ' 1/4 ', '¾': ' 3/4 ', '⅓': ' 1/3 ', '⁄': '/'}

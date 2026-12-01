@@ -1,10 +1,7 @@
 """The welcome guide: a calm, scrollable, step-by-step setup. No network on Tk's thread."""
 
 import os
-import queue
-import threading
 import tkinter as tk
-import webbrowser
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, ttk
@@ -19,6 +16,7 @@ from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE
 from receitas.ui import feedback, scrolling
+from receitas.ui.background import run_in_background
 from receitas.ui.theme import safe_grab
 
 TITLES = [
@@ -42,11 +40,9 @@ class SetupWizard:
         self.app = app
         self.first = first
         self.index = max(0, min(start, len(TITLES) - 1))
-        self.results = queue.Queue()  # key tests
         self.tested = {}
         self.pending = False
         self.closed = False
-        self.poll_id = None
         px = app.px
         self.w = tk.Toplevel(app.root)
         app.intro_dialog = self.w
@@ -154,18 +150,7 @@ class SetupWizard:
         ).pack(anchor='w', pady=(0, self.app.px(4)), padx=(self.app.px(30), 0))
 
     def browser(self, url):
-        try:
-            if not webbrowser.open(url):
-                raise OSError()
-        except Exception:
-            self.app.root.clipboard_clear()
-            self.app.root.clipboard_append(url)
-            feedback.choose(
-                self.app,
-                'Não consegui abrir o navegador',
-                'Copiei o endereço para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
-                [('Entendi', True, 'primary')],
-            )
+        self.app.open_link(url)
 
     def field(self, label, var, folder=False):
         self.text(label, 'Section.TLabel', pady=(self.app.px(10), self.app.px(4)))
@@ -331,25 +316,18 @@ class SetupWizard:
         self.testbtn.configure(state='disabled')
         self.messages[k].set('Testando… um instantinho.')
 
-        def run():
-            try:
-                result = probe_key(k, key, models)
-            except Exception:
+        def done(result, error):
+            if error is not None:
                 result = (False, 'Não deu para testar agora. Tente de novo em instantes.')
-            self.results.put((k, key, result))
+            self.tested_answer(k, key, result)
 
-        threading.Thread(target=run, daemon=True).start()
-        self.poll_id = self.w.after(100, self.poll)
+        run_in_background(self.app, lambda: probe_key(k, key, models), done, poll_ms=100)
 
-    def poll(self):
-        self.poll_id = None
+    def tested_answer(self, k, key, result):
+        """The key test came back (on the Tk thread)."""
         if self.closed:
             return
-        try:
-            k, key, (ok, msg) = self.results.get_nowait()
-        except queue.Empty:
-            self.poll_id = self.w.after(100, self.poll)
-            return
+        ok, msg = result
         self.pending = False
         if key == self.keys[k].get().strip():
             self.messages[k].set(msg)
@@ -641,8 +619,3 @@ class SetupWizard:
         if e.widget is not self.w:
             return
         self.closed = True
-        if self.poll_id:
-            try:
-                self.w.after_cancel(self.poll_id)
-            except tk.TclError:
-                pass

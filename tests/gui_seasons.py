@@ -11,7 +11,7 @@ from receitas.domain import seasons
 from receitas.domain.parsing import parse_email
 from receitas.ui.app import App
 from tests import QUESTIONS
-from tests.gui_drive import button, labels
+from tests.helpers import button, check_button, descendants, labels
 
 CHRISTMAS = date(2026, 12, 24)
 
@@ -68,7 +68,7 @@ def main():
         w = a.settings_dialog
         texts = labels(w)
         assert 'Como você gostaria de ser chamada?' in texts
-        switch = button_like(w, 'Desativar temas especiais (não recomendado)')
+        switch = check_button(w, 'Desativar temas especiais (não recomendado)')
         switch.invoke()
         label = next(
             x
@@ -106,18 +106,6 @@ def main():
         assert a.active_season is None and not a.season_band.winfo_manager()
         a.shutdown()
     print('ok')
-
-
-def descendants(widget):
-    for child in widget.winfo_children():
-        yield child
-        yield from descendants(child)
-
-
-def button_like(window, text):
-    return next(
-        x for x in descendants(window) if isinstance(x, tk.ttk.Checkbutton) and x.cget('text').strip() == text
-    )
 
 
 if __name__ == '__main__':

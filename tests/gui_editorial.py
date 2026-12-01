@@ -9,7 +9,7 @@ from unittest.mock import patch
 from docx import Document
 
 from receitas.ui.app import App
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def main():
@@ -95,7 +95,7 @@ def main():
                     'abcdefghijk': {'title': 'Bolo', 'channelTitle': 'Canal', 'description': 'Inscreva-se!'}
                 },
             ),
-            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.pipeline.extract', side_effect=extract),
             patch('receitas.services.transcript.fetch_transcript', return_value='2 ovos\n1 limão'),
             patch('receitas.services.groq.spoken_select', side_effect=spoken),
             patch(
@@ -148,7 +148,7 @@ def main():
                     }
                 },
             ),
-            patch('receitas.ui.workers.extract', side_effect=extract),
+            patch('receitas.services.pipeline.extract', side_effect=extract),
         ):
             a.retry()
             wait()

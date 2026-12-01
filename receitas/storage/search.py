@@ -1,17 +1,12 @@
 """Find recipes from earlier days by name, channel or ingredient."""
 
 import json
-import unicodedata
 from datetime import date, timedelta
 from pathlib import Path
 
+from receitas.domain.text import plain
+
 LIMIT = 200
-
-
-def plain(text):
-    """Lower case without accents, so "acucar" finds "açúcar"."""
-    text = unicodedata.normalize('NFKD', str(text or '').casefold())
-    return ''.join(c for c in text if not unicodedata.combining(c))
 
 
 def search_days(home, query='', today=None, recent_days=7, limit=LIMIT):

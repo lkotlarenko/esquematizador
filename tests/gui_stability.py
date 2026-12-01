@@ -68,7 +68,7 @@ def main():
                 'receitas.ui.workers.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
-            patch('receitas.ui.workers.extract', side_effect=ServiceError('slow')),
+            patch('receitas.services.pipeline.extract', side_effect=ServiceError('slow')),
         ):
             a.retry()
             wait()
@@ -79,7 +79,7 @@ def main():
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
             patch(
-                'receitas.ui.workers.extract',
+                'receitas.services.pipeline.extract',
                 return_value={'ingredients': '2 ovos', 'evidence': [], 'status': 'grounded', 'note': ''},
             ),
             patch_ui_writes(side_effect=OSError),

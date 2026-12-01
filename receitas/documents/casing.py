@@ -18,7 +18,8 @@ previous) and never cross lines (one left open lasts until the end of its line).
 """
 
 import re
-import unicodedata
+
+from receitas.domain.text import plain
 
 CASES = (
     ('original', 'Como veio'),
@@ -42,8 +43,7 @@ TAGS = {
 
 
 def _key(name):
-    text = unicodedata.normalize('NFKD', name.casefold())
-    return ' '.join(''.join(c for c in text if not unicodedata.combining(c)).split())
+    return ' '.join(plain(name).split())
 
 
 _BY_NAME = {_key(tag): mode for mode, tag in TAGS.items()}

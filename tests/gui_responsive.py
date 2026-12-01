@@ -116,9 +116,9 @@ def main():
         with (
             patch('receitas.ui.cards.assets.thumbnail', watched),
             patch('receitas.ui.workers.youtube', fetch),
-            patch('receitas.ui.workers.extract', ex),
-            patch('receitas.ui.workers.listen.fallback', fallback),
-            patch('receitas.ui.workers.finish_list', lambda r, s, src: r),
+            patch('receitas.services.pipeline.extract', ex),
+            patch('receitas.services.listen.fallback', fallback),
+            patch('receitas.services.pipeline.finish_list', lambda r, s, src: r),
         ):
             a.refresh()
             root.after(1000, root.quit)

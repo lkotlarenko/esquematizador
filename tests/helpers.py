@@ -12,3 +12,41 @@ def patch_ui_writes(*args, **kwargs):
         patch('receitas.ui.workers.atomic_json', mock),
     ):
         yield mock
+
+
+# --- GUI helpers (shared by tests/gui_*.py) ---------------------------------------------------
+
+
+def descendants(widget):
+    """Every widget inside ``widget``, depth first."""
+    for child in widget.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
+def labels(window):
+    """The text of every label in ``window`` (text or text variable)."""
+    from tkinter import ttk
+
+    out = []
+    for widget in descendants(window):
+        if isinstance(widget, ttk.Label):
+            var = str(widget.cget('textvariable'))
+            out.append(widget.getvar(var) if var else str(widget.cget('text')))
+    return out
+
+
+def button(window, text):
+    """The first ttk button in ``window`` showing ``text``."""
+    from tkinter import ttk
+
+    return next(x for x in descendants(window) if isinstance(x, ttk.Button) and x.cget('text') == text)
+
+
+def check_button(window, text):
+    """The first check box / switch in ``window`` whose label is ``text``."""
+    from tkinter import ttk
+
+    return next(
+        x for x in descendants(window) if isinstance(x, ttk.Checkbutton) and x.cget('text').strip() == text
+    )

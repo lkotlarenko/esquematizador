@@ -6,21 +6,13 @@ bars grow in once with the app's shared motion (instant with "Menos animação")
 
 import tkinter as tk
 
+from receitas.ui.textfit import fit_text
+
 
 def bar_points(x0, y0, x1, y1, radius):
     """A bar with a square base and a rounded data end (smooth polygon; doubled points stay sharp)."""
     r = max(0.0, min(radius, (x1 - x0) / 2, (y1 - y0) / 2))
     return [x0, y0, x0, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1, x0, y1, x0, y1]
-
-
-def fit(text, font, width):
-    """Shorten ``text`` with "…" so it fits in ``width`` pixels."""
-    text = str(text)
-    if font.measure(text) <= width:
-        return text
-    while text and font.measure(text + '…') > width:
-        text = text[:-1]
-    return text.rstrip() + '…'
 
 
 class RankedBars:
@@ -88,7 +80,9 @@ class RankedBars:
             mid = y + row / 2
             if i == self.hover:
                 c.create_rectangle(0, y + px(2), width, y + row - px(2), fill=colors['hover'], width=0)
-            c.create_text(0, mid, text=fit(label, font, label_w), anchor='w', fill=colors['ink'], font=font)
+            c.create_text(
+                0, mid, text=fit_text(label, font, label_w), anchor='w', fill=colors['ink'], font=font
+            )
             length = max(px(8), span * count / top * self.progress)
             fill = colors['accent_hover'] if i == self.hover else colors['chart_a']
             c.create_polygon(

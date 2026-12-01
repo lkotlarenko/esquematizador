@@ -12,7 +12,7 @@ from receitas.domain.extraction import validate_selection
 from receitas.services.components import Components
 from receitas.ui.app import App
 from tests import QUESTIONS
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def main():
@@ -70,7 +70,7 @@ def main():
                 },
             ),
             patch(
-                'receitas.ui.workers.extract',
+                'receitas.services.pipeline.extract',
                 side_effect=lambda r, s, k: validate_selection(
                     {'status': 'ausente', 'items': [], 'reason': ''}, r['description']
                 ),

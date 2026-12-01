@@ -8,7 +8,6 @@ template_editor.py, updates.py and dialogs.py.
 import queue
 import threading
 import tkinter as tk
-import webbrowser
 from datetime import date
 from pathlib import Path
 
@@ -29,7 +28,7 @@ from receitas.errors import (
 )
 from receitas.services.drive import recipes_location
 from receitas.storage.recovery import diagnostic
-from receitas.system.desktop import open_path
+from receitas.system.desktop import open_path, open_url
 from receitas.ui import feedback, scrolling
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
@@ -396,11 +395,7 @@ class App(
         """Where the documents are: Google Drive on the web when Drive is used, else this computer."""
         web, local = recipes_location(self.settings, self.home, self.iso)
         if web:
-            try:
-                opened = webbrowser.open(web)
-            except (OSError, webbrowser.Error):
-                opened = False
-            if opened:
+            if open_url(web):
                 self.toast(
                     'Abri o Google Drive no navegador ♡',
                     action=lambda: self.open_local_folder(local),
@@ -409,6 +404,21 @@ class App(
                 return 'web'
         self.open_local_folder(local)
         return 'local'
+
+    def open_link(self, url):
+        """Open a web page; if no browser opens, copy the address and say how to paste it."""
+        if open_url(url):
+            return True
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(url)
+        except tk.TclError:
+            pass
+        self.inform(
+            'Não consegui abrir o navegador',
+            'Copiei o endereço para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
+        )
+        return False
 
     def open_local_folder(self, path):
         path = Path(path)

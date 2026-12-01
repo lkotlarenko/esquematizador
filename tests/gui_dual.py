@@ -13,7 +13,7 @@ from receitas.storage.files import atomic_json
 from receitas.ui.app import App
 from receitas.ui.settings_window import TABS
 from receitas.ui.theme import palette_for
-from tests.gui_polish import descendants
+from tests.helpers import descendants
 
 
 def main():
@@ -55,7 +55,7 @@ def main():
         a.recipes.selection_set(a.rows[0]['id'])
         root.update()
         assert str(a.videobtn.cget('state')) == 'normal'
-        with patch('receitas.ui.review.webbrowser.open') as browser:
+        with patch('webbrowser.open') as browser:
             a.videobtn.invoke()
             browser.assert_called_once_with('https://www.youtube.com/watch?v=' + a.rows[0]['id'])
         events = []

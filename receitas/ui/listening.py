@@ -8,6 +8,7 @@ from receitas.services.components import Components
 from receitas.services.listen import prune_temp
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.background import run_in_background
 
 
 class ListeningMixin:
@@ -118,24 +119,12 @@ class ListeningMixin:
             return
         self.pieces_downloading = True
         self.toast('Baixando as peças para ouvir os vídeos… pode continuar usando o programa.', 'info')
-        results = []
 
-        def run():
-            try:
-                Components(self.home).install()
-                results.append(None)
-            except AppError as exc:
-                results.append(exc)
-            except Exception as exc:
-                diagnostic(self.home, exc, 'baixar peças')
-                results.append(AppError('components_failed', detail=type(exc).__name__))
-
-        def check():
-            if not results:
-                self.root.after(300, check)
-                return
+        def finished(_result, error):
             self.pieces_downloading = False
-            error = results[0]
+            if error is not None and not isinstance(error, AppError):
+                diagnostic(self.home, error, 'baixar peças')
+                error = AppError('components_failed', detail=type(error).__name__)
             if error is None:
                 self.settings['listen_videos'] = True
                 self.toast('Peças prontas ✓ Os próximos vídeos sem lista serão ouvidos.')
@@ -146,5 +135,4 @@ class ListeningMixin:
             if done:
                 done(error)
 
-        threading.Thread(target=run, daemon=True).start()
-        self.root.after(300, check)
+        run_in_background(self, lambda: Components(self.home).install(), finished, poll_ms=300)

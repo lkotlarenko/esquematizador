@@ -1,10 +1,7 @@
 """The review panel: open a recipe, edit and approve its ingredients, previews and the video."""
 
 import copy
-import queue
-import threading
 import tkinter as tk
-import webbrowser
 from pathlib import Path
 from tkinter import ttk
 
@@ -19,6 +16,7 @@ from receitas.errors import (
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
+from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
 
 
@@ -318,17 +316,7 @@ class ReviewMixin:
     def video(self, vid=None):
         r = self.get(vid)
         if r and r['id']:
-            url = 'https://www.youtube.com/watch?v=' + r['id']
-            try:
-                if not webbrowser.open(url):
-                    raise OSError('browser unavailable')
-            except (OSError, webbrowser.Error):
-                self.root.clipboard_clear()
-                self.root.clipboard_append(url)
-                self.inform(
-                    'Não consegui abrir o navegador',
-                    'Copiei o link do vídeo para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
-                )
+            self.open_link('https://www.youtube.com/watch?v=' + r['id'])
 
     def preview(self):
         r = self.get()
@@ -378,29 +366,16 @@ class ReviewMixin:
             return
         convert = convert or save_pdf
         self.toast('Criando o PDF… pode levar alguns segundos.', 'info')
-        results = queue.Queue()
         source = r['file']
 
-        def run():
-            try:
-                results.put(convert(source))
-            except AppError as exc:
-                results.put(exc)
-            except Exception as exc:
-                diagnostic(self.home, exc, 'pdf')
-                results.put(AppError('pdf_failed', detail=type(exc).__name__))
-
-        def check():
-            try:
-                value = results.get_nowait()
-            except queue.Empty:
-                self.root.after(200, check)
-                return
-            if isinstance(value, AppError):
-                feedback.show_error(self, value, actions={RETRY: lambda: self.save_pdf(r['id'], convert)})
+        def done(value, error):
+            if error is not None:
+                if not isinstance(error, AppError):
+                    diagnostic(self.home, error, 'pdf')
+                    error = AppError('pdf_failed', detail=type(error).__name__)
+                feedback.show_error(self, error, actions={RETRY: lambda: self.save_pdf(r['id'], convert)})
             else:
                 self.last_pdf = value
                 self.toast('PDF criado ✓', action=lambda: open_path(value), action_label='Abrir')
 
-        threading.Thread(target=run, daemon=True).start()
-        self.root.after(200, check)
+        run_in_background(self, lambda: convert(source), done)
