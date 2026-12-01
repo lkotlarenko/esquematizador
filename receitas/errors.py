@@ -241,6 +241,17 @@ CATALOG = {
         short='O documento está aberto no Word. Feche-o e clique em Atualizar documento de novo.',
         actions=(),
     ),
+    'name_missing': Friendly(
+        title='Falta o seu nome',
+        what='Não criei os documentos porque o seu nome está em branco.',
+        why='O seu nome vai no final de cada receita, como quem a escreveu ("Receita escrita por…").',
+        steps=(
+            'Clique em Abrir Configurações e escreva o seu nome em Aparência.',
+            'Salve e clique em Criar documento de novo.',
+        ),
+        short='Falta o seu nome: escreva em Configurações → Aparência.',
+        actions=(OPEN_SETTINGS,),
+    ),
     'disk': Friendly(
         title='Não consegui salvar no computador',
         what='Não foi possível gravar o arquivo no computador.',

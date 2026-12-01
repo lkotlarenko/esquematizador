@@ -7,7 +7,13 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 
 from receitas.config.store import KEY_NAMES
-from receitas.config.validation import SetupError, editorial_name, normalized_key, save_configuration
+from receitas.config.validation import (
+    NAME_REQUIRED,
+    SetupError,
+    normalized_key,
+    required_name,
+    save_configuration,
+)
 from receitas.documents.formatting import validate_options
 from receitas.domain.models import SECOND_FALLBACK
 from receitas.services.drive import detect_sync_folders, suggested_folder
@@ -62,7 +68,6 @@ class SetupWizard:
         w.bind('<Escape>', lambda e: self.cancel())
         w.bind('<Destroy>', self.destroyed, add='+')
         self.author = tk.StringVar(w, value='' if first else app.settings['author'])
-        self.nickname = tk.StringVar(w, value='' if first else app.settings.get('nickname', ''))
         self.output = tk.StringVar(w, value=app.settings['output'])
         self.auto = tk.BooleanVar(w, value=app.settings['auto_generate'])
         self.drive = tk.StringVar(w, value=app.settings['drive_mode'])
@@ -373,13 +378,12 @@ class SetupWizard:
                     'nos seus documentos.',
                     'Section.TLabel',
                 )
-            self.field('Como você gostaria de ser chamada? (opcional)', self.nickname)
-            self.text('Ex.: Ana — usado nas saudações da tela inicial.', 'Small.TLabel', pady=(0, px(14)))
             self.text(
-                'Como seu nome deve aparecer no final das receitas? (Não é o nome do canal do YouTube.) '
-                'Pode deixar em branco se não quiser essa linha.'
+                'Como você se chama? O seu nome aparece no final de cada receita, como quem a escreveu, '
+                'e o primeiro nome aparece na saudação da tela inicial. (Não é o nome do canal do YouTube.)'
             )
             self.field('Seu nome', self.author)
+            self.text('Ex.: Ana Souza', 'Small.TLabel', pady=(0, px(8)))
             preview = self.app.card(self.body, 'Card.TFrame')
             preview.pack(fill='x', pady=(px(4), px(8)))
             credit = tk.StringVar(self.w)
@@ -388,7 +392,7 @@ class SetupWizard:
                 lambda *_: credit.set(
                     f'Receita escrita por {self.author.get().strip()} em {date.today():%d/%m/%Y}.'
                     if self.author.get().strip()
-                    else '(sem linha de crédito)'
+                    else 'Escreva o seu nome acima: ele vai no final de cada receita.'
                 ),
             )
             self.author.set(self.author.get())
@@ -535,10 +539,10 @@ class SetupWizard:
             return
         if self.index == 1 and d > 0:
             try:
-                editorial_name(self.author.get())
+                required_name(self.author.get())
                 self.brand_settings()
             except SetupError as e:
-                self.warn('Confira os dados', str(e))
+                self.warn('Falta o seu nome' if str(e) == NAME_REQUIRED else 'Confira os dados', str(e))
                 return
         self.index = max(0, self.index + d)
         self.show()
@@ -565,7 +569,7 @@ class SetupWizard:
             self.warn('Só um instantinho', 'Espere o teste da chave terminar.')
             return
         try:
-            name = editorial_name(self.author.get())
+            name = required_name(self.author.get())
             brand = self.brand_settings()
             keys = {k: normalized_key(v.get()) for k, v in self.keys.items()}
             output = self.output.get().strip()
@@ -599,7 +603,6 @@ class SetupWizard:
             self.app.settings,
             **brand,
             author=name,
-            nickname=self.nickname.get().strip()[:30],
             output=str(Path(output).expanduser()),
             auto_generate=self.auto.get(),
             drive_mode=self.drive.get(),

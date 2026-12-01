@@ -102,6 +102,10 @@ def migrate_settings(data: dict[Any, Any], legacy: bool = False) -> dict[Any, An
                 data['social_handle'] = social.group(1)
             data.setdefault('social_text', LEGACY_SOCIAL_TEXT)
         data['template'] = migrate_template(template)
+    # 3.8–3.9 kept a separate greeting name; there is one name now. Keep hers if "Seu nome" was empty.
+    nickname = data.pop('nickname', '')
+    if isinstance(nickname, str) and nickname.strip() and not str(data.get('author', '') or '').strip():
+        data['author'] = nickname.strip()
     if legacy:
         data.setdefault('social_text', LEGACY_SOCIAL_TEXT)
     return data

@@ -31,11 +31,25 @@ def normalized_key(value: str) -> str:
     return value
 
 
+NAME_REQUIRED = (
+    'Escreva o seu nome para continuar. Ele aparece no final de cada receita, como quem a escreveu '
+    '("Receita escrita por…"), e o primeiro nome aparece na saudação da tela inicial.'
+)
+
+
 def editorial_name(value: str) -> str:
-    """The credit name is optional: when empty, the credit line is left out of documents."""
+    """The name as typed, tidied; raises SetupError when it isn't a single, reasonable line."""
     value = value.strip()
     if len(value) > 180 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
         raise SetupError('Digite o nome em uma única linha, com até 180 caracteres.')
+    return value
+
+
+def required_name(value: str) -> str:
+    """Her name, which is never empty: it signs every recipe and greets her on the home screen."""
+    value = editorial_name(value)
+    if not value:
+        raise SetupError(NAME_REQUIRED)
     return value
 
 
@@ -47,7 +61,7 @@ def effective_keys(local: dict[str, Any]) -> dict[str, Any]:
 def save_configuration(app: ConfigOwner, settings: dict[str, Any], keys: dict[str, Any]) -> None:
     """Validate, then write settings and keys in one atomic file. No secrets in exceptions."""
     settings = dict(settings)
-    settings['author'] = editorial_name(settings['author'])
+    settings['author'] = required_name(settings['author'])
 
     try:
         validate_options(settings)

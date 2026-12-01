@@ -63,9 +63,10 @@ class Greetings(unittest.TestCase):
         self.assertEqual(seasons.greeting('', moment, 'natal'), 'Feliz Natal!')
 
     def test_name_comes_only_from_her_settings(self):
-        self.assertEqual(seasons.display_name({'nickname': ' Ana ', 'author': 'Maria Silva'}), 'Ana')
-        self.assertEqual(seasons.display_name({'nickname': '', 'author': 'maria silva'}), 'Maria')
-        self.assertEqual(seasons.display_name({'nickname': '', 'author': ''}), '')
+        # One name: the first name of "Seu nome" (an old separate greeting name is ignored).
+        self.assertEqual(seasons.display_name({'nickname': 'Outra', 'author': 'Maria Silva'}), 'Maria')
+        self.assertEqual(seasons.display_name({'author': 'maria silva'}), 'Maria')
+        self.assertEqual(seasons.display_name({'author': ''}), '')
         self.assertEqual(seasons.display_name({}), '')
 
 

@@ -6,7 +6,7 @@ from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
-from receitas.errors import AppError, technical_details
+from receitas.errors import OPEN_SETTINGS, AppError, technical_details
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 
@@ -14,8 +14,17 @@ from receitas.ui import feedback
 class DocumentsMixin:
     """Documents on this computer."""
 
+    def name_missing(self):
+        """True (and a calm explanation) when her name is empty: documents are never made unsigned."""
+        if str(self.settings.get('author', '')).strip():
+            return False
+        feedback.show_error(
+            self, 'name_missing', actions={OPEN_SETTINGS: lambda: self.settings_window('appearance')}
+        )
+        return True
+
     def export(self):
-        if self.busy or not self.check_edits():
+        if self.busy or not self.check_edits() or self.name_missing():
             return
         rows = self.exportable()
         if not rows:
@@ -29,7 +38,7 @@ class DocumentsMixin:
     def export_one(self, vid=None):
         """Create the document for just this recipe."""
         r = self.get(vid)
-        if not r or self.busy or not self.check_edits():
+        if not r or self.busy or not self.check_edits() or self.name_missing():
             return
         if r.get('file') or not eligible_for_export(r, self.settings['auto_generate']):
             self.toast('Confira e aprove esta receita antes de criar o documento.', 'info')

@@ -9,14 +9,7 @@ def tab_routine(app, form, page):
     """Rotina."""
     heading, field, switch = form.heading, form.field, form.switch
     routine = page
-    heading(routine, 'Seu nome nas receitas', top=0)
-    field(
-        routine,
-        'author',
-        'Nome que aparece no final ("Receita escrita por…")',
-        hint='Deixe em branco se não quiser essa linha nos documentos.',
-    )
-    heading(routine, 'Onde guardar os documentos')
+    heading(routine, 'Onde guardar os documentos', top=0)
     field(
         routine,
         'output',
@@ -124,9 +117,10 @@ def tab_appearance(app, form, page):
     heading(access, 'Você', top=0)
     form.field(
         access,
-        'nickname',
-        'Como você gostaria de ser chamada?',
-        hint='Ex.: Ana — usado nas saudações da tela inicial. Pode deixar em branco.',
+        'author',
+        'Seu nome',
+        hint='Ex.: Ana Souza. Ele aparece no final de cada receita ("Receita escrita por…") e o primeiro '
+        'nome aparece na saudação da tela inicial. É obrigatório.',
     )
     heading(
         access,
@@ -170,12 +164,5 @@ def tab_appearance(app, form, page):
         'Mostrar miniaturas dos vídeos',
         hint='As miniaturas vêm do YouTube. Desligado, os cartões mostram um desenho no lugar.',
     )
-    heading(access, 'Datas especiais')
-    switch(
-        access,
-        'seasonal_themes_off',
-        'Desativar temas especiais (não recomendado)',
-        hint='Nas semanas de Natal, Ano Novo, Páscoa, Dia das Mães e Festa Junina, o programa ganha cores e '
-        'enfeites suaves. Os enfeites ficam parados com "Menos animação".',
-    )
+    switch(access, 'seasonal_themes_off', 'Desativar temas especiais (não recomendado)')
     note(access, 'As mudanças aparecem assim que você clicar em Salvar configurações.')

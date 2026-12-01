@@ -80,11 +80,8 @@ def first_name(text: str, limit: int = 30) -> str:
 
 
 def display_name(settings: dict[Any, Any]) -> str:
-    """What the greeting calls her: "Como você gostaria de ser chamada?", else the first name of
-    "Seu nome", else nothing. Only ever read from her own settings."""
-    nickname = str(settings.get('nickname', '') or '').strip()
-    if nickname:
-        return nickname[:30]
+    """What the greeting calls her: the first name of "Seu nome" (the same name that signs the
+    recipes). Only ever read from her own settings."""
     return first_name(settings.get('author', ''))
 
 

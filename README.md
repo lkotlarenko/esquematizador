@@ -74,7 +74,7 @@ Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, suas ch
 Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar a qualquer passo. Nada é salvo antes do final.
 
 1. **Boas-vindas.** Clique em **Continuar**.
-2. **Seu nome e sua divulgação.** Conte como gostaria de ser chamada (aparece nas saudações, como *"Boa noite, Ana!"*). Escreva seu nome do jeito que deve aparecer no final das receitas ("Receita escrita por…"). Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação. A prévia mostra como vai ficar. Pode deixar em branco: a linha simplesmente não aparece.
+2. **Seu nome e sua divulgação.** Escreva o seu nome: ele aparece no final de cada receita, como quem a escreveu ("Receita escrita por…"), e o primeiro nome aparece na saudação da tela inicial, como *"Boa noite, Ana!"*. O nome é obrigatório. Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação; se deixar o perfil em branco, a frase não aparece. A prévia mostra como vai ficar.
 3. **Chave do YouTube.** Os botões do guia abrem as páginas certas do Google, na ordem. Copie a chave, cole no campo e clique em **Testar**. Apareceu **"Tudo certo ✓"**? Pronto!
 4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
 5. **Onde guardar e como trabalhar.** Escolha a pasta onde os documentos vão ficar. Recomendamos deixar desligado o "criar sozinho", assim você confere cada receita antes.
@@ -107,7 +107,7 @@ Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o 
 3. O título muda para *Receitas do dia* e tudo o que você buscar e criar fica guardado naquele dia, na pasta dele.
 4. Para voltar, clique em **Voltar para hoje**, ao lado da data.
 
-As saudações e os temas das datas especiais sempre seguem a data de verdade do computador, mesmo quando você está olhando outro dia.
+A saudação da tela inicial sempre segue a data e a hora de verdade do computador, mesmo quando você está olhando outro dia.
 
 ### O que as etiquetas querem dizer
 
@@ -160,10 +160,6 @@ No fim de cada busca, o quadro de resumo mostra uma estimativa: *"Você economiz
 
 Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
 
-### Datas especiais
-
-Nas semanas de **Natal**, **Ano Novo**, **Páscoa**, **Dia das Mães** e **Festa Junina**, o programa ganha cores e enfeites suaves no alto da janela (luzinhas e neve, confetes e brilhos, ovinhos e pétalas, coraçõezinhos subindo ou bandeirinhas balançando) e uma saudação especial, como *"Feliz Natal, Ana!"*. Os enfeites param enquanto o programa busca receitas e ficam parados com **Menos animação**. Prefere sem? **Configurações → Aparência → Desativar temas especiais (não recomendado)**.
-
 ### Pausar e fechar
 
 - **Pausar** para a busca em poucos segundos. Para continuar, clique de novo em **Buscar receitas**.
@@ -208,7 +204,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Perfil | `{perfil}` | o seu perfil nas redes |
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
-  As linhas com o seu nome, o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações.
+  As linhas com o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações. O seu nome é obrigatório, então a linha com ele sempre aparece.
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
 - **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
 - **Prévia**: mostra na hora como fica, com uma receita de exemplo. Em telas largas ela fica ao lado; em telas menores, na aba **Prévia**. **Ver no Word** abre uma amostra de verdade.
@@ -221,9 +217,9 @@ As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / 
 
 Clique em **Configurações**, no canto de cima:
 
-- **Rotina:** seu nome no final das receitas, a pasta dos documentos, o modo automático.
+- **Rotina:** a pasta dos documentos e o modo automático.
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
-- **Aparência:** como você gostaria de ser chamada, tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação, miniaturas dos vídeos e os **temas das datas especiais**.
+- **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**.
 - **Atualizações:** verificação automática de versões novas.

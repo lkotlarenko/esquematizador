@@ -33,6 +33,7 @@ DEFAULTS: dict[str, Any] = {
     'effort': 'balanced',
     'portuguese_cleanup': True,
     'font_size': 12,
+    # Her name: signs every recipe and greets her (first name). Required; asked by the welcome guide.
     'author': '',
     'transcript_fallback': True,
     # Also listen to the video (Groq Whisper) when there is no list; needs the downloaded pieces.
@@ -40,7 +41,6 @@ DEFAULTS: dict[str, Any] = {
     # Offer recipe links found in the clipboard when the app opens or comes back to the front.
     'clipboard_check': True,
     'template_tutorial_seen': False,
-    'nickname': '',  # "Como você gostaria de ser chamada?" (greetings only)
     'seasonal_themes_off': False,  # "Desativar temas especiais (não recomendado)"
     'auto_transcribe_audio': False,  # listen to videos with no list, without asking again
     'audio_consent_asked': False,  # the one-time question was shown (or answered in Settings)

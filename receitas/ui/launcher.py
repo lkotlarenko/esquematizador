@@ -51,12 +51,11 @@ def run_desktop() -> None:
         )
         app = App(root)
         app.offer_onboarding(first)
-        if (
-            not first
-            and app.migrated
-            and not (app.settings['author'].strip() and app.settings['social_handle'].strip())
+        if not first and (
+            not app.settings['author'].strip() or (app.migrated and not app.settings['social_handle'].strip())
         ):
-            # After an update from an older version, ask once for the details that are no longer built in.
+            # Her name signs every recipe, so it is asked again whenever it is missing; after an update
+            # from an older version, the details that are no longer built in are asked once too.
             root.after(300, lambda: app.onboarding(start=1))
         root.after(4000, installer.clean_previous_version)  # the new version opened fine
         root.after(6000, app.listening_startup)

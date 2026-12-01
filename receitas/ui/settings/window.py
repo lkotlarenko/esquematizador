@@ -6,7 +6,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 
-from receitas.config.validation import SetupError, save_configuration
+from receitas.config.validation import NAME_REQUIRED, SetupError, save_configuration
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback, scrolling
 from receitas.ui.motion import fade_in
@@ -193,6 +193,10 @@ class SettingsMixin:
                     'Escolha a pasta onde os documentos vão ficar (aba Rotina).',
                     [('Entendi', True, 'primary')],
                 )
+                return
+            if not settings['author'].strip():
+                tabs.select(next(i for i, (key, _) in enumerate(TABS) if key == 'appearance'))
+                feedback.choose(self, 'Falta o seu nome', NAME_REQUIRED, [('Entendi', True, 'primary')])
                 return
             if not settings['prompt'].strip():
                 feedback.choose(

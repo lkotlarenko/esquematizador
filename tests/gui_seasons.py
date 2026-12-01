@@ -30,7 +30,7 @@ def main():
     ):
         root = tk.Tk()
         a = App(root, Path(d))
-        a.settings['nickname'] = 'Ana'
+        a.settings['author'] = 'Ana Souza'
         a.update_view()
         settle(root)
         # Christmas week: red accents, the band with snow, a warm greeting with her name.
@@ -44,7 +44,6 @@ def main():
         assert a.active_season == 'natal' and a.compose_title.cget('text').startswith('Feliz Natal, Ana!')
         a.change_day('2026-12-24')
         # No name: tidy, no stray comma.
-        a.settings['nickname'] = ''
         a.settings['author'] = ''
         a.update_view()
         assert a.compose_title.cget('text').startswith('Feliz Natal! ')
@@ -67,25 +66,25 @@ def main():
         settle(root)
         w = a.settings_dialog
         texts = labels(w)
-        assert 'Como você gostaria de ser chamada?' in texts
+        assert 'Seu nome' in texts
+        # The switch keeps the surprise: no list of special dates anywhere in the window.
+        assert not any(word in ' '.join(texts) for word in ('Natal', 'Páscoa', 'Junina', 'Mães', 'Ano Novo'))
         switch = check_button(w, 'Desativar temas especiais (não recomendado)')
         switch.invoke()
         label = next(
-            x
-            for x in descendants(w)
-            if isinstance(x, tk.ttk.Label) and x.cget('text') == 'Como você gostaria de ser chamada?'
+            x for x in descendants(w) if isinstance(x, tk.ttk.Label) and x.cget('text') == 'Seu nome'
         )
         siblings = label.master.winfo_children()
         row = siblings[siblings.index(label) + 1]
-        nickname = next(e for e in descendants(row) if isinstance(e, tk.ttk.Entry))
-        nickname.delete(0, 'end')
-        nickname.insert(0, 'Ana')
+        name = next(e for e in descendants(row) if isinstance(e, tk.ttk.Entry))
+        name.delete(0, 'end')
+        name.insert(0, 'Ana Souza')
         button(w, 'Salvar configurações').invoke()
         settle(root)
-        assert a.settings['seasonal_themes_off'] and a.settings['nickname'] == 'Ana', (
+        assert a.settings['seasonal_themes_off'] and a.settings['author'] == 'Ana Souza', (
             QUESTIONS,
             a.settings['seasonal_themes_off'],
-            a.settings['nickname'],
+            a.settings['author'],
         )
         assert a.active_season is None and not a.season_band.winfo_manager()
         assert a.colors['accent'] != '#b3263a'

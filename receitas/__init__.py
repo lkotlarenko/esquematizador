@@ -3,4 +3,4 @@
 See ARCHITECTURE.md for how the packages fit together.
 """
 
-__version__ = '3.9.0'
+__version__ = '3.9.1'

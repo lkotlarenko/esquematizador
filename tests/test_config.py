@@ -23,7 +23,10 @@ class ConfigTests(unittest.TestCase):
         settings, keys, migrated = self.store.load([])
         self.assertFalse(migrated)
         self.assertFalse(self.store.path.exists())
-        self.assertEqual(settings['author'], '')
+        import tests
+
+        self.assertEqual(tests.SHIPPED_AUTHOR, '')  # no name is ever built into the app
+        self.assertEqual(settings['author'], DEFAULTS['author'])
         self.assertEqual(settings['social_handle'], '')
         self.assertEqual(settings['social_url'], '')
         self.assertEqual(keys, {'YOUTUBE_API_KEY': '', 'GROQ_API_KEY': ''})

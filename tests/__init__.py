@@ -1,6 +1,7 @@
 """Test package setup.
 
 * Thumbnail downloads are disabled so tests never touch the network.
+* Fresh test folders have a placeholder name (``TEST_NAME``), like a real installation.
 * The computer is treated as being in light mode, so the "Automático" theme is predictable.
 * Themed questions get a default answer (the "close/cancel" choice) unless a test
   patches ``receitas.ui.feedback.choose`` or ``ask`` itself, so a forgotten
@@ -11,6 +12,18 @@
 import os
 
 os.environ.setdefault('ESQUEMATIZADOR_OFFLINE', '1')
+
+# A real installation always has her name (the welcome guide requires it). Fresh test folders get a
+# placeholder, so documents can be made; tests of the missing name clear it on purpose.
+TEST_NAME = 'Pessoa Exemplo'
+SHIPPED_AUTHOR = None  # the default as shipped (must be empty: no name is ever built in)
+try:
+    from receitas.config.defaults import DEFAULTS as _DEFAULTS
+
+    SHIPPED_AUTHOR = _DEFAULTS['author']
+    _DEFAULTS['author'] = TEST_NAME
+except ImportError:
+    pass
 QUESTIONS = []
 
 try:
