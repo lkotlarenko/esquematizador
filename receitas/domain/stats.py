@@ -5,9 +5,12 @@ history (source, ingredient count, how long the app took). Older recipes without
 with the same estimate and no app time.
 """
 
+from __future__ import annotations
+
 import re
 from collections import Counter
 from datetime import date, timedelta
+from typing import Any
 
 from receitas.domain.text import plain
 
@@ -42,15 +45,15 @@ STOPWORDS = set(
 )
 
 
-def is_speech(row):
+def is_speech(row: dict[str, Any]) -> bool:
     return row.get('source_kind') == 'transcript'
 
 
-def ingredient_count(row):
+def ingredient_count(row: dict[str, Any]) -> int:
     return sum(1 for line in str(row.get('ingredients', '')).splitlines() if line.strip())
 
 
-def manual_minutes(source, ingredients):
+def manual_minutes(source: str, ingredients: int) -> float:
     """How long doing one recipe by hand would take, in minutes (conservative)."""
     if source == 'speech':
         reading = LISTEN + TYPE_SPOKEN_LINE * ingredients
@@ -59,7 +62,7 @@ def manual_minutes(source, ingredients):
     return OPEN_VIDEO + WORD_DOCUMENT + reading
 
 
-def saved_minutes(row):
+def saved_minutes(row: dict[str, Any]) -> float:
     """Minutes saved on one recipe: manual time minus her review and the app's own time."""
     if not str(row.get('ingredients', '')).strip():
         return 0.0
@@ -70,7 +73,7 @@ def saved_minutes(row):
     return max(0.0, manual_minutes(source, count) - REVIEW - app)
 
 
-def metrics_for(row, seconds):
+def metrics_for(row: dict[str, Any], seconds: float) -> dict[str, Any]:
     return {
         'source': 'speech' if is_speech(row) else 'description',
         'ingredients': ingredient_count(row),
@@ -78,19 +81,22 @@ def metrics_for(row, seconds):
     }
 
 
-def clean_metrics(value):
+def clean_metrics(value: object) -> dict[str, Any] | None:
     """A saved ``metrics`` record, or None when it is missing or damaged (the recipe still loads)."""
     if not isinstance(value, dict):
         return None
     source, count, seconds = value.get('source'), value.get('ingredients'), value.get('seconds')
-    if source not in ('description', 'speech') or type(count) is not int or count < 0:
+    # bool is an int to Python; a true/false here is damage, not a number.
+    if source not in ('description', 'speech') or not isinstance(count, int) or isinstance(count, bool):
         return None
-    if type(seconds) not in (int, float) or not 0 <= seconds < 86400:
+    if count < 0:
+        return None
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 0 <= seconds < 86400:
         return None
     return {'source': source, 'ingredients': count, 'seconds': float(seconds)}
 
 
-def format_minutes(minutes):
+def format_minutes(minutes: float) -> str:
     """Plain Portuguese: "cerca de 18 minutos", "cerca de 2 horas e 10 minutos"."""
     minutes = int(round(minutes))
     if minutes < 1:
@@ -104,7 +110,7 @@ def format_minutes(minutes):
     return text
 
 
-def short_minutes(minutes):
+def short_minutes(minutes: float) -> str:
     """Compact form for a big number: "18 min", "2 h 10 min"."""
     minutes = max(0, int(round(minutes)))
     hours, rest = divmod(minutes, 60)
@@ -113,7 +119,7 @@ def short_minutes(minutes):
     return f'{hours} h {rest} min' if rest else f'{hours} h'
 
 
-def period_start(period, today):
+def period_start(period: str, today: date) -> date:
     if period == 'week':
         return today - timedelta(days=today.weekday())  # Monday
     if period == 'month':
@@ -126,13 +132,13 @@ def period_start(period, today):
 _STOP_PLAIN = {plain(w) for w in STOPWORDS}
 
 
-def dish_words(title):
+def dish_words(title: str | None) -> list[str]:
     """Meaningful words of a recipe name ("bolo", "frango", "chocolate"), without filler."""
     words = re.findall(r'[^\W\d_]{3,}', str(title or '').casefold())
     return [w for w in words if plain(w) not in _STOP_PLAIN]
 
 
-def counted(row):
+def counted(row: dict[str, Any]) -> bool:
     """Recipes that went through the app's reading (pending or failed ones don't count)."""
     return bool(str(row.get('ingredients', '')).strip()) and row.get('status') not in (
         'pending',
@@ -140,13 +146,15 @@ def counted(row):
     )
 
 
-def summarize(days, period='all', today=None):
+def summarize(days: dict[Any, Any], period: str = 'all', today: date | None = None) -> dict[str, Any]:
     """``days``: {iso: [rows]}. Totals for the period, ready for the Estatísticas screen."""
     today = today or date.today()
     start = period_start(period, today)
     totals = {'description': 0, 'speech': 0}
     saved = 0.0
-    channels, words, active = Counter(), Counter(), set()
+    channels: Counter[str] = Counter()
+    words: Counter[str] = Counter()
+    active: set[str] = set()
     for iso, rows in days.items():
         try:
             day = date.fromisoformat(iso)

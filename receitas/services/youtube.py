@@ -1,9 +1,14 @@
 """YouTube Data API: video titles, channels and descriptions."""
 
+from __future__ import annotations
+
+from threading import Event
+from typing import Any
+
 from receitas.services.http import ServiceError, request
 
 
-def youtube(ids, key, cancel=None):
+def youtube(ids: list[str], key: str, cancel: Event | None = None) -> dict[Any, Any]:
     if not key:
         raise ServiceError('youtube_key_missing')
     result = {}
@@ -31,7 +36,7 @@ def youtube(ids, key, cancel=None):
             snippet = x['snippet']
             if any(not isinstance(snippet.get(k, ''), str) for k in ('channelTitle', 'title', 'description')):
                 continue
-            details = x.get('contentDetails') if isinstance(x.get('contentDetails'), dict) else {}
-            duration = details.get('duration', '')
+            details = x.get('contentDetails')
+            duration = details.get('duration', '') if isinstance(details, dict) else ''
             result[x['id']] = dict(snippet, duration=duration if isinstance(duration, str) else '')
     return result

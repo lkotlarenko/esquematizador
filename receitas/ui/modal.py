@@ -6,10 +6,16 @@ to the main window. Before this helper each caller re-grabbed by hand, and one f
 left her typing into the wrong window.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 
-def owner(app):
+def owner(app: App) -> tk.Tk | tk.Toplevel:
     """The window a new dialog belongs to: the one currently holding the modal grab, else the main window."""
     try:
         current = app.root.grab_current()
@@ -24,14 +30,14 @@ def owner(app):
     return app.root
 
 
-def _focused(app):
+def _focused(app: App) -> tk.Misc | None:
     try:
         return app.root.focus_get()
     except (tk.TclError, KeyError):  # e.g. focus inside a combobox popdown
         return None
 
 
-def run_modal(app, window, focus=None):
+def run_modal(app: App, window: tk.Toplevel, focus: tk.Misc | None = None) -> None:
     """Show ``window`` as modal and wait until it closes; then give grab and focus back."""
     previous_grab = owner(app)
     previous_focus = _focused(app)
@@ -49,7 +55,7 @@ def run_modal(app, window, focus=None):
     restore(previous_grab, previous_focus, app.root)
 
 
-def _grab_later(window, tries=20):
+def _grab_later(window: tk.Toplevel, tries: int = 20) -> None:
     try:
         if window.winfo_exists():
             window.grab_set()
@@ -58,7 +64,7 @@ def _grab_later(window, tries=20):
             window.after(50, lambda: _grab_later(window, tries - 1))
 
 
-def restore(previous_grab, previous_focus, root):
+def restore(previous_grab: tk.Misc | None, previous_focus: tk.Misc | None, root: tk.Misc) -> None:
     """Return the grab to the window that had it (if it's still there) and the focus to its widget."""
     try:
         if previous_grab is not None and previous_grab is not root and previous_grab.winfo_exists():

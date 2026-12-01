@@ -4,12 +4,19 @@ Marks are thin with a rounded end, text always uses the theme's ink (never the b
 bars grow in once with the app's shared motion (instant with "Menos animação").
 """
 
+from __future__ import annotations
+
 import tkinter as tk
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from receitas.ui.textfit import fit_text
 
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
-def bar_points(x0, y0, x1, y1, radius):
+
+def bar_points(x0: int, y0: float, x1: float, y1: float, radius: int) -> list[Any]:
     """A bar with a square base and a rounded data end (smooth polygon; doubled points stay sharp)."""
     r = max(0.0, min(radius, (x1 - x0) / 2, (y1 - y0) / 2))
     return [x0, y0, x0, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1, x0, y1, x0, y1]
@@ -25,21 +32,28 @@ class RankedBars:
     ROW = 32
     BAR = 14
 
-    def __init__(self, app, parent, on_click=None, on_hover=None, unit=('receita', 'receitas')):
+    def __init__(
+        self,
+        app: App,
+        parent: tk.Misc,
+        on_click: Callable[..., Any] | None = None,
+        on_hover: Callable[..., Any] | None = None,
+        unit: tuple[str, str] = ('receita', 'receitas'),
+    ) -> None:
         self.app = app
         self.on_click = on_click
         self.on_hover = on_hover
         self.unit = unit
-        self.items = []
+        self.items: list[tuple[str, int]] = []
         self.progress = 1.0
-        self.hover = None
+        self.hover: int | None = None
         self.canvas = tk.Canvas(parent, highlightthickness=0, borderwidth=0, height=app.px(self.ROW))
         self.canvas.bind('<Configure>', lambda e: self.draw())
         self.canvas.bind('<Motion>', self._motion)
         self.canvas.bind('<Leave>', lambda e: self._set_hover(None))
         self.canvas.bind('<Button-1>', self._click)
 
-    def set(self, items, animate=True):
+    def set(self, items: list[tuple[str, int]], animate: bool = True) -> None:
         self.items = list(items)
         self.hover = None
         self.canvas.configure(height=self.app.px(self.ROW) * max(1, len(self.items)))
@@ -52,12 +66,12 @@ class RankedBars:
             self.progress = 1.0
         self.draw()
 
-    def _grow(self, value):
+    def _grow(self, value: float) -> None:
         self.progress = value
         if self.canvas.winfo_exists():
             self.draw()
 
-    def geometry(self):
+    def geometry(self) -> tuple[int, int, int, int]:
         px, c = self.app.px, self.canvas
         width = max(c.winfo_width(), px(200))
         label_w = min(px(200), int(width * 0.46))
@@ -65,7 +79,7 @@ class RankedBars:
         x0 = label_w + px(10)
         return width, label_w, x0, max(px(20), width - x0 - count_w)
 
-    def draw(self):
+    def draw(self) -> None:
         c, colors, px = self.canvas, self.app.colors, self.app.px
         c.delete('all')
         c.configure(bg=colors['surface'])
@@ -92,11 +106,11 @@ class RankedBars:
                 x0 + length + px(8), mid, text=str(count), anchor='w', fill=colors['muted'], font=bold
             )
 
-    def _row_at(self, y):
+    def _row_at(self, y: float) -> int | None:
         i = int(y // self.app.px(self.ROW))
         return i if 0 <= i < len(self.items) else None
 
-    def _set_hover(self, i):
+    def _set_hover(self, i: int | None) -> None:
         if i == self.hover:
             return
         self.hover = i
@@ -105,10 +119,10 @@ class RankedBars:
         if self.on_hover:
             self.on_hover(*(self.items[i] if i is not None else (None, None)))
 
-    def _motion(self, event):
+    def _motion(self, event: tk.Event) -> None:
         self._set_hover(self._row_at(event.y))
 
-    def _click(self, event):
+    def _click(self, event: tk.Event) -> None:
         i = self._row_at(event.y)
         if i is not None and self.on_click:
             self.on_click(self.items[i][0])
@@ -117,18 +131,18 @@ class RankedBars:
 class SplitBar:
     """One thin bar in two parts (e.g. read from the description vs. heard in the video), with a legend."""
 
-    def __init__(self, app, parent):
+    def __init__(self, app: App, parent: tk.Misc) -> None:
         self.app = app
-        self.parts = []
+        self.parts: list[tuple[int, str]] = []
         self.canvas = tk.Canvas(parent, highlightthickness=0, borderwidth=0, height=app.px(60))
         self.canvas.bind('<Configure>', lambda e: self.draw())
 
-    def set(self, parts):
+    def set(self, parts: list[tuple[int, str]]) -> None:
         """``parts``: [(count, legend text), (count, legend text)]."""
         self.parts = list(parts)
         self.draw()
 
-    def draw(self):
+    def draw(self) -> None:
         c, colors, px = self.canvas, self.app.colors, self.app.px
         c.delete('all')
         c.configure(bg=colors['surface'])
@@ -160,7 +174,7 @@ class ProgressBar(tk.Canvas):
     Same small API as ttk.Progressbar: ``bar['value']``, ``bar['maximum']``, ``configure``.
     """
 
-    def __init__(self, parent, app, background='surface'):
+    def __init__(self, parent: tk.Misc, app: App, background: str = 'surface') -> None:
         self.app = app
         self.background = background
         self.thickness = app.px(10)
@@ -172,19 +186,19 @@ class ProgressBar(tk.Canvas):
         self.restyle()
 
     @staticmethod
-    def _pill(x0, x1, h):
+    def _pill(x0: int, x1: float, h: int) -> list[Any]:
         r = h / 2
         if x1 - x0 < h:
             x1 = x0 + h
         return [x0 + r, 0, x1 - r, 0, x1, 0, x1, r, x1, h, x1 - r, h, x0 + r, h, x0, h, x0, r, x0, 0]
 
-    def restyle(self):
+    def restyle(self) -> None:
         c = self.app.colors
         super().configure(bg=c[self.background])
         self.itemconfigure(self.trough, fill=c['pale'])
         self.itemconfigure(self.fill, fill=c['accent'])
 
-    def _draw(self):
+    def _draw(self) -> None:
         width = max(self.winfo_width(), self.thickness * 2)
         h = self.thickness
         self.coords(self.trough, *self._pill(0, width, h))
@@ -195,7 +209,8 @@ class ProgressBar(tk.Canvas):
             self.itemconfigure(self.fill, state='normal')
             self.coords(self.fill, *self._pill(0, max(h, width * share), h))
 
-    def configure(self, cnf=None, **kw):
+    # Takes ``value``/``maximum`` like ttk.Progressbar, so it is a drop-in replacement.
+    def configure(self, cnf: dict[str, Any] | None = None, **kw: Any) -> None:  # type: ignore[override]
         kw = dict(cnf or {}, **kw)
         changed = False
         for key in ('value', 'maximum'):
@@ -207,15 +222,15 @@ class ProgressBar(tk.Canvas):
         if changed:
             self._draw()
 
-    config = configure
+    config = configure  # type: ignore[assignment]
 
-    def __setitem__(self, key, value):
-        self.configure(**{key: value})
+    def __setitem__(self, key: str, value: float) -> None:
+        self.configure(None, **{key: value})
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> Any:
         if key in ('value', 'maximum'):
             return getattr(self, '_' + key)
         return super().__getitem__(key)
 
-    def cget(self, key):
+    def cget(self, key: str) -> Any:
         return self[key]

@@ -6,14 +6,21 @@ application-wide binding finds the scrollable area at the moment of scrolling. W
 (±120), macOS/touchpad small deltas and X11 buttons 4/5 are all understood.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
 from tkinter import ttk
+from typing import TYPE_CHECKING, Any, TypeVar
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 _REGISTERED = '_wheel_scrolls'
 _SELF_SCROLLING = (tk.Text, tk.Listbox, ttk.Treeview)
+W = TypeVar('W', bound=tk.Misc)
 
 
-def register(widget, step=None):
+def register(widget: W, step: int | None = None) -> W:
     """Mark a canvas (or anything with ``yview``) as a scrollable page."""
     setattr(widget, _REGISTERED, True)
     if step and isinstance(widget, tk.Canvas):
@@ -21,7 +28,7 @@ def register(widget, step=None):
     return widget
 
 
-def units(event):
+def units(event: tk.Event) -> int:
     """Lines to scroll: negative = up."""
     num = getattr(event, 'num', 0)
     if num == 4:
@@ -38,7 +45,8 @@ def units(event):
     return -steps if delta > 0 else steps
 
 
-def can_scroll(widget, amount):
+def can_scroll(widget: Any, amount: int) -> bool:
+    """True when ``widget`` (anything with ``yview``) still has room to move that way."""
     try:
         first, last = (float(x) for x in widget.yview())
     except (tk.TclError, ValueError, TypeError, AttributeError):
@@ -46,7 +54,7 @@ def can_scroll(widget, amount):
     return (amount < 0 and first > 0.0) or (amount > 0 and last < 1.0)
 
 
-def target(widget, amount):
+def target(widget: Any, amount: int) -> tuple[Any, bool]:
     """The widget that should move: ``(widget, handles_itself)`` or ``(None, False)``."""
     while widget is not None:
         if isinstance(widget, _SELF_SCROLLING) and can_scroll(widget, amount):
@@ -57,7 +65,8 @@ def target(widget, amount):
     return None, False
 
 
-def wheel(event):
+def wheel(event: tk.Event) -> str | None:
+    """Scroll the page (or text box) under the pointer; 'break' stops Tk from scrolling it twice."""
     amount = units(event)
     if not amount:
         return None
@@ -75,11 +84,11 @@ def wheel(event):
     return 'break'
 
 
-def install(root):
+def install(root: tk.Misc) -> None:
     """Once per app: route every wheel event through ``wheel``."""
     if getattr(root, '_wheel_installed', False):
         return
-    root._wheel_installed = True
+    root._wheel_installed = True  # type: ignore[attr-defined]  # a marker on the Tk object
     for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
         root.bind_all(sequence, wheel, add='+')
 
@@ -87,7 +96,14 @@ def install(root):
 class ScrollFrame(ttk.Frame):
     """A vertically scrolling area. Put content in ``.inner``."""
 
-    def __init__(self, parent, app, inner_style='TFrame', padding=0, background=None):
+    def __init__(
+        self,
+        parent: tk.Misc,
+        app: App,
+        inner_style: str = 'TFrame',
+        padding: int | tuple[int, int, int, int] = 0,
+        background: str | None = None,
+    ) -> None:
         super().__init__(parent, style='Surface.TFrame' if inner_style == 'Surface.TFrame' else 'TFrame')
         self.app = app
         self.canvas = tk.Canvas(
@@ -111,18 +127,18 @@ class ScrollFrame(ttk.Frame):
         self.canvas.bind('<Configure>', self._resized, add='+')
         register(self.canvas, app.px(24))
 
-    def _bar(self, first, last):
+    def _bar(self, first: float | str, last: float | str) -> None:
         # The bar always keeps its place: hiding it when the content just fits would change the width,
         # re-wrap the text and show it again, over and over.
         self.bar.set(first, last)
 
-    def _content_changed(self, _event=None):
+    def _content_changed(self, _event: tk.Event | None = None) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
 
-    def _resized(self, event):
+    def _resized(self, event: tk.Event) -> None:
         self.canvas.itemconfigure(self.item, width=event.width)
 
-    def see(self, widget):
+    def see(self, widget: tk.Misc) -> None:
         """Scroll so ``widget`` (inside ``.inner``) is visible."""
         self.canvas.update_idletasks()
         total = max(1, self.inner.winfo_height())
@@ -135,6 +151,6 @@ class ScrollFrame(ttk.Frame):
         elif bottom > view_bottom:
             self.canvas.yview_moveto(max(0, bottom - self.canvas.winfo_height()) / total)
 
-    def restyle(self):
+    def restyle(self) -> None:
         style = self.inner.cget('style')
         self.canvas.configure(bg=self.app.colors['surface' if style == 'Surface.TFrame' else 'bg'])

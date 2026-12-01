@@ -1,6 +1,9 @@
 """Groq chat completions for ingredient extraction and the audit pass."""
 
+from __future__ import annotations
+
 import json
+from typing import Any
 
 from receitas.domain.audit import flagged, lowercase_result, reconcile
 from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
@@ -18,7 +21,9 @@ from receitas.domain.spoken import reconcile_spoken, validate_spoken
 from receitas.services.http import Cancelled, ServiceError, request
 
 
-def select(recipe, settings, key, second=False):
+def select(
+    recipe: dict[str, Any], settings: dict[str, Any], key: str, second: bool = False
+) -> dict[str, Any]:
     if not recipe['description'].strip():
         return {
             'ingredients': '',
@@ -66,7 +71,9 @@ def select(recipe, settings, key, second=False):
         raise ServiceError('bad_response', detail='selection reply incomplete') from None
 
 
-def audit(recipe, primary, settings, key):
+def audit(
+    recipe: dict[str, Any], primary: dict[str, Any], settings: dict[str, Any], key: str
+) -> dict[str, Any]:
     model = settings.get('cleanup_model', DEFAULT_SECOND)
     if model in _UNAVAILABLE:
         model = SECOND_FALLBACK[model]
@@ -104,14 +111,14 @@ def audit(recipe, primary, settings, key):
 
 
 # Second-reading models Groq said are gone, during this run of the program.
-_UNAVAILABLE = set()
+_UNAVAILABLE: set[str] = set()
 
 
-def _second_reading(body, model, settings, key):
+def _second_reading(body: dict[str, Any], model: str, settings: dict[str, Any], key: str) -> dict[str, Any]:
     """Ask the second-reading model; if a preview model is gone, use its fallback by itself."""
     body = dict(body, model=model, **request_options(model, settings.get('effort', 'balanced'), False))
 
-    def ask(payload):
+    def ask(payload: dict[str, Any]) -> Any:
         return request(
             'POST',
             'https://api.groq.com/openai/v1/chat/completions',
@@ -132,7 +139,7 @@ def _second_reading(body, model, settings, key):
         return ask(payload)
 
 
-def extract(recipe, settings, key):
+def extract(recipe: dict[str, Any], settings: dict[str, Any], key: str) -> dict[str, Any]:
     if settings.get('cleanup_pass', False):
         # One extraction + one dependent audit, not three calls per recipe.
         a = select(recipe, settings, key)
@@ -185,7 +192,7 @@ def extract(recipe, settings, key):
 # --- ingredients from speech (captions and our transcription) ----------------------
 
 
-def _spoken_payload(recipe, sources):
+def _spoken_payload(recipe: dict[str, Any], sources: dict[str, Any]) -> dict[str, Any]:
     return {
         'receita_alvo': recipe['name'],
         'titulo_video': recipe.get('video_title', ''),
@@ -193,7 +200,7 @@ def _spoken_payload(recipe, sources):
     }
 
 
-def _spoken_body(model, system, payload):
+def _spoken_body(model: str, system: str, payload: dict[str, Any]) -> dict[str, Any]:
     return {
         'model': model,
         'messages': [
@@ -208,7 +215,7 @@ def _spoken_body(model, system, payload):
     }
 
 
-def _content(data, what):
+def _content(data: dict[str, Any], what: str) -> dict[str, Any]:
     try:
         choice = data['choices'][0]
         if choice.get('finish_reason') != 'stop':
@@ -218,7 +225,9 @@ def _content(data, what):
         raise ServiceError('bad_response', detail=f'{what} reply incomplete') from None
 
 
-def spoken_select(recipe, sources, settings, key):
+def spoken_select(
+    recipe: dict[str, Any], sources: dict[str, Any], settings: dict[str, Any], key: str
+) -> dict[str, Any]:
     """First reading of what was said: a candidate list with literal quotes and clean lines."""
     if not key:
         raise ServiceError('groq_key_missing')
@@ -237,7 +246,13 @@ def spoken_select(recipe, sources, settings, key):
         raise ServiceError('bad_response', detail='spoken selection format') from None
 
 
-def spoken_audit(recipe, sources, primary, settings, key):
+def spoken_audit(
+    recipe: dict[str, Any],
+    sources: dict[str, Any],
+    primary: dict[str, Any],
+    settings: dict[str, Any],
+    key: str,
+) -> dict[str, Any]:
     """Second reading (Qwen by default): checks, completes and cleans the spoken list."""
     model = SPEECH_SECOND  # speech is checked by Qwen, whatever model checks written lists
     if model in _UNAVAILABLE:

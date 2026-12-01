@@ -5,6 +5,8 @@ folder on the computer, so the program only copies the documents there. The fold
 automatically when possible ("Meu Drive" on a G: drive on Windows, CloudStorage on a Mac).
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import os
@@ -14,7 +16,9 @@ import string
 import sys
 import tempfile
 import time
-from pathlib import Path
+from collections.abc import Callable
+from pathlib import Path, PurePath
+from typing import Any, TypeVar
 from urllib.parse import quote_plus
 
 from receitas.services.http import ServiceError
@@ -24,13 +28,19 @@ DRIVE_ROOTS = ('Meu Drive', 'My Drive')
 
 
 RECEITAS = 'Receitas'
+T = TypeVar('T')
 
 
-def detect_sync_folders(system=None, home=None, drive_letters=None, exists=os.path.isdir):
+def detect_sync_folders(
+    system: str | None = None,
+    home: str | Path | None = None,
+    drive_letters: str | None = None,
+    exists: Callable[[Path], bool] = os.path.isdir,
+) -> list[Path]:
     """Where Google Drive for desktop keeps "Meu Drive" on this computer (most likely first)."""
     system = system or sys.platform
-    home = Path(home or Path.home())
-    found = []
+    base = Path(home or Path.home())
+    found: list[Path] = []
     if system.startswith('win'):
         for letter in drive_letters if drive_letters is not None else string.ascii_uppercase[2:]:
             for name in DRIVE_ROOTS:
@@ -38,11 +48,11 @@ def detect_sync_folders(system=None, home=None, drive_letters=None, exists=os.pa
                 if exists(candidate):
                     found.append(candidate)
         for name in ('Google Drive', *DRIVE_ROOTS):
-            candidate = home / name  # older "Backup and Sync" and mirrored setups
+            candidate = base / name  # older "Backup and Sync" and mirrored setups
             if exists(candidate):
                 found.append(candidate)
     elif system == 'darwin':
-        cloud = home / 'Library' / 'CloudStorage'
+        cloud = base / 'Library' / 'CloudStorage'
         try:
             accounts = sorted(p for p in cloud.iterdir() if p.name.startswith('GoogleDrive'))
         except OSError:
@@ -51,17 +61,17 @@ def detect_sync_folders(system=None, home=None, drive_letters=None, exists=os.pa
             for name in DRIVE_ROOTS:
                 if exists(account / name):
                     found.append(account / name)
-        if exists(home / 'Google Drive'):
-            found.append(home / 'Google Drive')
+        if exists(base / 'Google Drive'):
+            found.append(base / 'Google Drive')
     return list(dict.fromkeys(found))
 
 
-def suggested_folder(drive_root):
+def suggested_folder(drive_root: str | PurePath) -> Path:
     """The folder documents go to inside "Meu Drive": a "Receitas" folder of their own."""
     return Path(drive_root) / RECEITAS
 
 
-def describe_folder(path):
+def describe_folder(path: str | PurePath) -> str:
     """Short, friendly name for the status line, e.g. "Meu Drive › Receitas"."""
     parts = Path(path).parts
     for i, part in enumerate(parts):
@@ -70,7 +80,7 @@ def describe_folder(path):
     return str(path)
 
 
-def test_sync(root):
+def test_sync(root: str | Path) -> str:
     """ "Testar envio": write, read back and remove a small file in the chosen folder."""
     folder = Path(root) if root else None
     if folder is None or not (folder.is_dir() or folder.parent.is_dir()):
@@ -88,7 +98,9 @@ def test_sync(root):
     return describe_folder(folder)
 
 
-def _with_retries(action, attempts=3, wait=0.6, sleep=time.sleep):
+def _with_retries(
+    action: Callable[[], T], attempts: int = 3, wait: float = 0.6, sleep: Callable[[float], None] = time.sleep
+) -> T:
     """Google Drive for desktop sometimes holds a file for a moment while it uploads it."""
     for attempt in range(attempts):
         try:
@@ -97,16 +109,16 @@ def _with_retries(action, attempts=3, wait=0.6, sleep=time.sleep):
             if attempt == attempts - 1:
                 raise
             sleep(wait * (2**attempt))
-    return None
+    raise AssertionError('not reached: the last attempt returns or raises')
 
 
-def sync_local(path, root, iso, sleep=time.sleep):
+def sync_local(path: Path, root: Path, iso: str, sleep: Callable[..., Any] = time.sleep) -> str:
     if root and not Path(root).is_dir() and Path(root).parent.is_dir() and Path(root).name == RECEITAS:
         Path(root).mkdir(exist_ok=True)  # the "Receitas" folder inside Meu Drive is ours to create
     return _with_retries(lambda: _sync_local(path, root, iso), sleep=sleep)
 
 
-def _sync_local(path, root, iso):
+def _sync_local(path: Path, root: Path, iso: str) -> str:
     if not root or not Path(root).is_dir():
         raise ServiceError('drive_folder', detail='sync folder missing')
     src = Path(path)
@@ -138,7 +150,7 @@ FOLDER = 'application/vnd.google-apps.folder'
 DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 
-def api_error(exc):
+def api_error(exc: Exception) -> ServiceError:
     """A Google API failure as a plain ServiceError (with the right explanation)."""
     if isinstance(exc, ServiceError):
         return exc
@@ -174,7 +186,7 @@ def api_error(exc):
 RETRIES = 3
 
 
-def connect_drive(settings, token_path, interactive=False):
+def connect_drive(settings: dict[str, Any], token_path: str | Path, interactive: bool = False) -> Any:
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
@@ -221,11 +233,11 @@ def connect_drive(settings, token_path, interactive=False):
         raise error from None
 
 
-def quote(s):
+def quote(s: str) -> str:
     return s.replace('\\', '\\\\').replace("'", "\\'")
 
 
-def lookup(drive, q):
+def lookup(drive: Any, q: str) -> list[Any]:
     out = []
     page = None
     while True:
@@ -245,7 +257,7 @@ def lookup(drive, q):
             return out
 
 
-def folder(drive, parent, name, marker):
+def folder(drive: Any, parent: str, name: str, marker: str) -> str:
     q = f"'{quote(parent)}' in parents and mimeType = '{FOLDER}' and name = '{quote(name)}'"
     existing = lookup(drive, q)
     if len(existing) > 1:
@@ -271,7 +283,7 @@ def folder(drive, parent, name, marker):
     )
 
 
-def target_folder(drive, settings):
+def target_folder(drive: Any, settings: dict[str, Any]) -> str:
     """The Drive folder documents go to.
 
     The app may only see folders it created itself (the "drive.file" permission), so a folder
@@ -293,7 +305,7 @@ def target_folder(drive, settings):
     return folder(drive, 'root', name, 'root')
 
 
-def test_api(settings, token_path, drive=None):
+def test_api(settings: dict[str, Any], token_path: str | Path, drive: Any = None) -> str:
     """ "Testar envio" for the advanced mode: reach the folder and create/remove a small file."""
     try:
         drive = drive if drive is not None else connect_drive(settings, token_path)
@@ -309,7 +321,9 @@ def test_api(settings, token_path, drive=None):
         raise api_error(exc) from None
 
 
-def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
+def upload_drive(
+    path: Path, settings: dict[str, Any], iso: str, token_path: str | Path, recipe_id: str, drive: Any = None
+) -> str:
     try:
         from googleapiclient.http import MediaFileUpload
 
@@ -352,7 +366,7 @@ def upload_drive(path, settings, iso, token_path, recipe_id, drive=None):
 FOLDERS_FILE = 'drive-pastas.json'
 
 
-def remember_folders(home, root_id, iso, day_id):
+def remember_folders(home: Path, root_id: str, iso: str, day_id: str) -> None:
     """Keep the Drive folder ids (only ids, nothing personal) so "Abrir pasta das receitas" can open them."""
     path = Path(home) / FOLDERS_FILE
     try:
@@ -368,11 +382,11 @@ def remember_folders(home, root_id, iso, day_id):
         pass
 
 
-def folder_url(folder_id):
+def folder_url(folder_id: str) -> str:
     return f'https://drive.google.com/drive/folders/{folder_id}'
 
 
-def recipes_location(settings, home, iso):
+def recipes_location(settings: dict[str, Any], home: Path, iso: str) -> tuple[Any, ...]:
     """Where "Abrir pasta das receitas" goes: ``(web_url or None, local_folder)``.
 
     * Envio direto (api): the day's Drive folder (or the main one), opened on drive.google.com.
@@ -389,7 +403,8 @@ def recipes_location(settings, home, iso):
             data = {}
         if not isinstance(data, dict):
             data = {}
-        days = data.get('days') if isinstance(data.get('days'), dict) else {}
+        found = data.get('days')
+        days = found if isinstance(found, dict) else {}
         target = days.get(iso) or data.get('root')
         if isinstance(target, str) and re.fullmatch(r'[\w-]{10,}', target):
             return folder_url(target), local

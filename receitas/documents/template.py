@@ -4,9 +4,12 @@ The same paragraphs feed the Word writer, the preview in the template editor and
 the recipe preview window, so what the user sees is what ends up in Word.
 """
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
@@ -23,11 +26,11 @@ VIDEO_URL = 'https://www.youtube.com/watch?v='
 @dataclass
 class Paragraph:
     text: str
-    style: dict
+    style: dict[str, Any]
     # text: ordinary line · item: one ingredient · listed: a line of a bulleted/numbered
     # section · warning: CONFERIR LISTA · label: transcript note · blank: empty line
     role: str = 'text'
-    links: dict = field(default_factory=dict)
+    links: dict[str, str] = field(default_factory=dict)
     section: int = -1
     bookmark_start: bool = False
     bookmark_end: bool = False
@@ -43,7 +46,9 @@ SAMPLE_RECIPE = {
 }
 
 
-def values_for(recipe, iso, author='', brand=None):
+def values_for(
+    recipe: dict[str, Any], iso: str, author: str = '', brand: dict[str, Any] | None = None
+) -> dict[str, Any]:
     opts = options(brand)
     name = recipe_title(recipe['name']) or f'Receita {recipe["id"]}'
     handle = opts['social_handle'].strip()
@@ -67,7 +72,7 @@ _PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES))
 PROTECTED = ('{link}', '{perfil}')
 
 
-def pieces_for(text, values, handle):
+def pieces_for(text: str, values: dict[str, Any], handle: str) -> list[tuple[str, bool]]:
     """``[(text, protected)]`` for a piece of a line: wildcards filled in, links and profile protected."""
     out = []
     end = 0
@@ -88,7 +93,7 @@ def pieces_for(text, values, handle):
     return [(t, p) for t, p in out if t]
 
 
-def cased_line(line, values, section_case, handle=''):
+def cased_line(line: str, values: dict[str, Any], section_case: str, handle: str = '') -> str:
     """Fill in a line and apply the section's case, then the case of each wrapped piece."""
     parts = [(mode, pieces_for(text, values, handle)) for mode, text in spans(line)]
     flat = [(t, p or mode is not None) for mode, ps in parts for t, p in ps]
@@ -103,7 +108,14 @@ def cased_line(line, values, section_case, handle=''):
     return ''.join(out)
 
 
-def render(recipe, template=None, iso=None, warning=False, author='', brand=None):
+def render(
+    recipe: dict[str, Any],
+    template: dict[str, Any] | None = None,
+    iso: str | None = None,
+    warning: bool = False,
+    author: str = '',
+    brand: dict[Any, Any] | None = None,
+) -> list[Paragraph]:
     """Paragraphs for one recipe. ``brand`` holds the social settings (handle, url, text)."""
     template = template or default_template()
     iso = iso or date.today().isoformat()
@@ -112,7 +124,7 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
     handle, url = opts['social_handle'].strip(), opts['social_url'].strip()
     link = values['{link}']
     sections = template['sections']
-    paragraphs = []
+    paragraphs: list[Paragraph] = []
     marked = False
     for index, sec in enumerate(sections):
         style = sec['style']
@@ -181,7 +193,7 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
             paragraphs.append(Paragraph('', dict(STYLE_DEFAULTS), 'blank', section=index))
 
     # Like 3.1, blank lines at the very start or end of the document are left out.
-    def blank(p):
+    def blank(p: Paragraph) -> bool:
         return not p.text and p.role in ('text', 'blank') and not (p.bookmark_start or p.bookmark_end)
 
     while paragraphs and blank(paragraphs[-1]):
@@ -191,6 +203,13 @@ def render(recipe, template=None, iso=None, warning=False, author='', brand=None
     return paragraphs
 
 
-def render_text(recipe, template=None, iso=None, warning=False, author='', brand=None):
+def render_text(
+    recipe: dict[str, Any],
+    template: dict[str, Any] | None = None,
+    iso: str | None = None,
+    warning: bool = False,
+    author: str = '',
+    brand: dict[Any, Any] | None = None,
+) -> str:
     """The document as plain text, one paragraph per line."""
     return '\n'.join(p.text for p in render(recipe, template, iso, warning, author, brand))

@@ -1,5 +1,7 @@
 """Atomic, never-overwrite file helpers and safe file names."""
 
+from __future__ import annotations
+
 import errno
 import json
 import os
@@ -8,13 +10,15 @@ import shutil
 import tempfile
 import time
 import unicodedata
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 READABLE_LIMIT = 4_000  # characters: settings stay readable; a day's history is written compact
 
 
-def json_text(data):
+def json_text(data: Any) -> str:
     """JSON in one piece, made by Python's fast built-in encoder.
 
     ``json.dump(..., indent=2)`` uses the slow pure-Python encoder and writes thousands of tiny
@@ -31,13 +35,15 @@ REPLACE_TRIES = 4
 REPLACE_WAIT = 0.12  # seconds; doubled after each try
 
 
-def replace_file(source, target, sleep=None):
+def replace_file(
+    source: str | Path, target: str | Path, sleep: Callable[[float], None] | None = None
+) -> None:
     """``os.replace``, tried a few times when Windows says the target is in use.
 
     An antivirus, the search indexer or a sync tool (OneDrive, Google Drive) may hold a file
     for a fraction of a second right after it changes; one refusal shouldn't become an error.
     """
-    sleep = sleep or time.sleep
+    pause = sleep or time.sleep
     wait = REPLACE_WAIT
     for attempt in range(REPLACE_TRIES):
         try:
@@ -46,11 +52,12 @@ def replace_file(source, target, sleep=None):
         except PermissionError:
             if attempt == REPLACE_TRIES - 1:
                 raise
-            sleep(wait)
+            pause(wait)
             wait *= 2
 
 
-def atomic_json(path, data):
+def atomic_json(path: str | Path, data: Any) -> None:
+    """Write JSON so a crash never leaves a half-written file (temporary file, then replace)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json_text(data)
@@ -66,18 +73,19 @@ def atomic_json(path, data):
             os.unlink(tmp)
 
 
-def read_json(path, default):
+def read_json(path: str | Path, default: Any) -> Any:
+    """The JSON in ``path``, or ``default`` when the file doesn't exist."""
     p = Path(path)
     if not p.exists():
         return default
     return json.loads(p.read_text(encoding='utf-8'))
 
 
-def day_name(iso):
+def day_name(iso: str) -> str:
     return date.fromisoformat(iso).strftime('%d-%m-%y')
 
 
-def safe_filename(name):
+def safe_filename(name: str) -> str:
     s = (
         re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', unicodedata.normalize('NFC', name))
         .strip(' .')[:120]
@@ -98,11 +106,11 @@ def safe_filename(name):
     return s
 
 
-def xml_safe(text):
+def xml_safe(text: str) -> str:
     return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', text)
 
 
-def publish_file(temp, dest):
+def publish_file(temp: Path | str, dest: Path) -> None:
     """Publish a complete staged file without overwriting an existing document."""
     temp, dest = Path(temp), Path(dest)
     if os.name == 'nt':
@@ -136,7 +144,7 @@ def publish_file(temp, dest):
             raise
 
 
-def atomic_text(path, text):
+def atomic_text(path: Path, text: str) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix='.tmp-', dir=path.parent)

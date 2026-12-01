@@ -1,6 +1,9 @@
 """Conservative, auditable PT-BR cleanup; never infer ingredients or quantities."""
 
+from __future__ import annotations
+
 import re
+from typing import Any
 
 # Only unambiguous literal terms. No conversion between measurements, no guesses.
 TERMS = {
@@ -119,7 +122,7 @@ LINE = re.compile(
 )
 
 
-def localize_line(line):
+def localize_line(line: str) -> tuple[str, bool]:
     m = LINE.fullmatch(line.strip())
     if not m:
         return line, False
@@ -132,7 +135,7 @@ def localize_line(line):
     return value, True
 
 
-def localize_result(result):
+def localize_result(result: dict[str, Any]) -> dict[str, Any]:
     lines = result['ingredients'].splitlines()
     translated = []
     changed = False

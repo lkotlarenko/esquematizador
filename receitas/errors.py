@@ -400,7 +400,7 @@ CATALOG = {
 }
 
 
-def describe(kind):
+def describe(kind: str) -> Friendly:
     """Friendly explanation for ``kind`` (unknown kinds get the generic one)."""
     return CATALOG.get(kind) or CATALOG['unexpected']
 
@@ -408,17 +408,17 @@ def describe(kind):
 class AppError(Exception):
     """A problem with a kind (for the friendly texts) and optional technical detail."""
 
-    def __init__(self, kind='unexpected', detail='', message=None):
+    def __init__(self, kind: str = 'unexpected', detail: str = '', message: str | None = None) -> None:
         self.kind = kind if kind in CATALOG else 'unexpected'
         self.detail = detail
         super().__init__(message or describe(self.kind).short)
 
     @property
-    def friendly(self):
+    def friendly(self) -> Friendly:
         return describe(self.kind)
 
 
-def technical_details(exc):
+def technical_details(exc: Exception) -> str:
     """A compact, key-free description for the collapsed 'detalhes técnicos' area."""
     detail = getattr(exc, 'detail', '')
     name = type(exc).__name__

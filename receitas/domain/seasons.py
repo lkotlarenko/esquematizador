@@ -4,19 +4,23 @@ Everything here uses the computer's real date (``today()``), never the day shown
 so looking at another day's recipes never changes the greeting or the colours.
 """
 
+from __future__ import annotations
+
 from datetime import date, datetime, timedelta
+from typing import Any
 
 
-def today():
+def today() -> date:
     """The real calendar date (one place, so tests can set it)."""
     return date.today()
 
 
-def now():
+def now() -> datetime:
+    """The real clock time (one place, so tests can set it)."""
     return datetime.now()
 
 
-def easter(year):
+def easter(year: int) -> date:
     """Easter Sunday (Gregorian calendar, anonymous algorithm)."""
     a = year % 19
     b, c = divmod(year, 100)
@@ -31,7 +35,7 @@ def easter(year):
     return date(year, month, day + 1)
 
 
-def mothers_day(year):
+def mothers_day(year: int) -> date:
     """Brazil: the second Sunday of May."""
     first = date(year, 5, 1)
     first_sunday = first + timedelta(days=(6 - first.weekday()) % 7)
@@ -48,7 +52,7 @@ SEASONS = {
 }
 
 
-def season(day=None):
+def season(day: date | None = None) -> str | None:
     """The special week ``day`` falls in (key of ``SEASONS``), or None."""
     day = day or today()
     if day.month == 12 and 18 <= day.day <= 26:
@@ -66,7 +70,7 @@ def season(day=None):
     return None
 
 
-def first_name(text, limit=30):
+def first_name(text: str, limit: int = 30) -> str:
     """The first word of a name, tidy ("  ana maria " → "Ana")."""
     words = str(text or '').strip().split()
     if not words:
@@ -75,7 +79,7 @@ def first_name(text, limit=30):
     return word[:1].upper() + word[1:]
 
 
-def display_name(settings):
+def display_name(settings: dict[Any, Any]) -> str:
     """What the greeting calls her: "Como você gostaria de ser chamada?", else the first name of
     "Seu nome", else nothing. Only ever read from her own settings."""
     nickname = str(settings.get('nickname', '') or '').strip()
@@ -84,7 +88,7 @@ def display_name(settings):
     return first_name(settings.get('author', ''))
 
 
-def time_of_day(hour):
+def time_of_day(hour: int) -> str:
     if 5 <= hour < 12:
         return 'Bom dia'
     if 12 <= hour < 18:
@@ -92,7 +96,7 @@ def time_of_day(hour):
     return 'Boa noite'
 
 
-def greeting(name='', moment=None, special=None):
+def greeting(name: str = '', moment: datetime | None = None, special: str | None = None) -> str:
     """ "Feliz Natal, Ana!", "Boa noite, Ana!" or just "Boa noite!" when there is no name."""
     moment = moment or now()
     words = SEASONS[special][1] if special in SEASONS else time_of_day(moment.hour)

@@ -5,23 +5,32 @@ in a daemon thread and calls ``done(result, error)`` back on the Tk thread (by p
 ``after``), so callers never need their own thread + queue + timer plumbing.
 """
 
+from __future__ import annotations
+
 import threading
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 
-def run_in_background(app, job, done, poll_ms=60):
+def run_in_background(
+    app: App, job: Callable[[], Any], done: Callable[[Any, BaseException | None], object], poll_ms: int = 60
+) -> threading.Thread:
     """Start ``job()`` in a thread; later call ``done(result, None)`` or ``done(None, error)`` on the Tk thread.
 
     Returns the thread. If the app closes first, ``done`` is simply never called.
     """
-    box = []
+    box: list[tuple[Any, BaseException | None]] = []
 
-    def work():
+    def work() -> None:
         try:
             box.append((job(), None))
         except Exception as exc:  # handed to ``done``, which decides how to explain it
             box.append((None, exc))
 
-    def check():
+    def check() -> None:
         if getattr(app, 'closed', False):
             return
         if box:

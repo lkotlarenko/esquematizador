@@ -1,9 +1,12 @@
 """Create new Word documents from approved recipes."""
 
+from __future__ import annotations
+
 import os
 import re
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -13,10 +16,14 @@ from docx.shared import Pt, RGBColor
 from docx.text.run import Run
 
 from receitas.documents.formatting import hyperlink, recipe_title, validate_options
-from receitas.documents.template import BOOKMARK, render
+from receitas.documents.template import BOOKMARK, Paragraph, render
 from receitas.documents.templates import STYLE_DEFAULTS, clean_template, default_template
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.storage.files import day_name, publish_file, safe_filename, xml_safe
+
+if TYPE_CHECKING:
+    from docx.document import Document as DocxDocument
+    from docx.text.paragraph import Paragraph as DocxParagraph
 
 WARNING_COLOR = 'A33D28'
 
@@ -31,7 +38,7 @@ ALIGN = {
 LIST_STYLES = {'bullet': 'List Bullet', 'number': 'List Number'}
 
 
-def new_document():
+def new_document() -> DocxDocument:
     doc = Document()
     style = doc.styles['Normal']
     style.font.name = STYLE_DEFAULTS['font']
@@ -41,7 +48,7 @@ def new_document():
     return doc
 
 
-def style_run(run, style, warning=False):
+def style_run(run: Run, style: dict[str, Any], warning: bool = False) -> None:
     """Only what differs from the document default is written, like Word itself does."""
     font = run.font
     if style['font'] != STYLE_DEFAULTS['font']:
@@ -66,7 +73,7 @@ def style_run(run, style, warning=False):
         run._r.get_or_add_rPr().append(shading)  # shd is the last property we write
 
 
-def add_paragraph(doc, item):
+def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
     paragraph = doc.add_paragraph()
     style = item.style
     text, links = item.text, item.links
@@ -102,7 +109,7 @@ def add_paragraph(doc, item):
     return paragraph
 
 
-def add_bookmark(first, last, name=BOOKMARK, ident='0'):
+def add_bookmark(first: DocxParagraph, last: DocxParagraph, name: str = BOOKMARK, ident: str = '0') -> None:
     start = OxmlElement('w:bookmarkStart')
     start.set(qn('w:id'), ident)
     start.set(qn('w:name'), name)
@@ -114,7 +121,9 @@ def add_bookmark(first, last, name=BOOKMARK, ident='0'):
     last._p.append(end)
 
 
-def restart_numbering(doc, paragraph, cache, section):
+def restart_numbering(
+    doc: DocxDocument, paragraph: DocxParagraph, cache: dict[int, Any], section: int
+) -> None:
     """Each numbered section counts from 1 (Word's "List Number" style alone keeps counting)."""
     if section not in cache:
         numbering = doc.part.numbering_part.element
@@ -128,10 +137,10 @@ def restart_numbering(doc, paragraph, cache, section):
     props.get_or_add_numId().val = cache[section]
 
 
-def build_document(paragraphs):
+def build_document(paragraphs: list[Paragraph]) -> DocxDocument:
     doc = new_document()
-    first = None
-    numbers = {}
+    first: DocxParagraph | None = None
+    numbers: dict[int, Any] = {}
     for item in paragraphs:
         paragraph = add_paragraph(doc, item)
         if item.role in ('item', 'listed') and item.style['list'] == 'number':
@@ -146,7 +155,7 @@ def build_document(paragraphs):
 MAX_NAME = 80
 
 
-def short_name(name, limit=MAX_NAME):
+def short_name(name: str, limit: int = MAX_NAME) -> str:
     """Keep file names short: Windows and Word can't open paths longer than 260 characters."""
     name = ' '.join(name.split())
     if len(name) <= limit:
@@ -155,7 +164,15 @@ def short_name(name, limit=MAX_NAME):
     return cut.rstrip(' .,;:-')
 
 
-def save_document(recipe, template, iso, root, automatic=False, author='', brand=None):
+def save_document(
+    recipe: dict[str, Any],
+    template: dict[str, Any] | None,
+    iso: str,
+    root: Path | str,
+    automatic: bool = False,
+    author: str = '',
+    brand: dict[str, Any] | None = None,
+) -> str:
     """Create a new .docx for an approved recipe. Never overwrites an existing file."""
     opts = validate_options(brand)
     template = clean_template(template) if template is not None else default_template()

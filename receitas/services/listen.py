@@ -11,15 +11,23 @@ Groq's Whisper and deleted right after. Only one recipe listens at a time, so a 
 holds up the others for long nor spends the whole minute's allowance.
 """
 
+from __future__ import annotations
+
 import re
 import subprocess
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
+from typing import TYPE_CHECKING, Any
 
 from receitas.domain.spoken import budget_sources
 from receitas.errors import AppError
 from receitas.services.http import Cancelled, ServiceError, request
+
+if TYPE_CHECKING:
+    from receitas.services.components import Components
 
 WHISPER_MODEL = 'whisper-large-v3'
 
@@ -50,7 +58,7 @@ WHISPER_PROMPT = (
 AUDIO_LANE = threading.Lock()
 
 
-def duration_minutes(iso):
+def duration_minutes(iso: str) -> float | None:
     """YouTube's ISO 8601 duration ('PT1H2M3S') in minutes, or None."""
     match = re.fullmatch(r'P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?', iso or '')
     if not match or not any(match.groups()):
@@ -60,7 +68,7 @@ def duration_minutes(iso):
     return total or None  # live videos report "P0D": length unknown
 
 
-def prune_temp(home):
+def prune_temp(home: Path) -> None:
     folder = Path(home) / TEMP
     if folder.is_dir():
         for path in folder.iterdir():
@@ -70,7 +78,14 @@ def prune_temp(home):
                 pass
 
 
-def download_audio(video_id, components, folder, cancel=None, progress=None, run=subprocess.Popen):
+def download_audio(
+    video_id: str,
+    components: Components,
+    folder: Path,
+    cancel: Event | None = None,
+    progress: Callable[..., Any] | None = None,
+    run: Callable[..., Any] = subprocess.Popen,
+) -> Path:
     """Save the smallest audio-only stream of the video; returns its path. Raises AppError."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -139,7 +154,7 @@ def download_audio(video_id, components, folder, cancel=None, progress=None, run
     return path
 
 
-def transcribe(path, key, cancel=None):
+def transcribe(path: str | Path, key: str, cancel: Event | None = None) -> dict[int, str]:
     """Groq Whisper; returns numbered lines {n: text} of the useful segments."""
     data = Path(path).read_bytes()
     mime = {'.m4a': 'audio/mp4', '.webm': 'audio/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg'}.get(
@@ -171,7 +186,7 @@ HALLUCINATIONS = re.compile(
 )
 
 
-def segment_lines(reply):
+def segment_lines(reply: dict[str, Any]) -> dict[int, str]:
     """Keep real speech: drop silence/music guesses and repetition loops Whisper sometimes makes."""
     if not isinstance(reply, dict):
         raise ServiceError('bad_response', detail='whisper reply')
@@ -198,7 +213,7 @@ def segment_lines(reply):
     return lines
 
 
-def caption_lines(video_id):
+def caption_lines(video_id: str) -> dict[int, str]:
     """Captions as numbered lines, or raises TranscriptUnavailable with a plain reason."""
     from receitas.services.transcript import fetch_transcript
 
@@ -206,9 +221,10 @@ def caption_lines(video_id):
     return {i: line for i, line in enumerate((x for x in text.splitlines() if x.strip()), 1)}
 
 
-def display_text(sources):
+def display_text(sources: dict[str, Any]) -> tuple[str, dict[tuple[str, int], int]]:
     """What the review panel shows, and where each (source, line) landed in it."""
-    rows, where = [], {}
+    rows: list[str] = []
+    where: dict[tuple[str, int], int] = {}
     titles = {'fala': '— O que foi dito no vídeo —', 'legenda': '— Legenda do vídeo —'}
     for name in ('fala', 'legenda'):
         lines = sources.get(name) or {}
@@ -223,7 +239,7 @@ def display_text(sources):
     return '\n'.join(rows), where
 
 
-def flagged(initial, *notes, issue='transcript_unavailable'):
+def flagged(initial: dict[str, Any], *notes: str, issue: str = 'transcript_unavailable') -> dict[str, Any]:
     return dict(
         initial,
         status='review',
@@ -232,11 +248,11 @@ def flagged(initial, *notes, issue='transcript_unavailable'):
     )
 
 
-def progress_steps(step, every=5):
+def progress_steps(step: Callable[..., Any], every: int = 5) -> Callable[..., Any]:
     """Download percentages for the card, only in whole steps of ``every`` % (no flood of updates)."""
     shown = [-every]
 
-    def report(pct):
+    def report(pct: float) -> None:
         value = int(pct) // every * every
         if value >= shown[0] + every:
             shown[0] = value
@@ -245,7 +261,14 @@ def progress_steps(step, every=5):
     return report
 
 
-def download_with_repair(video_id, components, folder, cancel=None, progress=None, step=None):
+def download_with_repair(
+    video_id: str,
+    components: Components,
+    folder: Path,
+    cancel: Event | None = None,
+    progress: Callable[..., Any] | None = None,
+    step: Callable[..., Any] | None = None,
+) -> Path:
     """Download the audio; if a piece turns out to be broken, repair it once and try again."""
     try:
         return download_audio(video_id, components, folder, cancel, progress)
@@ -260,7 +283,17 @@ def download_with_repair(video_id, components, folder, cancel=None, progress=Non
     return download_audio(video_id, components, folder, cancel, progress)
 
 
-def fallback(recipe, initial, settings, key, step=None, components=None, home=None, cancel=None, audio=None):
+def fallback(
+    recipe: dict[str, Any],
+    initial: dict[str, Any],
+    settings: dict[str, Any],
+    key: str,
+    step: Callable[..., Any] | None = None,
+    components: Components | None = None,
+    home: Path | None = None,
+    cancel: Event | None = None,
+    audio: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
     """The list from captions and/or the video's audio when the description had none.
 
     ``audio`` replaces download+Whisper in tests; ``step(text)`` shows progress in the app.
@@ -271,7 +304,8 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
     if initial.get('ingredients', '').strip() or not settings.get('transcript_fallback', True) or not key:
         return initial
     step = step or (lambda text: None)
-    notes, problems = [], []
+    notes: list[str] = []
+    problems: list[str] = []
     listen = settings.get('listen_videos', True) and (
         audio is not None or (components and components.ready())
     )
@@ -282,7 +316,7 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
             f'O vídeo tem mais de {MAX_MINUTES} minutos, então não ouvi o áudio; usei só as legendas.'
         )
 
-    def get_captions():
+    def get_captions() -> dict[int, str]:
         try:
             return caption_lines(recipe['id'])
         except TranscriptUnavailable as exc:
@@ -291,12 +325,13 @@ def fallback(recipe, initial, settings, key, step=None, components=None, home=No
                 problems.append('youtube_blocked')
             return {}
 
-    def get_audio():
+    def get_audio() -> dict[int, str]:
         if audio is not None:
             return audio(recipe)
         with AUDIO_LANE:
             path = None
             try:
+                assert components is not None and home is not None  # listening needs both
                 step('Baixando o áudio do vídeo…')
                 path = download_with_repair(
                     recipe['id'],

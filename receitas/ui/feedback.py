@@ -7,8 +7,13 @@
   tentar agora", with action buttons and hidden technical details.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
+from collections.abc import Callable, Collection
+from functools import partial
 from tkinter import ttk
+from typing import TYPE_CHECKING, Any
 
 from receitas.errors import (
     OPEN_AI,
@@ -19,11 +24,15 @@ from receitas.errors import (
     OPEN_VIDEO,
     RETRY,
     AppError,
+    Friendly,
     describe,
     technical_details,
 )
 from receitas.ui.modal import owner, run_modal
 from receitas.ui.motion import ease_in_cubic
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 ACTION_LABELS = {
     RETRY: 'Tentar novamente',
@@ -36,7 +45,7 @@ ACTION_LABELS = {
 }
 
 
-def _dialog(app, title):
+def _dialog(app: App, title: str) -> tuple[tk.Toplevel, ttk.Frame, ttk.Frame]:
     """A themed, centred dialog window with a body and a button row."""
     w = tk.Toplevel(app.root)
     w.withdraw()
@@ -51,7 +60,7 @@ def _dialog(app, title):
     return w, outer, buttons
 
 
-def _show_centered(app, w):
+def _show_centered(app: App, w: tk.Toplevel) -> None:
     """Centre ``w`` over the window it belongs to (the open dialog, if any) and show it."""
     w.update_idletasks()
     base = owner(app)
@@ -65,7 +74,15 @@ def _show_centered(app, w):
     w.lift()
 
 
-def choose(app, title, message, options, icon='help', default=0, escape=None):
+def choose(
+    app: App,
+    title: str,
+    message: str,
+    options: list[tuple[str, Any, str]],
+    icon: str = 'help',
+    default: int = 0,
+    escape: Any = None,
+) -> Any:
     """Ask a question; ``options`` is a list of (label, value, kind). Returns the chosen value.
 
     ``kind`` is 'primary', 'ghost' or 'danger'. Closing the window returns ``escape``.
@@ -81,16 +98,16 @@ def choose(app, title, message, options, icon='help', default=0, escape=None):
     ttk.Label(text, text=message, wraplength=app.px(420), justify='left').pack(
         anchor='w', pady=(app.px(8), 0)
     )
-    result = {'value': escape}
+    result: dict[str, Any] = {'value': escape}
 
-    def pick(value):
+    def pick(value: Any) -> None:
         result['value'] = value
         w.destroy()
 
-    widgets = []
+    widgets: list[ttk.Button] = []
     for label, value, kind in reversed(options):
         style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
-        b = ttk.Button(buttons, text=label, style=style, command=lambda v=value: pick(v))
+        b = ttk.Button(buttons, text=label, style=style, command=partial(pick, value))
         b.pack(side='right', padx=(app.px(8), 0))
         widgets.append(b)
     widgets.reverse()
@@ -102,7 +119,15 @@ def choose(app, title, message, options, icon='help', default=0, escape=None):
     return result['value']
 
 
-def ask(app, title, message, confirm='Sim', cancel='Agora não', danger=False, icon='help'):
+def ask(
+    app: App,
+    title: str,
+    message: str,
+    confirm: str = 'Sim',
+    cancel: str = 'Agora não',
+    danger: bool = False,
+    icon: str = 'help',
+) -> bool:
     """Yes/no question. Returns True only when the person confirms."""
     return bool(
         choose(
@@ -123,7 +148,17 @@ class CompareDialog:
     The answer is the value of the chosen option; closing the window answers ``escape``.
     """
 
-    def __init__(self, app, title, message, left, right, options, changed=(), escape=None):
+    def __init__(
+        self,
+        app: App,
+        title: str,
+        message: str,
+        left: tuple[str, list[str]],
+        right: tuple[str, list[str]],
+        options: list[tuple[str, bool, str]],
+        changed: Collection[int] = (),
+        escape: bool | None = None,
+    ) -> None:
         self.app, self.result, self.escape = app, escape, escape
         w, outer, buttons = _dialog(app, title)
         self.window = w
@@ -135,7 +170,7 @@ class CompareDialog:
         )
         columns = ttk.Frame(outer)
         columns.pack(fill='both', expand=True)
-        self.boxes = []
+        self.boxes: list[tk.Text] = []
         for col, (heading, lines) in enumerate((left, right)):
             frame = ttk.Frame(columns)
             frame.grid(row=0, column=col, sticky='nsew', padx=(0, px(10)) if col == 0 else 0)
@@ -153,10 +188,10 @@ class CompareDialog:
             box.configure(state='disabled')
             self.boxes.append(box)
         columns.rowconfigure(0, weight=1)
-        self.buttons = []
+        self.buttons: list[ttk.Button] = []
         for label, value, kind in reversed(options):
             style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
-            b = ttk.Button(buttons, text=label, style=style, command=lambda v=value: self.answer(v))
+            b = ttk.Button(buttons, text=label, style=style, command=partial(self.answer, value))
             b.pack(side='right', padx=(px(8), 0))
             self.buttons.append(b)
         self.buttons.reverse()
@@ -165,20 +200,34 @@ class CompareDialog:
         _show_centered(app, w)
         self.buttons[0].focus_set()
 
-    def answer(self, value):
+    def answer(self, value: bool | None) -> None:
         self.result = value
         if self.window.winfo_exists():
             self.window.destroy()
 
 
-def compare(app, title, message, left, right, options, changed=(), escape=None):
+def compare(
+    app: App,
+    title: str,
+    message: str,
+    left: tuple[str, list[str]],
+    right: tuple[str, list[str]],
+    options: list[tuple[str, bool, str]],
+    changed: Collection[int] = (),
+    escape: bool | None = None,
+) -> bool | None:
     """Show a CompareDialog and wait for the answer."""
     dialog = CompareDialog(app, title, message, left, right, options, changed, escape)
     run_modal(app, dialog.window, focus=dialog.buttons[0])
     return dialog.result
 
 
-def show_error(app, error, actions=None, title=None):
+def show_error(
+    app: App,
+    error: AppError | str,
+    actions: dict[str, Callable[[], object]] | None = None,
+    title: str | None = None,
+) -> ErrorDialog:
     """The calm three-part error window. ``error`` is an AppError or a kind string.
 
     ``actions`` maps action ids (see receitas.errors) to callbacks; only the ones
@@ -194,7 +243,17 @@ def show_error(app, error, actions=None, title=None):
 
 
 class ErrorDialog:
-    def __init__(self, app, friendly, details, actions, title=None, message=''):
+    """What happened, why it usually happens and what to try now, with the matching buttons."""
+
+    def __init__(
+        self,
+        app: App,
+        friendly: Friendly,
+        details: str,
+        actions: dict[str, Callable[[], object]],
+        title: str | None = None,
+        message: str = '',
+    ) -> None:
         self.app = app
         w, outer, buttons = _dialog(app, title or friendly.title)
         self.window = w
@@ -227,7 +286,7 @@ class ErrorDialog:
             ttk.Label(row, text=step, wraplength=wrap - app.px(24), justify='left').pack(
                 side='left', anchor='w'
             )
-        self.details_frame = None
+        self.details_frame: ttk.Frame | None = None
         if details:
             self.toggle = ttk.Button(
                 outer, text='Mostrar detalhes técnicos', style='Link.TButton', command=self.toggle_details
@@ -241,9 +300,9 @@ class ErrorDialog:
             )
             text.pack(fill='x')
             self.details_text = details
-        self.buttons = {}
+        self.buttons: dict[str, ttk.Button] = {}
         ttk.Button(buttons, text='Fechar', style='Ghost.TButton', command=self.close).pack(side='right')
-        shown = set()
+        shown: set[str] = set()
         for action in friendly.actions:
             callback = actions.get(action)
             label = ACTION_LABELS[action]
@@ -254,7 +313,7 @@ class ErrorDialog:
                 buttons,
                 text=label,
                 style='Primary.TButton' if not self.buttons else 'TButton',
-                command=lambda cb=callback: self.run(cb),
+                command=partial(self.run, callback),
             )
             b.pack(side='right', padx=(0, app.px(8)))
             self.buttons[action] = b
@@ -263,7 +322,9 @@ class ErrorDialog:
         _show_centered(app, w)
         (next(iter(self.buttons.values())) if self.buttons else w).focus_set()
 
-    def toggle_details(self):
+    def toggle_details(self) -> None:
+        if self.details_frame is None:
+            return
         if self.details_frame.winfo_manager():
             self.details_frame.pack_forget()
             self.toggle.configure(text='Mostrar detalhes técnicos')
@@ -271,11 +332,11 @@ class ErrorDialog:
             self.details_frame.pack(fill='x', pady=(self.app.px(6), 0), after=self.toggle)
             self.toggle.configure(text='Ocultar detalhes técnicos')
 
-    def run(self, callback):
+    def run(self, callback: Callable[[], object]) -> None:
         self.close()
         callback()
 
-    def close(self):
+    def close(self) -> None:
         if self.window.winfo_exists():
             self.window.destroy()
 
@@ -283,13 +344,22 @@ class ErrorDialog:
 class Toaster:
     """Short confirmations stacked in the lower-right corner of the main window."""
 
-    def __init__(self, app):
+    def __init__(self, app: App) -> None:
         self.app = app
         self.holder = ttk.Frame(app.root)
-        self.history = []
-        self.active = []
+        self.history: list[str] = []
+        self.active: list[dict[str, Any]] = []
+        self.leaving: ttk.Frame | None = None
+        self.lift_y = 0
 
-    def show(self, text, kind='success', action=None, action_label='Desfazer', duration=None):
+    def show(
+        self,
+        text: str,
+        kind: str = 'success',
+        action: Callable[..., Any] | None = None,
+        action_label: str = 'Desfazer',
+        duration: int | None = None,
+    ) -> dict[str, Any]:
         app = self.app
         c = app.colors
         icon = {'success': 'check', 'info': 'sparkle', 'warning': 'alert', 'undo': 'trash'}.get(kind, 'check')
@@ -311,12 +381,13 @@ class Toaster:
         self.active.append(record)
         footer = getattr(app, 'footer', None)
         lift = app.px(12) if footer is not None and footer.winfo_ismapped() else app.px(24)
-        leaving = getattr(self, 'leaving', None)
+        leaving = self.leaving
+        motion = getattr(app, 'motion', None)
         if leaving is not None:
             # A toast was sliding away when this one arrived: finish that at once.
             self.leaving = None
-            if getattr(app, 'motion', None) is not None:
-                app.motion.cancel('toast')
+            if motion is not None:
+                motion.cancel('toast')
             if leaving.winfo_exists():
                 leaving.destroy()
         first = not self.holder.winfo_manager()
@@ -324,7 +395,6 @@ class Toaster:
         self.holder.place(relx=0.5, rely=1.0, x=0, y=-lift, anchor='s')
         self.holder.lift()
         self.lift_y = -lift
-        motion = getattr(app, 'motion', None)
         if first and motion is not None:
             # Slide up into place (one container moves; nothing is redrawn).
             rise = app.px(28)
@@ -333,13 +403,13 @@ class Toaster:
         record['timer'] = app.root.after(delay, lambda: self._dismiss(record))
         return record
 
-    def _act(self, record):
+    def _act(self, record: dict[str, Any]) -> None:
         action = record.get('action')
         self._dismiss(record)
         if action:
             action()
 
-    def _dismiss(self, record):
+    def _dismiss(self, record: dict[str, Any]) -> None:
         if record in self.active:
             self.active.remove(record)
             try:
@@ -350,11 +420,11 @@ class Toaster:
             if not self.active and motion is not None and self.holder.winfo_manager():
                 # The last toast slides down and out, then goes away.
                 frame = record['frame']
-                y = getattr(self, 'lift_y', 0)
+                y = self.lift_y
 
                 self.leaving = frame
 
-                def gone():
+                def gone() -> None:
                     self.leaving = None
                     if frame.winfo_exists():
                         frame.destroy()
@@ -376,6 +446,6 @@ class Toaster:
         if not self.active and self.holder.winfo_exists():
             self.holder.place_forget()
 
-    def dismiss_all(self):
+    def dismiss_all(self) -> None:
         for record in list(self.active):
             self._dismiss(record)

@@ -1,7 +1,10 @@
 """Find the newest published release and its plain-Portuguese notes."""
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 import requests
 
@@ -26,18 +29,18 @@ class Release:
     checksums_url: str
     page_url: str
     # Every downloadable file of the release: name -> (url, size).
-    assets: dict = field(default_factory=dict)
+    assets: dict[str, tuple[str, int]] = field(default_factory=dict)
 
-    def asset_for(self, kind):
+    def asset_for(self, kind: str) -> tuple[str, str, int] | None:
         """(name, url, size) of the download that matches how the app was installed, or None."""
         name = NATIVE_ASSETS.get(kind)
-        if name in self.assets:
+        if name is not None and name in self.assets:
             url, size = self.assets[name]
             return name, url, size
         return None
 
 
-def notes_from_body(body):
+def notes_from_body(body: str) -> str:
     """The friendly part of the release text, without Markdown symbols."""
     text = TECHNICAL_MARKER.split(body or '', maxsplit=1)[0]
     lines = []
@@ -51,7 +54,7 @@ def notes_from_body(body):
     return '\n'.join(lines).strip() or 'Melhorias e correções.'
 
 
-def release_from_json(data):
+def release_from_json(data: dict[str, Any]) -> Release | None:
     """Validate the GitHub answer; returns None when there is no usable build."""
     if not isinstance(data, dict) or data.get('draft') or data.get('prerelease'):
         return None
@@ -81,7 +84,7 @@ def release_from_json(data):
     )
 
 
-def latest_release(timeout=(5, 10)):
+def latest_release(timeout: tuple[int, int] = (5, 10)) -> Release | None:
     """Ask GitHub for the latest release. Raises AppError with a friendly kind on failure."""
     try:
         response = requests.get(

@@ -1,11 +1,14 @@
 """Review state: when a recipe needs a warning, can be exported, and how to summarise it."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import Any
 
 from receitas.errors import describe
 
 
-def needs_warning(recipe):
+def needs_warning(recipe: dict[str, Any]) -> bool:
     """Only human approval or a complete source-grounded extraction clears the draft flag."""
     if recipe.get('approved'):
         return False
@@ -16,7 +19,7 @@ def needs_warning(recipe):
     )
 
 
-def eligible_for_export(recipe, automatic=False):
+def eligible_for_export(recipe: dict[str, Any], automatic: bool = False) -> bool:
     if recipe.get('file'):
         return False
     if recipe.get('approved'):
@@ -45,11 +48,11 @@ class CardState:
     explanation: str
 
     @property
-    def label(self):
+    def label(self) -> str:
         return BADGE_LABELS[self.kind]
 
 
-def card_state(row, working=False):
+def card_state(row: dict[str, Any], working: bool = False) -> CardState:
     """Badge and one-line explanation shown right on the recipe card."""
     issues = row.get('issues', [])
     if working:

@@ -1,15 +1,20 @@
 """Find recipes from earlier days by name, channel or ingredient."""
 
+from __future__ import annotations
+
 import json
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 from receitas.domain.text import plain
 
 LIMIT = 200
 
 
-def search_days(home, query='', today=None, recent_days=7, limit=LIMIT):
+def search_days(
+    home: Path | str, query: str = '', today: str | None = None, recent_days: int = 7, limit: int = LIMIT
+) -> list[Any]:
     """Matching recipes, newest day first: ``[(iso, row), ...]``.
 
     With an empty query it lists the recipes of the last ``recent_days`` days
@@ -18,9 +23,9 @@ def search_days(home, query='', today=None, recent_days=7, limit=LIMIT):
     folder = Path(home) / 'days'
     if not folder.is_dir():
         return []
-    today = date.fromisoformat(today) if today else date.today()
+    day = date.fromisoformat(today) if today else date.today()
     words = plain(query).split()
-    since = (today - timedelta(days=recent_days - 1)).isoformat()
+    since = (day - timedelta(days=recent_days - 1)).isoformat()
     found = []
     for path in sorted(folder.glob('*.json'), reverse=True):
         iso = path.stem
@@ -47,10 +52,10 @@ def search_days(home, query='', today=None, recent_days=7, limit=LIMIT):
     return found
 
 
-def all_days(home):
+def all_days(home: Path | str) -> dict[str, list[dict[str, Any]]]:
     """Every day's saved recipes, ``{iso: [rows]}``, for the statistics. Unreadable days are skipped."""
     folder = Path(home) / 'days'
-    days = {}
+    days: dict[str, list[dict[str, Any]]] = {}
     if not folder.is_dir():
         return days
     for path in sorted(folder.glob('*.json')):

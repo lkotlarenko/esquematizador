@@ -6,47 +6,55 @@ shapes, moved with ``move()`` by a single timer about 12 times a second. It rest
 runs, while the window is minimised, and is completely still with "Menos animação".
 """
 
+from __future__ import annotations
+
 import math
 import random
 import tkinter as tk
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 FRAME_MS = 85
 COUNT = 22
 
 
 class SeasonBand(tk.Canvas):
-    def __init__(self, parent, app):
+    """A thin band of drifting seasonal shapes above the main window (moves canvas items, never redraws)."""
+
+    def __init__(self, parent: tk.Misc, app: App) -> None:
         self.app = app
         self.band_height = app.px(30)
         super().__init__(parent, height=self.band_height, highlightthickness=0, borderwidth=0)
-        self.season = None
-        self.items = []
-        self.job = None
+        self.season: str | None = None
+        self.items: list[dict[str, Any]] = []
+        self.job: str | None = None
         self.tick_count = 0
         self.rng = random.Random(7)
         self.bind('<Configure>', lambda e: self.draw(), add='+')
         self.bind('<Destroy>', lambda e: self.stop() if e.widget is self else None, add='+')
 
     # --- public ---------------------------------------------------------------------
-    def set_season(self, season):
+    def set_season(self, season: str | None) -> None:
         """Show the band for ``season`` (a key of ``domain.seasons.SEASONS``) or hide it (None)."""
         self.season = season
         self.restyle()
 
-    def restyle(self):
+    def restyle(self) -> None:
         self.configure(bg=self.app.colors['bg'])
         self.draw()
 
     @property
-    def animating(self):
+    def animating(self) -> bool:
         return self.job is not None
 
     # --- drawing ----------------------------------------------------------------------
-    def colours(self):
+    def colours(self) -> tuple[str, str, str]:
         c = self.app.colors
         return c.get('effect', c['accent']), c.get('effect_alt', c['pale']), c['accent']
 
-    def draw(self):
+    def draw(self) -> None:
         self.delete('all')
         self.items = []
         self.stop()
@@ -80,14 +88,14 @@ class SeasonBand(tk.Canvas):
                 self.items.append({'id': flag, 'kind': 'flag', 'phase': i * 0.7, 'y': 0.0})
         else:
             for i in range(COUNT):
-                x = self.rng.uniform(0, width)
-                y = self.rng.uniform(0, h)
+                fx = self.rng.uniform(0, width)
+                fy = self.rng.uniform(0, h)
                 size = self.rng.uniform(px(4), px(8))
                 palette = (
                     (second, second, first, accent) if self.season == 'natal' else (first, first, second)
                 )
                 colour = palette[i % len(palette)]
-                item = self.shape(x, y, size, colour)
+                item = self.shape(fx, fy, size, colour)
                 self.items.append(
                     {
                         'id': item,
@@ -100,7 +108,7 @@ class SeasonBand(tk.Canvas):
                 )
         self.start()
 
-    def shape(self, x, y, size, colour):
+    def shape(self, x: float, y: float, size: float, colour: str) -> int:
         px = self.app.px
         if self.season == 'natal':  # a snowflake: a soft dot
             return self.create_oval(x, y, x + size, y + size, fill=colour, outline='')
@@ -134,7 +142,7 @@ class SeasonBand(tk.Canvas):
         )
 
     # --- motion -----------------------------------------------------------------------
-    def should_rest(self):
+    def should_rest(self) -> bool:
         app = self.app
         if getattr(app, 'closed', False) or not self.winfo_exists():
             return True
@@ -144,11 +152,11 @@ class SeasonBand(tk.Canvas):
             hidden = True
         return hidden or getattr(app, 'busy', False)
 
-    def start(self):
+    def start(self) -> None:
         if self.job is None and self.season and not self.app.settings.get('reduce_motion', False):
             self.job = self.after(FRAME_MS, self.tick)
 
-    def stop(self):
+    def stop(self) -> None:
         if self.job is not None:
             try:
                 self.after_cancel(self.job)
@@ -156,7 +164,7 @@ class SeasonBand(tk.Canvas):
                 pass
             self.job = None
 
-    def tick(self):
+    def tick(self) -> None:
         self.job = None
         if self.app.settings.get('reduce_motion', False) or not self.season:
             return
@@ -164,7 +172,7 @@ class SeasonBand(tk.Canvas):
             self.step()
         self.job = self.after(FRAME_MS if not self.should_rest() else 600, self.tick)
 
-    def step(self):
+    def step(self) -> None:
         """One frame: only ``move``/``coords`` calls on a handful of shapes."""
         self.tick_count += 1
         width = max(self.winfo_width(), 1)

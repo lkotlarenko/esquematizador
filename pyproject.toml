@@ -26,7 +26,7 @@ Changelog = "https://github.com/lkotlarenko/esquematizador/blob/main/CHANGELOG.m
 
 [project.optional-dependencies]
 transcript = ["youtube-transcript-api>=1.2.4,<2"]
-dev = ["pytest>=8,<10", "ruff==0.17.6", "pyyaml>=6,<7", "mypy>=1.13,<2", "types-requests"]
+dev = ["pytest>=8,<10", "ruff==0.17.6", "pyyaml>=6,<7", "mypy==2.4.1", "types-requests>=2.32"]
 
 [tool.setuptools.dynamic]
 version = { attr = "receitas.__version__" }
@@ -55,6 +55,42 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["receitas", "tests"]
+
+[tool.mypy]
+# Everything outside the windows is fully typed; so are the shared UI building blocks below.
+python_version = "3.10"
+files = ["receitas"]
+ignore_missing_imports = true   # the Google client and the captions library ship no types
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# The windows themselves (App and its mixins) are typed gradually; mypy skips them for now.
+[[tool.mypy.overrides]]
+module = ["receitas.ui.*"]
+ignore_errors = true
+
+# Shared UI building blocks: typed public interfaces, checked like the rest.
+[[tool.mypy.overrides]]
+module = [
+    "receitas.ui.assets",
+    "receitas.ui.background",
+    "receitas.ui.charts",
+    "receitas.ui.doc_preview",
+    "receitas.ui.feedback",
+    "receitas.ui.launcher",
+    "receitas.ui.modal",
+    "receitas.ui.motion",
+    "receitas.ui.rowlist",
+    "receitas.ui.scrolling",
+    "receitas.ui.seasonal",
+    "receitas.ui.system_theme",
+    "receitas.ui.textfit",
+    "receitas.ui.theme.helpers",
+    "receitas.ui.theme.palette",
+]
+ignore_errors = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

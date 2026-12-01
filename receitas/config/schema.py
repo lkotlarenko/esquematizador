@@ -1,5 +1,9 @@
 """Validate and migrate settings loaded from disk."""
 
+from __future__ import annotations
+
+from typing import Any
+
 from receitas.config.defaults import DEFAULTS
 from receitas.documents.formatting import LEGACY_FORMATTING_KEYS, migrate_settings
 
@@ -12,7 +16,9 @@ CHOICES = {
 BOUNDS = {'workers': (1, 6), 'font_size': (10, 20)}
 
 
-def clean_settings(data, legacy=False, problems=None):
+def clean_settings(
+    data: dict[str, Any], legacy: bool = False, problems: list[str] | None = None
+) -> dict[str, Any]:
     """Validate settings and migrate older formats without hardcoding anyone's details.
 
     A value with the wrong type, an unknown option or a missing required text falls
@@ -54,7 +60,7 @@ def clean_settings(data, legacy=False, problems=None):
     return result
 
 
-def legacy_template(data, legacy=False):
+def legacy_template(data: dict[str, Any], legacy: bool = False) -> tuple[Any, ...]:
     """The 3.1 text template and its switches, to be turned into a 3.2 template.
 
     Returns ``(text, flags)``; ``text`` is None when the old default was in use.

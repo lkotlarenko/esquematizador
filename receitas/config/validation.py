@@ -1,24 +1,36 @@
 """Validate user input from the wizard and Settings, then persist it."""
 
+from __future__ import annotations
+
 import os
 import re
+from typing import Any, Protocol
 
-from receitas.config.store import KEY_NAMES
+from receitas.config.store import KEY_NAMES, ConfigStore
 from receitas.documents.formatting import validate_options
 
 
 class SetupError(Exception):
-    pass
+    """A setting the person must fix before saving; the message is shown as is."""
 
 
-def normalized_key(value):
+class ConfigOwner(Protocol):
+    """What ``save_configuration`` updates: the main window (``App``) in practice."""
+
+    store: ConfigStore
+    settings: dict[str, Any]
+    local_keys: dict[str, str]
+    keys: dict[str, str]
+
+
+def normalized_key(value: str) -> str:
     value = value.strip()
     if value and (len(value) > 512 or not re.fullmatch(r'[A-Za-z0-9_.-]+', value)):
         raise SetupError('Cole só a chave, sem aspas e sem espaços no meio.')
     return value
 
 
-def editorial_name(value):
+def editorial_name(value: str) -> str:
     """The credit name is optional: when empty, the credit line is left out of documents."""
     value = value.strip()
     if len(value) > 180 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
@@ -26,12 +38,12 @@ def editorial_name(value):
     return value
 
 
-def effective_keys(local):
+def effective_keys(local: dict[str, Any]) -> dict[str, Any]:
     """Environment variables win (a developer convenience); the app UI never needs them."""
     return {k: (os.environ.get(k) or local.get(k) or '') for k in KEY_NAMES}
 
 
-def save_configuration(app, settings, keys):
+def save_configuration(app: ConfigOwner, settings: dict[str, Any], keys: dict[str, Any]) -> None:
     """Validate, then write settings and keys in one atomic file. No secrets in exceptions."""
     settings = dict(settings)
     settings['author'] = editorial_name(settings['author'])

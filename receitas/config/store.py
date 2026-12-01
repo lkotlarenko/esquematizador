@@ -12,10 +12,13 @@ Older installations kept ``settings.json`` and ``keys.env`` (and sometimes a
 ``.env`` next to the program). They are migrated once, automatically, and the
 old files are renamed with a ``.migrado`` suffix instead of being deleted."""
 
+from __future__ import annotations
+
 import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings, legacy_template
@@ -42,7 +45,7 @@ LEGACY_SETTINGS = 'settings.json'
 LEGACY_KEYS = 'keys.env'
 
 
-def app_home():
+def app_home() -> Path:
     """Per-user data folder. ``ESQUEMATIZADOR_HOME`` overrides it for development and tests."""
     override = os.environ.get('ESQUEMATIZADOR_HOME')
     if override:
@@ -50,7 +53,7 @@ def app_home():
     return Path(os.environ.get('APPDATA') or Path.home() / '.config') / APP_FOLDER
 
 
-def clean_keys(data):
+def clean_keys(data: Any) -> dict[str, str]:
     if not isinstance(data, dict):
         raise ValueError('Chaves inválidas')
     keys = {}
@@ -62,7 +65,7 @@ def clean_keys(data):
     return keys
 
 
-def clean_config(data, problems=None):
+def clean_config(data: Any, problems: list[str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     if not isinstance(data, dict) or not isinstance(data.get('settings', {}), dict):
         raise ValueError('Configuração inválida')
     version = data.get('version', CONFIG_VERSION)
@@ -82,9 +85,9 @@ def clean_config(data, problems=None):
     return clean_settings(settings, problems=problems), clean_keys(data.get('keys', {}))
 
 
-def read_env_file(path):
+def read_env_file(path: str | Path) -> dict[str, str]:
     """Minimal KEY=VALUE reader for legacy key files (no shell expansion)."""
-    values = {}
+    values: dict[str, str] = {}
     try:
         text = Path(path).read_text(encoding='utf-8-sig')
     except (OSError, UnicodeError):
@@ -100,7 +103,7 @@ def read_env_file(path):
     return values
 
 
-def legacy_env_files(home):
+def legacy_env_files(home: str | Path) -> list[Path]:
     """Old versions also read a ``.env`` beside the program; only used during migration."""
     candidates = [Path(home) / LEGACY_KEYS]
     for base in {Path.cwd(), Path(sys.argv[0]).resolve().parent}:
@@ -122,7 +125,8 @@ SETTING_LABELS = {
 }
 
 
-def report_problems(problems, notices):
+def report_problems(problems: list[str], notices: list[str]) -> None:
+    """One calm notice naming the settings that went back to their defaults."""
     if problems:
         names = ', '.join(dict.fromkeys(SETTING_LABELS.get(k, k) for k in problems))
         notices.append(
@@ -132,27 +136,31 @@ def report_problems(problems, notices):
 
 
 class ConfigStore:
-    def __init__(self, home):
+    """The one configuration file (settings and keys) in the user-data folder, plus its migrations."""
+
+    def __init__(self, home: str | Path) -> None:
         self.home = Path(home)
         self.path = self.home / CONFIG_NAME
 
-    def exists(self):
+    def exists(self) -> bool:
         return (
             self.path.exists() or (self.home / LEGACY_SETTINGS).exists() or (self.home / LEGACY_KEYS).exists()
         )
 
-    def load(self, notices):
+    def load(self, notices: list[str]) -> tuple[dict[str, Any], dict[str, Any], bool]:
         """Return ``(settings, keys, migrated)``. Missing config means defaults; nothing is written."""
-        problems = []
+        problems: list[str] = []
+        raw: dict[str, Any] = {}
         if self.path.exists():
-            raw = {}
 
-            def validate(data):
+            def validate(data: Any) -> tuple[dict[str, Any], dict[str, Any]]:
                 result = clean_config(data, problems)
                 raw.update(data)
                 return result
 
-            result = load_recoverable(self.path, None, validate, notices)
+            result: tuple[dict[str, Any], dict[str, Any]] | None = load_recoverable(
+                self.path, None, validate, notices
+            )
             report_problems(problems, notices)
             if result is None:
                 return dict(DEFAULTS), clean_keys({}), False
@@ -172,17 +180,15 @@ class ConfigStore:
         legacy_keys = self.home / LEGACY_KEYS
         if not (legacy_settings.exists() or legacy_keys.exists()):
             return dict(DEFAULTS), clean_keys({}), False
-        raw = {}
 
-        def validate_legacy(data):
+        def validate_legacy(data: Any) -> dict[str, Any]:
             result = clean_settings(data, legacy=True, problems=problems)
             raw.update(data)
             return result
 
-        settings = load_recoverable(legacy_settings, None, validate_legacy, notices)
+        loaded: dict[str, Any] | None = load_recoverable(legacy_settings, None, validate_legacy, notices)
         report_problems(problems, notices)
-        if settings is None:
-            settings = clean_settings({}, legacy=True)
+        settings = loaded if loaded is not None else clean_settings({}, legacy=True)
         self.migrate_template(raw, settings, notices, legacy=True)
         keys = {}
         for path in legacy_env_files(self.home):
@@ -204,7 +210,9 @@ class ConfigStore:
                     pass
         return settings, keys, True
 
-    def migrate_template(self, raw, settings, notices, legacy=False):
+    def migrate_template(
+        self, raw: dict[str, Any], settings: dict[str, Any], notices: list[str], legacy: bool = False
+    ) -> None:
         """3.1 kept one text template in the settings; 3.2 keeps templates as files.
 
         An untouched default becomes "Modelo Padrão". Anything customized is saved as
@@ -220,7 +228,7 @@ class ConfigStore:
                 'Confira em Configurações → Documentos.'
             )
 
-    def save(self, settings, keys):
+    def save(self, settings: dict[str, Any], keys: dict[str, Any]) -> None:
         """Atomic write. The file holds API keys, so it is private to the user on POSIX."""
         atomic_json(self.path, {'version': CONFIG_VERSION, 'settings': settings, 'keys': clean_keys(keys)})
         if os.name != 'nt':

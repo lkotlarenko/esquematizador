@@ -1,7 +1,10 @@
 """Local editorial formatting. No model calls or changes to source evidence."""
 
+from __future__ import annotations
+
 import re
 import unicodedata
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
@@ -10,6 +13,9 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from receitas.domain.audit import _SECTION
+
+if TYPE_CHECKING:
+    from docx.text.paragraph import Paragraph
 
 # The promo sentence uses {perfil} (3.1 wrote $SocialHandle$) for the profile. Everything is
 # empty by default; the setup wizard and Settings fill it in. Template lines whose
@@ -59,11 +65,11 @@ _LEGACY_CREDIT = re.compile(r'Receita escrita por (?!\$Author\$)([^\n{}$]+?) em 
 CREDIT_LINE = 'Receita escrita por $Author$ em {date}.'
 
 
-def options(values=None):
+def options(values: dict[Any, Any] | None = None) -> dict[str, Any]:
     return {k: (values or {}).get(k, v) for k, v in FORMAT_DEFAULTS.items()}
 
 
-def migrate_template(template):
+def migrate_template(template: str) -> str:
     # Only replace the known old standard lines; custom surrounding text stays intact.
     template = template.replace('$Link$- $ChannelName$', '$Link$\n$ChannelName$').replace(
         _LEGACY_PLACEHOLDER, '$SocialHandle$'
@@ -72,7 +78,7 @@ def migrate_template(template):
     return _LEGACY_CREDIT.sub(lambda _: CREDIT_LINE, template)
 
 
-def migrate_settings(data, legacy=False):
+def migrate_settings(data: dict[Any, Any], legacy: bool = False) -> dict[Any, Any]:
     """Rename old keys and move hardcoded names from old templates into settings."""
     data = dict(data)
     for old, new in _RENAMED.items():
@@ -99,7 +105,7 @@ def migrate_settings(data, legacy=False):
     return data
 
 
-def recipe_title(name):
+def recipe_title(name: str) -> str:
     """Sentence case: only the first letter upper-case, even after an emoji or a quote."""
     text = ' '.join(unicodedata.normalize('NFC', name).replace('_', ' ').split()).strip(' !?.').lower()
     for i, ch in enumerate(text):
@@ -110,12 +116,12 @@ def recipe_title(name):
     return text
 
 
-def ingredient_text(line):
+def ingredient_text(line: str) -> str:
     # Strip redundant source bullets, but never a numeric quantity or negative sign.
     return re.sub(r'^(?:[•●▪◦‣]\s*|[-–—*]\s+)+', '', line.strip())
 
 
-def is_ingredient(line):
+def is_ingredient(line: str) -> bool:
 
     text = line.strip()
     heading = bool(
@@ -130,7 +136,7 @@ def is_ingredient(line):
     )
 
 
-def apply_ingredient_style(paragraph, line, bullets):
+def apply_ingredient_style(paragraph: Paragraph, line: str, bullets: bool) -> None:
     if bullets and is_ingredient(line):
         paragraph.style = 'List Bullet'
         paragraph.paragraph_format.space_after = Pt(0)
@@ -141,13 +147,13 @@ def apply_ingredient_style(paragraph, line, bullets):
             run.font.color.rgb = RGBColor.from_string('A33D28')
 
 
-def valid_https_url(value):
+def valid_https_url(value: str) -> bool:
     try:
         url = urlsplit(value)
         return (
             url.scheme == 'https'
             and bool(url.hostname)
-            and '.' in url.hostname
+            and '.' in (url.hostname or '')
             and not url.username
             and not url.password
             and url.port in (None, 443)
@@ -157,7 +163,7 @@ def valid_https_url(value):
         return False
 
 
-def validate_options(values):
+def validate_options(values: dict[str, Any] | None) -> dict[str, Any]:
     opts = options(values)
     for key in BRAND_KEYS:
         if not isinstance(opts[key], str) or any(ord(c) < 32 for c in opts[key]) or len(opts[key]) > 2000:
@@ -173,7 +179,7 @@ def validate_options(values):
     return opts
 
 
-def hyperlink(paragraph, label, url):
+def hyperlink(paragraph: Paragraph, label: str, url: str) -> None:
     rid = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
     link = OxmlElement('w:hyperlink')
     link.set(qn('r:id'), rid)

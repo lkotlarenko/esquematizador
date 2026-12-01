@@ -15,9 +15,12 @@ Lines with ``{autor}``, ``{perfil}`` or ``{divulgacao}`` are left out while thos
 details are empty, so no half sentence is printed.
 """
 
+from __future__ import annotations
+
 import copy
 import re
 from pathlib import Path
+from typing import Any
 
 from receitas.documents.casing import CASE_MODES, spans, strip_tags
 from receitas.documents.casing import problems as case_problems
@@ -62,7 +65,7 @@ OPTIONAL_WILDCARDS = ('{autor}', '{perfil}', '{divulgacao}')
 
 
 # kind: (label, text of a new section, style changes of a new section)
-KINDS = {
+KINDS: dict[str, tuple[str, str, dict[str, Any]]] = {
     'title': ('Título', '{titulo}', {'size': 16, 'bold': True}),
     'video': ('Informações do vídeo', '{link}\n{canal}', {}),
     'ingredients': ('Ingredientes', 'Ingredientes\n\n{ingredientes}', {'list': 'bullet'}),
@@ -121,7 +124,7 @@ HIGHLIGHTS = (
 )
 
 
-STYLE_DEFAULTS = {
+STYLE_DEFAULTS: dict[str, Any] = {
     'font': 'Arial',
     'size': 11,
     'bold': False,
@@ -140,7 +143,7 @@ STYLE_DEFAULTS = {
 OPTION_DEFAULTS = {'video_links': True, 'profile_links': True}
 
 
-_STYLE_CHOICES = {
+_STYLE_CHOICES: dict[str, tuple[Any, ...]] = {
     'font': FONTS,
     'size': SIZES,
     'align': tuple(k for k, _ in ALIGNMENTS),
@@ -168,18 +171,18 @@ class TemplateError(ValueError):
     """A template that cannot be used. The message is plain Portuguese for the user."""
 
 
-def section(kind):
+def section(kind: str) -> dict[str, Any]:
     """A new section as offered by "+ Adicionar seção"."""
     label, text, extra = KINDS[kind]
     return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **extra)}
 
 
-def plain(kind, text, **style):
+def plain(kind: str, text: str, **style: Any) -> dict[str, Any]:
     """A section with the built-in look (Arial 11, as earlier versions)."""
     return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **style)}
 
 
-def default_template():
+def default_template() -> dict[str, Any]:
     """The built-in model. Paragraph for paragraph the same as the 3.1 default."""
     return {
         'version': FORMAT_VERSION,
@@ -200,11 +203,11 @@ def default_template():
     }
 
 
-def _look(kind, text, **style):
+def _look(kind: str, text: str, **style: Any) -> dict[str, Any]:
     return {'kind': kind, 'text': text, 'style': dict(STYLE_DEFAULTS, **style)}
 
 
-def starter_elegant():
+def starter_elegant() -> list[dict[str, Any]]:
     serif = {'font': 'Georgia', 'size': 12}
     return [
         _look('title', '{titulo}', font='Georgia', size=22, bold=True, align='center', color='7B2D26'),
@@ -225,7 +228,7 @@ def starter_elegant():
     ]
 
 
-def starter_simple():
+def starter_simple() -> list[dict[str, Any]]:
     return [
         _look('title', '{titulo}', size=16, bold=True),
         _look('ingredients', 'Ingredientes\n{ingredientes}', list='bullet'),
@@ -234,7 +237,7 @@ def starter_simple():
     ]
 
 
-def starter_print():
+def starter_print() -> list[dict[str, Any]]:
     body = {'font': 'Times New Roman', 'size': 13}
     return [
         _look('title', '{titulo}', font='Times New Roman', size=20, bold=True, align='center'),
@@ -264,7 +267,7 @@ STARTERS = {
 }
 
 
-def starter(key):
+def starter(key: str) -> dict[str, Any]:
     name, _, sections, options = STARTERS[key]
     return {
         'version': FORMAT_VERSION,
@@ -274,11 +277,12 @@ def starter(key):
     }
 
 
-def is_builtin(name):
+def is_builtin(name: str) -> bool:
     return clean_name(name, check=False).casefold() == BUILTIN_NAME.casefold()
 
 
-def clean_name(name, check=True):
+def clean_name(name: object, check: bool = True) -> str:
+    """A template name with tidy spaces; with ``check``, a plain message when it can't be used."""
     text = ' '.join(str(name or '').split())
     if check:
         if not text:
@@ -290,7 +294,7 @@ def clean_name(name, check=True):
     return text
 
 
-def ingredient_lines(template):
+def ingredient_lines(template: dict[str, Any]) -> list[Any]:
     """Indexes (section, line) of every line that is exactly ``{ingredientes}``."""
     return [
         (i, j)
@@ -300,7 +304,7 @@ def ingredient_lines(template):
     ]
 
 
-def ingredient_case(template):
+def ingredient_case(template: dict[str, Any]) -> str:
     """Case of the ingredient list: a tag wrapped around {ingredientes} wins over the section's."""
     found = ingredient_lines(template)
     if not found:
@@ -311,13 +315,13 @@ def ingredient_case(template):
     return tagged or section['style'].get('case', 'original')
 
 
-def list_style(template):
+def list_style(template: dict[str, Any]) -> str:
     """List style of the ingredient section: 'none', 'bullet' or 'number'."""
     found = ingredient_lines(template)
     return template['sections'][found[0][0]]['style']['list'] if found else 'none'
 
 
-def clean_style(data):
+def clean_style(data: object) -> dict[str, Any]:
     style = dict(STYLE_DEFAULTS)
     if not isinstance(data, dict):
         return style
@@ -336,7 +340,7 @@ def clean_style(data):
     return style
 
 
-def clean_template(data, name=None):
+def clean_template(data: Any, name: str | None = None) -> dict[str, Any]:
     """Validate a template read from disk or built in the editor. Raises TemplateError."""
     if not isinstance(data, dict):
         raise TemplateError('O arquivo do modelo está danificado.')
@@ -378,7 +382,7 @@ def clean_template(data, name=None):
     return result
 
 
-def problems(template):
+def problems(template: dict[str, Any]) -> list[str]:
     """Friendly warnings for the editor: things that work but probably aren't wanted."""
     found = ingredient_lines(template)
     notes = []
@@ -450,7 +454,7 @@ _LEGACY_WILDCARDS = (
 )
 
 
-def legacy_text(template, flags=None):
+def legacy_text(template: str, flags: dict[str, Any] | None = None) -> str:
     """Turn a 3.1 text template and its switches into wildcard text (same paragraphs)."""
     from receitas.documents.formatting import migrate_template
 
@@ -463,7 +467,7 @@ def legacy_text(template, flags=None):
     return text.strip('\n')
 
 
-def from_legacy(template, flags=None):
+def from_legacy(template: str | None, flags: dict[Any, Any] | None = None) -> dict[str, Any] | None:
     """The template a 3.1 installation used, or None when it was the untouched default.
 
     The untouched default becomes "Modelo Padrão". If only the switches changed, the
@@ -492,7 +496,11 @@ def from_legacy(template, flags=None):
     else:
         result = {
             'version': FORMAT_VERSION,
-            'sections': [plain('text', legacy_text(template, flags), list=bullets, blank_after=False)],
+            'sections': [
+                plain(
+                    'text', legacy_text(template or LEGACY_TEMPLATE, flags), list=bullets, blank_after=False
+                )
+            ],
         }
     result.update(name=MIGRATED_NAME, options=options)
     return result
@@ -504,13 +512,13 @@ def from_legacy(template, flags=None):
 class TemplateLibrary:
     """User templates as JSON files. The built-in model is always listed first."""
 
-    def __init__(self, home):
+    def __init__(self, home: Path | str) -> None:
         self.folder = Path(home) / FOLDER
 
-    def _files(self):
+    def _files(self) -> dict[str, tuple[Path, dict[str, Any]]]:
         if not self.folder.is_dir():
             return {}
-        found = {}
+        found: dict[str, tuple[Path, dict[str, Any]]] = {}
         for path in sorted(self.folder.glob('*.json')):
             try:
                 data = clean_template(read_json(path, None))
@@ -521,16 +529,16 @@ class TemplateLibrary:
             found[data['name']] = (path, data)
         return found
 
-    def names(self):
+    def names(self) -> list[str]:
         user = sorted(self._files(), key=str.casefold)
         return [BUILTIN_NAME, *user]
 
-    def exists(self, name):
+    def exists(self, name: str) -> bool:
         return is_builtin(name) or any(
             n.casefold() == clean_name(name, False).casefold() for n in self._files()
         )
 
-    def get(self, name):
+    def get(self, name: str) -> dict[str, Any]:
         if is_builtin(name):
             return default_template()
         for n, (_, data) in self._files().items():
@@ -538,14 +546,14 @@ class TemplateLibrary:
                 return copy.deepcopy(data)
         raise TemplateError(f'Não encontrei o modelo "{name}".')
 
-    def resolve(self, name):
+    def resolve(self, name: str) -> dict[str, Any]:
         """The template to use for documents. Falls back to the built-in one."""
         try:
             return self.get(name)
         except TemplateError:
             return default_template()
 
-    def unique_name(self, base):
+    def unique_name(self, base: str) -> str:
         base = clean_name(base, False)[:54] or MIGRATED_NAME
         name, i = base, 2
         while self.exists(name):
@@ -553,7 +561,7 @@ class TemplateLibrary:
             i += 1
         return name
 
-    def _path_for(self, name):
+    def _path_for(self, name: str) -> Path:
         stem = safe_filename(name)
         path, i = self.folder / f'{stem}.json', 2
         while path.exists():
@@ -561,7 +569,7 @@ class TemplateLibrary:
             i += 1
         return path
 
-    def save(self, template, old_name=None):
+    def save(self, template: dict[str, Any], old_name: str | None = None) -> dict[str, Any]:
         """Create or update a user template. Returns the cleaned template."""
         template = clean_template(template)
         name = template['name']
@@ -585,25 +593,25 @@ class TemplateLibrary:
             current.unlink(missing_ok=True)
         return template
 
-    def duplicate(self, name, new_name=None):
+    def duplicate(self, name: str, new_name: str | None = None) -> dict[str, Any]:
         data = self.get(name)
         data['name'] = new_name or self.unique_name(
             f'Cópia de {data["name"]}' if not is_builtin(name) else 'Meu modelo'
         )
         return self.save(data)
 
-    def create_from_starter(self, key):
+    def create_from_starter(self, key: str) -> dict[str, Any]:
         data = starter(key)
         data['name'] = self.unique_name(data['name'])
         return self.save(data)
 
-    def export_to(self, name, path):
+    def export_to(self, name: str, path: Path) -> Path:
         """Write a template to a file she can send to someone (any template, the built-in too)."""
         data = clean_template(self.get(name))
         atomic_json(Path(path), dict(data, app=SHARE_MARK))
         return Path(path)
 
-    def import_from(self, path):
+    def import_from(self, path: Path) -> dict[str, Any]:
         """Add a template from a shared file. Its name gets a number if it's already taken."""
         path = Path(path)
         if path.stat().st_size > MAX_SHARED_FILE:
@@ -622,12 +630,12 @@ class TemplateLibrary:
         data['name'] = self.unique_name(name[:54])
         return self.save(data)
 
-    def rename(self, name, new_name):
+    def rename(self, name: str, new_name: str) -> dict[str, Any]:
         data = self.get(name)
         data['name'] = clean_name(new_name)
         return self.save(data, old_name=name)
 
-    def delete(self, name):
+    def delete(self, name: str) -> None:
         if is_builtin(name):
             raise TemplateError('O Modelo Padrão vem com o programa e não pode ser excluído.')
         for n, (path, _) in self._files().items():
@@ -636,7 +644,7 @@ class TemplateLibrary:
                 return
         raise TemplateError(f'Não encontrei o modelo "{name}".')
 
-    def migrate(self, template, flags=None):
+    def migrate(self, template: str | None, flags: dict[Any, Any] | None = None) -> str:
         """Store a 3.1 template if it was customized. Returns the name to use."""
         data = from_legacy(template, flags)
         if data is None:

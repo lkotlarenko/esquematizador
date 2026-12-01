@@ -1,11 +1,15 @@
 """Recoverable local state: validation, quarantine, diagnostics and the single-instance lock."""
 
+from __future__ import annotations
+
 import json
 import os
 import shutil
 import sys
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import IO, Any, TypeVar
 
 from receitas.domain.parsing import ID_RE, parse_email
 from receitas.domain.stats import clean_metrics
@@ -24,7 +28,11 @@ STATUSES = {
 }
 
 
-def load_recoverable(path, default, validator, notices):
+T = TypeVar('T')
+
+
+def load_recoverable(path: str | Path, default: T, validator: Callable[[Any], T], notices: list[str]) -> T:
+    """Read and validate a JSON file; a damaged one is kept aside (renamed) and ``default`` used."""
     path = Path(path)
     try:
         data = json.loads(path.read_text(encoding='utf-8-sig'))
@@ -45,7 +53,7 @@ def load_recoverable(path, default, validator, notices):
         return default
 
 
-def clean_row(row, seen):
+def clean_row(row: Any, seen: set[str]) -> dict[str, Any]:
     """Validate one history entry; raise ValueError when it cannot be trusted."""
     if (
         not isinstance(row, dict)
@@ -100,7 +108,7 @@ def clean_row(row, seen):
     return base
 
 
-def clean_rows(data, rejected=None):
+def clean_rows(data: Any, rejected: list[Any] | None = None) -> list[dict[str, Any]]:
     """Validate a day's history.
 
     With ``rejected`` (a list), invalid entries are collected there and the rest of
@@ -109,7 +117,7 @@ def clean_rows(data, rejected=None):
     if not isinstance(data, list):
         raise ValueError('Histórico inválido')
     result = []
-    seen = set()
+    seen: set[str] = set()
     for row in data:
         try:
             result.append(clean_row(row, seen))
@@ -120,10 +128,11 @@ def clean_rows(data, rejected=None):
     return result
 
 
-def load_rows(path, notices):
+def load_rows(path: str | Path, notices: list[str]) -> list[dict[str, Any]]:
     """Load a day's history, setting aside only the entries that are damaged."""
-    rejected = []
-    rows = load_recoverable(path, [], lambda data: clean_rows(data, rejected), notices)
+    rejected: list[Any] = []
+    empty: list[dict[str, Any]] = []
+    rows = load_recoverable(path, empty, lambda data: clean_rows(data, rejected), notices)
     if rejected:
         path = Path(path)
         backup = path.with_name(f'{path.stem}.ignoradas-{datetime.now():%Y%m%d-%H%M%S-%f}.json')
@@ -142,19 +151,19 @@ def load_rows(path, notices):
     return rows
 
 
-def clean_draft(data):
+def clean_draft(data: object) -> str:
     if not isinstance(data, str):
         raise ValueError('Rascunho inválido')
     return data
 
 
-def clean_cleared(data):
+def clean_cleared(data: object) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError('Cópia inválida')
     return {'rows': clean_rows(data['rows']), 'input': clean_draft(data.get('input', ''))}
 
 
-def diagnostic(home, exc, context):
+def diagnostic(home: str | Path, exc: BaseException, context: str) -> None:
     """Record exception class and frame names only, never raw API payloads or keys."""
     import traceback
 
@@ -181,15 +190,15 @@ class AlreadyRunning(Exception):
 class InstanceLock:
     """OS-owned lock: automatically released if the process exits or crashes."""
 
-    def __init__(self, path):
+    def __init__(self, path: Path) -> None:
         self.path = Path(path)
-        self.file = None
+        self.file: IO[bytes] | None = None
 
-    def __enter__(self):
+    def __enter__(self) -> InstanceLock:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         f = self.path.open('a+b')
         try:
-            if os.name == 'nt':
+            if sys.platform == 'win32':
                 import msvcrt
 
                 if f.tell() == 0:
@@ -209,7 +218,7 @@ class InstanceLock:
         self.file = f
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: object) -> None:
         if self.file:
             self.file.close()
             self.file = None

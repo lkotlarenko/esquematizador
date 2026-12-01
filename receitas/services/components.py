@@ -13,6 +13,8 @@ downloaded again once before the app explains the problem. They live in the user
 program folder, and nothing here runs unless "ouvir os vídeos" is turned on.
 """
 
+from __future__ import annotations
+
 import hashlib
 import json
 import os
@@ -24,8 +26,11 @@ import sys
 import threading
 import time
 import zipfile
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Event
+from typing import Any
 
 import requests
 
@@ -65,7 +70,7 @@ SMOKE_TIMEOUT = 90  # first start of yt-dlp.exe unpacks itself and the antivirus
 HEX64 = re.compile(r'\b[0-9a-fA-F]{64}\b')
 
 
-def parse_sums(text, name):
+def parse_sums(text: str, name: str) -> str | None:
     """The SHA-256 for ``name`` in a published sums file, or None.
 
     Understands ``<hash>  <name>`` (shasum), ``SHA256 (<name>) = <hash>`` (BSD), PowerShell's
@@ -97,14 +102,14 @@ def parse_sums(text, name):
     return None
 
 
-def digest_of(asset):
+def digest_of(asset: dict[Any, Any] | None) -> str | None:
     """GitHub's own SHA-256 for a release asset (``"sha256:<hex>"``), or None."""
     value = str(asset.get('digest') or '') if isinstance(asset, dict) else ''
     algo, _, hexdigest = value.partition(':')
     return hexdigest.lower() if algo.lower() == 'sha256' and HEX64.fullmatch(hexdigest) else None
 
 
-def smoke_test(path):
+def smoke_test(path: Path) -> bool:
     """Run ``<program> --version``; True when it starts and answers. PermissionError bubbles up."""
     try:
         result = subprocess.run(
@@ -122,12 +127,12 @@ def smoke_test(path):
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
-def machine():
+def machine() -> str:
     arch = platform.machine().lower()
     return 'arm64' if arch in ('arm64', 'aarch64') else 'x64'
 
 
-def ytdlp_asset(system=None, arch=None):
+def ytdlp_asset(system: str | None = None, arch: str | None = None) -> str:
     system, arch = system or sys.platform, arch or machine()
     if system.startswith('win'):
         return 'yt-dlp_arm64.exe' if arch == 'arm64' else 'yt-dlp.exe'
@@ -136,7 +141,7 @@ def ytdlp_asset(system=None, arch=None):
     return 'yt-dlp_linux_aarch64' if arch == 'arm64' else 'yt-dlp_linux'
 
 
-def deno_asset(system=None, arch=None):
+def deno_asset(system: str | None = None, arch: str | None = None) -> str:
     system, arch = system or sys.platform, arch or machine()
     cpu = 'aarch64' if arch == 'arm64' else 'x86_64'
     if system.startswith('win'):
@@ -147,7 +152,13 @@ def deno_asset(system=None, arch=None):
 
 
 class Components:
-    def __init__(self, home, system=None, arch=None, check=None):
+    def __init__(
+        self,
+        home: Path | str,
+        system: str | None = None,
+        arch: str | None = None,
+        check: Callable[..., Any] | None = None,
+    ) -> None:
         self.folder = Path(home) / FOLDER
         self.system = system or sys.platform
         self.arch = arch or machine()
@@ -158,34 +169,34 @@ class Components:
         self.state_path = self.folder / 'pecas.json'
 
     # --- state -----------------------------------------------------------------
-    def state(self):
+    def state(self) -> dict[Any, Any]:
         try:
             data = json.loads(self.state_path.read_text(encoding='utf-8'))
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
 
-    def save_state(self, **changes):
+    def save_state(self, **changes: Any) -> None:
         try:
             atomic_json(self.state_path, dict(self.state(), **changes))
         except OSError:
             pass
 
-    def ready(self):
+    def ready(self) -> bool:
         """Both pieces are on disk and not empty (cheap; ``healthy`` also runs them)."""
         try:
             return self.ytdlp.stat().st_size > 0 and self.deno.stat().st_size > 0
         except OSError:
             return False
 
-    def update_due(self, now=None):
+    def update_due(self, now: datetime | None = None) -> bool:
         last = self.state().get('checked')
         try:
             return not last or (now or datetime.now()) - datetime.fromisoformat(last) >= UPDATE_EVERY
         except ValueError:
             return True
 
-    def summary(self):
+    def summary(self) -> str:
         """Plain status for Settings, e.g. "Peças prontas ✓ (atualizadas em 28/11)"."""
         if not self.ready():
             return 'As peças para ouvir os vídeos ainda não foram baixadas.'
@@ -196,7 +207,7 @@ class Components:
             return 'Peças prontas ✓'
         return f'Peças prontas ✓ (conferidas em {when})'
 
-    def clean_leftovers(self):
+    def clean_leftovers(self) -> None:
         """Half-finished downloads from an interrupted run."""
         if not self.folder.is_dir():
             return
@@ -209,11 +220,11 @@ class Components:
 
     # --- health ------------------------------------------------------------------
     @staticmethod
-    def _signature(path):
+    def _signature(path: Path) -> list[int]:
         st = path.stat()
         return [st.st_size, st.st_mtime_ns]
 
-    def works(self, path):
+    def works(self, path: Path) -> bool:
         """True when the piece starts. Remembered per file, so a healthy piece runs only once."""
         try:
             signature = self._signature(path)
@@ -232,7 +243,7 @@ class Components:
             self.save_state(verified=dict(verified, **{path.name: signature}))
         return ok
 
-    def forget(self, path):
+    def forget(self, path: Path) -> None:
         """Delete a broken piece so the next step downloads it again."""
         try:
             path.unlink()
@@ -244,7 +255,9 @@ class Components:
         verified.pop(path.name, None)
         self.save_state(verified=verified)
 
-    def heal(self, progress=None, cancel=None, recheck=False):
+    def heal(
+        self, progress: Callable[..., Any] | None = None, cancel: Event | None = None, recheck: bool = False
+    ) -> bool:
         """Re-download (once) any piece that is missing, damaged or won't start.
 
         ``recheck`` runs each piece again even if it worked before (used after a failed download).
@@ -253,7 +266,9 @@ class Components:
         with PIECES_LOCK:
             return self._heal(progress, cancel, recheck)
 
-    def _heal(self, progress=None, cancel=None, recheck=False):
+    def _heal(
+        self, progress: Callable[..., Any] | None = None, cancel: Event | None = None, recheck: bool = False
+    ) -> bool:
         if recheck:
             self.save_state(verified={})
         repaired = False
@@ -266,7 +281,7 @@ class Components:
         return repaired
 
     # --- downloading -------------------------------------------------------------
-    def _release(self, url):
+    def _release(self, url: str) -> tuple[str, dict[str, Any]]:
         try:
             response = requests.get(
                 url,
@@ -288,7 +303,15 @@ class Components:
         }
         return str(data.get('tag_name', '')), assets
 
-    def _download(self, url, target, progress=None, cancel=None, share=(0.0, 1.0), sleep=time.sleep):
+    def _download(
+        self,
+        url: str,
+        target: Path,
+        progress: Callable[..., Any] | None = None,
+        cancel: Event | None = None,
+        share: tuple[float, float] = (0.0, 1.0),
+        sleep: Callable[..., Any] = time.sleep,
+    ) -> Path:
         """Stream to ``<target>.part``; a dropped connection is tried once more."""
         for attempt in range(NETWORK_TRIES):
             try:
@@ -299,7 +322,14 @@ class Components:
                 sleep(NETWORK_WAIT)
         raise AssertionError('unreachable')
 
-    def _download_once(self, url, target, progress=None, cancel=None, share=(0.0, 1.0)):
+    def _download_once(
+        self,
+        url: str,
+        target: Path,
+        progress: Callable[..., Any] | None = None,
+        cancel: Event | None = None,
+        share: tuple[float, float] = (0.0, 1.0),
+    ) -> Path:
         part = target.with_name(target.name + '.part')
         try:
             with requests.get(
@@ -326,14 +356,14 @@ class Components:
         return part
 
     @staticmethod
-    def _sha256(path):
+    def _sha256(path: Path) -> str:
         digest = hashlib.sha256()
         with open(path, 'rb') as handle:
             for chunk in iter(lambda: handle.read(CHUNK), b''):
                 digest.update(chunk)
         return digest.hexdigest()
 
-    def _checked_text(self, url):
+    def _checked_text(self, url: str) -> str:
         try:
             response = requests.get(url, timeout=(8, 20), headers={'User-Agent': 'esquematizador'})
         except requests.RequestException as exc:
@@ -342,7 +372,7 @@ class Components:
             raise AppError('components_offline', detail=f'sums status {response.status_code}')
         return response.text
 
-    def expected_hash(self, assets, name, sums_names):
+    def expected_hash(self, assets: dict[str, Any], name: str, sums_names: Sequence[str]) -> str:
         """GitHub's digest for the file; otherwise the project's published sums file."""
         expected = digest_of(assets.get(name))
         if expected:
@@ -354,7 +384,15 @@ class Components:
                     return expected
         raise AppError('components_failed', detail=f'no checksum published for {name}')
 
-    def _fetch_verified(self, url, target, expected, progress, cancel, share):
+    def _fetch_verified(
+        self,
+        url: str,
+        target: Path,
+        expected: str,
+        progress: Callable[..., Any] | None,
+        cancel: Event | None,
+        share: tuple[float, float],
+    ) -> Path:
         """Download and compare; a damaged transfer is tried once more."""
         for attempt in (1, 2):
             part = self._download(url, target, progress, cancel, share)
@@ -365,7 +403,7 @@ class Components:
                 raise AppError('components_damaged', detail=f'{target.name} checksum mismatch')
         raise AssertionError('unreachable')
 
-    def _finish(self, path, tag_key, tag):
+    def _finish(self, path: Path, tag_key: str, tag: str) -> None:
         if not self.system.startswith('win'):
             path.chmod(0o755)
         if not self.works(path):
@@ -373,7 +411,12 @@ class Components:
             raise AppError('components_failed', detail=f'{path.name} does not start')
         self.save_state(**{tag_key: tag})
 
-    def install_ytdlp(self, progress=None, cancel=None, share=(0.0, 0.4)):
+    def install_ytdlp(
+        self,
+        progress: Callable[..., Any] | None = None,
+        cancel: Event | None = None,
+        share: tuple[float, float] = (0.0, 0.4),
+    ) -> str:
         self.folder.mkdir(parents=True, exist_ok=True)
         tag, assets = self._release(YTDLP_API)
         name = ytdlp_asset(self.system, self.arch)
@@ -387,7 +430,12 @@ class Components:
         self._finish(self.ytdlp, 'ytdlp', tag)
         return tag
 
-    def install_deno(self, progress=None, cancel=None, share=(0.4, 1.0)):
+    def install_deno(
+        self,
+        progress: Callable[..., Any] | None = None,
+        cancel: Event | None = None,
+        share: tuple[float, float] = (0.4, 1.0),
+    ) -> str:
         self.folder.mkdir(parents=True, exist_ok=True)
         tag, assets = self._release(DENO_API)
         name = deno_asset(self.system, self.arch)
@@ -420,7 +468,7 @@ class Components:
         self._finish(self.deno, 'deno', tag)
         return tag
 
-    def install(self, progress=None, cancel=None):
+    def install(self, progress: Callable[..., Any] | None = None, cancel: Event | None = None) -> None:
         """Download what is missing or broken (about 60 MB). Raises AppError with a friendly kind."""
         with PIECES_LOCK:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -430,7 +478,7 @@ class Components:
         if progress:
             progress(1.0)
 
-    def update(self):
+    def update(self) -> bool:
         """Quiet background refresh: newer yt-dlp, and repair of a broken piece. Never raises."""
         if not self.ready() or not self.update_due():
             return False

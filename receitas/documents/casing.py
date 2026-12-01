@@ -17,7 +17,10 @@ Tag names ignore accents and upper/lower case. Tags don't nest (a new one closes
 previous) and never cross lines (one left open lasts until the end of its line).
 """
 
+from __future__ import annotations
+
 import re
+from typing import Any
 
 from receitas.domain.text import plain
 
@@ -42,7 +45,7 @@ TAGS = {
 }
 
 
-def _key(name):
+def _key(name: str) -> str:
     return ' '.join(plain(name).split())
 
 
@@ -53,25 +56,27 @@ _BY_NAME.update({'maiusculo': 'upper', 'minusculo': 'lower', 'primeira maiuscula
 TAG_RE = re.compile(r'\{(/?)([^{}\n]{3,30})\}')
 
 
-def tag_mode(name):
+def tag_mode(name: str) -> str | None:
     return _BY_NAME.get(_key(name))
 
 
-def open_tag(mode):
+def open_tag(mode: str) -> str:
     return '{' + TAGS[mode] + '}'
 
 
-def close_tag(mode):
+def close_tag(mode: str) -> str:
     return '{/' + TAGS[mode] + '}'
 
 
-def strip_tags(line):
+def strip_tags(line: str) -> str:
     return TAG_RE.sub(lambda m: '' if tag_mode(m.group(2)) else m.group(), line)
 
 
-def spans(line):
+def spans(line: str) -> list[tuple[str | None, str]]:
     """``[(mode or None, text), ...]`` with the case tags removed."""
-    out, mode, end = [], None, 0
+    out: list[tuple[str | None, str]] = []
+    mode: str | None = None
+    end = 0
     for match in TAG_RE.finditer(line):
         name_mode = tag_mode(match.group(2))
         if name_mode is None:
@@ -85,7 +90,7 @@ def spans(line):
     return [(m, t) for m, t in out if t]
 
 
-def problems(line):
+def problems(line: str) -> list[Any]:
     """Plain warnings for the editor (tags left open or closed without opening)."""
     notes, current = [], None
     for match in TAG_RE.finditer(line):
@@ -103,7 +108,7 @@ def problems(line):
     return notes
 
 
-def _first_letter(text):
+def _first_letter(text: str) -> int | None:
     """Index of the letter to capitalise, or None (line starts with a number or has no letters)."""
     for i, ch in enumerate(text):
         if ch.isalpha():
@@ -113,7 +118,7 @@ def _first_letter(text):
     return None
 
 
-def apply_case(text, mode):
+def apply_case(text: str, mode: str) -> str:
     """Change the letters of one line (Python's Unicode rules handle ç, ã, é…)."""
     if mode == 'upper':
         return text.upper()
@@ -127,7 +132,7 @@ def apply_case(text, mode):
     return text
 
 
-def apply_to_pieces(pieces, mode):
+def apply_to_pieces(pieces: list[Any], mode: str) -> list[Any]:
     """Case for a run of ``(text, protected)`` pieces read as one line.
 
     Protected pieces (links, the profile) are never changed; in sentence modes the first

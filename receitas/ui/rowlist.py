@@ -5,24 +5,43 @@ It offers the small part of the Listbox API the editor uses: ``insert``, ``delet
 ``<<ListboxSelect>>`` event. It always shows at least ``rows`` rows and scrolls with the wheel.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
+from collections.abc import Callable
+from functools import partial
 from tkinter import ttk
+from typing import TYPE_CHECKING, Any
 
 from receitas.ui import scrolling
 from receitas.ui.textfit import fit_text
 
+if TYPE_CHECKING:
+    from receitas.ui.app import App
+
+
+class _Row(tk.Frame):
+    """One line of the list: the drag grip and the name."""
+
+    grip: tk.Label
+    label: tk.Label
+
 
 class RowList(ttk.Frame):
+    """A list with the Listbox calls the editor uses, drawn as rounded rows that can be dragged."""
+
     ROW = 36
 
-    def __init__(self, parent, app, rows=7, on_drag=None):
+    def __init__(
+        self, parent: tk.Misc, app: App, rows: int = 7, on_drag: Callable[..., Any] | None = None
+    ) -> None:
         super().__init__(parent, style='Surface.TFrame')
         self.app = app
         self.on_drag = on_drag
-        self.items = []
-        self.rows = []
-        self.selected = None
-        self.hover = None
+        self.items: list[str] = []
+        self.rows: list[_Row] = []
+        self.selected: int | None = None
+        self.hover: int | None = None
         self.box = app.card(self, 'Field.TFrame', padding=4)
         self.box.pack(fill='both', expand=True)
         self.canvas = tk.Canvas(
@@ -49,39 +68,39 @@ class RowList(ttk.Frame):
         self.canvas.bind('<Down>', lambda e: self._key(1))
 
     # --- Listbox-like API -------------------------------------------------------------
-    def size(self):
+    def size(self) -> int:  # type: ignore[override]  # Listbox's size(), not the grid's
         return len(self.items)
 
-    def insert(self, index, text):
-        index = len(self.items) if index == 'end' else int(index)
-        self.items.insert(index, text)
+    def insert(self, index: int | str, text: str) -> None:
+        at = len(self.items) if index == 'end' else int(index)
+        self.items.insert(at, text)
         self._rebuild()
 
-    def delete(self, first, last=None):
+    def delete(self, first: int, last: int | str | None = None) -> None:
         if first == 0 and last == 'end':
             self.items = []
         else:
-            end = first if last is None else (len(self.items) - 1 if last == 'end' else last)
+            end = first if last is None else (len(self.items) - 1 if last == 'end' else int(last))
             del self.items[first : end + 1]
         if self.selected is not None and self.selected >= len(self.items):
             self.selected = None
         self._rebuild()
 
-    def get(self, index):
+    def get(self, index: int) -> str:
         return self.items[index]
 
-    def selection_set(self, index):
+    def selection_set(self, index: int) -> None:
         self.selected = index if 0 <= index < len(self.items) else None
         self._paint()
 
-    def selection_clear(self, first=0, last=None):
+    def selection_clear(self, first: int = 0, last: str | None = None) -> None:  # type: ignore[override]
         self.selected = None
         self._paint()
 
-    def curselection(self):
+    def curselection(self) -> tuple[int, ...]:
         return () if self.selected is None else (self.selected,)
 
-    def nearest(self, y):
+    def nearest(self, y: int) -> int:
         """Row at ``y`` pixels from the top of the visible list."""
         if not self.items:
             return -1
@@ -89,7 +108,7 @@ class RowList(ttk.Frame):
         index = int((top + y) // self.app.px(self.ROW))
         return max(0, min(len(self.items) - 1, index))
 
-    def see(self, index):
+    def see(self, index: int) -> None:
         if not 0 <= index < len(self.items):
             return
         self.canvas.update_idletasks()
@@ -104,18 +123,18 @@ class RowList(ttk.Frame):
             self.canvas.yview_moveto(max(0, bottom - view_height) / total)
 
     # --- drawing ----------------------------------------------------------------------
-    def _bar(self, first, last):
+    def _bar(self, first: float | str, last: float | str) -> None:
         # The bar always keeps its place: hiding it when the content just fits would change the width,
         # re-wrap the text and show it again, over and over.
         self.bar.set(first, last)
 
-    def _rebuild(self):
+    def _rebuild(self) -> None:
         px, c = self.app.px, self.app.colors
         while len(self.rows) > len(self.items):
             self.rows.pop().destroy()
         while len(self.rows) < len(self.items):
             i = len(self.rows)
-            row = tk.Frame(self.inner, height=px(self.ROW), bg=c['field'], cursor='hand2')
+            row = _Row(self.inner, height=px(self.ROW), bg=c['field'], cursor='hand2')
             row.pack_propagate(False)
             row.pack(fill='x')
             grip = tk.Label(row, text='⋮⋮', font=self.app.smallfont, width=2, anchor='center')
@@ -123,16 +142,16 @@ class RowList(ttk.Frame):
             label = tk.Label(row, anchor='w', font=self.app.bodyfont, justify='left')
             label.pack(side='left', fill='x', expand=True, padx=(0, px(8)))
             for widget in (row, grip, label):
-                widget.bind('<Button-1>', lambda e, n=i: self._click(n), add='+')
+                widget.bind('<Button-1>', partial(self._row_event, self._click, i), add='+')
                 widget.bind('<B1-Motion>', self._motion, add='+')
-                widget.bind('<Enter>', lambda e, n=i: self._hover(n), add='+')
+                widget.bind('<Enter>', partial(self._row_event, self._hover, i), add='+')
                 widget.bind('<Leave>', lambda e: self._hover(None), add='+')
             row.grip, row.label = grip, label
             self.rows.append(row)
         self._fit()
         self._paint()
 
-    def _fit(self, _event=None):
+    def _fit(self, _event: tk.Event | None = None) -> None:
         """Long names end in "…" instead of being cut in the middle of a word."""
         room = self.canvas.winfo_width() - self.app.px(48)
         for row, text in zip(self.rows, self.items, strict=True):
@@ -140,7 +159,7 @@ class RowList(ttk.Frame):
             if row.label.cget('text') != shown:
                 row.label.configure(text=shown)
 
-    def _paint(self):
+    def _paint(self) -> None:
         c = self.app.colors
         for i, row in enumerate(self.rows):
             if i == self.selected:
@@ -153,31 +172,35 @@ class RowList(ttk.Frame):
             row.label.configure(bg=bg, fg=fg)
             row.grip.configure(bg=bg, fg=c['muted'])
 
-    def restyle(self):
+    def restyle(self) -> None:
         c = self.app.colors
         self.canvas.configure(bg=c['field'])
         self.inner.configure(bg=c['field'])
         self._paint()
 
     # --- events -----------------------------------------------------------------------
-    def _click(self, index):
+    def _click(self, index: int) -> None:
         self.canvas.focus_set()
         if index != self.selected:
             self.selection_set(index)
             self.event_generate('<<ListboxSelect>>')
 
-    def _hover(self, index):
+    @staticmethod
+    def _row_event(action: Callable[[int], None], index: int, _event: tk.Event) -> None:
+        action(index)
+
+    def _hover(self, index: int | None) -> None:
         if index != self.hover:
             self.hover = index
             self._paint()
 
-    def _motion(self, event):
+    def _motion(self, event: tk.Event) -> None:
         if self.on_drag is None:
             return
         y = event.y_root - self.canvas.winfo_rooty()
         self.on_drag(self.nearest(y))
 
-    def _key(self, step):
+    def _key(self, step: int) -> str:
         if not self.items:
             return 'break'
         index = 0 if self.selected is None else max(0, min(len(self.items) - 1, self.selected + step))

@@ -1,12 +1,19 @@
 """A page-like preview of a document, the "Ver no Word" samples, and their cleanup."""
 
+from __future__ import annotations
+
 import tkinter as tk
 from datetime import datetime, timedelta
 from pathlib import Path
 from tkinter import ttk
+from typing import TYPE_CHECKING, Any
 
 from receitas.documents.formatting import options as brand_options
 from receitas.documents.template import SAMPLE_RECIPE, render
+
+if TYPE_CHECKING:
+    from receitas.documents.template import Paragraph
+    from receitas.ui.app import App
 
 PAGE = '#ffffff'
 
@@ -23,7 +30,7 @@ WARNING = '#A33D28'
 SAMPLES = 'amostras'
 
 
-def prune_samples(folder, older_than=timedelta(days=1)):
+def prune_samples(folder: Path | str, older_than: timedelta = timedelta(days=1)) -> None:
     """Remove "Ver no Word" samples from earlier days (one still open in Word is skipped)."""
     limit = (datetime.now() - older_than).timestamp()
     try:
@@ -40,7 +47,7 @@ def prune_samples(folder, older_than=timedelta(days=1)):
 class DocPreview:
     """A white page that shows paragraphs the way Word will, as closely as Tk can."""
 
-    def __init__(self, app, parent, height=18):
+    def __init__(self, app: App, parent: tk.Misc, height: int = 18) -> None:
         self.app = app
         holder = app.card(parent, 'Inset.TFrame', padding=8)
         holder.pack(fill='both', expand=True)
@@ -65,10 +72,10 @@ class DocPreview:
         self.text.configure(yscrollcommand=bar.set)
         self.text.pack(side='left', fill='both', expand=True)
         self.text.configure(state='disabled')
-        self.tags = {}
-        self.paragraphs = []
+        self.tags: dict[tuple[Any, ...], str] = {}
+        self.paragraphs: list[Paragraph] = []
 
-    def tag_for(self, style, role):
+    def tag_for(self, style: dict[str, Any], role: str) -> str:
         key = (tuple(sorted(style.items())), role)
         if key in self.tags:
             return self.tags[key]
@@ -83,8 +90,7 @@ class DocPreview:
         size = max(6, round(style['size'] * 0.92))
         listed = role in ('item', 'listed') and style['list'] != 'none'
         indent = self.app.px(22) if listed else 0
-        self.text.tag_configure(
-            name,
+        options: dict[str, Any] = dict(
             font=(style['font'], size, ' '.join(flags)),
             foreground=WARNING
             if role == 'warning'
@@ -95,12 +101,13 @@ class DocPreview:
             lmargin2=indent,
             tabs=(indent,) if indent else (),
         )
+        self.text.tag_configure(name, **options)
         if style['highlight']:
             self.text.tag_configure(name + 'bg', background='#' + style['highlight'])
         self.tags[key] = name
         return name
 
-    def show(self, paragraphs):
+    def show(self, paragraphs: list[Paragraph]) -> None:
         self.paragraphs = paragraphs
         t = self.text
         top = t.yview()[0]
@@ -131,11 +138,11 @@ class DocPreview:
         t.configure(state='disabled')
         t.yview_moveto(top)
 
-    def plain_text(self):
+    def plain_text(self) -> str:
         return self.text.get('1.0', 'end-1c')
 
 
-def sample_paragraphs(app, template):
+def sample_paragraphs(app: App, template: dict[str, Any]) -> list[Paragraph]:
     return render(
         SAMPLE_RECIPE,
         template,

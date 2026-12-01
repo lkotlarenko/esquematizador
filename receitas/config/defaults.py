@@ -1,13 +1,14 @@
 """Default settings. Personal details are empty until the user fills them in."""
 
 from pathlib import Path
+from typing import Any
 
 from receitas.documents.formatting import FORMAT_DEFAULTS
 from receitas.documents.templates import BUILTIN_NAME
 from receitas.domain.models import DEFAULT_SECOND
 from receitas.domain.prompts import PROMPT
 
-DEFAULTS = {
+DEFAULTS: dict[str, Any] = {
     'model': 'openai/gpt-oss-120b',
     'prompt': PROMPT,
     'active_template': BUILTIN_NAME,

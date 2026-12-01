@@ -1,17 +1,21 @@
 """Source-bound audit and deterministic postprocessing, no free-form ingredient generation."""
 
+from __future__ import annotations
+
 import random
 import re
+from random import Random
+from typing import Any
 
 from receitas.domain.arrange import mix_lines
 from receitas.domain.extraction import clean_text, source_lines, validate_selection
 
 
-def flagged(result, note):
+def flagged(result: dict[str, Any], note: str) -> dict[str, Any]:
     return dict(result, status='review', note=' | '.join(filter(None, [result.get('note', ''), note])))
 
 
-def reconcile(primary, raw, description):
+def reconcile(primary: dict[str, Any], raw: dict[str, Any], description: str) -> dict[str, Any]:
     """Apply a complete source selection; reject the whole audit if any item is unsupported."""
     candidate = validate_selection(raw, description)
     if raw['status'] == 'ausente' and raw['items']:
@@ -55,12 +59,14 @@ _SECTION = re.compile(
 )
 
 
-def lowercase_result(result):
+def lowercase_result(result: dict[str, Any]) -> dict[str, Any]:
     """Lowercase the display text only; evidence and editorial warnings remain verbatim."""
     return dict(result, ingredients=result['ingredients'].lower())
 
 
-def shuffle_result(result, rng=None, description=None):
+def shuffle_result(
+    result: dict[str, Any], rng: Random | None = None, description: str | None = None
+) -> dict[str, Any]:
     """Shuffle complete lines, preserving repeated items and component boundaries."""
     lines = result['ingredients'].splitlines()
     if len(lines) < 2:
@@ -69,7 +75,7 @@ def shuffle_result(result, rng=None, description=None):
         return result
     rng = rng or random.SystemRandom()
 
-    def permute(part):
+    def permute(part: list[str]) -> list[str]:
         return mix_lines(part, rng)
 
     evidence = result.get('evidence', [])
@@ -84,8 +90,8 @@ def shuffle_result(result, rng=None, description=None):
                 result,
                 'Não deu para separar as partes da receita com segurança, então mantive a ordem original.',
             )
-    output = []
-    part = []
+    output: list[str] = []
+    part: list[str] = []
     group = groups[0]
     for i, line in enumerate(lines):
         if i in anchors or groups[i] != group:
@@ -106,7 +112,7 @@ def shuffle_result(result, rng=None, description=None):
     return final
 
 
-def finish_list(result, settings, source=''):
+def finish_list(result: dict[str, Any], settings: dict[str, Any], source: str = '') -> dict[str, Any]:
     """Last step for every recipe, after both readings and any fallback: mix the order locally.
 
     The models only cite lines in their original order; mixing is the program's job, done once.

@@ -1,5 +1,9 @@
 """Curated Groq models that support strict structured answers, and reasoning effort per profile."""
 
+from __future__ import annotations
+
+from typing import Any
+
 MODELS = {
     'openai/gpt-oss-120b': (
         'GPT-OSS 120B (recomendado)',
@@ -43,7 +47,7 @@ QWEN_DEFAULT_SECOND = 'qwen/qwen3.8-27b'  # the 3.4 default (moved back to 20B b
 SECOND_FALLBACK = {'qwen/qwen3.8-27b': 'openai/gpt-oss-20b'}
 
 
-def family(model):
+def family(model: str) -> str:
     if model.startswith('openai/gpt-oss'):
         return 'gpt-oss'
     if model.startswith('qwen/'):
@@ -56,7 +60,7 @@ def family(model):
 _QWEN_EFFORT = {'fast': 'none', 'balanced': 'none', 'careful': 'low'}
 
 
-def request_options(model, profile, second):
+def request_options(model: str, profile: str, second: bool) -> dict[Any, Any]:
     """Extra request fields per model family (Groq accepts different ones for each)."""
     kind = family(model)
     if kind == 'qwen':
@@ -68,7 +72,7 @@ def request_options(model, profile, second):
     return {'reasoning_effort': reasoning} if reasoning else {}
 
 
-def effort(model, profile, second):
+def effort(model: str, profile: str, second: bool) -> str | None:
     if model not in MODELS:
         return None
     if profile == 'fast':

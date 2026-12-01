@@ -1,8 +1,11 @@
 """Colours and fonts: the light/dark palettes, the seasonal accents and the font choice."""
 
+from __future__ import annotations
+
 import sys
 import tkinter as tk
 from tkinter import font as tkfont
+from typing import Any
 
 # Light palette defaults, also used before the first style() call.
 BG = '#faf6f3'
@@ -19,7 +22,7 @@ FONT_CANDIDATES = {
 }
 
 
-def pick_font_family(root, platform=None):
+def pick_font_family(root: tk.Misc | None, platform: str | None = None) -> str:
     """Return a font family that exists on this computer (never a missing Windows-only font)."""
     platform = platform or sys.platform
     key = 'win32' if platform.startswith('win') else 'darwin' if platform == 'darwin' else 'linux'
@@ -33,7 +36,7 @@ def pick_font_family(root, platform=None):
     return tkfont.nametofont('TkDefaultFont', root=root).actual('family')
 
 
-def palette_for(dark, contrast=False):
+def palette_for(dark: bool, contrast: bool = False) -> dict[str, Any]:
     """All colours used by the interface, as one dictionary."""
     if dark:
         c = dict(
@@ -262,7 +265,7 @@ SEASON_PALETTES = {
 }
 
 
-def seasonal_palette(colors, season, dark):
+def seasonal_palette(colors: dict[str, Any], season: str | None, dark: bool) -> dict[str, Any]:
     """The palette with the season's accents (None or unknown season: unchanged)."""
     if season not in SEASON_PALETTES:
         return colors

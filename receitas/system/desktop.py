@@ -3,12 +3,14 @@
 import os
 import subprocess
 import sys
+from pathlib import PurePath
 
 # Windows taskbar identity; the installer gives its shortcuts the same ID.
 APP_ID = 'EsquematizadorReceitas.Desktop'
 
 
-def open_path(path):
+def open_path(path: str | PurePath) -> None:
+    """Open a file or folder with the program the computer uses for it."""
     if sys.platform == 'win32':
         os.startfile(str(path))
     elif sys.platform == 'darwin':
@@ -17,7 +19,7 @@ def open_path(path):
         subprocess.Popen(['xdg-open', str(path)])
 
 
-def open_url(url):
+def open_url(url: str) -> bool:
     """Open a web page in the default browser. False when no browser could be opened."""
     import webbrowser
 
@@ -31,7 +33,7 @@ def open_url(url):
 DPI_UNAWARE, DPI_SYSTEM_AWARE, DPI_PER_MONITOR = 0, 1, 2
 
 
-def enable_dpi_awareness(platform=None):
+def enable_dpi_awareness(platform: str | None = None) -> int | None:
     """Tell Windows the app draws itself at the real display scale (sharp text at 125 %/150 %).
 
     Without it Windows stretches a 100 % picture of the window (blurry) and Tk reports 96 dpi, so
@@ -42,6 +44,8 @@ def enable_dpi_awareness(platform=None):
     """
     if (platform or sys.platform) != 'win32':
         return None
+    if sys.platform != 'win32':  # asked to act as Windows elsewhere: nothing to call
+        return DPI_UNAWARE
     import ctypes
 
     try:
@@ -54,7 +58,7 @@ def enable_dpi_awareness(platform=None):
     return dpi_awareness()
 
 
-def dpi_awareness():
+def dpi_awareness() -> int | None:
     """The current process DPI awareness on Windows (``DPI_*``), or None elsewhere."""
     if sys.platform != 'win32':
         return None

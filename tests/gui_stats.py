@@ -100,9 +100,10 @@ def main():
 
         # Estatísticas: from the menu, this month by default.
         a.menu.invoke(a.menu_actions['stats'])
-        root.update()
         # History is read in the background: first a calm "Carregando…", then the numbers.
+        # Checked before any event runs, so a fast load can't finish first.
         assert a.stats_data is None and 'Carregando os números…' in labels(a.stats_dialog)
+        root.update()
         wait_loaded(root, a)
         w = a.stats_dialog
         assert w.winfo_exists() and w.title() == 'Estatísticas'

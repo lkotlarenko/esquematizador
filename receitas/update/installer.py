@@ -12,6 +12,8 @@ Nothing changes until the download is complete and matches the published SHA-256
 Settings, keys, templates and history live in the user-data folder and are never touched.
 """
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import os
@@ -19,16 +21,19 @@ import shlex
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from threading import Event
+from typing import Any
 
 import requests
 
 from receitas.errors import AppError
+from receitas.update.release import NATIVE_ASSETS, Release
 
 CHUNK = 64 * 1024
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
-from receitas.update.release import NATIVE_ASSETS  # noqa: E402,F401  (one list of file names)
 
 WINDOWS_INSTALLER = NATIVE_ASSETS['windows']
 MACOS_INSTALLER = NATIVE_ASSETS['macos']
@@ -40,12 +45,12 @@ WINDOWS_SILENT = ('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/RE
 UPDATE_FAILED_FLAG = '--update-failed'
 
 
-def ps_quote(value):
+def ps_quote(value: Path | str) -> str:
     """A PowerShell single-quoted string (no variables or escapes are interpreted inside)."""
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def windows_waiter(installer_file, args, reopen):
+def windows_waiter(installer_file: Path, args: list[str], reopen: list[Path]) -> str:
     """PowerShell that runs the installer and reopens the old program if it fails.
 
     ``Process.WaitForExit`` waits for the installer only (``Start-Process -Wait`` would also
@@ -77,7 +82,8 @@ def windows_waiter(installer_file, args, reopen):
     )
 
 
-def powershell():
+def powershell() -> Path | None:
+    """Windows PowerShell, which runs the update helper; None elsewhere or when missing."""
     if os.name != 'nt':
         return None  # the helper is for the Windows installer only
     root = os.environ.get('SystemRoot') or r'C:\Windows'
@@ -88,24 +94,29 @@ def powershell():
     return Path(found) if found else None
 
 
-def install_kind(executable=None, frozen=None, platform=None, environ=None):
+def install_kind(
+    executable: Path | str | None = None,
+    frozen: bool | None = None,
+    platform: str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> str:
     """How this copy of the program was installed (see the module docstring)."""
     frozen = getattr(sys, 'frozen', False) if frozen is None else frozen
     if not frozen:
         return 'source'
     exe = Path(executable or sys.executable)
     platform = platform or sys.platform
-    environ = os.environ if environ is None else environ
+    env: Mapping[str, str] = os.environ if environ is None else environ
     if platform.startswith('win'):
         return 'windows' if any(exe.parent.glob('unins*.exe')) else 'frozen'
     if platform == 'darwin':
         return 'macos' if '.app/Contents/MacOS' in exe.as_posix() else 'frozen'
-    if environ.get('APPIMAGE'):
+    if env.get('APPIMAGE'):
         return 'appimage'
     return 'frozen'
 
 
-def prune_downloads(folder, keep=None):
+def prune_downloads(folder: Path | str, keep: str | Path | None = None) -> int:
     """Remove installers and unfinished downloads left by earlier updates (each one 25–50 MB).
 
     Errors are ignored: right after an update the installer may still be finishing and its
@@ -128,7 +139,7 @@ def prune_downloads(folder, keep=None):
     return removed
 
 
-def clean_previous_version(kind=None, target=None):
+def clean_previous_version(kind: str | None = None, target: Path | None = None) -> list[Any]:
     """Remove the copy of the previous version kept during an AppImage or Mac update.
 
     It is only there to undo a swap that fails half-way. Once the new version is open
@@ -154,12 +165,12 @@ def clean_previous_version(kind=None, target=None):
     return removed
 
 
-def is_packaged():
+def is_packaged() -> bool:
     """True when this copy can update itself (an installed copy, not the source files)."""
     return install_kind() in UPDATABLE
 
 
-def install_dir():
+def install_dir() -> Path:
     """The folder (or file, for an AppImage) that an update replaces."""
     kind = install_kind()
     if kind == 'appimage':
@@ -172,9 +183,13 @@ def install_dir():
     return Path(sys.argv[0]).resolve().parent
 
 
-def detached(args, cwd=None):
+def detached(args: Sequence[str | Path], cwd: Path | None = None) -> subprocess.Popen[bytes]:
     """Start a process that outlives the app (the app closes right after)."""
-    kwargs = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
+    kwargs: dict[str, Any] = {
+        'stdin': subprocess.DEVNULL,
+        'stdout': subprocess.DEVNULL,
+        'stderr': subprocess.DEVNULL,
+    }
     if cwd:
         kwargs['cwd'] = str(cwd)
     if os.name == 'nt':
@@ -191,14 +206,14 @@ def detached(args, cwd=None):
 class Installer:
     def __init__(
         self,
-        release,
-        app_dir,
-        progress=None,
-        cancel=None,
-        kind=None,
-        work_dir=None,
-        platform=None,
-    ):
+        release: Release,
+        app_dir: Path,
+        progress: Callable[..., Any] | None = None,
+        cancel: Event | None = None,
+        kind: str | None = None,
+        work_dir: Path | None = None,
+        platform: str | None = None,
+    ) -> None:
         self.release = release
         self.app_dir = Path(app_dir)
         self.kind = kind or install_kind()
@@ -211,11 +226,11 @@ class Installer:
         self.progress = progress or (lambda fraction, text: None)
         self.cancel = cancel
 
-    def _cancelled(self):
+    def _cancelled(self) -> bool:
         return self.cancel is not None and self.cancel.is_set()
 
     # --- shared steps ---------------------------------------------------------
-    def download(self):
+    def download(self) -> Path:
         self.work.mkdir(parents=True, exist_ok=True)
         target = self.work / self.asset_name
         prune_downloads(self.work, keep=None)
@@ -254,7 +269,7 @@ class Installer:
         os.replace(part, target)
         return target
 
-    def expected_checksum(self):
+    def expected_checksum(self) -> str:
         try:
             response = requests.get(self.release.checksums_url, timeout=(10, 20))
         except requests.RequestException as exc:
@@ -267,7 +282,7 @@ class Installer:
                 return parts[0].lower()
         raise AppError('update_damaged', detail='asset missing from checksum list')
 
-    def verify_checksum(self, path):
+    def verify_checksum(self, path: Path) -> None:
         self.progress(0.72, 'Conferindo o arquivo…')
         digest = hashlib.sha256()
         with open(path, 'rb') as handle:
@@ -278,14 +293,14 @@ class Installer:
             raise AppError('update_damaged', detail='checksum mismatch')
 
     # --- entry points -----------------------------------------------------------
-    def prepare(self):
+    def prepare(self) -> Path:
         """Everything up to (not including) replacing files. Returns what ``launch_apply`` needs."""
         download = self.download()
         self.verify_checksum(download)
         self.progress(1.0, 'Tudo pronto. Reiniciando…')
         return download
 
-    def launch_apply(self, prepared, pid=None):
+    def launch_apply(self, prepared: Path, pid: int | None = None) -> subprocess.Popen[bytes]:
         """Hand over to the installer/swap step, which waits for the app to close."""
         pid = pid or os.getpid()
         if self.kind == 'windows':
@@ -296,7 +311,7 @@ class Installer:
             return self._swap_mac_app(prepared, pid)
         raise AppError('update_failed', detail=f'no update method for {self.kind}')
 
-    def windows_command(self, installer_file):
+    def windows_command(self, installer_file: Path) -> list[Any]:
         """Run the installer silently; if it fails, reopen the old version with an explanation.
 
         Inno Setup closes the program, installs and reopens it (/RELAUNCH=1). When it fails
@@ -313,7 +328,7 @@ class Installer:
         encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
         return [shell, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded]
 
-    def _swap_appimage(self, new_file, pid):
+    def _swap_appimage(self, new_file: Path, pid: int) -> subprocess.Popen[bytes]:
         """Replace the AppImage file (the running one keeps working until it closes)."""
         target = self.app_dir
         staged = target.with_name(target.name + '.novo')
@@ -326,7 +341,7 @@ class Installer:
         script = f'while kill -0 {int(pid)} 2>/dev/null; do sleep 0.2; done; exec {shlex.quote(str(target))}'
         return detached(['/bin/sh', '-c', script])
 
-    def mac_swap_script(self, dmg, pid):
+    def mac_swap_script(self, dmg: Path, pid: int) -> str:
         app = self.app_dir
         mount = self.work / 'montagem'
         q = shlex.quote
@@ -351,7 +366,7 @@ class Installer:
             ]
         )
 
-    def _swap_mac_app(self, dmg, pid):
+    def _swap_mac_app(self, dmg: Path, pid: int) -> subprocess.Popen[bytes]:
         script = self.work / 'atualizar.sh'
         script.write_text(self.mac_swap_script(dmg, pid) + '\n', encoding='utf-8')
         return detached(['/bin/sh', script])

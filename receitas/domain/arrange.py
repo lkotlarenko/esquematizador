@@ -1,9 +1,12 @@
 """Mix the order of ingredient lines so the list really looks mixed (done by the program, not the AI)."""
 
+from __future__ import annotations
+
 import random
+from random import Random
 
 
-def unmixed_score(original, mixed):
+def unmixed_score(original: list[str], mixed: list[str]) -> int:
     """How much ``mixed`` still looks like ``original`` (0 = looks fully mixed).
 
     Lines are compared by their text, so two identical lines ("1 pitada de sal" twice)
@@ -23,7 +26,7 @@ def unmixed_score(original, mixed):
     return score
 
 
-def mix_lines(lines, rng=None, tries=300):
+def mix_lines(lines: list[str], rng: Random | None = None, tries: int = 300) -> list[str]:
     """A shuffle of ``lines`` that looks shuffled. Never adds, drops or changes a line.
 
     It draws random orders and keeps the first one with nothing left in place and no original
@@ -36,7 +39,8 @@ def mix_lines(lines, rng=None, tries=300):
     if len(lines) == 2:
         return [lines[1], lines[0]]
     rng = rng or random.SystemRandom()
-    best, best_score = None, None
+    best: list[str] | None = None
+    best_score = 0
     for _ in range(tries):
         order = lines[:]
         rng.shuffle(order)
@@ -45,5 +49,5 @@ def mix_lines(lines, rng=None, tries=300):
             best, best_score = order, score
         if score == 0:
             break  # the first fully mixed order found is as random as any other
-    assert sorted(best) == sorted(lines)
+    assert best is not None and sorted(best) == sorted(lines)
     return best

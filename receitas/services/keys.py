@@ -16,7 +16,7 @@ LINKS = {
 }
 
 
-def probe_key(kind, key, models=()):
+def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[bool, str]:
     """One read-only request, no automatic retries or model completions."""
     try:
         key = normalized_key(key)
@@ -32,7 +32,7 @@ def probe_key(kind, key, models=()):
     )
     headers = {'x-goog-api-key': key} if google else {'Authorization': 'Bearer ' + key}
     # A generic public listing: valid keys get a list back, no specific video involved.
-    params = (
+    params: dict[str, str | int] | None = (
         {'part': 'id', 'chart': 'mostPopular', 'maxResults': 1, 'fields': 'items(id)'} if google else None
     )
     try:

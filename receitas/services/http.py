@@ -1,10 +1,15 @@
 """Shared HTTP client with retries, per-model rate-limit cooldowns and friendly errors."""
 
+from __future__ import annotations
+
 import math
 import random
 import threading
 import time
+from collections.abc import Iterable
 from email.utils import parsedate_to_datetime
+from threading import Event
+from typing import Any
 
 import requests
 
@@ -18,11 +23,11 @@ class ServiceError(AppError):
 class Cancelled(ServiceError):
     """The user pressed Pause; the recipe stays as it was and can be resumed."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__('cancelled')
 
 
-def _service(url):
+def _service(url: str) -> str:
     if url.startswith('https://api.groq.com/'):
         return 'groq'
     if 'googleapis.com/youtube/' in url:
@@ -41,7 +46,7 @@ _GROQ_CODES = {
 }
 
 
-def error_reasons(response):
+def error_reasons(response: Any) -> set[str]:
     """The machine-readable reasons a service gave for refusing (empty when there are none)."""
     try:
         error = response.json().get('error')
@@ -60,9 +65,9 @@ def error_reasons(response):
     return reasons
 
 
-def _kind_for_status(status, service, reasons=()):
+def _kind_for_status(status: int, service: str, given: Iterable[str] = ()) -> str:
     """Map a refusal from a service to the explanation the person will see."""
-    reasons = set(reasons)
+    reasons = set(given)
     if service == 'youtube' and status == 403:
         # Only a used-up quota resets tomorrow. A key limited to websites, or a project with the
         # YouTube API turned off, also answers 403 and needs a new or adjusted key instead.
@@ -98,15 +103,15 @@ def _kind_for_status(status, service, reasons=()):
 # Workers share cooldowns by model (legacy callers without a model share the default bucket).
 _gate_lock = threading.Lock()
 _groq_until = 0.0
-_model_until = {}
+_model_until: dict[str, float] = {}
 
 
-def check_cancel(cancel):
+def check_cancel(cancel: Event | None) -> None:
     if cancel is not None and cancel.is_set():
         raise Cancelled()
 
 
-def _sleep(seconds, cancel=None):
+def _sleep(seconds: float, cancel: Event | None = None) -> None:
     """Sleep, but wake up immediately (and stop) when the user pauses."""
     if cancel is None:
         time.sleep(seconds)
@@ -114,7 +119,7 @@ def _sleep(seconds, cancel=None):
         raise Cancelled()
 
 
-def _wait_groq(model=None, cancel=None):
+def _wait_groq(model: str | None = None, cancel: Event | None = None) -> None:
     while True:
         check_cancel(cancel)
         with _gate_lock:
@@ -126,7 +131,7 @@ def _wait_groq(model=None, cancel=None):
         _sleep(min(delay, 1.0), cancel)
 
 
-def _retry_seconds(value, default):
+def _retry_seconds(value: str, default: float) -> float:
     try:
         number = float(value)
         return max(0.0, number) if math.isfinite(number) else default
@@ -137,7 +142,7 @@ def _retry_seconds(value, default):
             return default
 
 
-def request(method, url, cancel=None, **kwargs):
+def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -> Any:
     """Up to three attempts with backoff. ``cancel`` is a threading.Event set by Pause."""
     global _groq_until
     service = _service(url)
@@ -179,3 +184,4 @@ def request(method, url, cancel=None, **kwargs):
             _sleep(delay, cancel)
             continue
         _sleep(2**attempt + random.uniform(0.1, 0.6), cancel)
+    raise AssertionError('not reached: the last attempt always returns or raises')

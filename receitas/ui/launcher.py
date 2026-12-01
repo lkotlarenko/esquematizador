@@ -3,6 +3,7 @@
 import sys
 import tkinter as tk
 from tkinter import messagebox
+from types import TracebackType
 
 from receitas.errors import OPEN_DATA, RETRY, AppError
 from receitas.storage.recovery import AlreadyRunning, InstanceLock, diagnostic
@@ -12,7 +13,8 @@ from receitas.ui.app import APP_HOME, App
 from receitas.update import installer
 
 
-def main():
+def main() -> None:
+    """Start the app once (a second copy only says it is already open)."""
     enable_dpi_awareness()  # before the first window: sharp text at 125 %/150 % on Windows
     try:
         with InstanceLock(APP_HOME / 'app.lock'):
@@ -30,7 +32,8 @@ def main():
             root.destroy()
 
 
-def run_desktop():
+def run_desktop() -> None:
+    """Open the main window, schedule the start-up checks and run Tk until the window closes."""
     if sys.platform == 'win32':
         try:
             import ctypes
@@ -65,7 +68,7 @@ def run_desktop():
         root.destroy()
         raise
 
-    def callback_error(_exc_type, exc, _tb):
+    def callback_error(_exc_type: type[BaseException], exc: BaseException, _tb: TracebackType | None) -> None:
         diagnostic(APP_HOME, exc, 'interface')
         try:
             feedback.show_error(

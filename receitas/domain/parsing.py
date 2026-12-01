@@ -1,7 +1,10 @@
 """Find YouTube video links (and optional recipe names) in pasted e-mail text."""
 
+from __future__ import annotations
+
 import html
 import re
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 # Links with https://, and YouTube links pasted without it (www.youtube.com/…, youtu.be/…),
@@ -15,7 +18,7 @@ URL_RE = re.compile(
 ID_RE = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 
 
-def video_id(url):
+def video_id(url: str) -> str | None:
     if not re.match(r'https?://', url, re.I):
         url = 'https://' + url
     try:
@@ -48,7 +51,7 @@ def video_id(url):
         return None
 
 
-def parse_email(text):
+def parse_email(text: str) -> tuple[Any, ...]:
     out = []
     seen = set()
     duplicates = 0

@@ -5,7 +5,10 @@ clean line ("2 xícaras de farinha"), but it is only accepted when every number 
 it was really said in the quoted piece. Otherwise the quote is shown, minus filler words.
 """
 
+from __future__ import annotations
+
 import re
+from typing import Any
 
 from receitas.domain.extraction import clean_text
 from receitas.domain.text import plain
@@ -135,20 +138,20 @@ FILLERS = re.compile(
 _FRACTIONS = {'½': ' 1/2 ', '¼': ' 1/4 ', '¾': ' 3/4 ', '⅓': ' 1/3 ', '⁄': '/'}
 
 
-def words(text):
+def words(text: str) -> list[str]:
     for char, written in _FRACTIONS.items():
         text = text.replace(char, written)
     return re.findall(r'[a-z]+|\d+(?:[.,]\d+)?|/', plain(text))
 
 
-def _singular(word):
+def _singular(word: str) -> str:
     for suffix in ('oes', 'aes', 'es', 's'):
         if len(word) > 3 and word.endswith(suffix):
             return word[: -len(suffix)]
     return word
 
 
-def quantities(text):
+def quantities(text: str) -> set[Any] | set[float] | set[int]:
     """The amounts in a piece of text, spoken or written: "duas e meia" → {2.5}, "1/2" → {0.5}."""
     found = set()
     tokens = words(text)
@@ -174,7 +177,8 @@ def quantities(text):
                 and tokens[i + 1] == 'e'
                 and tokens[i + 2] in NUMBER_WORDS | FRACTION_WORDS
             ):
-                extra = NUMBER_WORDS.get(tokens[i + 2], FRACTION_WORDS.get(tokens[i + 2]))
+                word = tokens[i + 2]
+                extra = NUMBER_WORDS[word] if word in NUMBER_WORDS else FRACTION_WORDS[word]
                 value += extra
                 i += 2
         elif token in ('meia', 'meio') and not (i and tokens[i - 1] in NUMBER_WORDS):
@@ -203,7 +207,7 @@ def quantities(text):
     return found
 
 
-def clean_line_ok(texto, quote):
+def clean_line_ok(texto: str, quote: str) -> bool:
     """True when the clean line only uses amounts and words that were said in the quote."""
     if not texto.strip():
         return False
@@ -227,7 +231,7 @@ def clean_line_ok(texto, quote):
     return True
 
 
-def trim_fillers(quote):
+def trim_fillers(quote: str) -> str:
     """The quote without spoken filler at the start ("aí você coloca …") or the end ("…, tá?")."""
     text = FILLERS.sub('', quote.strip())
     text = re.sub(r'[\s,]*(?:t[aá]|n[eé]|ok|beleza|certo)\s*[?!.]*$', '', text, flags=re.I)
@@ -245,7 +249,7 @@ _CUES = re.compile(
 )
 
 
-def relevant_lines(lines, context=2):
+def relevant_lines(lines: dict[int, Any], context: int = 2) -> set[int]:
     """Line numbers worth sending to the model: those with amounts or ingredient words, plus context."""
     keep = set()
     numbers = sorted(lines)
@@ -255,19 +259,19 @@ def relevant_lines(lines, context=2):
     return keep
 
 
-def estimate_tokens(text):
+def estimate_tokens(text: str) -> int:
     """Rough token count for Portuguese (about 3.2 characters per token)."""
     return int(len(text) / 3.2) + 1
 
 
-def budget_sources(sources, limit=5500):
+def budget_sources(sources: dict[str, Any], limit: int = 5500) -> tuple[dict[str, Any], bool, bool]:
     """Shrink {'fala': {n: text}, 'legenda': {n: text}} to fit ``limit`` tokens, keeping line numbers.
 
     1. everything, if it fits; 2. only relevant lines (amounts, ingredients, ± context);
     3. relevant spoken lines plus caption lines near them. Returns (sources, trimmed, fits).
     """
 
-    def size(src):
+    def size(src: dict[str, dict[int, str]]) -> int:
         return sum(estimate_tokens(t) + 3 for lines in src.values() for t in lines.values())
 
     if size(sources) <= limit:
@@ -308,7 +312,7 @@ SCHEMA = {
 }
 
 
-def _literal(line, quote):
+def _literal(line: str, quote: str) -> int:
     pos = line.find(quote)
     if pos < 0:
         return -1
@@ -320,7 +324,7 @@ def _literal(line, quote):
     return pos
 
 
-def validate_spoken(raw, sources):
+def validate_spoken(raw: dict[str, Any], sources: dict[str, Any]) -> dict[str, Any]:
     """Accept items whose quote is literally in the named source line; pick the clean or trimmed text."""
     if (
         not isinstance(raw, dict)
@@ -339,7 +343,7 @@ def validate_spoken(raw, sources):
             item.get('quote'),
             item.get('texto', ''),
         )
-        lines = sources.get(source) or {}
+        lines = (sources.get(source) or {}) if isinstance(source, str) else {}
         if type(n) is not int or n not in lines or not isinstance(quote, str) or not quote.strip():
             errors.append('Um item não apontou para nenhuma linha da fala ou da legenda.')
             continue
@@ -370,7 +374,7 @@ def validate_spoken(raw, sources):
     }
 
 
-def reconcile_spoken(primary, raw, sources):
+def reconcile_spoken(primary: dict[str, Any], raw: dict[str, Any], sources: dict[str, Any]) -> dict[str, Any]:
     """Apply the checker's complete list only if every item it gave holds up; else keep the first."""
     candidate = validate_spoken(raw, sources)
     keep = None
