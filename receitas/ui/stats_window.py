@@ -11,6 +11,7 @@ from receitas.domain import stats
 from receitas.storage.search import all_days
 from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
+from receitas.ui.motion import fade_in
 from receitas.ui.scrolling import ScrollFrame
 
 HOW_WE_COUNT = (
@@ -54,6 +55,7 @@ class StatsMixin:
         px = self.px
         w = tk.Toplevel(self.root)
         self.stats_dialog = w
+        fade_in(self, w)
         w.title('Estatísticas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
@@ -61,7 +63,7 @@ class StatsMixin:
         height = min(px(700), w.winfo_screenheight() - 80)
         w.geometry(f'{width}x{height}')
         w.minsize(min(px(520), width), min(px(400), height))
-        outer = ttk.Frame(w, padding=px(22))
+        outer = ttk.Frame(w, padding=self.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Estatísticas', style='Title.TLabel').pack(anchor='w')
         ttk.Label(

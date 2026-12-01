@@ -13,6 +13,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
 from receitas.texts import AI_NOTICE, CREDIT
 from receitas.ui import assets
+from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
 
@@ -126,7 +127,9 @@ class Extras:
     def _forward_icon(self):
         key = ('forward', self.px(18), self.colors['ink'])
         if key not in self._icon_cache:
-            img = assets.icon('back', self.px(18), self.colors['ink']).transpose(Image.FLIP_LEFT_RIGHT)
+            img = assets.icon('back', self.px(18), self.colors['ink']).transpose(
+                Image.Transpose.FLIP_LEFT_RIGHT
+            )
             self._icon_cache[key] = ImageTk.PhotoImage(img, master=self.root)
         return self._icon_cache[key]
 
@@ -139,11 +142,12 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.calendar_dialog = w
+        fade_in(self, w)
         w.title('Escolher o dia')
         w.transient(self.root)
         w.resizable(False, False)
         w.configure(bg=self.colors['bg'])
-        frame = ttk.Frame(w, padding=px(22))
+        frame = ttk.Frame(w, padding=self.space('xl'))
         frame.pack(fill='both', expand=True)
         current = date.fromisoformat(self.iso)
         month = [current.replace(day=1)]
@@ -218,11 +222,12 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.search_dialog = w
+        fade_in(self, w)
         w.title('Procurar receitas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
         w.geometry(f'{px(620)}x{px(520)}')
-        frame = ttk.Frame(w, padding=px(22))
+        frame = ttk.Frame(w, padding=self.space('xl'))
         frame.pack(fill='both', expand=True)
         ttk.Label(frame, text='Procurar receitas', style='Title.TLabel').pack(anchor='w')
         ttk.Label(
@@ -323,6 +328,7 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.guide_dialog = w
+        fade_in(self, w)
         w.title('Como usar o Esquematizador')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
@@ -330,7 +336,7 @@ class Extras:
             f'{min(px(720), self.root.winfo_screenwidth() - 60)}x{min(px(560), self.root.winfo_screenheight() - 80)}'
         )
         w.minsize(px(460), px(360))
-        frame = ttk.Frame(w, padding=px(26))
+        frame = ttk.Frame(w, padding=self.space('xl'))
         frame.pack(fill='both', expand=True)
         position = [0]
         progress = tk.StringVar()
@@ -385,11 +391,12 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.about_dialog = w
+        fade_in(self, w)
         w.title('Sobre o Esquematizador')
         w.transient(self.root)
         w.resizable(False, False)
         w.configure(bg=self.colors['bg'])
-        frame = ttk.Frame(w, padding=(px(40), px(30)))
+        frame = ttk.Frame(w, padding=(self.space('xxl'), self.space('xl')))
         frame.pack(fill='both', expand=True)
         if getattr(self, 'app_icon', None):
             self.about_icon = self.app_icon.subsample(3, 3)
@@ -424,13 +431,11 @@ class Extras:
         if self.busy:
             self.animation_phase = (self.animation_phase + 1) % 12
             reduced = self.settings.get('reduce_motion', False)
-            angle = 0 if reduced else self.animation_phase * 30
-            key = ('spin', angle, self._theme_generation)
-            if key not in self._icon_cache:
-                self._icon_cache[key] = ImageTk.PhotoImage(
-                    assets.icon('spinner', self.px(26), self.colors['accent'], rotate=angle), master=self.root
-                )
-            self.progress_icon.configure(image=self._icon_cache[key])
+            self.progress_icon.turn(still=reduced)
+            if self.completed_count or reduced:
+                self.progress.stop_shimmer()
+            else:
+                self.progress.shimmer()  # a soft light on the empty bar until the first recipe is done
             current = float(self.progress['value'])
             target = self.completed_count
             if current < target:

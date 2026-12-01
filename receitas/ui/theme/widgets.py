@@ -12,6 +12,9 @@ from PIL import ImageTk
 
 from receitas.ui import assets
 
+# One spacing scale for the whole app, in pixels at 100 % (``space()`` scales them for the screen).
+SPACE = {'xs': 4, 'sm': 8, 'md': 12, 'lg': 16, 'xl': 24, 'xxl': 32}
+
 
 class WidgetsMixin:
     def install_icon(self):
@@ -35,6 +38,10 @@ class WidgetsMixin:
         """Scale a size for high-resolution screens."""
         return max(1, round(value * getattr(self, 'ui_scale', 1.0)))
 
+    def space(self, size):
+        """A step of the spacing scale (``'xs'`` 4 … ``'xxl'`` 32), scaled for the screen."""
+        return self.px(SPACE[size])
+
     def icon(self, name, size=18, color=None, key=None):
         """A cached PhotoImage icon in the current theme colours."""
         color = color or self.colors['ink']
@@ -44,19 +51,21 @@ class WidgetsMixin:
             self._icon_cache[cache_key] = ImageTk.PhotoImage(assets.icon(name, size, color), master=self.root)
         return self._icon_cache[cache_key]
 
+    # Inner padding of every rounded container, all on the spacing scale (``SPACE``).
     CARD_PADDING = {
-        'Card.TFrame': 16,
-        'CardSelected.TFrame': 16,
-        'Hero.TFrame': 24,
-        'Field.TFrame': 6,
-        'FieldFocus.TFrame': 6,
-        'ReadonlyField.TFrame': 6,
-        'Inset.TFrame': 12,
-        'Toast.TFrame': (16, 10),
-        'Look.TFrame': (14, 10),
-        'Ready.TFrame': (14, 10),
-        'Attention.TFrame': (14, 10),
-        'Queued.TFrame': (14, 10),
+        'Card.TFrame': SPACE['lg'],
+        'CardSelected.TFrame': SPACE['lg'],
+        'CardHover.TFrame': SPACE['lg'],
+        'Hero.TFrame': SPACE['xl'],
+        'Field.TFrame': SPACE['sm'],
+        'FieldFocus.TFrame': SPACE['sm'],
+        'ReadonlyField.TFrame': SPACE['sm'],
+        'Inset.TFrame': SPACE['md'],
+        'Toast.TFrame': (SPACE['lg'], SPACE['md']),
+        'Look.TFrame': (SPACE['lg'], SPACE['sm']),
+        'Ready.TFrame': (SPACE['lg'], SPACE['sm']),
+        'Attention.TFrame': (SPACE['lg'], SPACE['sm']),
+        'Queued.TFrame': (SPACE['lg'], SPACE['sm']),
     }
 
     def card(self, parent, style='Card.TFrame', padding=None):

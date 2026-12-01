@@ -6,11 +6,13 @@ bars grow in once with the app's shared motion (instant with "Menos animação")
 
 from __future__ import annotations
 
+import math
 import tkinter as tk
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from receitas.ui.textfit import fit_text
+from receitas.ui.theme.palette import mix_colour
 
 if TYPE_CHECKING:
     from receitas.ui.app import App
@@ -181,12 +183,15 @@ class ProgressBar(tk.Canvas):
         super().__init__(parent, height=self.thickness, highlightthickness=0, borderwidth=0)
         self._value, self._maximum = 0.0, 100.0
         self.trough = self.create_polygon(0, 0, 0, 0, smooth=True, width=0)
+        # A soft light sweeping the empty bar until the first recipe is done (see ``shimmer``).
+        self.glow = self.create_polygon(0, 0, 0, 0, smooth=True, width=0, state='hidden')
+        self.glow_x = 0.0
         self.fill = self.create_polygon(0, 0, 0, 0, smooth=True, width=0)
         self.bind('<Configure>', lambda e: self._draw(), add='+')
         self.restyle()
 
     @staticmethod
-    def _pill(x0: int, x1: float, h: int) -> list[Any]:
+    def _pill(x0: float, x1: float, h: int) -> list[Any]:
         r = h / 2
         if x1 - x0 < h:
             x1 = x0 + h
@@ -196,6 +201,7 @@ class ProgressBar(tk.Canvas):
         c = self.app.colors
         super().configure(bg=c[self.background])
         self.itemconfigure(self.trough, fill=c['pale'])
+        self.itemconfigure(self.glow, fill=mix_colour(c['pale'], c['accent'], 0.3))
         self.itemconfigure(self.fill, fill=c['accent'])
 
     def _draw(self) -> None:
@@ -206,8 +212,29 @@ class ProgressBar(tk.Canvas):
         if share <= 0:
             self.itemconfigure(self.fill, state='hidden')
         else:
+            self.stop_shimmer()
             self.itemconfigure(self.fill, state='normal')
             self.coords(self.fill, *self._pill(0, max(h, width * share), h))
+
+    def shimmer(self) -> None:
+        """One step of the soft light sweeping the bar while nothing has finished yet (one ``coords``)."""
+        if self._value > 0:
+            self.stop_shimmer()
+            return
+        width = max(self.winfo_width(), self.thickness * 2)
+        h = self.thickness
+        span = max(h * 3, width * 0.2)
+        self.glow_x = (self.glow_x + max(2.0, width * 0.03)) % (width + span)
+        x0, x1 = max(0.0, self.glow_x - span), min(float(width), self.glow_x)
+        if x1 - x0 < h:
+            self.itemconfigure(self.glow, state='hidden')
+            return
+        self.coords(self.glow, *self._pill(x0, x1, h))
+        self.itemconfigure(self.glow, state='normal')
+
+    def stop_shimmer(self) -> None:
+        self.glow_x = 0.0
+        self.itemconfigure(self.glow, state='hidden')
 
     # Takes ``value``/``maximum`` like ttk.Progressbar, so it is a drop-in replacement.
     def configure(self, cnf: dict[str, Any] | None = None, **kw: Any) -> None:  # type: ignore[override]
@@ -234,3 +261,39 @@ class ProgressBar(tk.Canvas):
 
     def cget(self, key: str) -> Any:
         return self[key]
+
+
+class Spinner(tk.Canvas):
+    """A turning arc for "working…": canvas shapes only, one ``itemconfigure`` per frame.
+
+    It replaced twelve rotated pictures swapped on a label (the same lesson as the progress bar:
+    no images change while something moves).
+    """
+
+    def __init__(self, parent: tk.Misc, app: App, size: int = 26, background: str = 'surface') -> None:
+        self.app = app
+        self.background = background
+        side = app.px(size)
+        super().__init__(parent, width=side, height=side, highlightthickness=0, borderwidth=0)
+        line = max(3, app.px(3.5))
+        pad = line / 2 + 1
+        box = (pad, pad, side - pad, side - pad)
+        self.track = self.create_oval(*box, width=line)
+        self.arc = self.create_arc(*box, start=90, extent=-110, style='arc', width=line)
+        self.phase = 0
+        self.restyle()
+
+    def restyle(self) -> None:
+        c = self.app.colors
+        super().configure(bg=c[self.background])
+        self.itemconfigure(self.track, outline=c['pale'])
+        self.itemconfigure(self.arc, outline=c['accent'])
+
+    def turn(self, still: bool = False) -> None:
+        """Next frame: the arc goes round and gently grows and shrinks (still: a calm fixed arc)."""
+        if still:
+            self.itemconfigure(self.arc, start=90, extent=-110)
+            return
+        self.phase += 1
+        extent = 80 + 70 * (1 + math.sin(self.phase / 5))
+        self.itemconfigure(self.arc, start=(90 - self.phase * 28) % 360, extent=-extent)

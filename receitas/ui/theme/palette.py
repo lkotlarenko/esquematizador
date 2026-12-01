@@ -272,4 +272,12 @@ def seasonal_palette(colors: dict[str, Any], season: str | None, dark: bool) -> 
     return dict(colors, **SEASON_PALETTES[season][1 if dark else 0])
 
 
+def mix_colour(colour: str, other: str, amount: float) -> str:
+    """``colour`` moved ``amount`` (0–1) of the way toward ``other``; both are ``#rrggbb``."""
+    a = [int(colour[i : i + 2], 16) for i in (1, 3, 5)]
+    b = [int(other[i : i + 2], 16) for i in (1, 3, 5)]
+    amount = max(0.0, min(1.0, amount))
+    return '#' + ''.join(f'{round(x + (y - x) * amount):02x}' for x, y in zip(a, b, strict=True))
+
+
 BADGE_ICONS = {'ready': 'check', 'look': 'eye', 'attention': 'alert', 'queued': 'clock', 'working': 'spinner'}

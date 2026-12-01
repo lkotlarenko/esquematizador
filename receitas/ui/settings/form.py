@@ -5,16 +5,19 @@ import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 
+from receitas.ui.theme.widgets import SPACE
+
 
 def form_helpers(app, w, wrap, vals):
     """The small builders every tab uses (titles, notes, text fields, switches, choices)."""
     px = app.px
 
-    def heading(parent, title, detail=None, top=18):
+    def heading(parent, title, detail=None, top=SPACE['xl']):
+        """A section title (and a line about it); gaps come from the spacing scale."""
         ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(px(top), px(2)))
         if detail:
             ttk.Label(parent, text=detail, style='CardSub.TLabel', wraplength=wrap, justify='left').pack(
-                anchor='w', pady=(0, px(6))
+                anchor='w', pady=(0, app.space('sm'))
             )
 
     def note(parent, text):

@@ -12,6 +12,7 @@ from receitas.errors import RETRY, AppError
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.motion import fade_in
 from receitas.update import RELEASES_PAGE, installer
 from receitas.update.release import latest_release
 from receitas.update.version import is_newer
@@ -212,12 +213,13 @@ class UpdateDialog:
         c = app.colors
         w = tk.Toplevel(app.root)
         self.window = w
+        fade_in(app, w)
         title = 'Atualização encontrada'
         w.title(title)
         w.transient(app.root)
         w.resizable(False, False)
         w.configure(bg=c['bg'])
-        outer = ttk.Frame(w, padding=px(28))
+        outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
         head = ttk.Frame(outer)
         head.pack(fill='x')
@@ -230,10 +232,10 @@ class UpdateDialog:
             text=f'A versão {release.version} já está disponível. Você está usando a {__version__}.',
             style='Sub.TLabel',
         ).pack(anchor='w')
-        ttk.Label(outer, text='O que mudou', style='Section.TLabel').pack(anchor='w', pady=(px(18), px(6)))
-        notes_card = app.card(outer, 'Card.TFrame')
-        notes_card.pack(fill='both', expand=True)
-        notes = app.textbox(notes_card, height=8, readonly=True)
+        ttk.Label(outer, text='O que mudou', style='Section.TLabel').pack(
+            anchor='w', pady=(app.space('lg'), app.space('sm'))
+        )
+        notes = app.textbox(outer, height=8, readonly=True)  # one inset field, not a card inside a card
         notes.configure(width=56)
         notes.insert('1.0', release.notes)
         notes.configure(state='disabled')
@@ -241,7 +243,7 @@ class UpdateDialog:
             outer,
             text='Seus ajustes, chaves e histórico continuam exatamente como estão.',
             style='Small.TLabel',
-            wraplength=px(470),
+            wraplength=px(560),
             justify='left',
         ).pack(anchor='w', pady=(px(10), 0))
         self.progress_box = ttk.Frame(outer)

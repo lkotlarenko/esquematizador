@@ -108,12 +108,14 @@ class ThumbnailCache:
 
 class RecipeCard(ttk.Frame):
     def __init__(self, recipe_list, vid):
-        super().__init__(recipe_list.inner, style='Card.TFrame', padding=recipe_list.app.px(14))
+        super().__init__(recipe_list.inner, style='Card.TFrame', padding=recipe_list.app.space('lg'))
         self.list = recipe_list
         self.app = recipe_list.app
         self.vid = vid
         self.title_text = ''
         self.state_kind = ''
+        self.selected = False
+        self.hovered = False
         app = self.app
         self.columnconfigure(1, weight=1)
         self.thumb = ttk.Label(self, style='Card.TLabel')
@@ -129,6 +131,8 @@ class RecipeCard(ttk.Frame):
         for widget in (self, self.thumb, self.title, self.channel, self.badge, self.reason):
             widget.bind('<Button-1>', lambda e: self.list.click(self.vid), add='+')
             widget.bind('<Double-1>', lambda e: self.list.activate(self.vid), add='+')
+            widget.bind('<Enter>', lambda e: self._set_hover(True), add='+')
+            widget.bind('<Leave>', self._left, add='+')
         self.bind('<Configure>', self._wrap, add='+')
 
     def _wrap(self, event):
@@ -160,7 +164,28 @@ class RecipeCard(ttk.Frame):
         self.thumb.configure(image=thumb)
 
     def set_selected(self, selected):
-        self.configure(style='CardSelected.TFrame' if selected else 'Card.TFrame')
+        self.selected = selected
+        self._restyle()
+
+    def _left(self, _event=None):
+        # Moving onto the title or thumbnail also "leaves" the card frame: check where the pointer is.
+        try:
+            under = self.winfo_containing(*self.winfo_pointerxy())
+        except (tk.TclError, KeyError):
+            under = None
+        self._set_hover(under is not None and str(under).startswith(str(self)))
+
+    def _set_hover(self, hovered):
+        if hovered != self.hovered:
+            self.hovered = hovered
+            self._restyle()
+
+    def _restyle(self):
+        style = (
+            'CardSelected.TFrame' if self.selected else 'CardHover.TFrame' if self.hovered else 'Card.TFrame'
+        )
+        if str(self.cget('style')) != style:
+            self.configure(style=style)
 
 
 class RecipeList(ttk.Frame):

@@ -11,7 +11,7 @@ from tkinter import ttk
 
 from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
-from receitas.ui.charts import ProgressBar
+from receitas.ui.charts import ProgressBar, Spinner
 from receitas.ui.seasonal import SeasonBand
 from receitas.ui.theme import bind_shortcut
 
@@ -323,7 +323,7 @@ class LayoutMixin:
         self.progress_card = card
         top = ttk.Frame(card, style='Surface.TFrame')
         top.pack(fill='x')
-        self.progress_icon = ttk.Label(top, style='Card.TLabel')
+        self.progress_icon = Spinner(top, self)
         self.progress_icon.pack(side='left', padx=(0, px(12)))
         texts = ttk.Frame(top, style='Surface.TFrame')
         texts.pack(side='left', fill='x', expand=True)
@@ -531,6 +531,7 @@ class LayoutMixin:
         self.show_season()
         if hasattr(self, 'progress'):
             self.progress.restyle()
+            self.progress_icon.restyle()
 
     def show_season(self):
         """Show the special week's band (or hide it), following the real date."""
@@ -599,12 +600,13 @@ class LayoutMixin:
             else below,
         )
         self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
-        self._show(
+        if self._show(
             self.summary_card,
             bool(getattr(self, 'summary', None)) and not self.busy,
             pady=(px(14), 0),
             before=below,
-        )
+        ):
+            self.slide_open(self.summary_card)
         compact = bool(self.compact_layout)
         panel = has_rows and self.current is not None
         if compact:
@@ -637,8 +639,30 @@ class LayoutMixin:
                 if children:
                     pack['before'] = children[0]
             widget.pack(fill=pack.pop('fill', 'x'), **pack)
-        elif not visible and widget.winfo_manager():
+            return True
+        if not visible and widget.winfo_manager():
             widget.pack_forget()
+        return False
+
+    def slide_open(self, frame):
+        """A card that just appeared opens with a short height tween (instant with "Menos animação")."""
+        frame.pack_propagate(True)
+        if self.motion.reduced():
+            return
+        frame.update_idletasks()
+        full = frame.winfo_reqheight()
+        if full <= 2:
+            return
+        frame.pack_propagate(False)
+        frame.configure(height=1)
+        self.motion.tween(
+            1,
+            full,
+            180,
+            lambda v: frame.configure(height=max(1, int(v))),
+            lambda: frame.pack_propagate(True),
+            key=('open', str(frame)),
+        )
 
     def back_to_list(self):
         if not self.check_edits():

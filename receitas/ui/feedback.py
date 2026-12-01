@@ -29,7 +29,7 @@ from receitas.errors import (
     technical_details,
 )
 from receitas.ui.modal import owner, run_modal
-from receitas.ui.motion import ease_in_cubic
+from receitas.ui.motion import ease_in_cubic, fade_in
 
 if TYPE_CHECKING:
     from receitas.ui.app import App
@@ -49,11 +49,12 @@ def _dialog(app: App, title: str) -> tuple[tk.Toplevel, ttk.Frame, ttk.Frame]:
     """A themed, centred dialog window with a body and a button row."""
     w = tk.Toplevel(app.root)
     w.withdraw()
+    fade_in(app, w)
     w.title(title)
     w.transient(app.root)
     w.resizable(False, False)
     w.configure(bg=app.colors['bg'])
-    outer = ttk.Frame(w, padding=app.px(26))
+    outer = ttk.Frame(w, padding=app.space('xl'))
     outer.pack(fill='both', expand=True)
     buttons = ttk.Frame(outer)
     buttons.pack(side='bottom', fill='x', pady=(app.px(22), 0))

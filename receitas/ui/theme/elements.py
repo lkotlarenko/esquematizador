@@ -22,10 +22,16 @@ class ElementsMixin:
         to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
         """
         r = self.px(radius)
+        # Many styles share the same shape and colours: draw each one once per theme.
+        key = (fill, parent, r, outline, width, middle)
+        cached = self._box_cache.get(key)
+        if cached is not None:
+            return cached
         size = 2 * r + 4 + middle
         img = assets.rounded(size, size, 0, parent)
         img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
-        return self._image(img), r + 2
+        self._box_cache[key] = result = (self._image(img), r + 2)
+        return result
 
     def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=48):
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
@@ -60,7 +66,10 @@ class ElementsMixin:
             {
                 '': (fill, outline),
                 'disabled': (c['disabled_bg'] if fill != parent else parent, None),
+                # The keyboard focus ring stays visible while the pointer is over or pressing it.
+                'pressed focus': (pressed, c['accent']),
                 'pressed': (pressed, outline),
+                'active focus': (hover, c['accent']),
                 'active': (hover, outline),
                 'focus': (fill, c['accent']),
             },
@@ -85,10 +94,15 @@ class ElementsMixin:
                 )
             ],
         )
-        st.configure(
-            style, padding=(self.px(padding[0]), self.px(padding[1])), foreground=ink, anchor='center'
+        x, y = self.px(padding[0]), self.px(padding[1])
+        st.configure(style, padding=(x, y), foreground=ink, anchor='center')
+        # Pressed: the label sinks by one pixel; the total padding (and the button's size) stays the same.
+        sink = 1 if y > 1 else 0
+        st.map(
+            style,
+            foreground=[('disabled', c['disabled_ink'])],
+            padding=[('pressed', (x, y + sink, x, y - sink))],
         )
-        st.map(style, foreground=[('disabled', c['disabled_ink'])])
 
     def _frame_style(self, style, fill, parent, radius, outline=None, padding=16):
         element = self._element(style, {'': (fill, outline)}, radius, parent)

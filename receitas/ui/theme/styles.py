@@ -9,7 +9,7 @@ from tkinter import ttk
 
 from receitas.domain import seasons
 from receitas.ui.system_theme import resolve_dark
-from receitas.ui.theme.palette import BADGE_ICONS, palette_for, pick_font_family, seasonal_palette
+from receitas.ui.theme.palette import BADGE_ICONS, mix_colour, palette_for, pick_font_family, seasonal_palette
 
 
 class StylesMixin:
@@ -28,6 +28,7 @@ class StylesMixin:
         )
         self._icon_cache.clear()
         self._theme_images = []
+        self._box_cache = {}  # rounded shapes drawn for this theme (see ``_box``)
         self._theme_generation = getattr(self, '_theme_generation', 0) + 1
         try:
             self.ui_scale = max(1.0, self.root.winfo_fpixels('1i') / 96)
@@ -123,6 +124,10 @@ class StylesMixin:
             )
         self._frame_style('Card.TFrame', surface, bg, 16, c['border'], padding=16)
         self._frame_style('CardSelected.TFrame', surface, bg, 16, c['accent'], padding=16)
+        # Pointer over a card: the border warms toward the accent (one style swap, nothing redrawn per frame).
+        self._frame_style(
+            'CardHover.TFrame', surface, bg, 16, mix_colour(c['border'], c['accent'], 0.45), padding=16
+        )
         self._frame_style('Hero.TFrame', surface, bg, 20, c['border'], padding=24)
         self._frame_style('Field.TFrame', c['field'], surface, 10, c['border'], padding=6)
         self._frame_style('FieldFocus.TFrame', c['field'], surface, 10, c['accent'], padding=6)

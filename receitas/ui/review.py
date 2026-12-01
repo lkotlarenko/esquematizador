@@ -18,6 +18,7 @@ from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
+from receitas.ui.motion import fade_in
 
 
 class ReviewMixin:
@@ -57,6 +58,7 @@ class ReviewMixin:
             return
         w = tk.Toplevel(self.root)
         w.title('Descrição completa do vídeo')
+        fade_in(self, w)
         w.geometry(f'{self.px(700)}x{self.px(520)}')
         w.configure(bg=self.colors['bg'])
         frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
@@ -327,6 +329,7 @@ class ReviewMixin:
             draft.update(approved=False, extraction_status='review')
         w = tk.Toplevel(self.root)
         w.title('Prévia do documento')
+        fade_in(self, w)
         w.geometry(f'{self.px(700)}x{self.px(680)}')
         w.configure(bg=self.colors['bg'])
         frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))

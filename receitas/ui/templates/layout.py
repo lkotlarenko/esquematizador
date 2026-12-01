@@ -17,6 +17,7 @@ from receitas.documents.templates import (
     WILDCARDS,
 )
 from receitas.ui.doc_preview import DocPreview
+from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.theme import bind_shortcut
@@ -29,6 +30,7 @@ class EditorLayout:
     def build(self):
         app, px, c = self.app, self.app.px, self.app.colors
         w = self.window = tk.Toplevel(self.parent)
+        fade_in(self.app, w)
         w.title('Modelos de documento')
         w.configure(bg=c['bg'])
         # Always fits the screen (1366×768 with 150 % text included); every part scrolls.
@@ -37,7 +39,7 @@ class EditorLayout:
         w.geometry(f'{width}x{height}')
         w.minsize(min(px(720), width), min(px(460), height))
         w.transient(self.parent)
-        outer = ttk.Frame(w, padding=(px(18), px(14), px(18), px(14)))
+        outer = ttk.Frame(w, padding=(app.space('lg'), app.space('md')))
         outer.pack(fill='both', expand=True)
         head = ttk.Frame(outer)
         head.pack(fill='x', pady=(0, px(10)))

@@ -9,6 +9,7 @@ from tkinter import ttk
 from receitas.config.validation import SetupError, save_configuration
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback, scrolling
+from receitas.ui.motion import fade_in
 from receitas.ui.settings.form import form_helpers
 from receitas.ui.settings.tabs_about import tab_credits
 from receitas.ui.settings.tabs_ai import tab_advanced, tab_ai
@@ -56,13 +57,37 @@ class SideNav(ttk.Frame):
         """Show a section by index; without arguments, return the current section index."""
         if index is None:
             return self.current
-        self.current = index
+        previous, self.current = self.current, index
         for i, (button, page) in enumerate(zip(self.buttons, self.pages, strict=True)):
             button.configure(style='NavActive.TButton' if i == index else 'Nav.TButton')
-            if i == index:
-                page.pack(fill='both', expand=True)
-            else:
+            if i != index:
                 page.pack_forget()
+                page.place_forget()
+        page = self.pages[index]
+        motion = getattr(self.app, 'motion', None)
+        if (
+            motion is None
+            or motion.reduced()
+            or previous == index
+            or page.winfo_manager()
+            or not self.winfo_viewable()
+            or self.host.winfo_width() <= 1
+        ):
+            page.pack(fill='both', expand=True)
+            return index
+        # Slide in from the side it comes from: the section moves as one piece (``place``), so
+        # nothing inside is laid out again; it settles back into the normal layout at the end.
+        shift = self.app.px(28) * (1 if index > previous else -1)
+        page.place(in_=self.host, x=shift, y=0, relwidth=1, relheight=1)
+
+        def settle() -> None:
+            if self.current == index and page.winfo_exists():
+                page.place_forget()
+                page.pack(fill='both', expand=True)
+
+        motion.tween(
+            shift, 0, 170, lambda v: page.place_configure(x=int(v)), settle, key=('settings', str(self.host))
+        )
         return index
 
     def tab(self, index, _option='text'):
@@ -100,6 +125,7 @@ class SettingsMixin:
         c = self.colors
         w = tk.Toplevel(self.root)
         self.settings_dialog = w
+        fade_in(self, w)
         w.title('Configurações')
         w.configure(bg=c['bg'])
         w.geometry(
@@ -107,7 +133,7 @@ class SettingsMixin:
         )
         w.transient(self.root)
         safe_grab(w)
-        outer = ttk.Frame(w, padding=px(20))
+        outer = ttk.Frame(w, padding=self.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Configurações', style='Title.TLabel').pack(anchor='w', pady=(0, px(12)))
         buttons = ttk.Frame(outer)

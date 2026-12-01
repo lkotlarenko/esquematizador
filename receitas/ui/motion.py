@@ -114,3 +114,44 @@ class Motion:
         self.tweens = alive + [t for t in self.tweens if t not in current]
         if self.tweens:
             self.job = self.root.after(FRAME_MS, self._tick)
+
+
+FADE_MS = 150
+
+
+def fade_in(app: Any, window: tk.Toplevel, ms: int = FADE_MS) -> None:
+    """Let a new window appear softly instead of popping in.
+
+    Call it right after creating the window: it starts see-through and turns opaque on the shared
+    motion timer once it is first shown. Window opacity is composited by the system, so nothing is
+    redrawn. Skipped with "Menos animação" and wherever the system has no window opacity; a
+    fallback makes sure no window is ever left see-through.
+    """
+    motion = getattr(app, 'motion', None)
+    if motion is None or motion.reduced():
+        return
+    try:
+        window.attributes('-alpha', 0.0)
+        if float(window.attributes('-alpha')) > 0.01:
+            return  # this system can't make windows see-through: the window just appears
+    except (tk.TclError, ValueError):
+        return
+    started = [False]
+
+    def opaque() -> None:
+        try:
+            if window.winfo_exists():
+                window.attributes('-alpha', 1.0)
+        except tk.TclError:
+            pass
+
+    def begin(_event: tk.Event | None = None) -> None:
+        if started[0]:
+            return
+        started[0] = True
+        motion.tween(
+            0.0, 1.0, ms, lambda v: window.attributes('-alpha', v), done=opaque, key=('fade', str(window))
+        )
+
+    window.bind('<Map>', begin, add='+')
+    window.after(ms + 900, opaque)  # never left see-through, even if the tween was dropped

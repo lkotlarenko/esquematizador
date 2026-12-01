@@ -17,6 +17,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE
 from receitas.ui import feedback, scrolling
 from receitas.ui.background import run_in_background
+from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
 
 TITLES = [
@@ -45,6 +46,7 @@ class SetupWizard:
         self.closed = False
         px = app.px
         self.w = tk.Toplevel(app.root)
+        fade_in(app, self.w)
         app.intro_dialog = self.w
         app.setup_wizard = self
         w = self.w
@@ -84,7 +86,7 @@ class SetupWizard:
         }
         for k, v in self.keys.items():
             v.trace_add('write', lambda *_, k=k: self.changed(k))
-        outer = ttk.Frame(w, padding=px(26))
+        outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
         header = ttk.Frame(outer)
         header.pack(fill='x')
@@ -538,6 +540,23 @@ class SetupWizard:
                 return
         self.index = max(0, self.index + d)
         self.show()
+        self.slide(d)
+
+    def slide(self, direction: int) -> None:
+        """The new step slides in from the side it comes from (moves one canvas item; no re-layout)."""
+        motion = self.app.motion
+        if motion.reduced() or not direction:
+            return
+        shift = self.app.px(28) * (1 if direction > 0 else -1)
+        self.canvas.coords(self.item, shift, 0)
+        motion.tween(
+            shift,
+            0,
+            170,
+            lambda v: self.canvas.coords(self.item, int(v), 0),
+            lambda: self.canvas.coords(self.item, 0, 0),
+            key=('wizard', str(self.canvas)),
+        )
 
     def finish(self, then_templates=False):
         if self.pending:
