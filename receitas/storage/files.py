@@ -10,7 +10,7 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-READABLE_LIMIT = 20_000  # characters; bigger files (a day's history) are written compact
+READABLE_LIMIT = 4_000  # characters: settings stay readable; a day's history is written compact
 
 
 def json_text(data):

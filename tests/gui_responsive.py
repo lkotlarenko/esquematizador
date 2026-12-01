@@ -83,24 +83,32 @@ def main():
                 root.after(10, beat)
 
         def idle_baseline(seconds=1.5):
-            """The same heartbeat with nothing running: this machine's own timer behaviour."""
+            """The same heartbeat under Tk's own main loop with nothing running."""
             samples, prev = [], [time.perf_counter()]
 
             def tick():
                 now = time.perf_counter()
                 samples.append(now - prev[0])
                 prev[0] = now
-
-            end = time.perf_counter() + seconds
-            while time.perf_counter() < end:
                 root.after(10, tick)
-                start = time.perf_counter()
-                while len(samples) == 0 or time.perf_counter() - start < 0.011:
-                    root.update()
-                    time.sleep(0.001)
-                    if time.perf_counter() - start > 0.5:
-                        break
+
+            root.after(10, tick)
+            root.after(int(seconds * 1000), root.quit)
+            root.mainloop()  # like the real app: Tk waits for events with Python's lock released
             return sorted(1000 * (g - 0.010) for g in samples[1:])
+
+        def run_until_idle(limit=90):
+            """Tk's main loop (as in the real app) until the batch is over."""
+            started = time.perf_counter()
+
+            def watch():
+                if not a.busy or time.perf_counter() - started > limit:
+                    root.quit()
+                else:
+                    root.after(50, watch)
+
+            root.after(50, watch)
+            root.mainloop()
 
         with (
             patch('receitas.ui.cards.assets.thumbnail', watched),
@@ -110,10 +118,8 @@ def main():
             patch('receitas.ui.workers.finish_list', lambda r, s, src: r),
         ):
             a.refresh()
-            settle_end = time.monotonic() + 1
-            while time.monotonic() < settle_end:
-                root.update()
-                time.sleep(0.005)
+            root.after(1000, root.quit)
+            root.mainloop()
             idle = idle_baseline()
             a.refresh_count = 0
             last[0] = time.perf_counter()
@@ -122,9 +128,7 @@ def main():
             root.after(10, beat)
             started = time.perf_counter()
             profile.enable()
-            while a.busy and time.perf_counter() - started < 90:
-                root.update()
-                time.sleep(0.001)
+            run_until_idle()
             profile.disable()
             took = time.perf_counter() - started
             # Let the last thumbnails land.
