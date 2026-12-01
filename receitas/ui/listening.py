@@ -2,7 +2,6 @@
 
 import os
 import threading
-from datetime import date
 
 from receitas.errors import RETRY, AppError
 from receitas.services.components import Components
@@ -28,33 +27,92 @@ class ListeningMixin:
         """At startup: delete leftover audio and, if the pieces exist, refresh them quietly."""
         prune_temp(self.home)
         Components(self.home).clean_leftovers()
-        if not self.offline() and self.listening_wanted() and Components(self.home).ready():
+        self.migrate_audio_consent()
+        if not self.offline() and self.listening_allowed() and Components(self.home).ready():
             threading.Thread(target=Components(self.home).update, daemon=True).start()
 
-    def offer_listening_pieces(self):
-        """Before a search: ask once whether to download the pieces (never blocks the search)."""
+    def listening_allowed(self):
+        """Audio may be transcribed (she said yes once, or chose it in Configurações)."""
+        return self.listening_wanted() and self.settings.get('auto_transcribe_audio', False)
+
+    def consent_pending(self):
+        return self.listening_wanted() and not self.settings.get('audio_consent_asked', False)
+
+    def migrate_audio_consent(self):
+        """Older versions asked before downloading the pieces: keep that answer, never ask again."""
+        if self.settings.get('audio_consent_asked', False):
+            return
         pieces = Components(self.home)
-        if self.offline() or not self.listening_wanted() or pieces.ready() or pieces.state().get('asked'):
-            return False
-        pieces.save_state(asked=date.today().isoformat())
-        if feedback.ask(
-            self,
-            'Ouvir os vídeos que não têm a lista?',
-            'Quando a descrição não tem os ingredientes, o programa pode ouvir o vídeo e escrever o que foi '
-            f'falado. Para isso, ele precisa baixar duas peças extras ({PIECES_SIZE}), uma vez só.\n\n'
-            'O áudio do vídeo vai para a Groq (o mesmo serviço que já lê as descrições) e é apagado logo depois.',
-            confirm='Baixar agora',
-            cancel='Agora não',
-        ):
-            self.download_listening_pieces()
-            return True
-        self.settings['listen_videos'] = False
+        asked_before = bool(pieces.state().get('asked'))
+        if pieces.ready() or (asked_before and self.settings.get('listen_videos', True)):
+            self.settings.update(auto_transcribe_audio=True, audio_consent_asked=True)
+        elif asked_before:
+            self.settings.update(auto_transcribe_audio=False, audio_consent_asked=True)
+        else:
+            return
         try:
             self.store.save(self.settings, self.local_keys)
         except OSError:
             pass
-        self.toast('Tudo bem. Você pode ligar depois em Configurações → Inteligência artificial.', 'info')
-        return False
+
+    def save_audio_choice(self, allowed):
+        self.settings.update(auto_transcribe_audio=bool(allowed), audio_consent_asked=True)
+        if allowed:
+            self.settings.update(listen_videos=True, transcript_fallback=True)
+        try:
+            self.store.save(self.settings, self.local_keys)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'configurações')
+
+    def offer_transcription(self, rows):
+        """Asked once, the first time a video really has no list. ``rows``: those recipes."""
+        if not rows or not self.consent_pending() or getattr(self, 'asking_consent', False):
+            return None
+        self.asking_consent = True
+        try:
+            n = len(rows)
+            which = 'Um vídeo não tinha' if n == 1 else f'{n} vídeos não tinham'
+            accepted = feedback.choose(
+                self,
+                'Ouvir o vídeo para achar os ingredientes?',
+                f'{which} a lista de ingredientes na descrição.\n\n'
+                'Com a transcrição automática, o programa ouve o áudio do vídeo, escreve o que foi falado e '
+                'separa os ingredientes. Fica bem mais certinho do que só pelas legendas.\n\n'
+                'O áudio vai para a Groq (o mesmo serviço que já lê as descrições) e é apagado logo depois. '
+                'Você só precisa responder uma vez.',
+                [
+                    ('Usar transcrição automática (recomendado para melhor qualidade)', True, 'primary'),
+                    ('Agora não', False, 'ghost'),
+                ],
+                icon='sparkle',
+                escape=False,
+            )
+        finally:
+            self.asking_consent = False
+        accepted = bool(accepted)
+        self.save_audio_choice(accepted)
+        if not accepted:
+            for r in rows:
+                r['audio_offer'] = False
+            self.toast(
+                'Tudo bem. Dá para ligar quando quiser em Configurações → Inteligência artificial.', 'info'
+            )
+            return False
+        ids = [r['id'] for r in rows]
+
+        def listen_again(error=None):
+            again = [r for r in (self.get(i) for i in ids) if r and not r.get('file') and not self.busy]
+            if error is None and again:
+                for r in again:
+                    r.update(status='pending', audio_offer=False)
+                self.toast('Ouvindo os vídeos sem lista… ♡', 'info')
+                self.start(again, self.process_worker)
+
+        if Components(self.home).ready() or self.offline():
+            self.root.after(200, listen_again)
+        else:
+            self.download_listening_pieces(done=listen_again)
+        return True
 
     def download_listening_pieces(self, done=None):
         """Download in the background; a toast says when it's ready (or what went wrong)."""

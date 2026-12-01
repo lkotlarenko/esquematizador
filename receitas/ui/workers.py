@@ -236,7 +236,15 @@ class WorkersMixin:
     # --- fetching recipes ---------------------------------------------------------
     def process_worker(self, rows, s, k, iso):
         s['_cancel'] = self.stop
-        components = Components(self.home) if s.get('listen_videos', True) else None
+        # Audio is transcribed only after she said yes once; until then captions are used and the
+        # recipes that would need listening are marked, so the window can ask (one time).
+        ask_later = (
+            s.get('transcript_fallback', True)
+            and s.get('listen_videos', True)
+            and not s.get('audio_consent_asked', False)
+        )
+        s['listen_videos'] = s.get('listen_videos', True) and s.get('auto_transcribe_audio', False)
+        components = Components(self.home) if s['listen_videos'] else None
         try:
             snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
         except Cancelled:
@@ -278,6 +286,7 @@ class WorkersMixin:
                 if not r['name']:
                     r['name'] = r['video_title']
                 result = extract(r, s, k.get('GROQ_API_KEY'))
+                r['audio_offer'] = bool(ask_later and not result.get('ingredients', '').strip())
                 result = listen.fallback(
                     dict(r, duration=sn.get('duration', '')),
                     result,
@@ -437,8 +446,6 @@ class WorkersMixin:
             else:
                 self.toast('Cole o e-mail com os links primeiro.', 'info')
             return
-        if not self.keys_missing_for_search():
-            self.offer_listening_pieces()  # asked once; downloads in the background
         self.auto_after_process = self.settings['auto_generate']
         self.start(rows, self.process_worker)
 

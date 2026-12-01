@@ -175,6 +175,11 @@ class SettingsMixin:
                 )
                 return
             keys = {k: vals[k].get().strip() for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY')}
+            listen_mode = vals.get('_listen_mode')
+            if listen_mode is not None and listen_mode.get() != getattr(listen_mode, 'initial', None):
+                # Choosing the option here is her answer: no question later.
+                settings['auto_transcribe_audio'] = listen_mode.get() == 'listen'
+                settings['audio_consent_asked'] = True
             try:
                 save_configuration(self, settings, keys)
             except SetupError as exc:
@@ -694,8 +699,14 @@ def tab_ai(app, form, page):
     hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))
     vals['transcript_fallback'], vals['listen_videos'] = captions, hearing
     mode = tk.StringVar(
-        value='listen' if captions.get() and hearing.get() else 'captions' if captions.get() else 'off'
+        value='listen'
+        if captions.get() and hearing.get() and app.settings.get('auto_transcribe_audio', False)
+        else 'captions'
+        if captions.get()
+        else 'off'
     )
+    mode.initial = mode.get()
+    vals['_listen_mode'] = mode
 
     def mode_set(*_):
         captions.set(mode.get() != 'off')

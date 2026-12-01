@@ -104,6 +104,10 @@ class SummaryMixin:
                 'saved': saved,
             }
             self.show_summary()
+        if stage == 'process_worker' and not paused:
+            needing = [r for r in touched if r.get('audio_offer')]
+            if needing and self.consent_pending():
+                self.root.after_idle(lambda: self.offer_transcription(needing))
         # Problems that affect the whole batch get the full explanation once.
         kinds = [n['kind'] for n in notices if n.get('kind')]
         messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
