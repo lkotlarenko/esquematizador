@@ -56,6 +56,7 @@ def rounded(
 
 
 def switch(w: int, h: int, on: bool, track_on: str, track_off: str, knob: str) -> Image.Image:
+    """An on/off switch: a rounded track with a round knob at one end."""
     img = _new(w, h, track_on if on else track_off)
     d = ImageDraw.Draw(img)
     d.rounded_rectangle(

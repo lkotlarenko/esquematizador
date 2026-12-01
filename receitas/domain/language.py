@@ -123,6 +123,7 @@ LINE = re.compile(
 
 
 def localize_line(line: str) -> tuple[str, bool]:
+    """One ingredient line in Brazilian Portuguese terms; also says whether it changed."""
     m = LINE.fullmatch(line.strip())
     if not m:
         return line, False
@@ -136,6 +137,7 @@ def localize_line(line: str) -> tuple[str, bool]:
 
 
 def localize_result(result: dict[str, Any]) -> dict[str, Any]:
+    """The whole reading with Portuguese terms; unclear lines ask for a review."""
     lines = result['ingredients'].splitlines()
     translated = []
     changed = False

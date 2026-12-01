@@ -39,6 +39,7 @@ LIST_STYLES = {'bullet': 'List Bullet', 'number': 'List Number'}
 
 
 def new_document() -> DocxDocument:
+    """An empty Word document with the built-in look (font, size, line spacing)."""
     doc = Document()
     style = doc.styles['Normal']
     style.font.name = STYLE_DEFAULTS['font']
@@ -74,6 +75,7 @@ def style_run(run: Run, style: dict[str, Any], warning: bool = False) -> None:
 
 
 def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
+    """Write one template paragraph into the document, with its style and links."""
     paragraph = doc.add_paragraph()
     style = item.style
     text, links = item.text, item.links
@@ -110,6 +112,7 @@ def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
 
 
 def add_bookmark(first: DocxParagraph, last: DocxParagraph, name: str = BOOKMARK, ident: str = '0') -> None:
+    """Mark the ingredient list with a bookmark so "Atualizar documento" can find it later."""
     start = OxmlElement('w:bookmarkStart')
     start.set(qn('w:id'), ident)
     start.set(qn('w:name'), name)
@@ -138,6 +141,7 @@ def restart_numbering(
 
 
 def build_document(paragraphs: list[Paragraph]) -> DocxDocument:
+    """The whole Word document for a filled template."""
     doc = new_document()
     first: DocxParagraph | None = None
     numbers: dict[int, Any] = {}

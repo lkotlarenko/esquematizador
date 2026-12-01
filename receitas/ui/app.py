@@ -1,8 +1,9 @@
 """Main window: startup, recipe list state, controls and closing.
 
-The other parts of the window live in mixins: layout.py (building it), history.py (days),
-review.py (the review panel), workers.py (background jobs), settings_window.py,
-template_editor.py, updates.py and dialogs.py.
+The other parts of the window live in mixins: ``theme/`` (looks), ``layout.py`` (building it),
+``history.py`` (days), ``review.py`` (the review panel), ``workers/`` (background jobs and the event
+pump), ``summary.py``, ``stats_window.py``, ``settings/``, ``templates/`` (the template editor),
+``listening.py``, ``clipboard.py``, ``updates.py`` and ``dialogs.py``. See ARCHITECTURE.md.
 """
 
 import queue
@@ -64,6 +65,11 @@ class App(
     UpdatesMixin,
     Extras,
 ):
+    """The main window. Each mixin adds one area; this class holds the shared state and startup.
+
+    See ARCHITECTURE.md for the list of mixins and the threading rules.
+    """
+
     def __init__(self, root, home=None):
         self.root = root
         self.home = Path(home or APP_HOME)

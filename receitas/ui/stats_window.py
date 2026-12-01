@@ -22,6 +22,7 @@ HOW_WE_COUNT = (
 
 
 def plural(n, one, many):
+    """ "1 receita" or "3 receitas"."""
     return f'{n} {one if n == 1 else many}'
 
 
@@ -32,6 +33,8 @@ def average(value):
 
 
 class StatsMixin:
+    """The Estatísticas window (loaded in the background); mixed into ``App``."""
+
     stats_period = 'month'
 
     def stats_days(self):

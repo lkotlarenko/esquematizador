@@ -208,6 +208,7 @@ def _look(kind: str, text: str, **style: Any) -> dict[str, Any]:
 
 
 def starter_elegant() -> list[dict[str, Any]]:
+    """Sections of the "Elegante" starter: serif type, centred title, soft colours."""
     serif = {'font': 'Georgia', 'size': 12}
     return [
         _look('title', '{titulo}', font='Georgia', size=22, bold=True, align='center', color='7B2D26'),
@@ -229,6 +230,7 @@ def starter_elegant() -> list[dict[str, Any]]:
 
 
 def starter_simple() -> list[dict[str, Any]]:
+    """Sections of the "Simples" starter: title, ingredients and preparation only."""
     return [
         _look('title', '{titulo}', size=16, bold=True),
         _look('ingredients', 'Ingredientes\n{ingredientes}', list='bullet'),
@@ -238,6 +240,7 @@ def starter_simple() -> list[dict[str, Any]]:
 
 
 def starter_print() -> list[dict[str, Any]]:
+    """Sections of the "Para imprimir" starter: larger print-friendly type."""
     body = {'font': 'Times New Roman', 'size': 13}
     return [
         _look('title', '{titulo}', font='Times New Roman', size=20, bold=True, align='center'),
@@ -268,6 +271,7 @@ STARTERS = {
 
 
 def starter(key: str) -> dict[str, Any]:
+    """A complete template made from one of the starters (``STARTERS`` key)."""
     name, _, sections, options = STARTERS[key]
     return {
         'version': FORMAT_VERSION,
@@ -278,6 +282,7 @@ def starter(key: str) -> dict[str, Any]:
 
 
 def is_builtin(name: str) -> bool:
+    """True when ``name`` is the built-in "Modelo Padrão" (any letter case)."""
     return clean_name(name, check=False).casefold() == BUILTIN_NAME.casefold()
 
 
@@ -322,6 +327,7 @@ def list_style(template: dict[str, Any]) -> str:
 
 
 def clean_style(data: object) -> dict[str, Any]:
+    """A section style with every value checked; anything invalid falls back to the default."""
     style = dict(STYLE_DEFAULTS)
     if not isinstance(data, dict):
         return style
@@ -530,15 +536,18 @@ class TemplateLibrary:
         return found
 
     def names(self) -> list[str]:
+        """Every template name: the built-in model first, then the user's in alphabetical order."""
         user = sorted(self._files(), key=str.casefold)
         return [BUILTIN_NAME, *user]
 
     def exists(self, name: str) -> bool:
+        """True when a template with this name exists (letter case ignored)."""
         return is_builtin(name) or any(
             n.casefold() == clean_name(name, False).casefold() for n in self._files()
         )
 
     def get(self, name: str) -> dict[str, Any]:
+        """A copy of the named template; raises TemplateError when there is none."""
         if is_builtin(name):
             return default_template()
         for n, (_, data) in self._files().items():
@@ -554,6 +563,7 @@ class TemplateLibrary:
             return default_template()
 
     def unique_name(self, base: str) -> str:
+        """A free name based on ``base``: "Nome", then "Nome (2)", "Nome (3)"…"""
         base = clean_name(base, False)[:54] or MIGRATED_NAME
         name, i = base, 2
         while self.exists(name):
@@ -594,6 +604,7 @@ class TemplateLibrary:
         return template
 
     def duplicate(self, name: str, new_name: str | None = None) -> dict[str, Any]:
+        """Save a copy of a template under a new (or free) name and return it."""
         data = self.get(name)
         data['name'] = new_name or self.unique_name(
             f'Cópia de {data["name"]}' if not is_builtin(name) else 'Meu modelo'
@@ -601,6 +612,7 @@ class TemplateLibrary:
         return self.save(data)
 
     def create_from_starter(self, key: str) -> dict[str, Any]:
+        """Save a new template made from a starter and return it."""
         data = starter(key)
         data['name'] = self.unique_name(data['name'])
         return self.save(data)
@@ -631,11 +643,13 @@ class TemplateLibrary:
         return self.save(data)
 
     def rename(self, name: str, new_name: str) -> dict[str, Any]:
+        """Give a template a new name (the file follows) and return it."""
         data = self.get(name)
         data['name'] = clean_name(new_name)
         return self.save(data, old_name=name)
 
     def delete(self, name: str) -> None:
+        """Remove a user template; the built-in model can't be deleted."""
         if is_builtin(name):
             raise TemplateError('O Modelo Padrão vem com o programa e não pode ser excluído.')
         for n, (path, _) in self._files().items():

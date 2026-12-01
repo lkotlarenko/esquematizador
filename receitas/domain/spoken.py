@@ -139,6 +139,7 @@ _FRACTIONS = {'½': ' 1/2 ', '¼': ' 1/4 ', '¾': ' 3/4 ', '⅓': ' 1/3 ', '⁄'
 
 
 def words(text: str) -> list[str]:
+    """The words and numbers of a spoken line, without accents (fractions written out)."""
     for char, written in _FRACTIONS.items():
         text = text.replace(char, written)
     return re.findall(r'[a-z]+|\d+(?:[.,]\d+)?|/', plain(text))

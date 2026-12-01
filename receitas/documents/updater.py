@@ -197,6 +197,7 @@ CHANGED = (
 def ingredient_block(
     ingredients: str, warning: bool, source_kind: str = 'description', bullets: bool = False
 ) -> list[str]:
+    """The ingredient lines exactly as they go into the document (case, bullets, warning)."""
     lines = ingredients.lower().split('\n')
     if bullets:
         lines = [ingredient_text(line) for line in lines]
@@ -251,6 +252,7 @@ def snapshot(row: dict[str, Any], bullets: bool | None = None, case: str | None 
 
 
 def old_block(row: dict[str, Any]) -> list[str]:
+    """The ingredient lines the document had when it was last written by the app."""
     if isinstance(row.get('document_block'), list):
         return list(row['document_block'])
     return ingredient_block(

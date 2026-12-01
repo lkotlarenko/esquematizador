@@ -76,6 +76,7 @@ class DocPreview:
         self.paragraphs: list[Paragraph] = []
 
     def tag_for(self, style: dict[str, Any], role: str) -> str:
+        """The text tag for one paragraph look (made once, then reused)."""
         key = (tuple(sorted(style.items())), role)
         if key in self.tags:
             return self.tags[key]
@@ -108,6 +109,7 @@ class DocPreview:
         return name
 
     def show(self, paragraphs: list[Paragraph]) -> None:
+        """Show the paragraphs as a page, keeping the scroll position."""
         self.paragraphs = paragraphs
         t = self.text
         top = t.yview()[0]
@@ -139,10 +141,12 @@ class DocPreview:
         t.yview_moveto(top)
 
     def plain_text(self) -> str:
+        """The preview as plain text (for tests and copying)."""
         return self.text.get('1.0', 'end-1c')
 
 
 def sample_paragraphs(app: App, template: dict[str, Any]) -> list[Paragraph]:
+    """A template filled with the sample recipe, for the editor's preview."""
     return render(
         SAMPLE_RECIPE,
         template,

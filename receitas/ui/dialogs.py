@@ -100,6 +100,8 @@ GUIDE = [
 
 
 class Extras:
+    """Smaller windows: first-run guide, calendar, search, Como usar, Sobre; mixed into ``App``."""
+
     def offer_onboarding(self, first):
         marker = self.home / 'onboarding.json'
         if marker.exists():

@@ -25,11 +25,13 @@ class TimedSession(requests.Session):
     """A session that never waits forever for YouTube."""
 
     def request(self, *args: Any, **kwargs: Any) -> requests.Response:
+        """Every request with a time limit, unless one was given."""
         kwargs.setdefault('timeout', (8, 15))
         return super().request(*args, **kwargs)
 
 
 def fetch_transcript(video_id: str) -> str:
+    """The video's Portuguese captions as text; raises TranscriptUnavailable with a plain reason."""
     if not ID_RE.fullmatch(video_id):
         raise TranscriptUnavailable('O link do vídeo parece incompleto.')
     try:

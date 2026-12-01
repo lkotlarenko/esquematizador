@@ -152,5 +152,6 @@ class ScrollFrame(ttk.Frame):
             self.canvas.yview_moveto(max(0, bottom - self.canvas.winfo_height()) / total)
 
     def restyle(self) -> None:
+        """Take the background of the current theme."""
         style = self.inner.cget('style')
         self.canvas.configure(bg=self.app.colors['surface' if style == 'Surface.TFrame' else 'bg'])

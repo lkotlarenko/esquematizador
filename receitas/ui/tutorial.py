@@ -49,6 +49,8 @@ STEPS = (
 
 
 class Tutorial:
+    """The step-by-step tour of the template editor (highlights one area at a time)."""
+
     def __init__(self, editor, first=False):
         self.editor = editor
         self.app = editor.app

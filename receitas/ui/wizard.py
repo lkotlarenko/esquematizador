@@ -37,6 +37,8 @@ def on_site(label):
 
 
 class SetupWizard:
+    """The welcome guide: name, the two keys, the folder; nothing is saved until the end."""
+
     def __init__(self, app, first=False, start=0):
         self.app = app
         self.first = first

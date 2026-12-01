@@ -20,6 +20,8 @@ def time_saved(rows):
 
 
 class SummaryMixin:
+    """After a batch: the summary card, retrying failed recipes, the daily-limit offer."""
+
     def failed_rows(self):
         """Recipes whose search stopped with an error (a document already made is not counted)."""
         return [r for r in self.rows if r['status'] == 'error' and not r.get('file')]

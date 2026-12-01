@@ -5,7 +5,7 @@ installers, but some things only a real computer shows: SmartScreen and Gatekeep
 Start Menu shortcuts, *Configurações → Aplicativos*, and an update replacing a running
 program. Run this list before each release (about 30 minutes).
 
-Use a **test release**: tag a version like `v3.3.0` only after this list passes; to test
+Use a **test release**: tag a version like `vX.Y.Z` only after this list passes; to test
 updates, first install the previous release, then point the update at the new one.
 
 ## Windows (10 or 11)
@@ -37,6 +37,10 @@ since that is where most path problems appear.
    - [ ] Settings → Aparência: "Como você gostaria de ser chamada?" → the greeting says "Boa noite, <nome>!"; on a special week (set the Windows date to 24/12 to try) the band and red accents appear; changing the app's day doesn't change them; "Desativar temas especiais" removes them; radio buttons show a clear dot, selectors and check boxes are rounded at 100/125/150 %.
    - [ ] After a search, the summary card shows "Você economizou cerca de N minutos nesta lista."; ⋯ → Estatísticas opens, the four periods switch, bars grow in (instant with "Menos animação"), clicking a channel opens Procurar receitas with it; Configurações → Créditos shows the version and "Criado com 💜 pela Elly".
    - [ ] Create a document, change one ingredient in Word, then "Atualizar documento": the side-by-side window appears; "Manter o que está no Word" changes nothing; "Usar a lista nova" replaces only the list and keeps the method.
+   - [ ] With that document **still open in Word**, "Atualizar documento" shows the calm "feche o documento" explanation (three parts) and changes nothing; after closing Word it works.
+   - [ ] At 125 % and 150 % Windows scaling the text is sharp, not blurry, and the window opens at a sensible size (the app and the installed `.exe` both declare display-scale awareness).
+   - [ ] Motion (3.9): new windows fade in; a recipe card's border warms when the mouse is over it; the summary card opens smoothly; Configurações sections and the welcome guide's steps slide in; during a search the spinner turns and the bar shimmers until the first recipe is done. With "Menos animação" all of it is instant, and nothing feels slower than before while a long search runs.
+   - [ ] Special weeks (set the Windows date): 24/12 lights + snow, 31/12 confetti + sparkles, the week before Easter petals + eggs, Mother's Day rising hearts, 24/06 swaying bunting; shapes fade in and out at the edges and stop during a search.
 3. **Update from the previous release** (install the previous version first)
    - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).
    - [ ] "Atualizar agora" → the program closes, installs silently and **reopens by itself**.
@@ -66,7 +70,7 @@ since that is where most path problems appear.
 2. - [ ] Update from the previous release: the file is replaced, the app reopens;
          `Esquematizador-Linux.AppImage.anterior` is removed after the new version starts.
 
-## Copies installed from the old ZIP (3.1.x / 3.2.x bridge)
+## Copies installed from the old ZIP (3.1.x / 3.2.x)
 
-- [ ] Windows: "Nova forma de instalar" installs the real installer and reopens.
-- [ ] Mac/Linux: the update window says to download the new version and opens the release page.
+Since 3.9 the app no longer updates ZIP copies (the bridge existed from 3.3 to 3.8). Nothing to
+test: people on those versions download the installer from the site.

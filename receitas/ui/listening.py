@@ -12,6 +12,8 @@ from receitas.ui.background import run_in_background
 
 
 class ListeningMixin:
+    """Listening to videos without a written list: consent, pieces download, upkeep."""
+
     def listening_wanted(self):
         return bool(
             self.settings.get('transcript_fallback', True) and self.settings.get('listen_videos', True)

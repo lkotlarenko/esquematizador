@@ -9,6 +9,8 @@ from receitas.ui import feedback
 
 
 class HistoryMixin:
+    """Days of recipes: loading and saving, drafts, "Limpar lista" and its undo; mixed into ``App``."""
+
     def choose_date(self):
         self.calendar_window()
 

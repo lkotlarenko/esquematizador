@@ -57,18 +57,22 @@ TAG_RE = re.compile(r'\{(/?)([^{}\n]{3,30})\}')
 
 
 def tag_mode(name: str) -> str | None:
+    """The letter-case mode a ``{TAG}`` name stands for (any accepted spelling), or None."""
     return _BY_NAME.get(_key(name))
 
 
 def open_tag(mode: str) -> str:
+    """The opening tag for a case mode, e.g. ``{MAIÚSCULAS}``."""
     return '{' + TAGS[mode] + '}'
 
 
 def close_tag(mode: str) -> str:
+    """The closing tag for a case mode, e.g. ``{/MAIÚSCULAS}``."""
     return '{/' + TAGS[mode] + '}'
 
 
 def strip_tags(line: str) -> str:
+    """The line without its case tags (other text in braces is left alone)."""
     return TAG_RE.sub(lambda m: '' if tag_mode(m.group(2)) else m.group(), line)
 
 

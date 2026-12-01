@@ -12,6 +12,7 @@ from receitas.domain.extraction import clean_text, source_lines, validate_select
 
 
 def flagged(result: dict[str, Any], note: str) -> dict[str, Any]:
+    """The result marked for a look by the person, with ``note`` added to its explanation."""
     return dict(result, status='review', note=' | '.join(filter(None, [result.get('note', ''), note])))
 
 

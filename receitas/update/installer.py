@@ -204,6 +204,8 @@ def detached(args: Sequence[str | Path], cwd: Path | None = None) -> subprocess.
 
 
 class Installer:
+    """Downloads, verifies and applies one update for the way this copy was installed."""
+
     def __init__(
         self,
         release: Release,
@@ -231,6 +233,7 @@ class Installer:
 
     # --- shared steps ---------------------------------------------------------
     def download(self) -> Path:
+        """Download the update into the user-data folder, with progress; returns the file."""
         self.work.mkdir(parents=True, exist_ok=True)
         target = self.work / self.asset_name
         prune_downloads(self.work, keep=None)
@@ -270,6 +273,7 @@ class Installer:
         return target
 
     def expected_checksum(self) -> str:
+        """The SHA-256 the release publishes for this download."""
         try:
             response = requests.get(self.release.checksums_url, timeout=(10, 20))
         except requests.RequestException as exc:
@@ -283,6 +287,7 @@ class Installer:
         raise AppError('update_damaged', detail='asset missing from checksum list')
 
     def verify_checksum(self, path: Path) -> None:
+        """Raise AppError unless the downloaded file matches the published SHA-256."""
         self.progress(0.72, 'Conferindo o arquivo…')
         digest = hashlib.sha256()
         with open(path, 'rb') as handle:
@@ -342,6 +347,7 @@ class Installer:
         return detached(['/bin/sh', '-c', script])
 
     def mac_swap_script(self, dmg: Path, pid: int) -> str:
+        """The shell script that swaps the ``.app`` after the app closes (with rollback)."""
         app = self.app_dir
         mount = self.work / 'montagem'
         q = shlex.quote

@@ -69,14 +69,17 @@ class RowList(ttk.Frame):
 
     # --- Listbox-like API -------------------------------------------------------------
     def size(self) -> int:  # type: ignore[override]  # Listbox's size(), not the grid's
+        """How many rows the list has."""
         return len(self.items)
 
     def insert(self, index: int | str, text: str) -> None:
+        """Add a row at ``index`` (or ``'end'``)."""
         at = len(self.items) if index == 'end' else int(index)
         self.items.insert(at, text)
         self._rebuild()
 
     def delete(self, first: int, last: int | str | None = None) -> None:
+        """Remove one row, a range, or everything (``0, 'end'``)."""
         if first == 0 and last == 'end':
             self.items = []
         else:
@@ -87,17 +90,21 @@ class RowList(ttk.Frame):
         self._rebuild()
 
     def get(self, index: int) -> str:
+        """The text of one row."""
         return self.items[index]
 
     def selection_set(self, index: int) -> None:
+        """Select one row (an index out of range clears the selection)."""
         self.selected = index if 0 <= index < len(self.items) else None
         self._paint()
 
     def selection_clear(self, first: int = 0, last: str | None = None) -> None:  # type: ignore[override]
+        """Clear the selection."""
         self.selected = None
         self._paint()
 
     def curselection(self) -> tuple[int, ...]:
+        """The selected index in a tuple, or an empty tuple."""
         return () if self.selected is None else (self.selected,)
 
     def nearest(self, y: int) -> int:
@@ -109,6 +116,7 @@ class RowList(ttk.Frame):
         return max(0, min(len(self.items) - 1, index))
 
     def see(self, index: int) -> None:
+        """Scroll so the row is visible."""
         if not 0 <= index < len(self.items):
             return
         self.canvas.update_idletasks()
@@ -173,6 +181,7 @@ class RowList(ttk.Frame):
             row.grip.configure(bg=bg, fg=c['muted'])
 
     def restyle(self) -> None:
+        """Take the colours of the current theme."""
         c = self.app.colors
         self.canvas.configure(bg=c['field'])
         self.inner.configure(bg=c['field'])

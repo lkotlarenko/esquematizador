@@ -46,12 +46,23 @@ extend-exclude = ["dist", "build"]
 quote-style = "single"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "B", "I", "UP"]
+select = ["E", "F", "W", "B", "I", "UP", "D100", "D101", "D102", "D103", "D104", "D106"]
 ignore = [
     "E501",   # long user-facing Portuguese strings; the formatter handles code width
     "B008",
     "UP015",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Docstrings are required in the app package. Tests, build scripts and the methods of the
+# window mixins (event handlers named after what they do) are exempt.
+"tests/**" = ["D"]
+"scripts/**" = ["D"]
+"installer/**" = ["D"]
+"__main__.py" = ["D"]
+"receitas/ui/{app,cards,clipboard,dialogs,history,layout,listening,review,stats_window,summary,tutorial,updates,wizard}.py" = ["D102"]
+"receitas/ui/{settings,templates,workers}/*.py" = ["D102"]
+"receitas/ui/theme/{elements,styles,widgets}.py" = ["D102"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["receitas", "tests"]

@@ -107,6 +107,7 @@ _model_until: dict[str, float] = {}
 
 
 def check_cancel(cancel: Event | None) -> None:
+    """Stop right here (raise Cancelled) when the person pressed Pausar."""
     if cancel is not None and cancel.is_set():
         raise Cancelled()
 

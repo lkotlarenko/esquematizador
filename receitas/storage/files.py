@@ -82,10 +82,12 @@ def read_json(path: str | Path, default: Any) -> Any:
 
 
 def day_name(iso: str) -> str:
+    """A day as folder names show it: ``01-12-26``."""
     return date.fromisoformat(iso).strftime('%d-%m-%y')
 
 
 def safe_filename(name: str) -> str:
+    """A file name every system accepts (no forbidden characters, sensible length)."""
     s = (
         re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', unicodedata.normalize('NFC', name))
         .strip(' .')[:120]
@@ -107,6 +109,7 @@ def safe_filename(name: str) -> str:
 
 
 def xml_safe(text: str) -> str:
+    """The text without characters Word documents can't contain."""
     return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', text)
 
 
@@ -145,6 +148,7 @@ def publish_file(temp: Path | str, dest: Path) -> None:
 
 
 def atomic_text(path: Path, text: str) -> None:
+    """Write text so a crash never leaves a half-written file (temporary file, then replace)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix='.tmp-', dir=path.parent)

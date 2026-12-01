@@ -1,0 +1,55 @@
+# Tests
+
+Everything here runs offline: network calls are mocked, thumbnails are disabled, and the
+"Automático" theme is pinned to light (`tests/__init__.py`). Questions the app would ask in a
+dialog get the "close/cancel" answer unless a test patches `feedback.choose`/`ask` itself, so a
+forgotten question can never leave a test waiting for a click.
+
+```bash
+python -m pytest                     # everything (GUI scripts are skipped without Tk or a display)
+xvfb-run -a python -m pytest         # headless Linux, GUI scripts included
+python -m pytest -m "not gui"        # unit tests only (a few seconds)
+python -m tests.gui_elevation        # one GUI script on its own, in a real window
+mypy && ruff check . && ruff format --check .
+```
+
+## Two kinds of tests
+
+**Unit tests — `test_*.py`.** Plain `unittest` classes run by pytest. They cover everything that
+doesn't need a window: parsing, evidence checks, the per-recipe pipeline (`test_pipeline.py`),
+templates and Word output, storage and recovery, updates, the plain-language and privacy guards.
+Most of `receitas/` outside `ui/` can be tested this way; prefer it when you can.
+
+**GUI scripts — `gui_*.py`.** Each one opens the real Tk window with mocked services and drives it
+end to end (clicks, typing, events), asserting on widget state. `test_gui.py` runs every script in
+its own process with a 120 s limit, so a failure never leaves a window or an input grab behind for
+the next one, and a hang prints where it stopped (`faulthandler`). Each script ends by printing one
+summary line. They need Tk and a display: CI runs them under Xvfb on Linux and natively on Windows
+and macOS.
+
+Shared helpers live in `helpers.py`: `descendants()`, `labels()`, `button()`, `check_button()` to
+find widgets by text, and `patch_ui_writes()` to intercept history writes.
+
+## Guards worth knowing
+
+| Test | Fails when |
+|---|---|
+| `test_plain_language.py` | user-facing text contains jargon (HTTP, JSON, API, exception, timeout…) |
+| `test_privacy.py` | personal names, specific sites or local paths appear in the repository (stored only as hashes) |
+| `gui_responsive.py` | a heavy batch (with the seasonal band on) makes the window late or redraws the cards too often |
+| `gui_layout_settles.py` | a window keeps resizing itself (wrap length ↔ size feedback loops) |
+| `gui_elevation.py` | an animation misbehaves, redraws the cards, keeps a timer running when idle, or ignores **Menos animação** |
+| `test_release_script.py` | the code version has no changelog section, or its notes wouldn't read well in the update window |
+
+## Writing a new test
+
+- Behaviour without a window → a `test_*.py` unit test. Use synthetic video ids
+  (`Abc123xyz_0`), placeholder names and `https://exemplo.com/...`; never real keys or e-mails.
+- Behaviour in the window → extend the closest `gui_*.py` script, or add a new one with a
+  `main()` and the `if __name__ == '__main__': main()` guard; `test_gui.py` finds it by name.
+  Open the window at a small size too (compact layout), and pump events with `root.update()`
+  rather than sleeping.
+- Timing: never assert on a state that a background job may already have changed — check it
+  before running the event loop, or wait for the end state with a deadline.
+- Patch services where they are looked up, e.g. `receitas.services.pipeline.extract` or
+  `receitas.ui.workers.search.youtube`.

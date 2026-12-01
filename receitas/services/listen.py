@@ -69,6 +69,7 @@ def duration_minutes(iso: str) -> float | None:
 
 
 def prune_temp(home: Path) -> None:
+    """Remove audio left behind by an earlier run."""
     folder = Path(home) / TEMP
     if folder.is_dir():
         for path in folder.iterdir():
@@ -240,6 +241,7 @@ def display_text(sources: dict[str, Any]) -> tuple[str, dict[tuple[str, int], in
 
 
 def flagged(initial: dict[str, Any], *notes: str, issue: str = 'transcript_unavailable') -> dict[str, Any]:
+    """The result marked for review, with notes added and the issue recorded."""
     return dict(
         initial,
         status='review',

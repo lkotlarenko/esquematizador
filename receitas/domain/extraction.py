@@ -43,6 +43,10 @@ SCHEMA = {
 
 
 def validate_selection(raw: dict[str, Any], description: str) -> dict[str, Any]:
+    """Check the model's answer against the description: every item must quote a real line.
+
+    Returns the list with its evidence and a status (grounded, review or error).
+    """
     lines = source_lines(description)
     evidence: list[dict[str, Any]] = []
     seen = set()
@@ -108,6 +112,7 @@ def validate_selection(raw: dict[str, Any], description: str) -> dict[str, Any]:
 
 
 def combine(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+    """Merge two readings of the same description; any disagreement asks for a review."""
     if a['status'] != 'grounded' or b['status'] != 'grounded' or a['evidence'] != b['evidence']:
         a = dict(a)
         a['status'] = 'review'

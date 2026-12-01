@@ -25,6 +25,8 @@ VIDEO_URL = 'https://www.youtube.com/watch?v='
 
 @dataclass
 class Paragraph:
+    """One paragraph of a filled template: its text, look and role, shared by Word and the preview."""
+
     text: str
     style: dict[str, Any]
     # text: ordinary line · item: one ingredient · listed: a line of a bulleted/numbered
@@ -49,6 +51,7 @@ SAMPLE_RECIPE = {
 def values_for(
     recipe: dict[str, Any], iso: str, author: str = '', brand: dict[str, Any] | None = None
 ) -> dict[str, Any]:
+    """The wildcard values (``{titulo}``, ``{link}``, ``{ingredientes}``…) for one recipe."""
     opts = options(brand)
     name = recipe_title(recipe['name']) or f'Receita {recipe["id"]}'
     handle = opts['social_handle'].strip()

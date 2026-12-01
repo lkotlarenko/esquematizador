@@ -24,6 +24,7 @@ from receitas.services.http import Cancelled, ServiceError, request
 def select(
     recipe: dict[str, Any], settings: dict[str, Any], key: str, second: bool = False
 ) -> dict[str, Any]:
+    """Ask the model for the ingredient lines of a description, with quotes as evidence."""
     if not recipe['description'].strip():
         return {
             'ingredients': '',
@@ -74,6 +75,7 @@ def select(
 def audit(
     recipe: dict[str, Any], primary: dict[str, Any], settings: dict[str, Any], key: str
 ) -> dict[str, Any]:
+    """A second reading that checks the first one against the description."""
     model = settings.get('cleanup_model', DEFAULT_SECOND)
     if model in _UNAVAILABLE:
         model = SECOND_FALLBACK[model]
@@ -140,6 +142,7 @@ def _second_reading(body: dict[str, Any], model: str, settings: dict[str, Any], 
 
 
 def extract(recipe: dict[str, Any], settings: dict[str, Any], key: str) -> dict[str, Any]:
+    """The ingredient list for one recipe, with the second reading the settings ask for."""
     if settings.get('cleanup_pass', False):
         # One extraction + one dependent audit, not three calls per recipe.
         a = select(recipe, settings, key)

@@ -48,6 +48,7 @@ SECOND_FALLBACK = {'qwen/qwen3.8-27b': 'openai/gpt-oss-20b'}
 
 
 def family(model: str) -> str:
+    """The model family (gpt-oss, qwen…) that decides which request options apply."""
     if model.startswith('openai/gpt-oss'):
         return 'gpt-oss'
     if model.startswith('qwen/'):
@@ -73,6 +74,7 @@ def request_options(model: str, profile: str, second: bool) -> dict[Any, Any]:
 
 
 def effort(model: str, profile: str, second: bool) -> str | None:
+    """The reasoning effort to ask for (by speed profile), or None when the model has none."""
     if model not in MODELS:
         return None
     if profile == 'fast':

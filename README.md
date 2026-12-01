@@ -162,7 +162,7 @@ Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de 
 
 ### Datas especiais
 
-Nas semanas de **Natal**, **Ano Novo**, **Páscoa**, **Dia das Mães** e **Festa Junina**, o programa ganha cores e enfeites suaves no alto da janela (neve, brilhos, pétalas, coraçõezinhos ou bandeirinhas) e uma saudação especial, como *"Feliz Natal, Ana!"*. Os enfeites param enquanto o programa busca receitas e ficam parados com **Menos animação**. Prefere sem? **Configurações → Aparência → Desativar temas especiais (não recomendado)**.
+Nas semanas de **Natal**, **Ano Novo**, **Páscoa**, **Dia das Mães** e **Festa Junina**, o programa ganha cores e enfeites suaves no alto da janela (luzinhas e neve, confetes e brilhos, ovinhos e pétalas, coraçõezinhos subindo ou bandeirinhas balançando) e uma saudação especial, como *"Feliz Natal, Ana!"*. Os enfeites param enquanto o programa busca receitas e ficam parados com **Menos animação**. Prefere sem? **Configurações → Aparência → Desativar temas especiais (não recomendado)**.
 
 ### Pausar e fechar
 
@@ -280,15 +280,18 @@ ESQUEMATIZADOR_HOME=/tmp/esq-dev python .
 python -m pytest                      # unit tests + GUI tests (GUI is skipped without Tk/display)
 xvfb-run -a python -m pytest          # headless Linux, runs the GUI tests too
 python -m pytest -m "not gui"         # unit tests only
+mypy                                  # type check (config in pyproject.toml)
 ruff check . && ruff format --check .
 ```
+
+[tests/README.md](tests/README.md) explains the two kinds of tests and how to write new ones.
 
 - **Unit tests** (`tests/test_*.py`) are offline: every network call is mocked, thumbnails are disabled, and the "automatic" theme is pinned to light (see `tests/__init__.py`).
 - **GUI tests** (`tests/gui_*.py`) drive the real Tk window end to end with mocked services. `tests/test_gui.py` runs each one in its own process; each can also run alone (`python -m tests.gui_experience`).
 - **Plain-language guard**: `tests/test_plain_language.py` fails if user-facing strings contain jargon (HTTP, JSON, API, traceback, exception, timeout, rate limit, raw codes…). Model prompts live in `receitas/domain/prompts.py`, which is exempt; labels copied verbatim from external websites are wrapped in `on_site()`.
 - **Privacy guard**: `tests/test_privacy.py` fails if personal names, specific sites or local machine paths appear anywhere in the repo. Forbidden words are stored only as SHA-256 hashes.
 
-CI (`.github/workflows/ci.yml`) runs ruff, then the full suite on Ubuntu (Python 3.10 and 3.13, GUI under Xvfb) and on Windows (Python 3.12), then builds the distributable ZIP as an artifact.
+CI (`.github/workflows/ci.yml`) runs ruff and mypy, then the full suite on Ubuntu (Python 3.10, 3.12 and 3.13, GUI under Xvfb), Windows and macOS (Python 3.12) with the exact dependency versions the installers ship.
 
 ## Building the installers
 
@@ -319,8 +322,8 @@ python installer/build.py linux    # Esquematizador-Linux.AppImage (pinned appim
 4. Commit, then tag and push:
 
 ```bash
-git tag v3.2.0
-git push origin v3.2.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 `.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), writes one `SHA256SUMS.txt` for everything, and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
@@ -335,61 +338,26 @@ git push origin v3.2.0
 | Windows installer | A hidden PowerShell runs the new installer with `/VERYSILENT /RELAUNCH=1 /LOG=…`; Inno closes the app, upgrades in place and reopens it. If the installer fails (Inno rolls back), the helper reopens the old version with `--update-failed <code>`, which shows the friendly error; the log is `<dados>/atualizacao/instalacao.log`. |
 | AppImage | Replaces the AppImage file (old one kept as `.anterior` until the new version has started) and reopens after the app exits. |
 | macOS `.app` | Mounts the `.dmg`, swaps the `.app` with a backup (restored on failure, removed once the new version starts) and reopens it; if the image can't be mounted the old app reopens. |
-| Old ZIP (`.pyz`) | On Windows it moves to the installer ("Nova forma de instalar"). Since 3.3 releases have no ZIP, so ZIP copies on Mac/Linux get a "Baixe a versão nova" window pointing to the download page. |
 
 - Downloaded installers are deleted at the next start; the update folder never grows.
+- Copies run from the source files (or the old ZIP from before 3.3) don't update themselves; the download page has the installers.
 
 - Settings, keys, templates and history live in the user-data folder and are never touched by an install, update or uninstall.
 
 ## Architecture
 
-```
-__main__.py              startup wrapper: friendly error message + startup.log; --check, --apply-update
-receitas/
-  errors.py              plain-language catalog: every failure kind → what happened / why / what to try
-  config/                user configuration (defaults, validation + migration, config.json store)
-  domain/                pure logic, no I/O
-    parsing.py           find YouTube links + recipe names in pasted e-mail text
-    extraction.py        strict JSON selection, quote-level evidence validation
-    prompts.py           instructions sent to the AI model (not user-facing)
-    audit.py language.py models.py
-    review.py            card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
-    spoken.py            ingredients from speech: number words, clean-line check, filler trimming, token budget
-    arrange.py           mixes ingredient order so it looks mixed (local, after both readings)
-  documents/             Word output
-    templates.py         template schema (sections + styles), the built-in model, JSON library, 3.1 migration
-    template.py          fills a template with one recipe → styled paragraphs (shared by Word, preview)
-    casing.py            letter case per section and {MAIÚSCULAS}…{/MAIÚSCULAS}-style wrapping tags
-    writer.py            paragraphs → .docx, ingredient bookmark; never overwrites
-    updater.py           "Atualizar documento": finds the list by bookmark (or 3.1 headings), atomic swap
-    formatting.py        social/link helpers, legacy settings migration
-  services/              network adapters: http (retries, cooldowns, cancellation, error kinds),
-                         youtube, groq, drive, transcript, keys
-    listen.py            no-list fallback: captions + audio (yt-dlp) → Groq Whisper → dual-source reading + Qwen check
-    components.py        yt-dlp/Deno downloaded on first use, SHA-256 verified, self-updating (user data)
-  storage/               atomic files, per-row history recovery, single-instance lock
-  system/                open files, taskbar identity
-  update/                release lookup, per-install-type updates, apply (swap + rollback)
-installer/               PyInstaller spec, Inno Setup script, AppImage files, build.py
-docs/                    the website (index.html, styles.css, site.js; published by .github/workflows/pages.yml) and TESTING.md
-  ui/
-    app.py               App: startup, list state, controls, closing (the mixins below do the rest)
-    history.py           days: load/save, drafts, "Limpar lista" and its undo
-    review.py            review panel: open, edit, approve, previews, the video
-    summary.py           after a batch: summary card, retry failed recipes, daily-limit retry offer
-    stats_window.py      Estatísticas window; charts.py draws its ranked/split bars (domain/stats.py does the math)
-    layout.py            the "Hoje" screen: paste card, progress/summary cards, list + review panel
-    cards.py             RecipeCard / RecipeList and the thumbnail cache
-    theme.py assets.py   palette, Pillow-drawn rounded shapes and icons, light/dark/high contrast
-    system_theme.py      follows the computer's light/dark setting
-    feedback.py          toasts, themed questions, the three-part error window
-    workers.py           background jobs and the event pump
-    template_editor.py   template manager, section editor, wildcard chips, undo/redo, drag-to-reorder
-    doc_preview.py       page-like document preview and the "Ver no Word" samples
-    settings_window.py wizard.py dialogs.py updates.py launcher.py
-```
+The folders, how a pasted e-mail becomes a Word document, the threading model (workers never touch
+Tk; an event pump gathers their updates), the files in the user-data folder, the theme and the
+animation budget are described in **[ARCHITECTURE.md](ARCHITECTURE.md)**. In short:
 
-**Data flow.** Pasted text goes through `parsing.parse_email` and becomes one row per video. A background worker fetches the YouTube metadata. Next, `services.groq.extract` asks the model for line and quote pairs, and `domain.extraction.validate_selection` accepts only quotes that appear word for word in the description. An optional audit pass follows, then glossary, lowercase and shuffle. Approved rows go to `documents.writer.save_document`, and optionally to Drive. Workers never touch Tk: they push events onto a queue that the UI polls every 80 ms, and each finished row is checkpointed to `days/<date>.json` immediately.
+```
+receitas/
+  domain/      pure logic: parsing, evidence checks, card states, statistics, seasons
+  services/    YouTube, Groq, Google Drive, captions, audio pieces; pipeline.py reads one recipe
+  documents/   templates and Word/PDF output
+  config/ storage/ system/ update/
+  ui/          the Tk window: App + mixins, and shared building blocks (feedback, motion, charts…)
+```
 
 ## Configuration
 
@@ -417,7 +385,7 @@ Windows releases are signed with free code signing provided by [SignPath.io](htt
 
 ## Contributing
 
-1. Branch from `main`, keep commits focused, and open a pull request. CI must pass.
+1. Branch from `main`, keep commits focused, and open a pull request (the template has a short checklist). CI must pass. Start with [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Never commit personal names, specific websites or handles, real API keys or local paths. Use generic placeholders (`@seu_perfil`, `https://exemplo.com/...`) and synthetic video IDs in tests.
 3. Keep network and file I/O off the Tk thread. Show problems through `receitas/errors.py` kinds and `ui/feedback.py`, never raw exceptions.
 4. Add or update tests with every behavior change; GUI changes should extend a `tests/gui_*.py` script.

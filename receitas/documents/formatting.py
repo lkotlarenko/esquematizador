@@ -66,10 +66,12 @@ CREDIT_LINE = 'Receita escrita por $Author$ em {date}.'
 
 
 def options(values: dict[Any, Any] | None = None) -> dict[str, Any]:
+    """The document options (profile, links, credit…), with defaults for anything missing."""
     return {k: (values or {}).get(k, v) for k, v in FORMAT_DEFAULTS.items()}
 
 
 def migrate_template(template: str) -> str:
+    """Turn a 3.1 text template into the current wildcards, changing only the known old lines."""
     # Only replace the known old standard lines; custom surrounding text stays intact.
     template = template.replace('$Link$- $ChannelName$', '$Link$\n$ChannelName$').replace(
         _LEGACY_PLACEHOLDER, '$SocialHandle$'
@@ -117,11 +119,13 @@ def recipe_title(name: str) -> str:
 
 
 def ingredient_text(line: str) -> str:
+    """An ingredient line without a bullet copied from the description (quantities stay)."""
     # Strip redundant source bullets, but never a numeric quantity or negative sign.
     return re.sub(r'^(?:[•●▪◦‣]\s*|[-–—*]\s+)+', '', line.strip())
 
 
 def is_ingredient(line: str) -> bool:
+    """True for a real ingredient line (not a heading such as "Massa:" or an empty line)."""
 
     text = line.strip()
     heading = bool(
@@ -137,6 +141,7 @@ def is_ingredient(line: str) -> bool:
 
 
 def apply_ingredient_style(paragraph: Paragraph, line: str, bullets: bool) -> None:
+    """Format an updated ingredient paragraph like the rest of the list (bullets or plain)."""
     if bullets and is_ingredient(line):
         paragraph.style = 'List Bullet'
         paragraph.paragraph_format.space_after = Pt(0)
@@ -148,6 +153,7 @@ def apply_ingredient_style(paragraph: Paragraph, line: str, bullets: bool) -> No
 
 
 def valid_https_url(value: str) -> bool:
+    """True for a plain ``https://`` address with a real host name and no login inside."""
     try:
         url = urlsplit(value)
         return (
@@ -164,6 +170,7 @@ def valid_https_url(value: str) -> bool:
 
 
 def validate_options(values: dict[str, Any] | None) -> dict[str, Any]:
+    """The document options, checked; raises ValueError with a plain message when one is unusable."""
     opts = options(values)
     for key in BRAND_KEYS:
         if not isinstance(opts[key], str) or any(ord(c) < 32 for c in opts[key]) or len(opts[key]) > 2000:
@@ -180,6 +187,7 @@ def validate_options(values: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def hyperlink(paragraph: Paragraph, label: str, url: str) -> None:
+    """Add a clickable link to a Word paragraph."""
     rid = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
     link = OxmlElement('w:hyperlink')
     link.set(qn('r:id'), rid)

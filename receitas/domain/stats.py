@@ -46,10 +46,12 @@ STOPWORDS = set(
 
 
 def is_speech(row: dict[str, Any]) -> bool:
+    """True when the list came from the video's speech or captions."""
     return row.get('source_kind') == 'transcript'
 
 
 def ingredient_count(row: dict[str, Any]) -> int:
+    """How many ingredient lines a recipe has."""
     return sum(1 for line in str(row.get('ingredients', '')).splitlines() if line.strip())
 
 
@@ -74,6 +76,7 @@ def saved_minutes(row: dict[str, Any]) -> float:
 
 
 def metrics_for(row: dict[str, Any], seconds: float) -> dict[str, Any]:
+    """The record kept with a finished recipe for the statistics (source, size, app time)."""
     return {
         'source': 'speech' if is_speech(row) else 'description',
         'ingredients': ingredient_count(row),
@@ -120,6 +123,7 @@ def short_minutes(minutes: float) -> str:
 
 
 def period_start(period: str, today: date) -> date:
+    """First day of the period shown in Estatísticas (week, month, year or all time)."""
     if period == 'week':
         return today - timedelta(days=today.weekday())  # Monday
     if period == 'month':

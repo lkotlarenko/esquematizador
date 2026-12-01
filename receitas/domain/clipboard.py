@@ -25,6 +25,7 @@ def new_recipes(
 
 
 def message(count: int) -> str:
+    """The question shown when copied text contains recipe links."""
     if count == 1:
         return 'Encontrei 1 receita na sua área de transferência. Deseja adicioná-la à lista?'
     return f'Encontrei {count} receitas na sua área de transferência. Deseja adicioná-las à lista?'

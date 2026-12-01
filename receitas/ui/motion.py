@@ -17,21 +17,25 @@ FRAME_MS = 16
 
 
 def ease_out_cubic(t: float) -> float:
+    """Starts fast, settles gently (for things arriving)."""
     t = min(1.0, max(0.0, t))
     return 1 - (1 - t) ** 3
 
 
 def ease_in_cubic(t: float) -> float:
+    """Starts gently, leaves fast (for things going away)."""
     t = min(1.0, max(0.0, t))
     return t**3
 
 
 def ease_in_out(t: float) -> float:
+    """Gentle at both ends."""
     t = min(1.0, max(0.0, t))
     return 4 * t**3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
 
 
 def mix(start: int, end: int, fraction: float) -> float:
+    """The value ``fraction`` of the way from ``start`` to ``end``."""
     return start + (end - start) * fraction
 
 
@@ -52,6 +56,7 @@ class Motion:
 
     @property
     def running(self) -> bool:
+        """True while any tween is moving."""
         return self.job is not None
 
     def tween(
@@ -88,6 +93,7 @@ class Motion:
             self.job = self.root.after(FRAME_MS, self._tick)
 
     def cancel(self, key: str | tuple[Any, ...]) -> None:
+        """Stop the tween with this key where it is (its ``done`` is not called)."""
         self.tweens = [t for t in self.tweens if t['key'] != key]
 
     def _safe(self, fn: Callable[..., Any], *args: Any) -> bool:

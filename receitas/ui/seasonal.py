@@ -88,15 +88,18 @@ class SeasonBand(tk.Canvas):
         self.restyle()
 
     def restyle(self) -> None:
+        """Take the colours of the current theme and draw the band again."""
         self.configure(bg=self.app.colors['bg'])
         self.draw()
 
     @property
     def animating(self) -> bool:
+        """True while the band's timer runs."""
         return self.job is not None
 
     # --- drawing ----------------------------------------------------------------------
     def colours(self) -> tuple[str, str, str]:
+        """The season's two effect colours and its accent."""
         c = self.app.colors
         return c.get('effect', c['accent']), c.get('effect_alt', c['pale']), c['accent']
 
@@ -105,6 +108,7 @@ class SeasonBand(tk.Canvas):
             self.draw()
 
     def draw(self) -> None:
+        """Draw the season's motif for the current width and start moving it."""
         self.delete('all')
         self.items = []
         self.stop()
@@ -283,6 +287,7 @@ class SeasonBand(tk.Canvas):
 
     # --- motion -----------------------------------------------------------------------
     def should_rest(self) -> bool:
+        """True while the band should stay still: busy, minimised, hidden or closing."""
         app = self.app
         if getattr(app, 'closed', False) or not self.winfo_exists():
             return True
@@ -293,10 +298,12 @@ class SeasonBand(tk.Canvas):
         return hidden or getattr(app, 'busy', False)
 
     def start(self) -> None:
+        """Start the timer (never with "Menos animação")."""
         if self.job is None and self.season and not self.app.settings.get('reduce_motion', False):
             self.job = self.after(FRAME_MS, self.tick)
 
     def stop(self) -> None:
+        """Stop the timer."""
         if self.job is not None:
             try:
                 self.after_cancel(self.job)
@@ -305,6 +312,7 @@ class SeasonBand(tk.Canvas):
             self.job = None
 
     def tick(self) -> None:
+        """One timer beat: a frame when awake, a slow check when resting."""
         self.job = None
         if self.app.settings.get('reduce_motion', False) or not self.season:
             return

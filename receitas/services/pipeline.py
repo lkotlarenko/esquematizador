@@ -3,7 +3,7 @@
     YouTube details ─► first reading of the description ─► (no list?) captions / audio
                     ─► final checks (glossary, casing, order) ─► the row, ready for review
 
-The window's worker (``ui/workers.py``) only runs this in a thread pool and turns the results into
+The window's worker (``ui/workers/search.py``) only runs this in a thread pool and turns the results into
 events for the cards. Everything here is plain Python, so it can be tested without Tk.
 """
 

@@ -202,6 +202,7 @@ class CompareDialog:
         self.buttons[0].focus_set()
 
     def answer(self, value: bool | None) -> None:
+        """Close the dialog with this answer."""
         self.result = value
         if self.window.winfo_exists():
             self.window.destroy()
@@ -324,6 +325,7 @@ class ErrorDialog:
         (next(iter(self.buttons.values())) if self.buttons else w).focus_set()
 
     def toggle_details(self) -> None:
+        """Show or hide the technical details (for someone helping her)."""
         if self.details_frame is None:
             return
         if self.details_frame.winfo_manager():
@@ -334,10 +336,12 @@ class ErrorDialog:
             self.toggle.configure(text='Ocultar detalhes técnicos')
 
     def run(self, callback: Callable[[], object]) -> None:
+        """Close the window, then run the chosen action (e.g. open Configurações)."""
         self.close()
         callback()
 
     def close(self) -> None:
+        """Close the window if it is still open."""
         if self.window.winfo_exists():
             self.window.destroy()
 
@@ -361,6 +365,10 @@ class Toaster:
         action_label: str = 'Desfazer',
         duration: int | None = None,
     ) -> dict[str, Any]:
+        """Show a short message at the bottom of the window; returns its record.
+
+        ``action`` adds a button (e.g. Desfazer); the toast leaves by itself after ``duration`` ms.
+        """
         app = self.app
         c = app.colors
         icon = {'success': 'check', 'info': 'sparkle', 'warning': 'alert', 'undo': 'trash'}.get(kind, 'check')
@@ -448,5 +456,6 @@ class Toaster:
             self.holder.place_forget()
 
     def dismiss_all(self) -> None:
+        """Close every toast now."""
         for record in list(self.active):
             self._dismiss(record)

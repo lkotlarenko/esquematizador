@@ -24,6 +24,7 @@ from receitas.ui.doc_preview import sample_paragraphs
 
 
 def section_title(sec):
+    """How a section is named in the editor's list: its kind and the start of its text."""
     label = KINDS[sec['kind']][0]
     first = next(
         (strip_tags(line).strip() for line in sec['text'].split('\n') if strip_tags(line).strip()), ''

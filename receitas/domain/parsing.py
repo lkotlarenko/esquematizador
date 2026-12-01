@@ -19,6 +19,7 @@ ID_RE = re.compile(r'[A-Za-z0-9_-]{11}\Z')
 
 
 def video_id(url: str) -> str | None:
+    """The 11-character YouTube id in a link (any common form), or None."""
     if not re.match(r'https?://', url, re.I):
         url = 'https://' + url
     try:
@@ -52,6 +53,7 @@ def video_id(url: str) -> str | None:
 
 
 def parse_email(text: str) -> tuple[Any, ...]:
+    """Find the recipe links in pasted e-mail text: ``(rows, duplicates)``, one row per video."""
     out = []
     seen = set()
     duplicates = 0

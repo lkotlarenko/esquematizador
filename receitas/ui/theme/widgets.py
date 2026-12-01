@@ -17,8 +17,10 @@ SPACE = {'xs': 4, 'sm': 8, 'md': 12, 'lg': 16, 'xl': 24, 'xxl': 32}
 
 
 class WidgetsMixin:
+    """Small building blocks: icon, scaled sizes, spacing, cards, text boxes, text size."""
+
     def install_icon(self):
-        # The image is embedded inside the zipapp, independent of the working directory.
+        # Read through the package, so it works from the source files and from the installed app.
         try:
             data = pkgutil.get_data('receitas', 'icon.png')
             if data:

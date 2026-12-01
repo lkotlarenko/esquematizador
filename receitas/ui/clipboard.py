@@ -20,6 +20,8 @@ MAX_DISMISSED = 500
 
 
 class ClipboardMixin:
+    """Notices recipe links copied elsewhere and offers to add them; mixed into ``App``."""
+
     # --- state -----------------------------------------------------------------
     def clip_state(self):
         if not hasattr(self, '_clip'):

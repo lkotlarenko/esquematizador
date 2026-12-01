@@ -107,6 +107,8 @@ class ThumbnailCache:
 
 
 class RecipeCard(ttk.Frame):
+    """One recipe in the list: thumbnail, name, channel, badge and a plain explanation."""
+
     def __init__(self, recipe_list, vid):
         super().__init__(recipe_list.inner, style='Card.TFrame', padding=recipe_list.app.space('lg'))
         self.list = recipe_list

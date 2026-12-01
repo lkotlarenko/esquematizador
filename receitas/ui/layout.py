@@ -33,6 +33,7 @@ MONTHS_LOWER = (
 
 
 def friendly_date(iso):
+    """A date as the header shows it: "terça, 1 de dezembro"."""
     d = date.fromisoformat(iso)
     return f'{WEEKDAYS[d.weekday()]}, {d.day} de {MONTHS_LOWER[d.month - 1]}'
 
@@ -69,6 +70,8 @@ MENU_ITEMS = [
 
 
 class LayoutMixin:
+    """The main screen: header, paste card, progress and summary cards, list and review panel."""
+
     def build(self):
         px = self.px
         # The special weeks' decorative band (hidden on ordinary days); it sits above everything.

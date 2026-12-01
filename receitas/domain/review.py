@@ -20,6 +20,7 @@ def needs_warning(recipe: dict[str, Any]) -> bool:
 
 
 def eligible_for_export(recipe: dict[str, Any], automatic: bool = False) -> bool:
+    """True when a recipe can become a Word document now: approved, or already read in automatic mode."""
     if recipe.get('file'):
         return False
     if recipe.get('approved'):
@@ -44,11 +45,14 @@ BADGE_LABELS = {
 
 @dataclass(frozen=True)
 class CardState:
+    """What a recipe card shows: its badge kind and a plain explanation."""
+
     kind: str
     explanation: str
 
     @property
     def label(self) -> str:
+        """The badge text, e.g. "Pronta" or "Dê uma olhadinha"."""
         return BADGE_LABELS[self.kind]
 
 

@@ -10,6 +10,8 @@ from receitas.ui import assets
 
 
 class ElementsMixin:
+    """Builds the Pillow-drawn ttk elements (rounded boxes for each state)."""
+
     def _image(self, pil):
         photo = ImageTk.PhotoImage(pil, master=self.root)
         self._theme_images.append(photo)

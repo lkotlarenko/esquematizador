@@ -54,6 +54,7 @@ def app_home() -> Path:
 
 
 def clean_keys(data: Any) -> dict[str, str]:
+    """The saved API keys, normalised; raises ValueError when the stored value is not a mapping."""
     if not isinstance(data, dict):
         raise ValueError('Chaves inválidas')
     keys = {}
@@ -66,6 +67,10 @@ def clean_keys(data: Any) -> dict[str, str]:
 
 
 def clean_config(data: Any, problems: list[str] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Validate a loaded ``config.json`` (and migrate older versions): ``(settings, keys)``.
+
+    Settings with invalid values go back to their defaults and are named in ``problems``.
+    """
     if not isinstance(data, dict) or not isinstance(data.get('settings', {}), dict):
         raise ValueError('Configuração inválida')
     version = data.get('version', CONFIG_VERSION)
@@ -143,6 +148,7 @@ class ConfigStore:
         self.path = self.home / CONFIG_NAME
 
     def exists(self) -> bool:
+        """True when there is a configuration to load (current or from an older version)."""
         return (
             self.path.exists() or (self.home / LEGACY_SETTINGS).exists() or (self.home / LEGACY_KEYS).exists()
         )

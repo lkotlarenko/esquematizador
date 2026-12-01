@@ -6,6 +6,7 @@ _VERSION = re.compile(r'^v?(\d+)\.(\d+)(?:\.(\d+))?$')
 
 
 def parse(text: str) -> tuple[int, int, int]:
+    """A version string such as "3.9.0" (or "v3.9.0") as numbers; raises ValueError otherwise."""
     match = _VERSION.match(str(text).strip())
     if not match:
         raise ValueError(f'not a version: {text!r}')

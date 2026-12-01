@@ -89,6 +89,7 @@ def display_name(settings: dict[Any, Any]) -> str:
 
 
 def time_of_day(hour: int) -> str:
+    """The greeting for the hour: "Bom dia", "Boa tarde" or "Boa noite"."""
     if 5 <= hour < 12:
         return 'Bom dia'
     if 12 <= hour < 18:

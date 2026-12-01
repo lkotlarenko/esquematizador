@@ -22,6 +22,8 @@ SNOOZE = timedelta(days=1)
 
 
 class UpdatesMixin:
+    """Checking for, offering and installing updates; mixed into ``App``."""
+
     # --- state -------------------------------------------------------------
     def update_state_path(self):
         return self.home / 'update-state.json'
@@ -206,6 +208,8 @@ class UpdatesMixin:
 
 
 class UpdateDialog:
+    """The "Atualização encontrada" window: what changed, then the download with progress."""
+
     def __init__(self, app, release):
         self.app = app
         self.release = release

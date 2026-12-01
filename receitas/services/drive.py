@@ -113,6 +113,7 @@ def _with_retries(
 
 
 def sync_local(path: Path, root: Path, iso: str, sleep: Callable[..., Any] = time.sleep) -> str:
+    """Copy a document into the Google Drive for desktop folder (day folder inside); returns where."""
     if root and not Path(root).is_dir() and Path(root).parent.is_dir() and Path(root).name == RECEITAS:
         Path(root).mkdir(exist_ok=True)  # the "Receitas" folder inside Meu Drive is ours to create
     return _with_retries(lambda: _sync_local(path, root, iso), sleep=sleep)
@@ -187,6 +188,7 @@ RETRIES = 3
 
 
 def connect_drive(settings: dict[str, Any], token_path: str | Path, interactive: bool = False) -> Any:
+    """A Google Drive client; with ``interactive`` the browser opens to sign in when needed."""
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
@@ -234,10 +236,12 @@ def connect_drive(settings: dict[str, Any], token_path: str | Path, interactive:
 
 
 def quote(s: str) -> str:
+    """Escape a value for a Drive search query."""
     return s.replace('\\', '\\\\').replace("'", "\\'")
 
 
 def lookup(drive: Any, q: str) -> list[Any]:
+    """Every Drive file matching a search query (all result pages)."""
     out = []
     page = None
     while True:
@@ -258,6 +262,7 @@ def lookup(drive: Any, q: str) -> list[Any]:
 
 
 def folder(drive: Any, parent: str, name: str, marker: str) -> str:
+    """The id of a folder inside ``parent``, created when missing (marked so it is found again)."""
     q = f"'{quote(parent)}' in parents and mimeType = '{FOLDER}' and name = '{quote(name)}'"
     existing = lookup(drive, q)
     if len(existing) > 1:
@@ -324,6 +329,7 @@ def test_api(settings: dict[str, Any], token_path: str | Path, drive: Any = None
 def upload_drive(
     path: Path, settings: dict[str, Any], iso: str, token_path: str | Path, recipe_id: str, drive: Any = None
 ) -> str:
+    """Upload a document to the day's folder on Google Drive; returns its web link."""
     try:
         from googleapiclient.http import MediaFileUpload
 
@@ -383,6 +389,7 @@ def remember_folders(home: Path, root_id: str, iso: str, day_id: str) -> None:
 
 
 def folder_url(folder_id: str) -> str:
+    """The web address of a Drive folder."""
     return f'https://drive.google.com/drive/folders/{folder_id}'
 
 

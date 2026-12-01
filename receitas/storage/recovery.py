@@ -152,12 +152,14 @@ def load_rows(path: str | Path, notices: list[str]) -> list[dict[str, Any]]:
 
 
 def clean_draft(data: object) -> str:
+    """The saved draft of the paste box; raises ValueError when damaged."""
     if not isinstance(data, str):
         raise ValueError('Rascunho inválido')
     return data
 
 
 def clean_cleared(data: object) -> dict[str, Any]:
+    """The copy kept by "Limpar lista" for undo; raises ValueError when damaged."""
     if not isinstance(data, dict):
         raise ValueError('Cópia inválida')
     return {'rows': clean_rows(data['rows']), 'input': clean_draft(data.get('input', ''))}
@@ -184,7 +186,7 @@ def diagnostic(home: str | Path, exc: BaseException, context: str) -> None:
 
 
 class AlreadyRunning(Exception):
-    pass
+    """Another copy of the app is already open."""
 
 
 class InstanceLock:

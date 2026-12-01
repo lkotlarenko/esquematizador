@@ -9,6 +9,7 @@ from receitas.services.http import ServiceError, request
 
 
 def youtube(ids: list[str], key: str, cancel: Event | None = None) -> dict[Any, Any]:
+    """Title, channel, description and length of each video, by id (missing ones are left out)."""
     if not key:
         raise ServiceError('youtube_key_missing')
     result = {}

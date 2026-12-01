@@ -13,6 +13,8 @@ from receitas.ui.theme.palette import BADGE_ICONS, mix_colour, palette_for, pick
 
 
 class StylesMixin:
+    """Builds every ttk style from the current palette (see ``style()``)."""
+
     def style(self):
         if not hasattr(self, '_icon_cache'):
             self._icon_cache = {}

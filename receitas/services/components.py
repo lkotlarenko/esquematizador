@@ -128,11 +128,13 @@ def smoke_test(path: Path) -> bool:
 
 
 def machine() -> str:
+    """This computer's processor family as the downloads name it: ``arm64`` or ``x64``."""
     arch = platform.machine().lower()
     return 'arm64' if arch in ('arm64', 'aarch64') else 'x64'
 
 
 def ytdlp_asset(system: str | None = None, arch: str | None = None) -> str:
+    """The yt-dlp download that fits this system."""
     system, arch = system or sys.platform, arch or machine()
     if system.startswith('win'):
         return 'yt-dlp_arm64.exe' if arch == 'arm64' else 'yt-dlp.exe'
@@ -142,6 +144,7 @@ def ytdlp_asset(system: str | None = None, arch: str | None = None) -> str:
 
 
 def deno_asset(system: str | None = None, arch: str | None = None) -> str:
+    """The Deno download that fits this system."""
     system, arch = system or sys.platform, arch or machine()
     cpu = 'aarch64' if arch == 'arm64' else 'x86_64'
     if system.startswith('win'):
@@ -152,6 +155,12 @@ def deno_asset(system: str | None = None, arch: str | None = None) -> str:
 
 
 class Components:
+    """The listening pieces (yt-dlp and Deno) kept in the user-data folder.
+
+    Downloaded on first use, checked against published SHA-256 sums, tested before use, repaired
+    when broken and refreshed now and then. Only one install or repair runs at a time.
+    """
+
     def __init__(
         self,
         home: Path | str,
@@ -170,6 +179,7 @@ class Components:
 
     # --- state -----------------------------------------------------------------
     def state(self) -> dict[Any, Any]:
+        """What was installed and when (empty when the state file is missing or damaged)."""
         try:
             data = json.loads(self.state_path.read_text(encoding='utf-8'))
             return data if isinstance(data, dict) else {}
@@ -177,6 +187,7 @@ class Components:
             return {}
 
     def save_state(self, **changes: Any) -> None:
+        """Remember install details; a failure to write is ignored (only a check is lost)."""
         try:
             atomic_json(self.state_path, dict(self.state(), **changes))
         except OSError:
@@ -190,6 +201,7 @@ class Components:
             return False
 
     def update_due(self, now: datetime | None = None) -> bool:
+        """True when the pieces haven't been checked for updates recently."""
         last = self.state().get('checked')
         try:
             return not last or (now or datetime.now()) - datetime.fromisoformat(last) >= UPDATE_EVERY
@@ -417,6 +429,7 @@ class Components:
         cancel: Event | None = None,
         share: tuple[float, float] = (0.0, 0.4),
     ) -> str:
+        """Download, verify and test yt-dlp; returns its version tag."""
         self.folder.mkdir(parents=True, exist_ok=True)
         tag, assets = self._release(YTDLP_API)
         name = ytdlp_asset(self.system, self.arch)
@@ -436,6 +449,7 @@ class Components:
         cancel: Event | None = None,
         share: tuple[float, float] = (0.4, 1.0),
     ) -> str:
+        """Download, verify and test Deno (yt-dlp needs it for YouTube); returns its version tag."""
         self.folder.mkdir(parents=True, exist_ok=True)
         tag, assets = self._release(DENO_API)
         name = deno_asset(self.system, self.arch)

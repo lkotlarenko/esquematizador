@@ -56,6 +56,7 @@ class RankedBars:
         self.canvas.bind('<Button-1>', self._click)
 
     def set(self, items: list[tuple[str, int]], animate: bool = True) -> None:
+        """Show ``(label, count)`` rows, largest first; the bars grow in unless told not to."""
         self.items = list(items)
         self.hover = None
         self.canvas.configure(height=self.app.px(self.ROW) * max(1, len(self.items)))
@@ -74,6 +75,7 @@ class RankedBars:
             self.draw()
 
     def geometry(self) -> tuple[int, int, int, int]:
+        """Where things go for the current width: ``(width, label width, bar start, bar room)``."""
         px, c = self.app.px, self.canvas
         width = max(c.winfo_width(), px(200))
         label_w = min(px(200), int(width * 0.46))
@@ -82,6 +84,7 @@ class RankedBars:
         return width, label_w, x0, max(px(20), width - x0 - count_w)
 
     def draw(self) -> None:
+        """Redraw the bars (only when the data, size or theme changes, never per frame)."""
         c, colors, px = self.canvas, self.app.colors, self.app.px
         c.delete('all')
         c.configure(bg=colors['surface'])
@@ -145,6 +148,7 @@ class SplitBar:
         self.draw()
 
     def draw(self) -> None:
+        """Redraw the two-part bar and its legend."""
         c, colors, px = self.canvas, self.app.colors, self.app.px
         c.delete('all')
         c.configure(bg=colors['surface'])
@@ -198,6 +202,7 @@ class ProgressBar(tk.Canvas):
         return [x0 + r, 0, x1 - r, 0, x1, 0, x1, r, x1, h, x1 - r, h, x0 + r, h, x0, h, x0, r, x0, 0]
 
     def restyle(self) -> None:
+        """Take the colours of the current theme."""
         c = self.app.colors
         super().configure(bg=c[self.background])
         self.itemconfigure(self.trough, fill=c['pale'])
@@ -233,11 +238,13 @@ class ProgressBar(tk.Canvas):
         self.itemconfigure(self.glow, state='normal')
 
     def stop_shimmer(self) -> None:
+        """Hide the shimmer (a recipe is done, or nothing is running)."""
         self.glow_x = 0.0
         self.itemconfigure(self.glow, state='hidden')
 
     # Takes ``value``/``maximum`` like ttk.Progressbar, so it is a drop-in replacement.
     def configure(self, cnf: dict[str, Any] | None = None, **kw: Any) -> None:  # type: ignore[override]
+        """Change ``value``/``maximum`` (and any canvas option) and redraw once."""
         kw = dict(cnf or {}, **kw)
         changed = False
         for key in ('value', 'maximum'):
@@ -260,6 +267,7 @@ class ProgressBar(tk.Canvas):
         return super().__getitem__(key)
 
     def cget(self, key: str) -> Any:
+        """Read ``value``/``maximum`` (or a canvas option), like ttk.Progressbar."""
         return self[key]
 
 
@@ -284,6 +292,7 @@ class Spinner(tk.Canvas):
         self.restyle()
 
     def restyle(self) -> None:
+        """Take the colours of the current theme."""
         c = self.app.colors
         super().configure(bg=c[self.background])
         self.itemconfigure(self.track, outline=c['pale'])

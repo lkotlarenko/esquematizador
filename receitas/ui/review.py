@@ -22,6 +22,8 @@ from receitas.ui.motion import fade_in
 
 
 class ReviewMixin:
+    """The review panel: open a recipe, edit, approve, previews, the video; mixed into ``App``."""
+
     def copy_ingredients(self):
         if self.busy or not self.get():
             return

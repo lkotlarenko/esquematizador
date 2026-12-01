@@ -3,6 +3,16 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.9.0] — 2026-12-01
+
+- **Mais suave em tudo.** As janelas aparecem com um leve esmaecer, o cartão da receita se destaca quando o mouse passa por cima, o quadro de resumo se abre devagarinho e as páginas das Configurações e do guia de boas-vindas deslizam para o lugar. Tudo continua rápido, e **Menos animação** deixa tudo parado.
+- **Enquanto o programa trabalha.** A rodinha de *Buscando receitas* ficou mais leve, e a barra mostra um brilho andando até a primeira receita ficar pronta.
+- **Datas especiais mais bonitas.** Luzinhas e neve no Natal, confetes e brilhos no Ano Novo, ovinhos e pétalas na Páscoa, coraçõezinhos subindo no Dia das Mães e bandeirinhas balançando na Festa Junina. Os enfeites agora aparecem e somem de mansinho nas beiradas.
+- **Letras nítidas com zoom no Windows.** Em telas com 125% ou 150% de zoom, o programa fica nítido, sem aquele aspecto borrado.
+- **Documento aberto no Word.** Se você pedir **Atualizar documento** com o arquivo aberto no Word, o programa explica com calma o que fazer (fechar o documento e tentar de novo). Nada se perde.
+- **Mais firme no dia a dia.** Quando o antivírus ou o Google Drive seguram um arquivo por um instante, o programa espera e tenta de novo; downloads tentam outra vez sozinhos se a internet piscar; depois de uma pergunta, a janela certa volta para a frente; e as Estatísticas abrem sem travar a tela.
+- **Arrumado por dentro.** O programa foi revisado de ponta a ponta e reorganizado para ficar mais fácil de cuidar e melhorar. Por fora, tudo continua no mesmo lugar.
+
 ## [3.8.0] — 2026-12-01
 
 - **Do seu jeito.** Conte como gostaria de ser chamada (no guia de boas-vindas ou em **Configurações → Aparência**) e a tela inicial cumprimenta você pelo nome: *"Boa noite, Ana!"*.

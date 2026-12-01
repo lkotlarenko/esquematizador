@@ -23,6 +23,8 @@ OPEN_DATA = 'data'
 
 @dataclass(frozen=True)
 class Friendly:
+    """The plain explanation of one kind of problem: what happened, why, and what to try now."""
+
     title: str
     what: str
     why: str
@@ -415,6 +417,7 @@ class AppError(Exception):
 
     @property
     def friendly(self) -> Friendly:
+        """The plain explanation for this error's kind."""
         return describe(self.kind)
 
 

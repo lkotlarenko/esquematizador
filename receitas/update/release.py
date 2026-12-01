@@ -24,6 +24,8 @@ TECHNICAL_MARKER = re.compile(r'^\s*(-{3,}|<!--\s*technical\s*-->)\s*$', re.M)
 
 @dataclass(frozen=True)
 class Release:
+    """One published release: version, notes in Portuguese, checksum file and downloads."""
+
     version: str
     notes: str
     checksums_url: str
