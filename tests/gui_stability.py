@@ -65,7 +65,7 @@ def main():
         with (
             patch('receitas.ui.feedback.ask', return_value=True),
             patch(
-                'receitas.ui.workers.youtube',
+                'receitas.ui.workers.search.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
             patch('receitas.services.pipeline.extract', side_effect=ServiceError('slow')),
@@ -75,7 +75,7 @@ def main():
         assert r['ingredients'] == '2 ovos' and r['approved'] and r['status'] == 'error'
         with (
             patch(
-                'receitas.ui.workers.youtube',
+                'receitas.ui.workers.search.youtube',
                 return_value={r['id']: {'description': '2 ovos', 'title': 'Bolo', 'channelTitle': 'Canal'}},
             ),
             patch(

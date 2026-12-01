@@ -58,7 +58,10 @@ def main():
             assert not a.busy
 
         original_ids = [r['id'] for r in a.rows]
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.pipeline.extract', ex):
+        with (
+            patch('receitas.ui.workers.search.youtube', fetch),
+            patch('receitas.services.pipeline.extract', ex),
+        ):
             a.process()
             assert entered.wait(4)
             a.pause()

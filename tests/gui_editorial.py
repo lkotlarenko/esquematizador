@@ -90,7 +90,7 @@ def main():
 
         with (
             patch(
-                'receitas.ui.workers.youtube',
+                'receitas.ui.workers.search.youtube',
                 return_value={
                     'abcdefghijk': {'title': 'Bolo', 'channelTitle': 'Canal', 'description': 'Inscreva-se!'}
                 },
@@ -139,7 +139,7 @@ def main():
         # A successful re-extraction must not detach the existing document or overwrite it automatically.
         with (
             patch(
-                'receitas.ui.workers.youtube',
+                'receitas.ui.workers.search.youtube',
                 return_value={
                     'abcdefghijk': {
                         'title': 'Bolo',

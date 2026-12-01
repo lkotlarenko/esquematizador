@@ -75,7 +75,10 @@ def main():
                 time.sleep(0.02)
             assert not a.busy, 'timed out'
 
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.pipeline.extract', ex):
+        with (
+            patch('receitas.ui.workers.search.youtube', fetch),
+            patch('receitas.services.pipeline.extract', ex),
+        ):
             a.process()
             wait()
         assert len(a.rows) == 5

@@ -66,7 +66,7 @@ def main():
             }
 
         with (
-            patch('receitas.ui.workers.youtube', side_effect=fetch),
+            patch('receitas.ui.workers.search.youtube', side_effect=fetch),
             patch('receitas.services.pipeline.extract', side_effect=extract),
             patch('receitas.ui.feedback.show_error') as show_error,
         ):
@@ -112,7 +112,7 @@ def main():
         root.update()
         actions = a.error_actions(a.get('ABCDEFGHIJK'))
         with (
-            patch('receitas.ui.workers.youtube', side_effect=fetch),
+            patch('receitas.ui.workers.search.youtube', side_effect=fetch),
             patch(
                 'receitas.services.pipeline.extract',
                 return_value={'ingredients': '3 ovos', 'evidence': [], 'status': 'review', 'note': ''},

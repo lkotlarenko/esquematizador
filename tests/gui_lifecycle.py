@@ -68,7 +68,7 @@ def main():
 
         a.settings['workers'] = 1
         with (
-            patch('receitas.ui.workers.youtube', side_effect=fetch),
+            patch('receitas.ui.workers.search.youtube', side_effect=fetch),
             patch('receitas.services.pipeline.extract', side_effect=extract),
             patch('receitas.ui.feedback.ask', return_value=True) as ask,
         ):

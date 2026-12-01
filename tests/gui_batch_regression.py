@@ -75,7 +75,7 @@ def main():
             }
 
         with (
-            patch('receitas.ui.workers.youtube', side_effect=fetch),
+            patch('receitas.ui.workers.search.youtube', side_effect=fetch),
             patch('receitas.services.pipeline.extract', side_effect=extract),
         ):
             a.process()

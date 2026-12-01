@@ -16,7 +16,7 @@ def main():
         drive_root.mkdir(parents=True)
         root = tk.Tk()
         a = App(root, Path(d) / 'dados')
-        with patch('receitas.ui.settings_window.detect_sync_folders', return_value=[drive_root]):
+        with patch('receitas.ui.settings.tabs_connections.detect_sync_folders', return_value=[drive_root]):
             a.settings_window('drive')
         root.update()
         w = a.settings_dialog

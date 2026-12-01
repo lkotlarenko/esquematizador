@@ -96,7 +96,7 @@ def main():
                 root.after(20, pump)
 
         with (
-            patch('receitas.ui.workers.youtube', fetch),
+            patch('receitas.ui.workers.search.youtube', fetch),
             patch('receitas.services.pipeline.extract', extraction),
             patch_ui_writes(slow_write),
         ):

@@ -59,7 +59,7 @@ def main():
 
         fakes = (
             patch(
-                'receitas.ui.workers.youtube',
+                'receitas.ui.workers.search.youtube',
                 return_value={
                     'abcdefghijk': {
                         'title': 'Pudim',

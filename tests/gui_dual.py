@@ -11,7 +11,7 @@ from unittest.mock import patch
 from receitas.domain.parsing import parse_email
 from receitas.storage.files import atomic_json
 from receitas.ui.app import App
-from receitas.ui.settings_window import TABS
+from receitas.ui.settings import TABS
 from receitas.ui.theme import palette_for
 from tests.helpers import descendants
 
@@ -102,7 +102,7 @@ def main():
                 ]
             }
 
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.groq.request', req):
+        with patch('receitas.ui.workers.search.youtube', fetch), patch('receitas.services.groq.request', req):
             a.process()
             deadline = time.monotonic() + 10
             while a.busy and time.monotonic() < deadline:

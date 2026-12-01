@@ -1,0 +1,274 @@
+"""Template-level actions: use, duplicate, rename, delete, share, starters, Ver no Word, close."""
+
+import copy
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, ttk
+
+from receitas.documents.templates import (
+    BUILTIN_NAME,
+    TemplateError,
+    clean_template,
+)
+from receitas.documents.writer import build_document
+from receitas.storage.files import safe_filename
+from receitas.storage.recovery import diagnostic
+from receitas.system.desktop import open_path
+from receitas.ui import feedback
+from receitas.ui.doc_preview import SAMPLES, sample_paragraphs
+from receitas.ui.modal import run_modal
+from receitas.ui.tutorial import Tutorial
+
+
+class EditorActions:
+    """What the buttons and the "Mais opções" menu do."""
+
+    def new_from_starter(self, key):
+        if not self.flush():
+            return
+        try:
+            data = self.library.create_from_starter(key)
+        except (TemplateError, OSError) as exc:
+            self.status.set(str(exc) if isinstance(exc, TemplateError) else 'Não consegui criar o modelo.')
+            return
+        self.open_template(data['name'])
+        self.status.set(f'Criei "{data["name"]}". Mude o que quiser e clique em "Usar este modelo".')
+
+    def export_template(self, path=None):
+        """Save this template as a file to send by e-mail or WhatsApp."""
+        if not self.flush():
+            return
+        if path is None:
+            path = filedialog.asksaveasfilename(
+                parent=self.window,
+                title='Salvar o modelo para enviar',
+                initialfile=safe_filename(self.name) + '.json',
+                defaultextension='.json',
+                filetypes=[('Modelo do Esquematizador', '*.json')],
+            )
+            self.grab()
+        if not path:
+            return
+        try:
+            self.library.export_to(self.name, path)
+        except (TemplateError, OSError) as exc:
+            diagnostic(self.app.home, exc, 'exportar modelo')
+            self.status.set('Não consegui salvar o arquivo do modelo. Escolha outra pasta e tente de novo.')
+            return
+        self.status.set(
+            f'Pronto! O arquivo "{Path(path).name}" pode ser enviado para quem quiser usar este modelo.'
+        )
+
+    def import_template(self, path=None):
+        """Add a template someone sent (the file saved by "Enviar para alguém…")."""
+        if not self.flush():
+            return
+        if path is None:
+            path = filedialog.askopenfilename(
+                parent=self.window,
+                title='Abrir um modelo recebido',
+                filetypes=[('Modelo do Esquematizador', '*.json')],
+            )
+            self.grab()
+        if not path:
+            return
+        try:
+            data = self.library.import_from(path)
+        except TemplateError as exc:
+            self.status.set(str(exc))
+            return
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'importar modelo')
+            self.status.set('Não consegui abrir esse arquivo. Confira se ele terminou de baixar.')
+            return
+        self.open_template(data['name'])
+        self.status.set(
+            f'"{data["name"]}" foi adicionado aos seus modelos. Clique em "Usar este modelo" para usar.'
+        )
+
+    # --- template actions -------------------------------------------------------------
+    def use_template(self):
+        if not self.flush():
+            return
+        self.app.set_active_template(self.name)
+        self.refresh_templates()
+        self.status.set(f'Pronto! Os próximos documentos vão usar "{self.name}".')
+        if self.on_change:
+            self.on_change()
+
+    def duplicate(self):
+        if not self.flush():
+            return
+        try:
+            data = self.library.duplicate(self.name)
+        except (TemplateError, OSError) as exc:
+            self.status.set(str(exc) if isinstance(exc, TemplateError) else 'Não consegui criar a cópia.')
+            return
+        self.open_template(data['name'])
+        self.status.set(f'Criei "{data["name"]}". Agora é só mudar o que quiser.')
+
+    def ask_name(self, title, initial):
+        app, px = self.app, self.app.px
+        w, outer, buttons = feedback._dialog(app, title)
+        ttk.Label(outer, text=title, style='Section.TLabel').pack(anchor='w')
+        ttk.Label(outer, text='Nome do modelo', style='TLabel').pack(anchor='w', pady=(px(10), px(4)))
+        var = tk.StringVar(master=w, value=initial)
+        entry = ttk.Entry(outer, textvariable=var, width=40)
+        entry.pack(fill='x')
+        result = {'value': None}
+
+        def done(value):
+            result['value'] = value
+            w.destroy()
+
+        ttk.Button(
+            buttons, text='Salvar nome', style='Primary.TButton', command=lambda: done(var.get())
+        ).pack(side='right', padx=(px(8), 0))
+        ttk.Button(buttons, text='Cancelar', style='Ghost.TButton', command=lambda: done(None)).pack(
+            side='right'
+        )
+        w.bind('<Return>', lambda e: done(var.get()))
+        w.bind('<Escape>', lambda e: done(None))
+        w.protocol('WM_DELETE_WINDOW', lambda: done(None))
+        feedback._show_centered(app, w)
+        entry.select_range(0, 'end')
+        run_modal(app, w, focus=entry)
+        return result['value']
+
+    def rename(self):
+        if self.readonly or not self.flush():
+            return
+        new = self.ask_name('Renomear modelo', self.name)
+        if new is None or new.strip() == self.name:
+            return
+        old = self.name
+        try:
+            data = self.library.rename(old, new)
+        except TemplateError as exc:
+            self.status.set(str(exc))
+            return
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'renomear modelo')
+            self.status.set('Não consegui renomear o modelo.')
+            return
+        if self.app.settings.get('active_template', '').casefold() == old.casefold():
+            self.app.set_active_template(data['name'])
+            if self.on_change:
+                self.on_change()
+        self.open_template(data['name'])
+        self.status.set('Nome trocado ✓')
+
+    def delete(self):
+        if self.readonly:
+            return
+        name = self.name
+        confirmed = feedback.ask(
+            self.app,
+            f'Excluir o modelo "{name}"?',
+            'Os documentos que você já criou continuam iguais. Só o modelo deixa de existir.',
+            confirm='Excluir',
+            cancel='Manter',
+            danger=True,
+        )
+        if not confirmed:
+            return
+        if self._save_job is not None:
+            self.window.after_cancel(self._save_job)
+            self._save_job = None
+        try:
+            self.library.delete(name)
+        except (TemplateError, OSError) as exc:
+            self.status.set(str(exc) if isinstance(exc, TemplateError) else 'Não consegui excluir o modelo.')
+            return
+        self.data = None
+        if self.app.settings.get('active_template', '').casefold() == name.casefold():
+            self.app.set_active_template(BUILTIN_NAME)
+            if self.on_change:
+                self.on_change()
+        self.open_template(BUILTIN_NAME)
+        self.status.set(f'"{name}" foi excluído.')
+
+    def open_in_word(self):
+        """Create a sample document with this template and open it in Word."""
+        if getattr(self, 'opening_sample', False):
+            return  # a double click opens one sample, not two
+        self.opening_sample = True
+        self.word_button.configure(state='disabled')
+
+        def ready():
+            self.opening_sample = False
+            if self.window.winfo_exists():
+                self.word_button.configure(state='normal')
+
+        self.window.after(1500, ready)
+        folder = Path(self.app.home) / SAMPLES
+        try:
+            data = clean_template(copy.deepcopy(self.data))
+        except TemplateError as exc:
+            self.status.set(str(exc))
+            return
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            doc = build_document(sample_paragraphs(self.app, data))
+            for i in range(1, 30):
+                path = folder / (f'Amostra - {data["name"]}' + (f' ({i})' if i > 1 else '') + '.docx')
+                try:
+                    doc.save(path)  # samples are ours; an older one may be replaced
+                    break
+                except PermissionError:
+                    continue  # still open in Word
+            else:
+                raise PermissionError(path)
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'amostra do modelo')
+            self.status.set(
+                'Não consegui criar a amostra. Feche as amostras abertas no Word e tente de novo.'
+            )
+            return
+        self.last_sample = path
+        self.status.set('Abrindo a amostra no Word…')
+        if not getattr(self.app, 'no_open', False):
+            open_path(path)
+
+    def close(self):
+        if not self.flush():
+            keep = feedback.choose(
+                self.app,
+                'O modelo ainda não foi guardado',
+                self.status.get().removeprefix('Ainda não guardei: '),
+                [('Voltar e arrumar', True, 'primary'), ('Fechar sem guardar', False, 'ghost')],
+                icon='alert',
+                escape=True,
+            )
+            if keep:
+                return
+        self.stop_timers()
+        if self.window.winfo_exists():
+            self.window.grab_release()
+            self.window.destroy()
+        if self.parent is not self.app.root and self.parent.winfo_exists():
+            try:
+                self.parent.grab_set()
+            except tk.TclError:
+                pass
+
+    def stop_timers(self):
+        """Cancel pending saves/previews and the tour before the window goes away."""
+        for name in ('_save_job', '_preview_job'):
+            job = getattr(self, name, None)
+            if job is not None:
+                try:
+                    self.window.after_cancel(job)
+                except tk.TclError:
+                    pass
+                setattr(self, name, None)
+        if getattr(self, 'tutorial', None) is not None:
+            self.tutorial.close()
+
+    def start_tutorial(self, first=False):
+        """Como montar e editar seus modelos (offered by itself the first time)."""
+        if getattr(self, 'tutorial', None) is not None:
+            self.tutorial.close()
+        if self.window.winfo_exists():
+            self.tutorial = Tutorial(self, first=first)
+        return self.tutorial

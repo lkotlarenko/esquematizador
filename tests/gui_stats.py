@@ -76,7 +76,10 @@ def main():
                 'note': 'Lista localizada.',
             }
 
-        with patch('receitas.ui.workers.youtube', fetch), patch('receitas.services.pipeline.extract', ex):
+        with (
+            patch('receitas.ui.workers.search.youtube', fetch),
+            patch('receitas.services.pipeline.extract', ex),
+        ):
             a.process()
             deadline = time.monotonic() + 10
             while a.busy and time.monotonic() < deadline:

@@ -166,7 +166,7 @@ class SamplesAndActiveTemplate(unittest.TestCase):
 
     def test_missing_active_template_is_reported_as_the_builtin(self):
         from receitas.documents.templates import BUILTIN_NAME
-        from receitas.ui.template_editor import TemplatesMixin
+        from receitas.ui.templates import TemplatesMixin
 
         with tempfile.TemporaryDirectory() as d:
             app = TemplatesMixin()

@@ -161,7 +161,7 @@ class PartialRecoveryTests(unittest.TestCase):
 class FontTests(unittest.TestCase):
     def setUp(self):
         try:
-            from receitas.ui import theme
+            from receitas.ui.theme import palette as theme
         except ImportError:
             self.skipTest('Tk is not installed')
         self.theme = theme

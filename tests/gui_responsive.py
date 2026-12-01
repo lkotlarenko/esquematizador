@@ -115,7 +115,7 @@ def main():
 
         with (
             patch('receitas.ui.cards.assets.thumbnail', watched),
-            patch('receitas.ui.workers.youtube', fetch),
+            patch('receitas.ui.workers.search.youtube', fetch),
             patch('receitas.services.pipeline.extract', ex),
             patch('receitas.services.listen.fallback', fallback),
             patch('receitas.services.pipeline.finish_list', lambda r, s, src: r),

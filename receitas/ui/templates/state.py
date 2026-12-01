@@ -1,0 +1,362 @@
+"""The template being edited: its parts, edits, undo/redo, saving and the live preview."""
+
+import copy
+import re
+import time
+import tkinter as tk
+from tkinter import ttk
+
+from receitas.documents.casing import close_tag, open_tag, strip_tags, tag_mode
+from receitas.documents.templates import (
+    BUILTIN_NAME,
+    KINDS,
+    MAX_SECTIONS,
+    WILDCARD_NAMES,
+    TemplateError,
+    default_template,
+    is_builtin,
+    problems,
+    section,
+)
+from receitas.storage.recovery import diagnostic
+from receitas.ui import feedback
+from receitas.ui.doc_preview import sample_paragraphs
+
+
+def section_title(sec):
+    label = KINDS[sec['kind']][0]
+    first = next(
+        (strip_tags(line).strip() for line in sec['text'].split('\n') if strip_tags(line).strip()), ''
+    )
+    if not first:
+        return label
+    if len(first) > 34:
+        first = first[:33] + '…'
+    return f'{label} · {first}'
+
+
+class EditorState:
+    """Reading and changing the open template."""
+
+    # --- state ------------------------------------------------------------------------
+    @property
+    def readonly(self):
+        return is_builtin(self.name or BUILTIN_NAME)
+
+    def refresh_templates(self):
+        active = self.app.settings.get('active_template', BUILTIN_NAME)
+        self.names = self.library.names()
+        self.template_picker.configure(values=self.names)
+        if self.name in self.names:
+            self.template_var.set(self.name)
+        in_use = (self.name or '').casefold() == active.casefold()
+        self.in_use_note.configure(text='' if in_use else f'(em uso: {active})')
+        self.use_button.configure(
+            text='Em uso nos documentos ✓' if in_use else 'Usar este modelo',
+            state='disabled' if in_use else 'normal',
+        )
+        state = 'disabled' if self.readonly else 'normal'
+        for index in (0, 1):  # Renomear, Excluir
+            self.more_menu.entryconfigure(index, state=state)
+
+    def open_template(self, name):
+        self.flush()
+        try:
+            self.data = self.library.get(name)
+        except TemplateError:
+            self.data = default_template()
+        self.name = self.data['name']
+        self.selected = 0
+        self.saved = True
+        self.history, self.future = [], []
+        self.snapshot = copy.deepcopy(self.data)
+        self.last_change = 0.0
+        self.status.set('')
+        self.refresh_templates()
+        self.refresh_sections()
+        self.show_section()
+        self.refresh_preview()
+        self.refresh_history_buttons()
+
+    def refresh_sections(self):
+        lb = self.section_list
+        lb.delete(0, 'end')
+        for i, sec in enumerate(self.data['sections'], 1):
+            lb.insert('end', f'{i}. {section_title(sec)}')
+        if self.data['sections']:
+            self.selected = max(0, min(self.selected, len(self.data['sections']) - 1))
+            lb.selection_set(self.selected)
+            lb.see(self.selected)
+        state = 'disabled' if self.readonly else 'normal'
+        count = len(self.data['sections'])
+        self.up_button.configure(state='disabled' if self.readonly or self.selected == 0 else 'normal')
+        self.down_button.configure(
+            state='disabled' if self.readonly or self.selected >= count - 1 else 'normal'
+        )
+        self.remove_button.configure(state='disabled' if self.readonly or count <= 1 else 'normal')
+        self.add_button.configure(state='disabled' if self.readonly or count >= MAX_SECTIONS else state)
+
+    def show_section(self):
+        self.loading = True
+        sec = self.data['sections'][self.selected]
+        self.editor_title.set(f'Parte: {KINDS[sec["kind"]][0]}')
+        self.look_title.set(f'Aparência: {KINDS[sec["kind"]][0]}')
+        t = self.section_text
+        t.configure(state='normal')
+        t.delete('1.0', 'end')
+        t.insert('1.0', sec['text'])
+        self.highlight_text()
+        t.edit_reset()
+        t.edit_modified(False)
+        for key, (var, _, to_label) in self.vars.items():
+            value = sec['style'][key]
+            var.set(value if to_label is None else to_label.get(value, str(value)))
+        for key, var in self.option_vars.items():
+            var.set(self.data['options'][key])
+        ro = self.readonly
+        if ro:
+            self.readonly_note.pack(fill='x', pady=(0, self.app.px(10)), before=self.editor_heading)
+        else:
+            self.readonly_note.pack_forget()
+        t.configure(state='disabled' if ro else 'normal')
+        if ro:
+            t.configure(bg=self.app.colors['surface_alt'])
+        else:
+            self.app.apply_text_style(t)
+        for widget in self.style_widgets:
+            if isinstance(widget, ttk.Combobox):
+                widget.configure(state='disabled' if ro else 'readonly')
+            else:
+                widget.configure(state='disabled' if ro else 'normal')
+        for b in self.chips:
+            b.configure(state='disabled' if ro else 'normal')
+        self.loading = False
+
+    # --- events ----------------------------------------------------------------------
+    def template_clicked(self, _event=None):
+        name = self.template_var.get()
+        if name in self.names and name != self.name:
+            self.open_template(name)
+            if self.name != name:  # could not leave the current one (it has a problem)
+                self.template_var.set(self.name)
+
+    def section_clicked(self, _event=None):
+        sel = self.section_list.curselection()
+        if sel and sel[0] != self.selected:
+            self.selected = sel[0]
+            self.refresh_sections()
+            self.show_section()
+
+    def text_changed(self, _event=None):
+        t = self.section_text
+        if not t.edit_modified():
+            return
+        t.edit_modified(False)
+        if self.loading or self.readonly:
+            return
+        self.data['sections'][self.selected]['text'] = t.get('1.0', 'end-1c')
+        self.highlight_text()
+        self.section_list.delete(self.selected)
+        self.section_list.insert(
+            self.selected, f'{self.selected + 1}. {section_title(self.data["sections"][self.selected])}'
+        )
+        self.section_list.selection_set(self.selected)
+        self.changed(coalesce=True)
+
+    def style_changed(self):
+        if self.loading or self.readonly:
+            return
+        style = self.data['sections'][self.selected]['style']
+        for key, (var, to_value, _) in self.vars.items():
+            style[key] = bool(var.get()) if to_value is None else to_value.get(var.get(), style[key])
+        self.changed()
+
+    def options_changed(self):
+        if self.loading or self.readonly:
+            return
+        for key, var in self.option_vars.items():
+            self.data['options'][key] = bool(var.get())
+        self.changed()
+
+    def insert_wildcard(self, wildcard):
+        if self.readonly:
+            return
+        t = self.section_text
+        if wildcard in ('{ingredientes}', '{preparo}'):
+            # These stand alone on their line.
+            line = t.get('insert linestart', 'insert lineend')
+            if line.strip():
+                t.mark_set('insert', 'insert lineend')
+                wildcard = '\n' + wildcard
+        t.insert('insert', wildcard)
+        t.focus_set()
+
+    def wrap_case(self, mode):
+        """Put a case tag around the selected text (or an empty pair with the cursor inside)."""
+        if self.readonly:
+            return
+        t = self.section_text
+        opening, closing = open_tag(mode), close_tag(mode)
+        try:
+            first, last = t.index('sel.first'), t.index('sel.last')
+        except tk.TclError:
+            t.insert('insert', opening + closing)
+            t.mark_set('insert', f'insert - {len(closing)}c')
+        else:
+            t.insert(last, closing)
+            t.insert(first, opening)
+            t.tag_remove('sel', '1.0', 'end')
+        t.focus_set()
+
+    def highlight_text(self):
+        """Colour wildcards and case tags so the braces read as "special", not as typos."""
+        t = self.section_text
+        c = self.app.colors
+        t.tag_configure('wildcard', foreground=c['accent'])
+        t.tag_configure('casetag', foreground=c['muted'], background=c['pale'])
+        for tag in ('wildcard', 'casetag'):
+            t.tag_remove(tag, '1.0', 'end')
+        text = t.get('1.0', 'end-1c')
+        for match in re.finditer(r'\{/?[^{}\n]{3,30}\}', text):
+            name = match.group().strip('{}/')
+            kind = 'wildcard' if match.group() in WILDCARD_NAMES else 'casetag' if tag_mode(name) else None
+            if kind:
+                t.tag_add(kind, f'1.0+{match.start()}c', f'1.0+{match.end()}c')
+
+    def move(self, step, coalesce=False):
+        i, j = self.selected, self.selected + step
+        sections = self.data['sections']
+        if self.readonly or not 0 <= j < len(sections):
+            return
+        sections[i], sections[j] = sections[j], sections[i]
+        self.selected = j
+        self.refresh_sections()
+        self.changed(coalesce=coalesce)
+
+    def add(self, kind):
+        if self.readonly or len(self.data['sections']) >= MAX_SECTIONS:
+            return
+        self.data['sections'].insert(self.selected + 1, section(kind))
+        self.selected += 1
+        self.refresh_sections()
+        self.show_section()
+        self.changed()
+        self.section_text.focus_set()
+
+    def remove(self):
+        sections = self.data['sections']
+        if self.readonly or len(sections) <= 1:
+            return
+        if '{ingredientes}' in sections[self.selected]['text'] and not feedback.ask(
+            self.app,
+            'Remover a seção dos ingredientes?',
+            'Sem ela, a lista de ingredientes não aparece no documento e o modelo não pode ser usado '
+            'até você colocar {ingredientes} em outra seção.',
+            confirm='Remover',
+            cancel='Manter',
+            danger=True,
+        ):
+            return
+        del sections[self.selected]
+        self.refresh_sections()
+        self.show_section()
+        self.changed()
+
+    def drag_section(self, event):
+        """Drag a section up or down the list to move it."""
+        self.drag_to(self.section_list.nearest(event.y))
+        return 'break'
+
+    def drag_to(self, target):
+        if self.readonly:
+            return
+        while target != self.selected and 0 <= target < len(self.data['sections']):
+            self.move(1 if target > self.selected else -1, coalesce=True)
+
+    def changed(self, coalesce=False):
+        """Record an edit: undo history, preview, and a save half a second later."""
+        now = time.monotonic()
+        # Typing or dragging in quick succession is one step for "Desfazer".
+        if not (coalesce and now - self.last_change < 1.5 and self.history):
+            self.history.append(self.snapshot)
+            del self.history[:-50]
+        self.last_change = now if coalesce else 0.0
+        self.snapshot = copy.deepcopy(self.data)
+        self.future = []
+        self.refresh_history_buttons()
+        self.saved = False
+        self.schedule_preview()
+        if self._save_job is not None:
+            self.window.after_cancel(self._save_job)
+        self._save_job = self.window.after(500, self.save)
+        notes = problems(self.data)
+        self.status.set(notes[0] if notes else 'Guardando…')
+
+    def refresh_history_buttons(self):
+        ro = self.readonly
+        self.undo_button.configure(state='disabled' if ro or not self.history else 'normal')
+        self.redo_button.configure(state='disabled' if ro or not self.future else 'normal')
+
+    def restore(self, data):
+        self.data = data
+        self.snapshot = copy.deepcopy(data)
+        self.last_change = 0.0
+        self.selected = min(self.selected, len(data['sections']) - 1)
+        self.refresh_sections()
+        self.show_section()
+        self.refresh_history_buttons()
+        self.saved = False
+        self.schedule_preview()
+        if self._save_job is not None:
+            self.window.after_cancel(self._save_job)
+        self._save_job = self.window.after(500, self.save)
+
+    def undo(self, _event=None):
+        if self.readonly or not self.history:
+            return 'break'
+        self.future.append(copy.deepcopy(self.data))
+        self.restore(self.history.pop())
+        self.status.set('Desfeito.')
+        return 'break'
+
+    def redo(self, _event=None):
+        if self.readonly or not self.future:
+            return 'break'
+        self.history.append(copy.deepcopy(self.data))
+        self.restore(self.future.pop())
+        self.status.set('Refeito.')
+        return 'break'
+
+    def schedule_preview(self):
+        if self._preview_job is not None:
+            self.window.after_cancel(self._preview_job)
+        self._preview_job = self.window.after(120, self.refresh_preview)
+
+    def refresh_preview(self):
+        self._preview_job = None
+        self.preview.show(sample_paragraphs(self.app, self.data))
+
+    def save(self):
+        """Store the template being edited. Returns False if it cannot be stored yet."""
+        self._save_job = None
+        if self.readonly or self.saved:
+            return True
+        try:
+            self.data = self.library.save(self.data, old_name=self.name)
+        except TemplateError as exc:
+            self.status.set('Ainda não guardei: ' + str(exc))
+            return False
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'modelo do documento')
+            self.status.set('Não consegui guardar o modelo. Confira o espaço no disco e tente de novo.')
+            return False
+        self.saved = True
+        notes = problems(self.data)
+        self.status.set(notes[0] if notes else 'Tudo guardado ✓')
+        return True
+
+    def flush(self):
+        if self._save_job is not None:
+            self.window.after_cancel(self._save_job)
+            self._save_job = None
+        return self.save() if self.data is not None else True

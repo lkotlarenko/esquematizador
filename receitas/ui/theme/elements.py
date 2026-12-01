@@ -1,0 +1,395 @@
+"""Pillow-drawn ttk elements: rounded cards, buttons, fields, check boxes, selectors, scrollbars.
+
+Every shape is an image made once per theme and display scale and used as a 9-slice ttk element,
+so the classic Tk widgets keep working underneath. Nothing here is redrawn per animation frame.
+"""
+
+from PIL import ImageTk
+
+from receitas.ui import assets
+
+
+class ElementsMixin:
+    def _image(self, pil):
+        photo = ImageTk.PhotoImage(pil, master=self.root)
+        self._theme_images.append(photo)
+        return photo
+
+    def _box(self, fill, parent, radius, outline=None, width=1, middle=48):
+        """A 9-slice rounded box image, with the parent colour baked into the corners.
+
+        ttk *tiles* the middle of the image to fill the widget. A roomy middle keeps that
+        to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
+        """
+        r = self.px(radius)
+        size = 2 * r + 4 + middle
+        img = assets.rounded(size, size, 0, parent)
+        img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
+        return self._image(img), r + 2
+
+    def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=48):
+        """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
+        # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
+        element = f'{name}.e{self._theme_generation}' + (f'.{kind}' if kind else '')
+        images = {}
+        for spec, (fill, outline) in states.items():
+            images[spec], border = self._box(fill, parent, radius, outline, middle=middle)
+        default = images.pop('')
+        state_args = [(spec, img) for spec, img in images.items()]
+        # The slice border must not also become inner padding: styles set their own padding.
+        self.ttk_style.element_create(
+            element,
+            'image',
+            default,
+            *state_args,
+            border=border,
+            padding=0,
+            sticky=sticky,
+            # Minimum size = the corners only; otherwise the image size would inflate every widget.
+            width=2 * border,
+            height=2 * border,
+        )
+        return element
+
+    def _button_style(
+        self, style, parent, fill, ink, hover, pressed, radius=12, padding=(16, 9), outline=None
+    ):
+        c = self.colors
+        element = self._element(
+            style,
+            {
+                '': (fill, outline),
+                'disabled': (c['disabled_bg'] if fill != parent else parent, None),
+                'pressed': (pressed, outline),
+                'active': (hover, outline),
+                'focus': (fill, c['accent']),
+            },
+            radius,
+            parent,
+        )
+        st = self.ttk_style
+        st.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Button.padding',
+                                {'sticky': 'nsew', 'children': [('Button.label', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        st.configure(
+            style, padding=(self.px(padding[0]), self.px(padding[1])), foreground=ink, anchor='center'
+        )
+        st.map(style, foreground=[('disabled', c['disabled_ink'])])
+
+    def _frame_style(self, style, fill, parent, radius, outline=None, padding=16):
+        element = self._element(style, {'': (fill, outline)}, radius, parent)
+        self.ttk_style.layout(style, [(element, {'sticky': 'nsew'})])
+        self.ttk_style.configure(style, padding=self.px(padding), background=fill)
+
+    def _label_box_style(self, style, fill, parent, ink, radius, padding=(10, 4), font=None):
+        element = self._element(style, {'': (fill, None)}, radius, parent)
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Label.padding',
+                                {'sticky': 'nsew', 'children': [('Label.label', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(padding[0]), self.px(padding[1])),
+            foreground=ink,
+            background=fill,
+            font=font or self.smallboldfont,
+        )
+
+    def _entry_style(self, style, parent):
+        c = self.colors
+        element = self._element(
+            style,
+            {
+                '': (c['field'], c['border']),
+                'focus': (c['field'], c['accent']),
+                'disabled': (c['disabled_bg'], c['border']),
+            },
+            10,
+            parent,
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    element,
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (
+                                'Entry.padding',
+                                {'sticky': 'nsew', 'children': [('Entry.textarea', {'sticky': 'nsew'})]},
+                            )
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(12), self.px(8)),
+            foreground=c['ink'],
+            fieldbackground=c['field'],
+            insertcolor=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+        )
+
+    def _switch_style(self, style, parent):
+        c = self.colors
+        w, h = self.px(42), self.px(24)
+
+        def img(on, active=False):
+            base = assets.rounded(w, h, 0, parent)
+            track = c['accent_hover'] if (on and active) else c['accent'] if on else c['switch_off']
+            base.alpha_composite(assets.switch(w, h, on, track, track, '#ffffff'))
+            return self._image(base)
+
+        element = f'{style}.ind{self._theme_generation}'
+        self.ttk_style.element_create(
+            element,
+            'image',
+            img(False),
+            ('selected', 'active', img(True, True)),
+            ('selected', img(True)),
+            ('active', img(False, True)),
+            sticky='w',
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    'Checkbutton.padding',
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (element, {'side': 'left', 'sticky': ''}),
+                            ('Checkbutton.label', {'side': 'left', 'sticky': 'w'}),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style, background=parent, foreground=c['ink'], padding=(0, self.px(5)), font=self.bodyfont
+        )
+        self.ttk_style.map(
+            style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
+        )
+
+    def _choice_style(self, style, parent, radio=False):
+        """Rounded check boxes and round option buttons (Pillow-drawn once per theme and size)."""
+        c = self.colors
+        size = self.px(18)
+
+        gap = self.px(8)  # room between the box and its text, part of the picture itself
+
+        def img(on, hover=False, disabled=False):
+            base = assets.rounded(size + gap, size, 0, parent)
+            fill = c['disabled_bg'] if disabled else c['field']
+            accent = c['disabled_ink'] if disabled else c['accent']
+            mark = (
+                assets.radio(size, on, fill, c['border'], accent, hover)
+                if radio
+                else (assets.checkbox(size, on, fill, c['border'], accent, c['accent_ink'], hover))
+            )
+            base.alpha_composite(mark, (0, 0))
+            return self._image(base)
+
+        element = f'{style}.ind{self._theme_generation}'
+        self.ttk_style.element_create(
+            element,
+            'image',
+            img(False),
+            ('disabled', 'selected', img(True, disabled=True)),
+            ('disabled', img(False, disabled=True)),
+            ('selected', 'active', img(True, True)),
+            ('selected', img(True)),
+            ('active', img(False, True)),
+            sticky='w',
+        )
+        part = 'Radiobutton' if radio else 'Checkbutton'
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    f'{part}.padding',
+                    {
+                        'sticky': 'nsew',
+                        'children': [
+                            (element, {'side': 'left', 'sticky': ''}),
+                            (
+                                f'{part}.focus',
+                                {
+                                    'side': 'left',
+                                    'sticky': 'w',
+                                    'children': [(f'{part}.label', {'sticky': 'nswe'})],
+                                },
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            background=parent,
+            foreground=c['ink'],
+            padding=(0, self.px(4)),
+            font=self.bodyfont,
+            focuscolor=parent,
+        )
+        self.ttk_style.map(
+            style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
+        )
+
+    def _combobox_style(self, style, parent):
+        """A rounded selector with a soft chevron (no square arrow box)."""
+        c = self.colors
+        field = self._element(
+            style + '.Field',
+            {
+                '': (c['field'], c['border']),
+                'focus': (c['field'], c['accent']),
+                'active': (c['field'], c['accent']),
+                'disabled': (c['disabled_bg'], c['border']),
+            },
+            10,
+            parent,
+        )
+        size = self.px(18)
+        arrow = f'{style}.e{self._theme_generation}.downarrow'
+        self.ttk_style.element_create(
+            arrow,
+            'image',
+            self.icon('chevron_down', 18, c['accent']),
+            ('disabled', self.icon('chevron_down', 18, c['disabled_ink'])),
+            sticky='',
+            padding=(0, 0, self.px(10), 0),
+            width=size + self.px(10),
+        )
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    field,
+                    {
+                        'sticky': 'nswe',
+                        'children': [
+                            (arrow, {'side': 'right', 'sticky': 'ns'}),
+                            (
+                                'Combobox.padding',
+                                {
+                                    'expand': '1',
+                                    'sticky': 'nswe',
+                                    'children': [('Combobox.textarea', {'sticky': 'nswe'})],
+                                },
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(12), self.px(7), self.px(4), self.px(7)),
+            fieldbackground=c['field'],
+            foreground=c['ink'],
+            selectbackground=c['field'],
+            selectforeground=c['ink'],
+            insertcolor=c['ink'],
+        )
+        self.ttk_style.map(
+            style,
+            fieldbackground=[('disabled', c['disabled_bg'])],
+            foreground=[('disabled', c['disabled_ink'])],
+            selectbackground=[('!focus', c['field']), ('focus', c['field'])],
+            selectforeground=[('!focus', c['ink']), ('focus', c['ink'])],
+        )
+
+    def _scrollbar_styles(self, troughs):
+        """Pill-shaped thumbs; each style's trough takes the colour of what is behind it."""
+        c = self.colors
+        thick = self.px(8)
+        r = thick // 2
+        length = 2 * r + self.px(16)
+        for axis in ('Vertical', 'Horizontal'):
+            vertical = axis == 'Vertical'
+            w, h = (thick, length) if vertical else (length, thick)
+            images = [
+                self._image(assets.pill(w, h, colour)) for colour in (c['border'], c['muted'], c['accent'])
+            ]
+            thumb = f'{axis}.Scrollbar.e{self._theme_generation}.thumb'
+            self.ttk_style.element_create(
+                thumb,
+                'image',
+                images[0],
+                ('pressed', images[2]),
+                ('active', images[1]),
+                border=(0, r, 0, r) if vertical else (r, 0, r, 0),
+                sticky='ns' if vertical else 'we',
+            )
+            for prefix, trough in troughs.items():
+                style = f'{prefix}{axis}.TScrollbar'
+                self.ttk_style.layout(
+                    style,
+                    [
+                        (
+                            f'{axis}.Scrollbar.trough',
+                            {
+                                'sticky': 'nswe',
+                                'children': [(thumb, {'sticky': 'ns' if vertical else 'we', 'expand': True})],
+                            },
+                        )
+                    ],
+                )
+                self.ttk_style.configure(
+                    style,
+                    width=self.px(12),
+                    troughcolor=trough,
+                    background=trough,
+                    bordercolor=trough,
+                    lightcolor=trough,
+                    darkcolor=trough,
+                    gripcount=0,
+                    relief='flat',
+                    borderwidth=0,
+                    arrowsize=self.px(12),
+                )
+
+    def _progress_style(self, style, parent):
+        c = self.colors
+        # Thin bars: a small middle, since the image must not be taller than the bar itself.
+        trough = self._element(style + 'T', {'': (c['pale'], None)}, 5, parent, middle=2)
+        bar = self._element(style + 'B', {'': (c['accent'], None)}, 5, c['pale'], kind='pbar', middle=2)
+        self.ttk_style.layout(
+            style,
+            [(trough, {'sticky': 'nsew', 'children': [(bar, {'side': 'left', 'sticky': 'ns'})]})],
+        )
+        self.ttk_style.configure(style, thickness=self.px(10))
