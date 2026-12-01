@@ -10,6 +10,7 @@ from datetime import date, datetime
 from tkinter import ttk
 
 from receitas.ui.cards import RecipeList
+from receitas.ui.charts import ProgressBar
 from receitas.ui.theme import bind_shortcut
 
 WEEKDAYS = ('segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo')
@@ -315,7 +316,7 @@ class LayoutMixin:
             top, text='Pausar', style='Card.TButton', compound='left', command=self.pause
         )
         self.stopbtn.pack(side='right')
-        self.progress = ttk.Progressbar(card, mode='determinate', style='Card.Horizontal.TProgressbar')
+        self.progress = ProgressBar(card, self)
         self.progress.pack(fill='x', pady=(px(14), 0))
 
     def _build_summary(self, parent):
@@ -503,6 +504,8 @@ class LayoutMixin:
         editor = getattr(self, 'template_window', None)
         if editor is not None:
             editor.restyle()
+        if hasattr(self, 'progress'):
+            self.progress.restyle()
 
     # --- what is visible right now -------------------------------------------
     def update_view(self):

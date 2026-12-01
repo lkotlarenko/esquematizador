@@ -156,3 +156,72 @@ class SplitBar:
             c.create_text(px(16), y, text=text, anchor='w', fill=colors['ink'], font=self.app.smallfont)
             y += px(22)
         c.configure(height=y - px(8))
+
+
+class ProgressBar(tk.Canvas):
+    """A thin rounded progress bar drawn with two canvas shapes.
+
+    The image-based ttk bar was redrawn from stretched pictures on every step of its smooth
+    animation, which kept the window busy on Windows. Here a step only moves one rectangle.
+    Same small API as ttk.Progressbar: ``bar['value']``, ``bar['maximum']``, ``configure``.
+    """
+
+    def __init__(self, parent, app, background='surface'):
+        self.app = app
+        self.background = background
+        self.thickness = app.px(10)
+        super().__init__(parent, height=self.thickness, highlightthickness=0, borderwidth=0)
+        self._value, self._maximum = 0.0, 100.0
+        self.trough = self.create_polygon(0, 0, 0, 0, smooth=True, width=0)
+        self.fill = self.create_polygon(0, 0, 0, 0, smooth=True, width=0)
+        self.bind('<Configure>', lambda e: self._draw(), add='+')
+        self.restyle()
+
+    @staticmethod
+    def _pill(x0, x1, h):
+        r = h / 2
+        if x1 - x0 < h:
+            x1 = x0 + h
+        return [x0 + r, 0, x1 - r, 0, x1, 0, x1, r, x1, h, x1 - r, h, x0 + r, h, x0, h, x0, r, x0, 0]
+
+    def restyle(self):
+        c = self.app.colors
+        super().configure(bg=c[self.background])
+        self.itemconfigure(self.trough, fill=c['pale'])
+        self.itemconfigure(self.fill, fill=c['accent'])
+
+    def _draw(self):
+        width = max(self.winfo_width(), self.thickness * 2)
+        h = self.thickness
+        self.coords(self.trough, *self._pill(0, width, h))
+        share = 0.0 if self._maximum <= 0 else max(0.0, min(1.0, self._value / self._maximum))
+        if share <= 0:
+            self.itemconfigure(self.fill, state='hidden')
+        else:
+            self.itemconfigure(self.fill, state='normal')
+            self.coords(self.fill, *self._pill(0, max(h, width * share), h))
+
+    def configure(self, cnf=None, **kw):
+        kw = dict(cnf or {}, **kw)
+        changed = False
+        for key in ('value', 'maximum'):
+            if key in kw:
+                setattr(self, '_' + key, float(kw.pop(key)))
+                changed = True
+        if kw:
+            super().configure(**kw)
+        if changed:
+            self._draw()
+
+    config = configure
+
+    def __setitem__(self, key, value):
+        self.configure(**{key: value})
+
+    def __getitem__(self, key):
+        if key in ('value', 'maximum'):
+            return getattr(self, '_' + key)
+        return super().__getitem__(key)
+
+    def cget(self, key):
+        return self[key]
