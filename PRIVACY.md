@@ -10,6 +10,7 @@ O programa só se conecta à internet para fazer o que você pede:
 |---|---|---|
 | Você clica em **Buscar receitas** | YouTube (Google) | Os links dos vídeos e a sua chave do YouTube, para ler título, canal e descrição. |
 | Você clica em **Buscar receitas** | Groq | O nome da receita, o título e a descrição do vídeo, para separar os ingredientes. |
+| O modelo usa *{ingredientes_linha}* e "Tirar medidas da lista de ingredientes em linha" está ligado | Groq | Só as linhas de ingredientes já encontradas (por exemplo, *250 g de farinha de trigo*), para escrever os nomes sem as medidas. Uma vez por receita. |
 | A descrição não tem a lista (opção ligada) | YouTube | O link do vídeo, para ler as legendas em português. |
 | A descrição não tem a lista e "ouvir os vídeos" está ligado | YouTube, depois Groq | O programa baixa só o áudio do vídeo e manda para a Groq escrever o que foi falado. O áudio é apagado logo depois. |
 | Você aceita baixar as peças para ouvir os vídeos | GitHub | O download de duas peças (yt-dlp e Deno), conferidas antes de usar. |

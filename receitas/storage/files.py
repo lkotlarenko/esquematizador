@@ -73,7 +73,9 @@ def atomic_json(path: str | Path, data: Any) -> None:
             os.unlink(tmp)
 
 
-def atomic_json_if_changed(path: str | Path, data: Any) -> bool:
+def atomic_json_if_changed(
+    path: str | Path, data: Any, write: Callable[[Path, Any], None] | None = None
+) -> bool:
     """``atomic_json`` unless the file already holds exactly this; True when it was written.
 
     Reading a small file is much cheaper than writing and syncing it (and, on Windows, than the
@@ -87,7 +89,7 @@ def atomic_json_if_changed(path: str | Path, data: Any) -> bool:
             return False
     except (OSError, UnicodeError):
         pass
-    atomic_json(path, data)
+    (write or atomic_json)(path, data)
     return True
 
 

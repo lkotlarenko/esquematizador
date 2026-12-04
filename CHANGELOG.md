@@ -3,6 +3,14 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.17.0] — 2026-12-04
+
+- **Ingredientes numa linha, só com os nomes.** A palavra mágica *{ingredientes_linha}* agora traz só o que vai na receita, sem as medidas: em vez de *"250 g de farinha de trigo, 150 ml de leite, 25 g de açúcar"*, fica *"farinha de trigo, leite, açúcar"*. Receitas em partes continuam separadas (*massa: farinha de trigo, leite; recheio: frango, requeijão*). A lista normal de ingredientes não muda e continua com todas as medidas. Quem escreve os nomes é uma inteligência artificial rápida, uma vez só por receita; se a internet falhar, o programa tira as medidas sozinho, e o documento sai do mesmo jeito. Dá para desligar em **Configurações → Inteligência artificial → Tirar medidas da lista de ingredientes em linha**, e a prévia dos modelos mostra na hora como fica.
+- **Janelas que já abrem prontas.** **Modelos**, **Minhas variáveis** e **Configurações** agora aparecem de uma vez, já montadas, em vez de ir se ajeitando pedacinho por pedacinho na frente de você.
+- **Trocar de parte sem tremer.** No editor de modelos, escolher outra parte na lista muda só o que precisa: a lista não é refeita a cada clique, e o resto da janela fica parado no lugar. No Windows, as mudanças de uma vez (trocar de parte, abrir outro modelo, mudar entre claro e escuro) aparecem numa pintura só.
+- **Mais leve no dia a dia.** Salvar as Configurações sem mexer na aparência ficou instantâneo, trocar entre claro e escuro ficou mais rápido, e o programa não grava de novo no disco um dia que não mudou.
+- **Mais segurança.** O programa usa uma versão nova da peça que mostra as imagens e as miniaturas, com várias correções de segurança. E o lugar onde o programa é publicado ficou mais protegido: as versões publicadas não podem ser trocadas nem apagadas, e cada instalador continua sendo montado e conferido automaticamente.
+
 ## [3.16.0] — 2026-12-04
 
 - **Envio direto sem cópias repetidas.** No modo **Enviar direto pela internet**, os documentos vão só pela internet para o seu Google Drive. A pasta do Google Drive deste computador não é mais usada: as cópias ficam na pasta **Receitas**, em Documentos. Assim, nenhuma receita aparece duas vezes, e fazer o documento de novo não cria mais um *"Receita (2)"*: ele toma o lugar do anterior, que fica guardado à parte. Em **Configurações → Google Drive**, o quadro explica certinho para onde vão os documentos em cada modo.

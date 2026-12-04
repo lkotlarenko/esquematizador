@@ -140,6 +140,9 @@ def check_names(items: list[str], reply: Any) -> list[str] | None:
             or not words <= _plain(item) | {'picado', 'picada'}
         ):
             name = strip_quantity(item)
+        else:
+            # A last pass by rules catches a measure the model left ("dentes de alho", "(300 g)").
+            name = strip_quantity(name)
         checked.append(name)
     return checked
 

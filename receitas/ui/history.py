@@ -136,7 +136,7 @@ class HistoryMixin(AppBase):
         return self.home / 'days' / (self.iso + '.json')
 
     def persist(self) -> None:
-        changed = atomic_json_if_changed(self.statefile(), self.rows)
+        changed = atomic_json_if_changed(self.statefile(), self.rows, write=atomic_json)
         self.history_unsaved = False
         if changed:
             index.refresh(self.home, self.iso, self.rows)  # search and statistics read this summary

@@ -226,7 +226,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Link do vídeo | `{link}` | o endereço do vídeo |
   | Data | `{data}` | a data do dia escolhido na lista (o dia da receita) |
   | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
-  | Ingredientes numa linha | `{ingredientes_linha}` | os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase (*3 ovos, 2 xícaras de farinha, 1 colher de fermento*); nunca leva o aviso CONFERIR LISTA |
+  | Ingredientes numa linha | `{ingredientes_linha}` | os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase. Vem só com os nomes (*ovos, farinha, fermento*), sem as medidas; a lista normal continua com todas. Para manter as medidas (*3 ovos, 2 xícaras de farinha…*), desligue **Configurações → Inteligência artificial → Tirar medidas da lista de ingredientes em linha**. Nunca leva o aviso CONFERIR LISTA |
   | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
   | Seu nome | `{autor}` | o seu nome, de **Configurações → Aparência** |
   | Perfil | `{perfil}` | o seu perfil nas redes |
@@ -262,7 +262,7 @@ Clique em **Configurações**, no canto de cima:
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**. No modo **Enviar direto pela internet**, os documentos vão só pela internet; a pasta do Google Drive do computador não é usada, e as cópias ficam em **Documentos → Receitas** (assim nada aparece duas vezes nem vira *"Receita (2)"*).
 - **Atualizações:** verificação automática de versões novas.
-- **Inteligência artificial:** o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
+- **Inteligência artificial:** tirar as medidas dos ingredientes numa linha (ligado: *"ovos, farinha"*), o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 
 ### Cópia de segurança
 

@@ -75,6 +75,13 @@ class Answers(unittest.TestCase):
             ['farinha de trigo', 'ovos', 'requeijão'],
         )
 
+    def test_a_measure_the_model_left_is_taken_off(self):
+        items = ['2 dentes de alho', '3 cenouras médias (300 gramas)']
+        self.assertEqual(
+            check_names(items, {'nomes': ['dentes de alho', 'cenouras médias (300 gramas)']}),
+            ['alho', 'cenouras médias'],
+        )
+
     def test_wrong_count_is_not_used(self):
         self.assertIsNone(check_names(self.ITEMS, {'nomes': ['farinha', 'ovos']}))
         self.assertIsNone(check_names(self.ITEMS, {'outra': []}))
