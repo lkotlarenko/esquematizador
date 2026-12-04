@@ -139,6 +139,17 @@ class UpdatesMixin:
     def report_failed_update(self, argv=None):
         """Reopened by the Windows installer after an update could not be completed."""
         argv = sys.argv if argv is None else argv
+        if installer.UPDATE_CANCELLED_FLAG in argv:
+            self.root.after(
+                700,
+                lambda: self.toast(
+                    'A atualização foi cancelada. Você continua com a versão de antes; '
+                    'dá para atualizar depois em Configurações → Atualizações.',
+                    'info',
+                    duration=10000,
+                ),
+            )
+            return True
         if installer.UPDATE_FAILED_FLAG not in argv:
             return False
         i = argv.index(installer.UPDATE_FAILED_FLAG)

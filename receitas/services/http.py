@@ -114,26 +114,71 @@ def check_cancel(cancel: Event | None) -> None:
 
 
 # A service that asks us to slow down is waited for, then asked again, for up to this long in
-# total per request (a recipe is never skipped for a temporary pause). Beyond that, or when the
+# total per recipe (a recipe is never skipped for a temporary pause). Beyond that, or when the
 # service asks for a wait longer than this (e.g. a daily limit), the recipe shows "busy".
 RATE_LIMIT_PATIENCE = 9 * 60.0
 SLICE = 0.2  # seconds between checks of Pausar/close while waiting
+STAGGER = 1.5  # after a shared pause, each worker waits a little extra so they don't all ask at once
 _local = threading.local()
 
 
+class Patience:
+    """How much waiting is left for one recipe, shared by every request made while reading it
+    (first reading, second reading, captions, audio), even from helper threads."""
+
+    def __init__(self, seconds: float = RATE_LIMIT_PATIENCE) -> None:
+        self.left = seconds
+        self.lock = threading.Lock()
+
+    def remaining(self) -> float:
+        """Seconds of waiting still allowed."""
+        with self.lock:
+            return self.left
+
+    def spend(self, seconds: float) -> None:
+        """Count time spent waiting."""
+        with self.lock:
+            self.left = max(0.0, self.left - seconds)
+
+
+Context = tuple[Callable[[float], object] | None, Patience]
+
+
 @contextmanager
-def waiting_notice(callback: Callable[[float], object]) -> Iterator[None]:
-    """While inside, ``callback(seconds)`` is told (on this thread) whenever a service makes us wait."""
-    previous = getattr(_local, 'notice', None)
-    _local.notice = callback
+def waiting_notice(callback: Callable[[float], object], patience: Patience | None = None) -> Iterator[None]:
+    """While inside, ``callback(seconds)`` is told whenever a service makes us wait, and all
+    waiting shares one ``Patience``. Helper threads join in through ``carry``."""
+    previous = getattr(_local, 'context', None)
+    _local.context = (callback, patience or Patience())
     try:
         yield
     finally:
-        _local.notice = previous
+        _local.context = previous
+
+
+def current_context() -> Context | None:
+    """The waiting notice and patience of the recipe being read on this thread, if any."""
+    return getattr(_local, 'context', None)
+
+
+def carry(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """``fn`` wrapped to run with this thread's notice and patience (for a helper thread)."""
+    context = current_context()
+
+    def run(*args: Any, **kwargs: Any) -> Any:
+        previous = getattr(_local, 'context', None)
+        _local.context = context
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            _local.context = previous
+
+    return run
 
 
 def _notify_wait(seconds: float) -> None:
-    notice = getattr(_local, 'notice', None)
+    context = current_context()
+    notice = context[0] if context else None
     if notice is not None and seconds >= 1:
         try:
             notice(seconds)
@@ -156,23 +201,36 @@ def _sleep(seconds: float, cancel: Event | None = None) -> None:
 
 
 def _wait_groq(
-    model: str | None = None, cancel: Event | None = None, budget: float = RATE_LIMIT_PATIENCE
+    model: str | None = None, cancel: Event | None = None, patience: Patience | None = None
 ) -> float:
-    """Wait out a cooldown Groq asked for (shared by all workers); returns how long it waited."""
+    """Wait out a cooldown Groq asked for (shared by all workers); returns how long it waited.
+
+    When the pause ends, each worker waits a small random extra moment, so they don't all ask
+    again in the same instant (which tends to earn another pause).
+    """
+    patience = patience or Patience()
     waited = 0.0
     while True:
         check_cancel(cancel)
         with _gate_lock:
             delay = (_model_until.get(model, 0.0) if model else _groq_until) - time.monotonic()
         if delay <= 0:
-            return waited
-        if waited + delay > budget:
+            break
+        if delay > patience.remaining():
             raise ServiceError('busy', detail=f'cooldown {delay:.0f}s')
         if not waited:
             _notify_wait(delay)
         step = min(delay, 1.0)
         _sleep(step, cancel)
+        patience.spend(step)
         waited += step
+    if waited:
+        extra = min(random.uniform(0, STAGGER), patience.remaining())
+        if extra > 0:
+            _sleep(extra, cancel)
+            patience.spend(extra)
+            waited += extra
+    return waited
 
 
 def _retry_seconds(value: str, default: float) -> float:
@@ -208,10 +266,12 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
     model = (kwargs.get('json') or {}).get('model') if groq else None
     attempt = slowed = 0
     waited = 0.0
+    context = current_context()
+    patience = context[1] if context else Patience()  # one budget per recipe when reading one
     while True:
         check_cancel(cancel)
         if groq:
-            waited += _wait_groq(model, cancel, RATE_LIMIT_PATIENCE - waited)
+            waited += _wait_groq(model, cancel, patience)
         try:
             r = requests.request(method, url, timeout=(10, 65), **kwargs)
         except requests.RequestException as exc:
@@ -240,12 +300,13 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
                         _model_until[model] = max(_model_until.get(model, 0.0), until)
                     else:
                         _groq_until = max(_groq_until, until)
-            if waited + delay <= RATE_LIMIT_PATIENCE:
+            if delay <= patience.remaining():
                 if groq:
-                    waited += _wait_groq(model, cancel, RATE_LIMIT_PATIENCE - waited)
+                    waited += _wait_groq(model, cancel, patience)
                 else:
                     _notify_wait(delay)
                     _sleep(delay, cancel)
+                    patience.spend(delay)
                     waited += delay
                 slowed += 1
                 continue

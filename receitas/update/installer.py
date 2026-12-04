@@ -55,6 +55,7 @@ WINDOWS_SWITCHES = (
     '/RELAUNCH=1',
 )
 UPDATE_FAILED_FLAG = '--update-failed'
+UPDATE_CANCELLED_FLAG = '--update-cancelled'
 CACHE_FOLDER = 'EsquematizadorReceitas'
 # What each download must start (or, for a disk image, end) with.
 WINDOWS_MAGIC, APPIMAGE_MAGIC, DMG_TRAILER = b'MZ', b'\x7fELF', b'koly'
@@ -168,7 +169,18 @@ def shell_open(path: Path, arguments: str, cwd: Path) -> None:
     """Open a program the way double-clicking it does (``ShellExecute``): a normal, visible start."""
     if sys.platform != 'win32':
         raise OSError('only on Windows')
+    fresh_environment()
     os.startfile(str(path), 'open', arguments, str(cwd))
+
+
+def fresh_environment() -> None:
+    """Tell the next frozen program not to reuse this one's internal settings.
+
+    The installer, and the new version it reopens, inherit this process's environment. PyInstaller
+    documents this switch for exactly that case (a frozen program starting another one, or a new
+    copy of itself). Called only right before handing over, when this copy is about to close.
+    """
+    os.environ['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
 
 
 def relaunch_after_exit() -> None:
@@ -180,6 +192,7 @@ def relaunch_after_exit() -> None:
         return
     command = list(PENDING_RELAUNCH)
     PENDING_RELAUNCH.clear()
+    fresh_environment()
     try:
         if sys.platform == 'darwin':
             subprocess.Popen(
@@ -397,8 +410,25 @@ class Installer:
     verify_checksum = verify  # the name used before 3.11
 
     # --- entry points -----------------------------------------------------------
+    def location_problem(self) -> str | None:
+        """The error kind when this copy sits where it can't be replaced (checked before downloading).
+
+        A Mac app opened straight from Downloads runs from a hidden read-only copy ("translocation");
+        an AppImage may sit in a folder only an administrator can write to.
+        """
+        if self.kind == 'macos':
+            app = self.app_dir
+            if 'AppTranslocation' in app.parts or not os.access(app.parent, os.W_OK):
+                return 'update_mac_location'
+        if self.kind == 'appimage' and not os.access(self.app_dir.parent, os.W_OK):
+            return 'update_linux_location'
+        return None
+
     def prepare(self) -> Path:
         """Everything up to (not including) installing. Returns what ``launch_apply`` needs."""
+        problem = self.location_problem()
+        if problem:
+            raise AppError(problem, detail=str(self.app_dir))
         download = self.download()
         self.verify(download)
         self.progress(1.0, 'Tudo pronto. Reiniciando…')

@@ -34,7 +34,7 @@ from receitas.ui import feedback, scrolling
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
-from receitas.ui.history import HistoryMixin
+from receitas.ui.history import DAY_CHECK_MS, HistoryMixin
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.listening import ListeningMixin
 from receitas.ui.motion import Motion
@@ -82,6 +82,7 @@ class App(
         self.settings, self.local_keys, self.migrated = self.store.load(self.recovery_notices)
         self.keys = effective_keys(self.local_keys)
         self.iso = date.today().isoformat()
+        self.today_iso = self.iso  # the real date the app last saw (see watch_day)
         self.rows = []
         self.busy = False
         self.stop = threading.Event()
@@ -121,6 +122,7 @@ class App(
         self.season_day_key = seasons.season()
         self.show_season()
         self.root.after(15 * 60 * 1000, self.watch_season)
+        self.root.after(DAY_CHECK_MS, self.watch_day)
         self.load_day()
         self.update_mode()
         self.adjust_access_size()

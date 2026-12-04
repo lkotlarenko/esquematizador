@@ -3,7 +3,9 @@
 import os
 import tempfile
 import threading
+import time
 import tkinter as tk
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tkinter import ttk
@@ -14,6 +16,9 @@ from receitas.ui import assets, scrolling
 from receitas.ui.theme import BADGE_ICONS
 
 THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
+
+MAX_READY = 200  # decoded thumbnails kept in memory (a few screens' worth)
+PRUNE_DAYS = 90  # thumbnails on disk unused this long are deleted at start-up
 
 
 class ThumbnailCache:
@@ -26,7 +31,7 @@ class ThumbnailCache:
     def __init__(self, folder, on_ready, enabled=True):
         self.folder = Path(folder)
         self.on_ready = on_ready
-        self.ready = {}
+        self.ready = OrderedDict()  # most recently used last; at most MAX_READY pictures kept
         self.preparing = set()
         self.failed = set()
         self.lock = threading.Lock()
@@ -41,6 +46,7 @@ class ThumbnailCache:
         key = (vid, w, h, radius)
         with self.lock:
             if key in self.ready:
+                self.ready.move_to_end(key)
                 return self.ready[key]
             if key in self.preparing or vid in self.failed:
                 return None
@@ -61,6 +67,7 @@ class ThumbnailCache:
                 self._download(vid)
             if path.is_file():
                 try:
+                    os.utime(path)  # recently shown: kept by prune()
                     with Image.open(path) as img:
                         img.load()
                         image = assets.thumbnail(img, w, h, radius)
@@ -75,6 +82,8 @@ class ThumbnailCache:
                     self.failed.add(vid)
             else:
                 self.ready[key] = image
+                while len(self.ready) > MAX_READY:
+                    self.ready.popitem(last=False)  # the least recently shown picture
         if image is not None:
             self.on_ready(vid)
 
@@ -98,9 +107,28 @@ class ThumbnailCache:
                 Path(tmp).unlink(missing_ok=True)
 
     def clean_leftovers(self):
+        """Remove unfinished downloads, then (in the background) thumbnails unused for months."""
         if self.folder.is_dir():
             for part in self.folder.glob('*.part'):
                 part.unlink(missing_ok=True)
+        try:
+            self.pool.submit(self.prune, PRUNE_DAYS)
+        except RuntimeError:
+            pass
+
+    def prune(self, days=None, now=None):
+        """Delete thumbnails nobody looked at for ``days`` days (they come back when needed)."""
+        limit = (now or time.time()) - (days or PRUNE_DAYS) * 86400
+        removed = 0
+        if self.folder.is_dir():
+            for path in self.folder.glob('*.jpg'):
+                try:
+                    if path.stat().st_mtime < limit:
+                        path.unlink()
+                        removed += 1
+                except OSError:
+                    pass
+        return removed
 
     def shutdown(self):
         self.pool.shutdown(wait=False, cancel_futures=True)
@@ -324,6 +352,13 @@ class RecipeList(ttk.Frame):
             self.cards[self.selected].set_selected(True)
 
 
+def forget_thumbnails(app, keep):
+    """Let go of the pictures of recipes no longer in the list (after changing the day)."""
+    store = app.__dict__.get('_thumb_photos', {})
+    for key in [k for k in store if k[0] != 'placeholder' and k[0] not in keep]:
+        del store[key]
+
+
 def thumbnail_photo(app, cache, vid, size=(112, 63)):
     """Rounded thumbnail as a PhotoImage (placeholder while it is prepared in the background)."""
     w, h = app.px(size[0]), app.px(size[1])
@@ -331,6 +366,8 @@ def thumbnail_photo(app, cache, vid, size=(112, 63)):
     store = app.__dict__.setdefault('_thumb_photos', {})
     if key in store:
         return store[key]
+    if store and next(iter(store))[-1] != app._theme_generation:
+        store.clear()  # made for an earlier theme or text size: never shown again
     source = cache.prepared(vid, w, h, app.px(10)) if cache else None
     if source is None:
         ph_key = ('placeholder', w, app._theme_generation)

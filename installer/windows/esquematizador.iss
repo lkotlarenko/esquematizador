@@ -11,7 +11,8 @@
 ;     /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH=1 /LOG=...
 ;   Setup closes the program, updates it in place and reopens it. If installing fails, Setup
 ;   puts the old files back and reopens the old version with --update-failed, which explains
-;   the problem calmly (see [Code] below).
+;   the problem calmly; if she clicks Cancel, it reopens with --update-cancelled and just says
+;   the update was cancelled (see [Code] below).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -168,11 +169,19 @@ end;
 
 var
   InstallSucceeded: Boolean;
+  UserCancelled: Boolean;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssDone then
     InstallSucceeded := True;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  { She chose to stop: the old version reopens calmly, without the "something went wrong" screen.
+    (If she answers "No" to Setup's question, installing goes on and nothing is reopened here.) }
+  UserCancelled := True;
 end;
 
 procedure DeinitializeSetup;
@@ -187,7 +196,12 @@ begin
     try
       Exe := ExpandConstant('{app}\{#AppExe}');
       if FileExists(Exe) then
-        Exec(Exe, '--update-failed 1', '', SW_SHOWNORMAL, ewNoWait, Code);
+      begin
+        if UserCancelled then
+          Exec(Exe, '--update-cancelled', '', SW_SHOWNORMAL, ewNoWait, Code)
+        else
+          Exec(Exe, '--update-failed 1', '', SW_SHOWNORMAL, ewNoWait, Code);
+      end;
     except
     end;
   end;

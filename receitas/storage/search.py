@@ -1,13 +1,17 @@
-"""Find recipes from earlier days by name, channel or ingredient."""
+"""Find recipes from earlier days by name, channel or ingredient.
+
+Both search and the statistics read the small per-day summaries (``storage/index.py``) instead
+of the full day files, so they stay quick with years of history.
+"""
 
 from __future__ import annotations
 
-import json
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 from receitas.domain.text import plain
+from receitas.storage import index
 
 LIMIT = 200
 
@@ -15,33 +19,19 @@ LIMIT = 200
 def search_days(
     home: Path | str, query: str = '', today: str | None = None, recent_days: int = 7, limit: int = LIMIT
 ) -> list[Any]:
-    """Matching recipes, newest day first: ``[(iso, row), ...]``.
+    """Matching recipes, newest day first: ``[(iso, row), ...]`` (rows are the summaries).
 
     With an empty query it lists the recipes of the last ``recent_days`` days
     ("Receitas desta semana"). Days whose file can't be read are skipped.
     """
-    folder = Path(home) / 'days'
-    if not folder.is_dir():
-        return []
     day = date.fromisoformat(today) if today else date.today()
     words = plain(query).split()
     since = (day - timedelta(days=recent_days - 1)).isoformat()
     found = []
-    for path in sorted(folder.glob('*.json'), reverse=True):
-        iso = path.stem
-        try:
-            date.fromisoformat(iso)
-        except ValueError:
-            continue
+    for iso in index.saved_days(home):
         if not words and iso < since:
             break
-        try:
-            rows = json.loads(path.read_text(encoding='utf-8'))
-        except (OSError, ValueError, UnicodeError):
-            continue
-        for row in rows if isinstance(rows, list) else []:
-            if not isinstance(row, dict) or not row.get('id'):
-                continue
+        for row in index.day_summary(home, iso):
             text = plain(
                 ' '.join(str(row.get(k, '')) for k in ('name', 'video_title', 'channel', 'ingredients'))
             )
@@ -53,17 +43,5 @@ def search_days(
 
 
 def all_days(home: Path | str) -> dict[str, list[dict[str, Any]]]:
-    """Every day's saved recipes, ``{iso: [rows]}``, for the statistics. Unreadable days are skipped."""
-    folder = Path(home) / 'days'
-    days: dict[str, list[dict[str, Any]]] = {}
-    if not folder.is_dir():
-        return days
-    for path in sorted(folder.glob('*.json')):
-        try:
-            date.fromisoformat(path.stem)
-            rows = json.loads(path.read_text(encoding='utf-8'))
-        except (OSError, ValueError, UnicodeError):
-            continue
-        if isinstance(rows, list):
-            days[path.stem] = [r for r in rows if isinstance(r, dict)]
-    return days
+    """Every day's saved recipes (summaries), ``{iso: [rows]}``, for the statistics."""
+    return dict(sorted(index.all_summaries(home).items()))

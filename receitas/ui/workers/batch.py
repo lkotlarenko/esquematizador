@@ -6,6 +6,7 @@ import copy
 import threading
 
 from receitas.services.http import ServiceError
+from receitas.storage import index
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 
@@ -76,6 +77,7 @@ class BatchMixin:
         self.checkpoint_index[r['id']].update(r)
         try:
             atomic_json(self.checkpoint_path, self.checkpoint_rows)
+            index.refresh(self.home, self.checkpoint_path.stem, self.checkpoint_rows)
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico')
             self.stop.set()

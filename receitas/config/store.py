@@ -14,6 +14,8 @@ old files are renamed with a ``.migrado`` suffix instead of being deleted."""
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import sys
 from datetime import datetime
@@ -26,6 +28,7 @@ from receitas.documents.templates import BUILTIN_NAME, TemplateLibrary
 from receitas.domain.models import DEFAULT_SECOND, OLD_DEFAULT_SECOND, QWEN_DEFAULT_SECOND
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import load_recoverable
+from receitas.system import secrets
 
 CONFIG_VERSION = 5
 
@@ -87,7 +90,33 @@ def clean_config(data: Any, problems: list[str] | None = None) -> tuple[dict[str
     if version < 2 and settings.get('theme') == 'light':
         # Version 1 always stored the then-default "light"; follow the computer from now on.
         settings['theme'] = 'auto'
-    return clean_settings(settings, problems=problems), clean_keys(data.get('keys', {}))
+    keys = clean_keys(data.get('keys', {}))
+    protected = data.get('protected_keys')
+    if isinstance(protected, str) and protected:
+        opened = open_keys(protected)
+        if opened is None:
+            if problems is not None:
+                problems.append('keys')  # from another computer or user: asked again calmly
+        else:
+            keys.update({k: v for k, v in opened.items() if v})
+    return clean_settings(settings, problems=problems), keys
+
+
+def seal_keys(keys: dict[str, str]) -> str | None:
+    """The keys encrypted for this Windows user (text for config.json), or None elsewhere."""
+    if not secrets.available() or not any(keys.values()):
+        return None
+    sealed = secrets.protect(json.dumps(keys).encode('utf-8'))
+    return base64.b64encode(sealed).decode('ascii') if sealed else None
+
+
+def open_keys(text: str) -> dict[str, str] | None:
+    """Keys from ``seal_keys``; None when they can't be opened here (another computer or user)."""
+    try:
+        opened = secrets.unprotect(base64.b64decode(text, validate=True))
+        return clean_keys(json.loads(opened.decode('utf-8'))) if opened else None
+    except (ValueError, UnicodeError, TypeError):
+        return None
 
 
 def read_env_file(path: str | Path) -> dict[str, str]:
@@ -117,6 +146,7 @@ def legacy_env_files(home: str | Path) -> list[Path]:
 
 
 SETTING_LABELS = {
+    'keys': 'as chaves do YouTube e da Groq (cole de novo em Configurações → Chaves)',
     'output': 'pasta dos documentos',
     'model': 'modelo de IA',
     'cleanup_model': 'modelo revisor',
@@ -172,6 +202,16 @@ class ConfigStore:
                 return dict(DEFAULTS), clean_keys({}), False
             settings, keys = result
             version = raw.get('version', CONFIG_VERSION)
+            plain_keys = (
+                any(v for v in (raw.get('keys') or {}).values())
+                if isinstance(raw.get('keys'), dict)
+                else False
+            )
+            if plain_keys and secrets.available() and version >= CONFIG_VERSION:
+                try:
+                    self.save(settings, keys)  # keys saved before 3.12 become protected
+                except OSError:
+                    pass
             if version < CONFIG_VERSION:
                 if version < 3:
                     self.migrate_template(raw.get('settings', {}), settings, notices)
@@ -236,7 +276,13 @@ class ConfigStore:
 
     def save(self, settings: dict[str, Any], keys: dict[str, Any]) -> None:
         """Atomic write. The file holds API keys, so it is private to the user on POSIX."""
-        atomic_json(self.path, {'version': CONFIG_VERSION, 'settings': settings, 'keys': clean_keys(keys)})
+        keys = clean_keys(keys)
+        data: dict[str, Any] = {'version': CONFIG_VERSION, 'settings': settings, 'keys': keys}
+        sealed = seal_keys(keys)
+        if sealed:  # Windows: only her account on this computer can read them back
+            data['keys'] = clean_keys({})
+            data['protected_keys'] = sealed
+        atomic_json(self.path, data)
         if os.name != 'nt':
             try:
                 os.chmod(self.path, 0o600)

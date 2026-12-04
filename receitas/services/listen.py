@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from receitas.domain.spoken import budget_sources
 from receitas.errors import AppError
-from receitas.services.http import Cancelled, ServiceError, request
+from receitas.services.http import Cancelled, ServiceError, carry, request
 
 if TYPE_CHECKING:
     from receitas.services.components import Components
@@ -355,8 +355,9 @@ def fallback(
         else 'Ouvindo o vídeo (pode levar um minutinho)…'
     )
     with ThreadPoolExecutor(max_workers=2) as pool:
-        captions_job = pool.submit(get_captions)
-        audio_job = pool.submit(get_audio) if listen else None
+        # Both helpers share this recipe's waiting notice and patience (http.carry).
+        captions_job = pool.submit(carry(get_captions))
+        audio_job = pool.submit(carry(get_audio)) if listen else None
         legenda = captions_job.result()
         fala = {}
         if audio_job is not None:

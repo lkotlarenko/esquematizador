@@ -297,6 +297,28 @@ CATALOG = {
         short='A atualização não foi concluída. A versão anterior continua funcionando.',
         actions=(RETRY,),
     ),
+    'update_mac_location': Friendly(
+        title='O programa está numa pasta que não pode ser atualizada',
+        what='Não consegui colocar a versão nova porque o programa está sendo aberto direto da pasta de downloads (ou de outra pasta protegida).',
+        why='O Mac só deixa trocar programas que estão na pasta Aplicativos.',
+        steps=(
+            'Feche o programa e arraste o Esquematizador para a pasta Aplicativos.',
+            'Abra de novo por lá e clique em Atualizar agora.',
+        ),
+        short='Arraste o programa para a pasta Aplicativos e tente atualizar de novo.',
+        actions=(),
+    ),
+    'update_linux_location': Friendly(
+        title='O programa está numa pasta que não pode ser atualizada',
+        what='Não consegui colocar a versão nova porque não é possível gravar na pasta onde o programa está.',
+        why='Algumas pastas só deixam gravar com senha de administrador.',
+        steps=(
+            'Mova o arquivo do Esquematizador para uma pasta sua, como a pasta pessoal ou a de downloads.',
+            'Abra de novo por lá e clique em Atualizar agora.',
+        ),
+        short='Mova o programa para uma pasta sua e tente atualizar de novo.',
+        actions=(),
+    ),
     'components_offline': Friendly(
         title='Não consegui baixar as peças para ouvir os vídeos',
         what='O download das peças extras não terminou.',

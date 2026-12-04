@@ -35,6 +35,7 @@ jobs:
   windows:
     name: Windows installer
     runs-on: windows-2025
+    timeout-minutes: 60
     env:
       # GitHub does not allow `secrets` inside `if:`; this flag carries the decision instead.
       SIGNING: ${{ inputs.sign && secrets.SIGNPATH_API_TOKEN != '' }}
@@ -118,6 +119,7 @@ jobs:
   macos:
     name: macOS disk image
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -141,6 +143,7 @@ jobs:
     name: Linux AppImage
     # The oldest supported Ubuntu image, so the AppImage runs on older systems too.
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

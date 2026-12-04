@@ -18,7 +18,7 @@ from receitas.domain.prompts import (
 )
 from receitas.domain.spoken import SCHEMA as SPOKEN_SCHEMA
 from receitas.domain.spoken import reconcile_spoken, validate_spoken
-from receitas.services.http import Cancelled, ServiceError, request
+from receitas.services.http import Cancelled, ServiceError, carry, request
 
 
 def select(
@@ -163,8 +163,9 @@ def extract(recipe: dict[str, Any], settings: dict[str, Any], key: str) -> dict[
     double = settings['double_check'] and recipe['description'].strip()
     pool = settings.get('_reading_pool') if settings.get('parallel_checks', True) else None
     if double and pool:
-        first = pool.submit(select, recipe, settings, key)
-        second = pool.submit(select, recipe, settings, key, True)
+        # The helper threads share this recipe's waiting notice and patience (http.carry).
+        first = pool.submit(carry(select), recipe, settings, key)
+        second = pool.submit(carry(select), recipe, settings, key, True)
         try:
             a = first.result()
         except Exception:

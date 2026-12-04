@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -38,7 +40,13 @@ def pdf_path(docx: Path) -> Path:
 WORD_SCRIPT = '; '.join(
     [
         "$ErrorActionPreference = 'Stop'",
+        # Note which Word this script starts (never one she already had open), so the app can
+        # close it if the export gets stuck: a hidden Word would keep the document locked.
+        '$before = @(Get-Process WINWORD -ErrorAction SilentlyContinue | ForEach-Object Id)',
         '$word = New-Object -ComObject Word.Application',
+        '$mine = @(Get-Process WINWORD -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | ForEach-Object Id)',
+        "[Console]::Out.WriteLine('WORD_PID ' + ($mine -join ','))",
+        '[Console]::Out.Flush()',
         '$word.Visible = $false',
         '$word.DisplayAlerts = 0',
         'try { $doc = $word.Documents.Open($env:ESQ_WORD_DOCX, $false, $true)',
@@ -56,6 +64,34 @@ def word_command(shell: Path) -> list[str]:
 def word_environment(docx: Path, pdf: Path) -> dict[str, str]:
     """The environment for ``word_command``: this process's, plus the two file names."""
     return dict(os.environ, ESQ_WORD_DOCX=str(docx), ESQ_WORD_PDF=str(pdf))
+
+
+class TookTooLong(AppError):
+    """The PDF export didn't finish in time (``output`` is what the script printed until then)."""
+
+    def __init__(self, output: bytes) -> None:
+        super().__init__('pdf_failed', detail='timeout')
+        self.output = output
+
+
+def word_pids(output: bytes | str | None) -> list[int]:
+    """The process numbers of the Word the script started, as it printed them."""
+    text = output.decode('utf-8', 'replace') if isinstance(output, bytes) else (output or '')
+    match = re.search(r'WORD_PID ([\d,]+)', text)
+    return [int(n) for n in match.group(1).split(',') if n] if match else []
+
+
+def close_word(output: bytes | str | None, kill: Callable[[int, int], None] | None = None) -> list[int]:
+    """Close the hidden Word started for a PDF that got stuck or failed; returns the numbers closed."""
+    kill = kill or os.kill
+    closed = []
+    for pid in word_pids(output):
+        try:
+            kill(pid, signal.SIGTERM)  # on Windows this ends the process right away
+            closed.append(pid)
+        except OSError:
+            pass  # already gone (Word quit by itself)
+    return closed
 
 
 def libreoffice() -> Path | None:
@@ -87,7 +123,13 @@ def save_pdf(docx: Path, run: Callable[..., Any] = subprocess.run) -> Path:
     target = pdf_path(docx)
     shell = powershell()
     if shell is not None:
-        result = _run(run, word_command(shell), env=word_environment(docx, target))
+        try:
+            result = _run(run, word_command(shell), env=word_environment(docx, target))
+        except TookTooLong as exc:
+            close_word(exc.output)  # stuck: close the hidden Word it started
+            raise
+        if result.returncode:
+            close_word(result.stdout)  # failed half-way: make sure that Word is gone too
         if target.is_file():
             return target
         office = libreoffice()  # no Word (or it failed): try LibreOffice before giving up
@@ -115,7 +157,7 @@ def _run(run: Callable[..., Any], command: list[str], env: dict[str, str] | None
         return run(
             command, capture_output=True, timeout=TIMEOUT, creationflags=NO_WINDOW, check=False, **extra
         )
-    except subprocess.TimeoutExpired:
-        raise AppError('pdf_failed', detail='timeout') from None
+    except subprocess.TimeoutExpired as exc:
+        raise TookTooLong(exc.stdout or b'') from None
     except OSError as exc:
         raise AppError('pdf_failed', detail=type(exc).__name__) from None

@@ -13,6 +13,7 @@ from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
 from receitas.texts import AI_NOTICE, CREDIT
 from receitas.ui import assets
+from receitas.ui.background import run_in_background
 from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
@@ -249,6 +250,26 @@ class Extras:
         query = tk.StringVar(master=w)
         entry = ttk.Entry(frame, textvariable=query)
         entry.pack(fill='x')
+        # A hint inside the empty box (ttk entries have no placeholder of their own).
+        hint = tk.Label(
+            entry,
+            text='Ex.: frango, chocolate',
+            bg=self.colors['field'],
+            fg=self.colors['muted'],
+            font=self.bodyfont,
+            cursor='xterm',
+        )
+        hint.bind('<Button-1>', lambda e: entry.focus_set())
+
+        def show_hint(*_):
+            if query.get():
+                hint.place_forget()
+            else:
+                hint.place(x=px(10), rely=0.5, anchor='w')
+
+        query.trace_add('write', show_hint)
+        show_hint()
+        self.search_hint = hint
         info = tk.StringVar(master=w)
         ttk.Label(frame, textvariable=info, style='Small.TLabel').pack(anchor='w', pady=(px(8), px(4)))
         box = self.card(frame, 'Field.TFrame', padding=4)
@@ -271,10 +292,28 @@ class Extras:
         results.pack(side='left', fill='both', expand=True)
         found = []
         job = [None]
+        token = [0]
 
-        def refresh():
+        def refresh(initial=False):
             job[0] = None
-            found[:] = search_days(self.home, query.get())
+            text = query.get()
+            if initial:  # this week only: a few small summaries, shown at once
+                show(text, search_days(self.home, text), None)
+                return
+            token[0] += 1
+            mine = token[0]
+            info.set('Procurando…')
+            # Searching years of history happens away from the window, so typing never stutters.
+            run_in_background(
+                self,
+                lambda: search_days(self.home, text),
+                lambda result, error: show(text, result or [], error) if mine == token[0] else None,
+            )
+
+        def show(text, result, error):
+            if not w.winfo_exists():
+                return
+            found[:] = result
             results.delete(0, 'end')
             for iso, row in found:
                 day = date.fromisoformat(iso).strftime('%d/%m')
@@ -283,7 +322,7 @@ class Extras:
                 done = '  ✓ documento criado' if row.get('file') else ''
                 results.insert('end', f'{day}   {name}{channel}{done}')
             n = len(found)
-            if query.get().strip():
+            if text.strip():
                 info.set(
                     f'{n} receita{"s" if n != 1 else ""} encontrada{"s" if n != 1 else ""}'
                     if n
@@ -327,7 +366,7 @@ class Extras:
         self.search_results = results
         self.search_query = query
         self.search_open = open_selected
-        refresh()
+        refresh(initial=True)
         entry.focus_set()
 
     def help(self):

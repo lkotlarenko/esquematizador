@@ -1,0 +1,19 @@
+# Weekly pull requests for newer GitHub Actions and Python packages. Every one goes through the
+# full CI (three systems) before anyone merges it; the installers keep using requirements.lock.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ['*']

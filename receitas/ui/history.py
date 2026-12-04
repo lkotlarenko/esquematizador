@@ -1,11 +1,16 @@
 """Days and their history: loading, saving, drafts, clearing and restoring the list."""
 
+import tkinter as tk
 from datetime import date, datetime
 
 from receitas.domain.review import ATTENTION, card_state
+from receitas.storage import index
 from receitas.storage.files import atomic_json, atomic_text
 from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
 from receitas.ui import feedback
+from receitas.ui.cards import forget_thumbnails
+
+DAY_CHECK_MS = 60 * 1000  # how often the real date is checked (watch_day)
 
 
 class HistoryMixin:
@@ -130,6 +135,7 @@ class HistoryMixin:
     def persist(self):
         atomic_json(self.statefile(), self.rows)
         self.history_unsaved = False
+        index.refresh(self.home, self.iso, self.rows)  # search and statistics read this summary
 
     def today(self):
         if self.busy:
@@ -139,6 +145,7 @@ class HistoryMixin:
     # --- days ----------------------------------------------------------------
     def load_day(self):
         self.rows = load_rows(self.statefile(), self.recovery_notices)
+        forget_thumbnails(self, {r['id'] for r in self.rows})  # other days' pictures leave memory
         self.current = None
         self.editor_dirty = False
         self.summary = None
@@ -166,6 +173,54 @@ class HistoryMixin:
         self.progress['value'] = 0
         self.update_controls()
         self.update_view()
+
+    def watch_day(self, today=None):
+        """Once a minute: follow the real date when it changes while she is on "today".
+
+        Left open overnight, the app used to keep filing new recipes under yesterday. Now, if she
+        was looking at today and nothing is running, it moves to the new day (any text waiting in
+        the paste box comes along) and says so. A day she picked herself is never changed, and a
+        search or an open window is never interrupted (it tries again a minute later).
+        """
+        if getattr(self, 'closed', False):
+            return
+        today = today or date.today().isoformat()
+        previous = getattr(self, 'today_iso', self.iso)
+        if today != previous:
+            if self.iso != previous:
+                self.today_iso = today  # another day chosen on purpose: leave it alone
+            elif self.day_change_allowed():
+                text = self.input.get('1.0', 'end-1c')
+                self.input.delete('1.0', 'end')
+                self.change_day(today)
+                if self.iso == today:
+                    self.today_iso = today
+                    if text.strip():
+                        self.input.insert('1.0', text)
+                        self.save_draft()
+                    self.update_placeholder()
+                    self.toast(
+                        'Começou um novo dia; as receitas de ontem continuam salvas em ontem.',
+                        'info',
+                        action=lambda: self.change_day(previous),
+                        action_label='Ver ontem',
+                        duration=12000,
+                    )
+                elif text:
+                    self.input.insert('1.0', text)
+        try:
+            self.root.after(DAY_CHECK_MS, self.watch_day)
+        except tk.TclError:
+            pass
+
+    def day_change_allowed(self):
+        """Nothing would be interrupted: no search, no recipe open for review, no window on top."""
+        if self.busy or self.editor_dirty or self.current is not None:
+            return False
+        try:
+            return self.root.grab_current() is None
+        except tk.TclError:
+            return False
 
     def change_day(self, target):
         if self.busy:
