@@ -1,7 +1,6 @@
 """The review panel: open a recipe, edit and approve its ingredients, previews and the video."""
 
 import copy
-import sys
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
@@ -147,7 +146,7 @@ class ReviewMixin(AppBase):
                 diagnostic(self.home, error, 'imprimir')
             feedback.show_error(window(self), 'print_failed', actions=self.error_actions(r))
 
-        if sys.platform == 'win32':
+        if printing.uses_word():
             self.toast('Abrindo a janela de impressão do Word…', 'info')
 
             def after_word(shown: Any, error: BaseException | None) -> None:

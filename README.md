@@ -98,7 +98,7 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
    
    Muitas receitas com a etiqueta **Pronta**? **⋯ → Aprovar todas as prontas…** mostra quais são e aprova todas de uma vez, depois de perguntar. As outras continuam esperando por você.
 6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia. O botão **Abrir pasta das receitas** leva direto até eles (no Google Drive, se você usa o Drive).
-7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo. Para imprimir, clique em **Imprimir**, ao lado de **Abrir documento**.
+7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo. Para imprimir, clique em **Imprimir**, ao lado de **Abrir documento**: no Windows abre a janela de impressão do próprio Word, onde você escolhe a impressora e quantas cópias; no Mac e no Linux aparece uma janelinha com as suas impressoras e o número de cópias.
 
 O programa abre sempre no tamanho e no lugar em que você deixou a janela.
 
@@ -113,7 +113,7 @@ Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o 
 
 A saudação da tela inicial sempre segue a data e a hora de verdade do computador, mesmo quando você está olhando outro dia.
 
-Deixou o programa aberto de um dia para o outro? Passada a meia-noite, ele vai sozinho para o dia novo (se você estava no dia de hoje e nada estava sendo buscado) e avisa: *"Começou um novo dia; as receitas de ontem continuam salvas em ontem."*
+Deixou o programa aberto de um dia para o outro? Passada a meia-noite, ele vai sozinho para o dia novo (se você estava no dia de hoje, nada estava sendo buscado e não havia correção por salvar) e avisa: *"Começou um novo dia; as receitas de ontem continuam salvas em ontem."*
 
 ### "Você já fez esta receita"
 
@@ -123,6 +123,14 @@ Se um vídeo que você colou já virou documento num outro dia, o cartão avisa:
 - **Fazer de novo hoje** tira o aviso, e a receita segue como sempre.
 
 O documento de antes nunca é trocado nem apagado.
+
+Várias receitas da lista já viraram documento antes? O aviso pergunta uma vez só: **Tirar da lista**, **Fazer todas de novo hoje** ou decidir uma por uma. A mesma pergunta fica em **⋯ → Receitas que você já fez…**.
+
+Se o link já está na lista de **outro dia, ainda sem documento**, o cartão avisa: *"Esta receita também está na lista de 03/12, ainda sem documento."* **Trazer para hoje** traz a receita com o que já foi encontrado (sem buscar de novo) e a tira da lista daquele dia; **Deixar nas duas listas** só tira o aviso.
+
+### Links que não são de um vídeo
+
+Links "embrulhados" pelo e-mail (do Gmail, do Outlook ou do próprio YouTube) funcionam normalmente. Um link de **playlist**, de **canal** ou de um **trecho (clip)** não leva ao vídeo da receita: ele fica na caixa com um aviso, para você abrir no YouTube, clicar no vídeo e copiar o link dele. As outras receitas do e-mail entram na lista normalmente.
 
 ### O que as etiquetas querem dizer
 
@@ -226,7 +234,9 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   - com **uma opção só**, ela aparece sempre igual (bom para uma assinatura ou um recado fixo);
   - com **várias opções**, o programa escolhe uma para cada receita. Escolha como: **Evitar repetir em seguida (recomendado)** usa todas antes de repetir e nunca a mesma duas vezes seguidas; **Totalmente aleatório** pode sair qualquer uma; **Em ordem** vai da primeira à última e recomeça.
 
-  Cada variável vira um botão ao lado das palavras mágicas. Na prévia, **Sortear outro exemplo** mostra outra opção. **Renomear** troca o nome também nos seus modelos; se você apagar uma variável, a linha com ela fica de fora dos próximos documentos (os que já existem não mudam).
+  Cada variável vira um botão ao lado das palavras mágicas. Dentro das opções, as palavras mágicas também funcionam: *"Hoje tem {receita}!"* sai com o nome da receita. Na prévia, **Sortear outro exemplo** mostra outra opção; numa receita que já virou documento, a prévia mostra as palavras que foram para aquele documento. **Renomear** troca o nome também nos seus modelos (inclusive no que está aberto); se você apagar uma variável, a linha com ela fica de fora dos próximos documentos (os que já existem não mudam).
+
+  No texto do modelo, as suas variáveis ficam coloridas como as palavras mágicas. Um nome entre chaves que não é variável (um errinho de digitação, por exemplo) fica marcado, e o aviso embaixo sugere o nome certo: *"Você quis dizer {intro}?"*. Esse nome sairia no documento exatamente como foi escrito.
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
 - **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
 - **Prévia**: mostra na hora como fica, com uma receita de exemplo. Em telas largas ela fica ao lado; em telas menores, na aba **Prévia**. **Ver no Word** abre uma amostra de verdade.
@@ -249,9 +259,11 @@ Clique em **Configurações**, no canto de cima:
 
 ### Cópia de segurança
 
-Uma vez por semana, o programa guarda uma cópia das suas coisas: os dias com as receitas, os seus modelos, as suas variáveis e as configurações. As chaves do YouTube e da Groq **não** vão na cópia (elas ficam só neste computador). A cópia vai para a pasta do Google Drive (se você usa o Drive), ou para uma pasta *Cópias do Esquematizador* junto dos documentos, ou para a pasta que você escolher em **Configurações → Rotina**. Ficam as 4 cópias mais novas.
+As suas receitas prontas já ficam no Google Drive, onde você as termina. Por isso, uma vez por semana, o programa guarda uma cópia do que só existe aqui dentro: os seus **modelos**, as suas **variáveis** e as **configurações**, com uma lista leve dos dias (nomes, ingredientes e onde ficou cada documento), para *"Você já fez esta receita"* e as Estatísticas continuarem funcionando num computador novo. As chaves do YouTube e da Groq **não** vão na cópia (elas ficam só neste computador).
 
-Trocou de computador? No guia de boas-vindas (ou em **Configurações → Rotina**), clique em **Trazer minhas coisas de volta…** e escolha o arquivo *Esquematizador-copia-…*. O programa só acrescenta o que falta: nada que já está no computador é apagado. Depois, é só colar as chaves de novo.
+A cópia vai para uma pasta separada, **_Backup Esquematizador**, dentro da pasta do Google Drive (se você usa o Drive), ou para a pasta do próprio programa neste computador, ou para a pasta que você escolher em **Configurações → Rotina**. A pasta onde você abre as suas receitas fica limpinha. Ficam as 4 cópias mais novas. Em **Configurações → Rotina** aparece quando foi a última cópia (*"Última cópia: 04/12 ✓"*), com **Fazer uma cópia agora** e **Abrir pasta das cópias**.
+
+Trocou de computador? No guia de boas-vindas (ou em **Configurações → Rotina**), clique em **Trazer minhas coisas de volta…** e escolha o arquivo *Esquematizador-copia-…*. O programa só acrescenta o que falta: nada que já está no computador é apagado. Se as chaves não estiverem neste computador, o aviso lembra de colá-las de novo.
 
 ## Se algo der errado
 
@@ -271,7 +283,7 @@ Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e 
 ## Seus dados
 
 - Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos. No Windows, as chaves ficam guardadas de um jeito que só a sua conta do Windows consegue ler.
-- A cópia de segurança semanal vai só para a pasta que você usa (a do Google Drive, a dos documentos ou a que escolher) e nunca leva as chaves.
+- A cópia de segurança semanal guarda os modelos, as variáveis, as configurações e uma lista leve dos dias. Ela vai só para a pasta separada dentro do seu Google Drive, para a pasta do programa neste computador ou para a que você escolher, e nunca leva as chaves.
 - O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive. A verificação de atualizações e as miniaturas podem ser desligadas em **Configurações**. Detalhes em [PRIVACY.md](PRIVACY.md).
 
 <p align="center"><br>Criado com 💜 pela Elly</p>

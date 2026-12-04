@@ -93,17 +93,17 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
 | `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()` |
 | `layout/` | header, paste card, progress and summary cards, list + review panel, compact layout (one module per area) |
 | `history.py` | days: load/save, drafts, **Limpar lista** and undo, following the date past midnight |
-| `earlier.py` | "Você já fez esta receita": the background lookup and **Abrir a de antes** / **Fazer de novo hoje** |
+| `earlier.py` | "Você já fez esta receita": the background lookup, **Abrir a de antes** / **Fazer de novo hoje**, one choice for all repeats, and **Trazer para hoje** for a recipe still waiting on another day |
 | `approvals.py` | **Aprovar todas as prontas** and undoing approvals |
-| `backup.py` | the weekly backup and **Trazer minhas coisas de volta** |
-| `review.py` | the review panel: edit, approve, previews, the video |
+| `backup.py` | the weekly backup (light: templates, variables, settings, day summaries), its status line in Rotina, and **Trazer minhas coisas de volta** |
+| `review.py` | the review panel: edit, approve, previews (with the words the document got), the video, printing (`print_window.py`, `system/printing.py`) |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
 | `summary.py` | after a batch: summary card, retry, daily-limit offer |
 | `stats_window.py` | **Estatísticas** (charts in `charts.py`) |
 | `settings/` | **Configurações** (`window.py`, one module per group of tabs, `form.py` builders) |
 | `wizard/` | the welcome guide (`window.py` + one module per step in `steps/`) |
-| `templates/` | the template editor (`editor.py` = layout + state + actions), its tour and **Minhas variáveis** (`variables.py`) |
-| `listening.py` `clipboard.py` `updates.py` `dialogs.py` | listening consent and pieces, copied links, updates, smaller windows |
+| `templates/` | the template editor (`editor.py` = layout + state + actions, sharing `base.EditorBase`), its tour and **Minhas variáveis** (`variables.py`) |
+| `listening.py` `clipboard.py` `updates.py` `dialogs.py` `guide.py` | listening consent and pieces, copied links, updates, smaller windows, the text of Como usar |
 
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
 the three-part error window), `modal.py`, `motion.py`, `scrolling.py`, `rowlist.py`, `cards.py`,
@@ -121,7 +121,8 @@ development. Installs, updates and uninstalls never touch it.
 | `days/<YYYY-MM-DD>.json` | the recipes of each day; a damaged entry is set aside, the rest loads |
 | `indice/<YYYY-MM-DD>.json` | a small summary of each day (rebuilt whenever the day file changes) for search, statistics and "Você já fez esta receita" (`storage/index.py`) |
 | `variables.json`, `variaveis-estado.json` | Minhas variáveis and which option comes next (`documents/variables.py`) |
-| `copia.json` | when the weekly backup last ran and where it went (`storage/backup.py`; the copies themselves live outside this folder) |
+| `copia.json` | when the weekly backup last ran, where it went and whether the last try failed (`storage/backup.py`) |
+| `Cópias de segurança/` | the weekly copies when there is no Google Drive folder (with one, they go to its `_Backup Esquematizador` subfolder; never loose in her recipes folder) |
 | `drafts/`, `cleared/`, `cleared-archive/` | the paste box draft and the **Limpar lista** undo copies |
 | `templates/` | the user's document templates (the built-in one lives in code) |
 | `thumbs/` | video thumbnails |
@@ -180,7 +181,13 @@ Everything outside `ui/`, and the shared UI building blocks listed in `pyproject
 a typed mixin inherits from `ui/state.AppBase`, which is the `AppState` class (the window's shared
 attributes and methods, written down) while type checking and a plain `object` at run time, and
 passes `window(self)` to helpers that take the whole window. `cards`, `review`, `history`,
-`summary`, `earlier`, `approvals` and `backup` are checked this way.
+`summary`, `earlier`, `approvals`, `backup` and every background worker (`workers/`) are checked
+this way. The template editor does the same with its own `templates/base.EditorBase`. Python
+3.11 is the oldest supported; CI also runs 3.12 (shipped) and 3.14.
+
+Heavy libraries load when first needed, not at start-up: python-docx when a Word file is made or
+read (`documents/writer.py`, `documents/updater.py`), requests at the first network call (modules
+that tests reach as `module.requests` expose it through a module-level `__getattr__`).
 Public modules, classes and functions have docstrings (ruff `D1` rules; the mixins' event-handler
 methods are exempt).
 

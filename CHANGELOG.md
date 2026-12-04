@@ -3,6 +3,21 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.13.0] — 2026-12-04
+
+- **Imprimir do seu jeito.** No Windows, **Imprimir** abre a janela de impressão do próprio Word, onde você escolhe a impressora e quantas cópias; no Mac e no Linux, o programa mostra uma janelinha com as suas impressoras e o número de cópias.
+- **A prévia mostra as palavras de verdade.** Numa receita que já virou documento, a prévia mostra exatamente as opções das suas variáveis que foram para aquele documento. Nas outras, ela avisa que é só um exemplo.
+- **Palavras mágicas dentro das suas variáveis.** Uma opção como *"Hoje tem {receita}!"* agora sai com o nome da receita, e não mais com *{receita}* escrito no documento. Vale também para *{canal}*, *{autor}*, *{data}*, *{link}* e as outras.
+- **Nomes conferidos no modelo.** No editor de modelos, as suas variáveis ficam coloridas como as palavras mágicas. Um nome que não é variável (um errinho de digitação, por exemplo) fica marcado, e o aviso embaixo sugere o nome certo: *"Você quis dizer {intro}?"*.
+- **Renomear uma variável com o modelo aberto.** O nome novo aparece na hora no modelo aberto e fica guardado. Antes, o nome antigo podia voltar, e aquela linha sumia dos documentos.
+- **Uma escolha para todas as repetidas.** Quando várias receitas da lista já viraram documento antes, o aviso pergunta uma vez só: **Tirar da lista**, **Fazer todas de novo hoje** ou decidir uma por uma. Também fica em **⋯ → Receitas que você já fez…**.
+- **Receita esperando em outro dia.** Se o link colado já está na lista de outro dia, ainda sem documento, dá para **Trazer para hoje**: ela vem com o que já foi encontrado, sem buscar de novo, e sai da lista daquele dia. Ou **Deixar nas duas listas**.
+- **Links que antes se perdiam.** Links de e-mail "embrulhados" (do Gmail, do Outlook e do próprio YouTube) agora funcionam. Um link de playlist, de canal ou de trecho fica na caixa com um aviso calmo, em vez de sumir.
+- **Cópia de segurança arrumada.** As suas receitas prontas já ficam no Google Drive, então a cópia guarda o que só existe aqui no programa: modelos, variáveis e configurações, com uma lista leve dos dias para *"Você já fez esta receita"* e as Estatísticas funcionarem num computador novo. Ela fica numa pasta separada, **_Backup Esquematizador**, dentro do Google Drive (ou aqui no computador, se você não usa o Drive). A pasta das suas receitas fica limpinha, e as cópias que estavam junto dos documentos vão para o lugar novo sozinhas. Em **Configurações → Rotina** aparece *"Última cópia: 04/12 ✓"*, com **Fazer uma cópia agora** e **Abrir pasta das cópias**. Se a cópia da semana não der certo, o programa avisa uma vez só, sem ficar lembrando a cada abertura.
+- **Passou da meia-noite, de verdade.** Com o programa aberto de um dia para o outro, o dia novo começa mesmo com uma receita selecionada. Só uma correção ainda não salva segura o dia.
+- **Mais firme no dia a dia.** As chaves não se perdem se o Windows demorar para abrir a sua conta um dia; um documento que não pôde ser criado não gasta uma opção das suas variáveis; o PDF pelo LibreOffice funciona mesmo com o LibreOffice aberto; e, ao trazer uma cópia de volta, o aviso só pede as chaves quando elas estão faltando.
+- **Mais leve.** O programa abre um pouco mais rápido e usa menos memória, e trazer de volta uma cópia de muitos anos não pesa no computador.
+
 ## [3.12.0] — 2026-12-03
 
 - **Minhas variáveis.** Agora você pode criar palavras suas para os modelos, como *{intro}* ou *{despedida}*. Com várias opções, o programa escolhe uma para cada receita (sem repetir em seguida, totalmente ao acaso ou em ordem, você escolhe); com uma opção só, ela aparece sempre igual, como uma assinatura. Elas ficam em **Minhas variáveis…**, ao lado das palavras mágicas, e o botão **Sortear outro exemplo** mostra na prévia como pode ficar. Os seus modelos de antes e o Modelo Padrão continuam exatamente iguais.

@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -45,6 +46,11 @@ WORD_PRINT_SCRIPT = '; '.join(
         '$doc.Close($false) } finally { $word.Quit() }',
     ]
 )
+
+
+def uses_word() -> bool:
+    """True where Imprimir shows Word's own print window (Windows)."""
+    return sys.platform == 'win32'
 
 
 def word_print_command(shell: Path) -> list[str]:

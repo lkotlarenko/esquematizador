@@ -11,7 +11,9 @@ GUIDE = [
         'Abra o e-mail que chegou com os links das receitas. Selecione todo o texto e copie (Ctrl+C).\n\n'
         'No programa, clique em "Colar do e-mail" — ou clique no quadro grande e aperte Ctrl+V.\n\n'
         'Pode colar o e-mail inteiro, com saudação e tudo: o programa encontra os vídeos sozinho e ignora os links '
-        'repetidos. O texto entre parênteses depois de cada link vira o nome da receita.',
+        'repetidos. O texto entre parênteses depois de cada link vira o nome da receita.\n\n'
+        'Um link de playlist, de canal ou de um trecho (clip) não leva ao vídeo da receita: ele fica na caixa com um '
+        'aviso, para você abrir no YouTube, clicar no vídeo e copiar o link dele.',
     ),
     (
         'Busque as receitas',
@@ -36,14 +38,17 @@ GUIDE = [
         'para a próxima receita que precisa de você. Foi sem querer? Clique em "Desfazer" no aviso.\n\n'
         'Muitas receitas prontas? No menu ⋯, "Aprovar todas as prontas…" mostra quais são e aprova todas de uma vez.\n\n'
         'Se aparecer "Você já fez esta receita", dá para abrir o documento daquele dia ou fazer de novo hoje. '
-        'O documento de antes nunca é trocado.',
+        'O documento de antes nunca é trocado. Com várias, o aviso pergunta uma vez só: tirar da lista ou fazer '
+        'todas de novo (também em ⋯ → "Receitas que você já fez…").\n\n'
+        'Se a receita está esperando na lista de outro dia, ainda sem documento, "Trazer para hoje" traz o que já '
+        'foi encontrado, sem buscar de novo.',
     ),
     (
         'Crie os documentos',
         'Quando terminar de conferir, clique em "Criar documentos", no canto de baixo. Os arquivos do Word ficam na sua '
         'pasta de receitas, separados por dia.\n\n'
         'Dê dois cliques numa receita para abrir o documento e terminar de escrever o modo de preparo. '
-        'Para imprimir, clique em "Imprimir".\n\n'
+        'Para imprimir, clique em "Imprimir" e escolha a impressora e quantas cópias.\n\n'
         'Se o aviso CONFERIR LISTA aparecer no documento, é só um lembrete: corrija a lista no programa e clique em '
         '"Atualizar documento". Somente os ingredientes mudam no Word, e uma cópia de segurança é guardada antes.',
     ),
@@ -58,8 +63,8 @@ GUIDE = [
         'Cada dia tem a sua lista de receitas e a sua pasta de documentos.\n\n'
         'Para organizar hoje as receitas de amanhã (ou terminar as de ontem), clique na data embaixo do título '
         '"Receitas de hoje" e escolha o dia no calendário. Os dias que já têm receitas aparecem marcados.\n\n'
-        'Se o programa ficar aberto depois da meia-noite, ele passa sozinho para o dia novo e avisa; as receitas de '
-        'ontem continuam guardadas em ontem.\n\n'
+        'Se o programa ficar aberto depois da meia-noite, ele passa sozinho para o dia novo e avisa (só espera se '
+        'houver uma correção por salvar); as receitas de ontem continuam guardadas em ontem.\n\n'
         'Tudo o que você buscar e criar fica guardado naquele dia. Para voltar, clique em "Voltar para hoje", '
         'ao lado da data.',
     ),
@@ -72,7 +77,9 @@ GUIDE = [
         'Na janela dos modelos, "Como funciona?" mostra um passo a passo, com calma. '
         'Os documentos que já existem não mudam.\n\n'
         'Em "Minhas variáveis…" você cria palavras suas, como {intro}, com uma frase fixa ou várias opções: '
-        'o programa escolhe uma para cada receita, e "Sortear outro exemplo" mostra outra na prévia.',
+        'o programa escolhe uma para cada receita, e "Sortear outro exemplo" mostra outra na prévia. Dentro delas, '
+        'as palavras mágicas também funcionam ("Hoje tem {receita}!"). Um nome com errinho de digitação fica '
+        'marcado no modelo, com a sugestão do nome certo.',
     ),
     (
         'Estatísticas',
@@ -86,8 +93,10 @@ GUIDE = [
         'Tirou uma receita da lista ou limpou a lista sem querer? Clique em "Desfazer" no aviso que aparece no canto de '
         'baixo.\n\nPassou o tempo do aviso? No menu ⋯ (canto de cima), escolha "Trazer de volta a lista apagada". '
         'Os documentos do Word nunca são apagados.\n\nPara ver outro dia, veja a página "Mudar o dia".\n\n'
-        'Toda semana o programa guarda uma cópia de segurança dos seus dias, modelos e ajustes (sem as chaves). '
-        'Num computador novo, "Trazer minhas coisas de volta" fica no guia de boas-vindas e em Configurações → Rotina.',
+        'Toda semana o programa guarda uma cópia de segurança dos seus modelos, variáveis e ajustes, com uma lista '
+        'leve dos dias (sem as chaves), numa pasta separada do Google Drive, longe das suas receitas. Em '
+        'Configurações → Rotina aparece quando foi a última cópia. Num computador novo, "Trazer minhas coisas de '
+        'volta" fica no guia de boas-vindas e em Configurações → Rotina.',
     ),
     (
         'Ajustes e ajuda',

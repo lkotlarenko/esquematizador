@@ -27,10 +27,12 @@ Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
 Nenhuma dessas conexões envia seu nome, suas receitas ou suas chaves para outro lugar
 além do próprio serviço indicado na tabela.
 
-**Cópia de segurança.** Uma vez por semana, o programa guarda uma cópia dos seus dias,
-modelos, variáveis e configurações numa pasta do seu computador: a pasta do Google Drive
-(se você usa o Drive, ela sobe para a sua conta pelo próprio Google Drive), a pasta dos
-documentos ou a que você escolher. As chaves do YouTube e da Groq **nunca** vão na cópia.
+**Cópia de segurança.** Uma vez por semana, o programa guarda uma cópia dos seus modelos,
+variáveis e configurações, com uma lista leve dos dias (nomes das receitas, ingredientes e
+onde ficou cada documento; as descrições e o que foi falado nos vídeos não vão). Ela fica numa
+pasta separada, *_Backup Esquematizador*, dentro da pasta do Google Drive (se você usa o Drive,
+ela sobe para a sua conta pelo próprio Google Drive), na pasta do programa neste computador ou
+na pasta que você escolher. As chaves do YouTube e da Groq **nunca** vão na cópia.
 Dá para desligar em **Configurações → Rotina**. No Windows, as chaves ficam guardadas de
 um jeito que só a sua conta do Windows, neste computador, consegue ler.
 
@@ -45,6 +47,9 @@ list and "listen to videos" is on, the video's audio is downloaded and sent to G
 for transcription, then deleted. The automatic connections — the daily update check
 (GitHub), video thumbnails (YouTube) and refreshing the optional listening components
 (GitHub) — can each be turned off in the settings. All settings, keys and history are stored locally on the user's computer (on Windows the
-keys are encrypted for the user's account with DPAPI). A weekly backup of days, templates,
-variables and settings — never the keys — is written to a local folder (the Google Drive
-sync folder when the user has one, which Google Drive then uploads); it can be turned off.
+keys are encrypted for the user's account with DPAPI). A weekly backup of templates,
+variables, settings and a light record of each day (recipe names, ingredients and where the
+documents went; never video descriptions or transcripts, never the keys) is written to a
+separate "_Backup Esquematizador" subfolder of the Google Drive sync folder when the user has
+one (which Google Drive then uploads), else to the app's own data folder or a folder the user
+chooses; it can be turned off.

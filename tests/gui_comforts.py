@@ -51,6 +51,7 @@ def main():
         assert a.printbtn.winfo_manager()
         # Without system printing (or no printer): the document opens to print from there.
         with (
+            patch('receitas.ui.review.printing.uses_word', return_value=False),
             patch('receitas.ui.review.printing.can_print_here', return_value=False),
             patch('receitas.ui.review.open_path') as opened,
         ):
@@ -61,6 +62,7 @@ def main():
         a.toast = lambda text, *args, **kw: toasts.append(text)
         sent = []
         with (
+            patch('receitas.ui.review.printing.uses_word', return_value=False),
             patch('receitas.ui.review.printing.can_print_here', return_value=True),
             patch('receitas.ui.review.printing.printers', return_value=(['Sala', 'Escritorio'], 'Sala')),
             patch('receitas.ui.review.ask_print', return_value=('Sala', 2)) as asked,
@@ -76,7 +78,7 @@ def main():
         assert 'Mandei 2 cópias para a impressora Sala ✓' in toasts, toasts
         # Windows: Word's own print window; without Word, the default printer.
         with (
-            patch('receitas.ui.review.sys.platform', 'win32'),
+            patch('receitas.ui.review.printing.uses_word', return_value=True),
             patch('receitas.ui.review.printing.print_with_word', return_value=False),
             patch('receitas.ui.review.print_file', return_value=True) as printed,
         ):
