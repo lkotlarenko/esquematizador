@@ -26,6 +26,7 @@ from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.state import AppBase, Row, window
+from receitas.ui.steady import on_width
 
 
 class EarlierMixin(AppBase):
@@ -40,8 +41,8 @@ class EarlierMixin(AppBase):
         self.earlierbox = self.card(parent, 'Look.TFrame')
         self.earlier_text = ttk.Label(self.earlierbox, style='Look.TLabel', justify='left')
         self.earlier_text.pack(anchor='w', fill='x')
-        self.earlierbox.bind(
-            '<Configure>', lambda e: self.earlier_text.configure(wraplength=max(160, e.width - px(40)))
+        on_width(
+            self.earlierbox, lambda width: self.earlier_text.configure(wraplength=max(160, width - px(40)))
         )
         buttons = ttk.Frame(self.earlierbox, style='Look.TFrame')
         buttons.pack(anchor='w', pady=(px(8), 0))

@@ -34,6 +34,7 @@ from receitas.ui import feedback, scrolling
 from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
+from receitas.ui.steady import SteadyText, on_width
 
 
 def options_from_text(text: str) -> list[str]:
@@ -156,9 +157,7 @@ class VariablesWindow:
             justify='left',
         )
         intro.pack(anchor='w', fill='x', pady=(px(4), px(12)))
-        outer.bind(
-            '<Configure>', lambda e: intro.configure(wraplength=max(px(200), e.width - px(72))), add='+'
-        )
+        on_width(outer, lambda width: intro.configure(wraplength=max(px(200), width - px(72))))
         footer = ttk.Frame(outer)
         footer.pack(side='bottom', fill='x', pady=(px(12), 0))
         self.status = tk.StringVar(master=w)
@@ -212,9 +211,7 @@ class VariablesWindow:
             justify='left',
         )
         hint.grid(row=1, column=0, sticky='ew', pady=(0, px(6)))
-        options.bind(
-            '<Configure>', lambda e: hint.configure(wraplength=max(px(160), e.width - px(8))), add='+'
-        )
+        on_width(options, lambda width: hint.configure(wraplength=max(px(160), width - px(8))))
         frame = ttk.Frame(options, style='Surface.TFrame')
         frame.grid(row=2, column=0, sticky='nsew')
         frame.columnconfigure(0, weight=1)
@@ -264,13 +261,13 @@ class VariablesWindow:
         preview.grid(row=2, column=0, sticky='ew', pady=(px(12), 0))
         ttk.Label(preview, text='Exemplo de como fica:', style='InsetSmall.TLabel').pack(anchor='w')
         self.example = tk.StringVar(master=w)
-        self.example_label = ttk.Label(
-            preview, textvariable=self.example, style='Inset.TLabel', justify='left'
+        # Reserved room (it grows for a longer example, never shrinks): nothing below jumps.
+        example_box = SteadyText(
+            preview, self.example, 'Inset.TLabel', 'Inset.TFrame', lines=3, delay_ms=0, justify='left'
         )
-        self.example_label.pack(anchor='w', fill='x')
-        preview.bind(
-            '<Configure>', lambda e: self.example_label.configure(wraplength=max(px(120), e.width - px(24)))
-        )
+        example_box.pack(fill='x')
+        self.example_label = example_box.label
+        on_width(preview, lambda width: self.example_label.configure(wraplength=max(px(120), width - px(24))))
         w.bind('<Escape>', lambda e: self.close())
         w.protocol('WM_DELETE_WINDOW', self.close)
         self.fill_list(0 if self.variables else None)

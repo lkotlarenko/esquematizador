@@ -7,6 +7,7 @@ from tkinter import ttk
 from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
 from receitas.ui.layout.dates import friendly_date
+from receitas.ui.steady import on_width
 
 
 class ContentMixin:
@@ -81,9 +82,7 @@ class ContentMixin:
         self.note = tk.StringVar()
         self.note_label = ttk.Label(self.notebox, textvariable=self.note, style='Look.TLabel', justify='left')
         self.note_label.pack(side='left', fill='x', expand=True)
-        self.notebox.bind(
-            '<Configure>', lambda e: self.note_label.configure(wraplength=max(160, e.width - px(190)))
-        )
+        on_width(self.notebox, lambda width: self.note_label.configure(wraplength=max(160, width - px(190))))
         self.detailsbtn = ttk.Button(
             self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
         )

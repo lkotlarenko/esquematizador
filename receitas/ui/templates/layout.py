@@ -27,6 +27,7 @@ from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
+from receitas.ui.steady import SteadyText, on_width
 from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.variables import VariablesWindow
 from receitas.ui.theme import bind_shortcut
@@ -85,7 +86,7 @@ class EditorLayout(EditorBase):
             justify='left',
         )
         self.head_note.pack(anchor='w', fill='x')
-        titles.bind('<Configure>', lambda e: self.head_note.configure(wraplength=max(px(200), e.width)))
+        on_width(titles, lambda width: self.head_note.configure(wraplength=max(px(200), width)))
         # On short screens the subtitle steps aside so the parts list gets the room.
         w.bind('<Configure>', lambda e: self.fit_height(e) if e.widget is w else None, add='+')
         foot = ttk.Frame(outer)
@@ -98,9 +99,7 @@ class EditorLayout(EditorBase):
         self.status = tk.StringVar(master=w)
         self.status_label = ttk.Label(foot, textvariable=self.status, style='Sub.TLabel', justify='left')
         self.status_label.pack(side='left', fill='x', expand=True)
-        foot.bind(
-            '<Configure>', lambda e: self.status_label.configure(wraplength=max(px(160), e.width - px(330)))
-        )
+        on_width(foot, lambda width: self.status_label.configure(wraplength=max(px(160), width - px(330))))
         body = ttk.Frame(outer)
         body.pack(fill='both', expand=True)
         self.body = body
@@ -311,13 +310,13 @@ class EditorLayout(EditorBase):
         wrap = px(340)
         self.wrapping = []
 
-        def rewrap(event: Any) -> None:
+        def rewrap(width: int) -> None:
             for label, inset in self.wrapping:
                 if label.winfo_exists() and str(label.winfo_toplevel()) == str(self.window):
-                    label.configure(wraplength=max(px(120), event.width - inset))
+                    label.configure(wraplength=max(px(120), width - inset))
 
-        page.bind('<Configure>', rewrap, add='+')
-        look.bind('<Configure>', rewrap, add='+')
+        on_width(page, rewrap)
+        on_width(look, rewrap)
         self.build_text_tab(page, wrap)
         self.build_look_tab(look)
 
@@ -376,11 +375,18 @@ class EditorLayout(EditorBase):
             self.wildcard_chips.append(b)
         self.standard_chips = len(self.wildcard_chips)
         self.build_variable_chips()
-        hint_label = ttk.Label(
-            page, textvariable=self.wildcard_hint, style='CardSmall.TLabel', wraplength=wrap, justify='left'
+        # Reserved room for the hint: pointing at a chip never pushes the rest of the page down.
+        self.hint_box = SteadyText(
+            page,
+            self.wildcard_hint,
+            'CardSmall.TLabel',
+            'Surface.TFrame',
+            lines=3,
+            wraplength=wrap,
+            justify='left',
         )
-        hint_label.pack(anchor='w')
-        self.wrapping.append((hint_label, px(36)))
+        self.hint_box.pack(fill='x')
+        self.wrapping.append((self.hint_box.label, px(36)))
         case_label = ttk.Label(
             page,
             text='Mudar as letras só de um pedaço (selecione o pedaço no texto e clique):',
@@ -516,11 +522,7 @@ class EditorLayout(EditorBase):
         manage = ttk.Button(
             self.chips_frame, text='Minhas variáveis…', style='CardChip.TButton', command=self.open_variables
         )
-        manage.bind(
-            '<Enter>',
-            lambda e: self.wildcard_hint.set('Crie palavras suas, como {intro}, com uma ou várias opções.'),
-            add='+',
-        )
+        self.hint_on(manage, 'Crie palavras suas, como {intro}, com uma ou várias opções.')
         self.chips.append(manage)
         self.wildcard_chips.append(manage)
         self.chip_columns = None
@@ -530,7 +532,7 @@ class EditorLayout(EditorBase):
     def hint_on(self, widget: Any, text: str) -> None:
         """Show ``text`` under the chips while the pointer (or the keyboard) is on ``widget``."""
         for sequence in ('<Enter>', '<FocusIn>'):
-            widget.bind(sequence, lambda _event: self.wildcard_hint.set(text), add='+')
+            widget.bind(sequence, lambda _event: self.hint_box.show(text), add='+')
 
     def open_variables(self) -> None:
         """Minhas variáveis: create or change her variables, then refresh the chips and preview."""

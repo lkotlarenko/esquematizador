@@ -15,6 +15,7 @@ from receitas.ui.settings.tabs_about import tab_credits
 from receitas.ui.settings.tabs_ai import tab_advanced, tab_ai
 from receitas.ui.settings.tabs_connections import tab_drive, tab_keys, tab_updates
 from receitas.ui.settings.tabs_everyday import tab_appearance, tab_documents, tab_routine
+from receitas.ui.steady import on_width
 from receitas.ui.theme import safe_grab
 
 TABS = [
@@ -143,12 +144,12 @@ class SettingsMixin:
             item = canvas.create_window((0, 0), window=content, anchor='nw')
             content.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
 
-            def fit(event, content=content, item=item, canvas=canvas):
-                canvas.itemconfigure(item, width=event.width)
+            def fit(width, content=content, item=item, canvas=canvas):
+                canvas.itemconfigure(item, width=width)
                 if form is not None:
-                    form.rewrap(content, event.width)
+                    form.rewrap(content, width)
 
-            canvas.bind('<Configure>', fit)
+            on_width(canvas, fit)  # only a new width re-wraps the texts, once per drawing pass
 
             scrolling.register(canvas, px(24))  # the wheel works anywhere on the page, even on new rows
             pages[key] = content

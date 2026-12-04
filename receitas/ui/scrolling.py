@@ -12,6 +12,8 @@ import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from receitas.ui.steady import on_width
+
 if TYPE_CHECKING:
     from receitas.ui.app import App
 
@@ -149,7 +151,7 @@ class ScrollFrame(ttk.Frame):
         self.inner = ttk.Frame(self.canvas, style=inner_style, padding=padding)
         self.item = self.canvas.create_window((0, 0), window=self.inner, anchor='nw')
         self.inner.bind('<Configure>', self._content_changed, add='+')
-        self.canvas.bind('<Configure>', self._resized, add='+')
+        on_width(self.canvas, self._resized)  # a burst of size events: one re-layout, new widths only
         register(self.canvas, app.px(24))
 
     def _bar(self, first: float | str, last: float | str) -> None:
@@ -160,8 +162,8 @@ class ScrollFrame(ttk.Frame):
     def _content_changed(self, _event: tk.Event | None = None) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
 
-    def _resized(self, event: tk.Event) -> None:
-        self.canvas.itemconfigure(self.item, width=event.width)
+    def _resized(self, width: int) -> None:
+        self.canvas.itemconfigure(self.item, width=width)
 
     def see(self, widget: tk.Misc) -> None:
         """Scroll so ``widget`` (inside ``.inner``) is visible."""

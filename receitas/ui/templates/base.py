@@ -71,6 +71,7 @@ class EditorFields:
     chips_frame: Any
     case_frame: Any
     wildcard_hint: tk.StringVar
+    hint_box: Any
     shuffle_button: Any
     readonly_note: Any
     editor_heading: Any

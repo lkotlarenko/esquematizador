@@ -1,0 +1,122 @@
+"""Text that changes without pushing the rest of the window around.
+
+A hint that appears under the pointer (or an example that changes as she types) used to grow and
+shrink its label, so every button below it jumped up and down. ``SteadyText`` keeps a reserved
+height: it starts with room for a few lines and only ever grows (a longer text gets its room once
+and keeps it), so moving the pointer across the chips never moves anything else. Changes made in
+quick succession are shown once, after a short pause, so a fast sweep of the pointer doesn't
+repaint the window for every chip it crosses.
+"""
+
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import font as tkfont
+from tkinter import ttk
+from typing import Any
+
+DELAY_MS = 40  # long enough to skip the chips the pointer only crosses, too short to notice
+
+
+class SteadyText:
+    """A label inside a frame of reserved height (it grows, never shrinks)."""
+
+    def __init__(
+        self,
+        parent: Any,
+        variable: tk.StringVar,
+        style: str,
+        frame_style: str,
+        lines: int = 2,
+        delay_ms: int = DELAY_MS,
+        **label_options: Any,
+    ) -> None:
+        self.variable = variable
+        self.delay_ms = delay_ms
+        self._job: str | None = None
+        self.frame = ttk.Frame(parent, style=frame_style)
+        self.frame.pack_propagate(False)
+        self.label = ttk.Label(self.frame, textvariable=variable, style=style, **label_options)
+        self.label.pack(anchor='nw', fill='x')
+        self.reserved = self._line_height() * lines + 6  # the label's own padding included
+        self.frame.configure(height=self.reserved)
+        self.label.bind('<Configure>', lambda _event: self._grow(), add='+')
+        variable.trace_add('write', lambda *_: self._grow())
+
+    def _line_height(self) -> int:
+        try:
+            name = ttk.Style(self.label).lookup(str(self.label.cget('style')), 'font') or 'TkDefaultFont'
+            return int(tkfont.nametofont(str(name)).metrics('linespace'))
+        except (tk.TclError, ValueError):
+            return 18
+
+    def _grow(self) -> None:
+        try:
+            needed = int(self.label.winfo_reqheight())
+        except tk.TclError:
+            return
+        if needed > self.reserved:
+            self.reserved = needed
+            self.frame.configure(height=needed)
+
+    def show(self, text: str) -> None:
+        """Show ``text`` after a short pause (a newer call replaces a pending one)."""
+        if self._job is not None:
+            try:
+                self.frame.after_cancel(self._job)
+            except tk.TclError:
+                pass
+        if self.delay_ms <= 0:
+            self._set(text)
+            return
+        self._job = self.frame.after(self.delay_ms, lambda: self._set(text))
+
+    def _set(self, text: str) -> None:
+        self._job = None
+        try:
+            if self.frame.winfo_exists() and self.variable.get() != text:
+                self.variable.set(text)
+        except tk.TclError:
+            pass
+
+    def pack(self, **options: Any) -> None:
+        """Place the reserved area (like ``Widget.pack``)."""
+        self.frame.pack(**options)
+
+    def grid(self, **options: Any) -> None:
+        """Place the reserved area (like ``Widget.grid``)."""
+        self.frame.grid(**options)
+
+
+def on_width(widget: Any, callback: Any) -> None:
+    """Call ``callback(width)`` when ``widget`` really changes width (not height), once per pass.
+
+    Dragging a window edge sends dozens of size events a second, most of them for heights or
+    for a width already handled. Re-wrapping every label on each of them made resizing slow and
+    left half-drawn frames behind; here only a new width counts, and a burst of them is handled
+    once, when Tk is about to draw.
+    """
+    state: dict[str, Any] = {'width': None, 'pending': None, 'job': None}
+
+    def run() -> None:
+        state['job'] = None
+        width = state['pending']
+        if width is None or width == state['width']:
+            return
+        state['width'] = width
+        try:
+            callback(width)
+        except tk.TclError:
+            pass  # the window closed meanwhile
+
+    def changed(event: Any) -> None:
+        if event.widget is not widget or event.width == state['width']:
+            return
+        state['pending'] = event.width
+        if state['job'] is None:
+            try:
+                state['job'] = widget.after_idle(run)
+            except tk.TclError:
+                pass
+
+    widget.bind('<Configure>', changed, add='+')
