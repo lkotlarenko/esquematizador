@@ -3,6 +3,21 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.12.0] — 2026-12-03
+
+- **Minhas variáveis.** Agora você pode criar palavras suas para os modelos, como *{intro}* ou *{despedida}*. Com várias opções, o programa escolhe uma para cada receita (sem repetir em seguida, totalmente ao acaso ou em ordem, você escolhe); com uma opção só, ela aparece sempre igual, como uma assinatura. Elas ficam em **Minhas variáveis…**, ao lado das palavras mágicas, e o botão **Sortear outro exemplo** mostra na prévia como pode ficar. Os seus modelos de antes e o Modelo Padrão continuam exatamente iguais.
+- **"Você já fez esta receita".** Se um vídeo já virou documento num outro dia, o cartão avisa a data. Dá para **Abrir a de antes** (no computador, no Google Drive ou na pasta dela) ou **Fazer de novo hoje**. O documento de antes nunca é trocado nem apagado.
+- **Aprovar todas as prontas.** Em **⋯ → Aprovar todas as prontas…**, o programa mostra quais receitas tiveram a lista encontrada direitinho e pergunta uma vez só. As que precisam de uma olhadinha continuam esperando por você.
+- **Desfazer a aprovação.** Clicou em **Conferi e aprovo** sem querer? É só tocar em **Desfazer** no aviso, enquanto o documento ainda não foi criado.
+- **Cópia de segurança toda semana.** O programa guarda uma cópia dos seus dias, modelos, variáveis e configurações (as chaves não vão junto) na pasta do Google Drive, junto dos documentos ou na pasta que você escolher, e fica com as 4 mais novas. Num computador novo, **Trazer minhas coisas de volta** (no guia de boas-vindas ou em **Configurações → Rotina**) traz tudo sem apagar nada.
+- **Imprimir.** Um botão **Imprimir** ao lado de **Abrir documento**.
+- **Terminei!** Se a busca acabar enquanto você está em outro programa, o ícone do Esquematizador pisca na barra de tarefas (ou pula no Dock, no Mac).
+- **Quanto falta.** Enquanto busca, o quadro mostra uma estimativa calma: *"faltam uns 2 minutos"*.
+- **A janela do seu jeito.** O programa abre no tamanho e no lugar em que você deixou, sempre inteiro na tela.
+- **Passou da meia-noite?** Com o programa aberto de um dia para o outro, as receitas novas vão para o dia certo, e um aviso conta que as de ontem continuam guardadas em ontem.
+- **Procurar mais rápido.** A busca de receitas antigas e as Estatísticas continuam rápidas mesmo depois de anos de uso, e a caixa de busca dá uma dica: *Ex.: frango, chocolate*.
+- **Mais firme no dia a dia.** As chaves ficam guardadas de um jeito que só a sua conta do Windows consegue ler; um PDF que demora demais não deixa o Word aberto escondido; cancelar a instalação de uma atualização só volta para a versão de antes, com calma; quando o serviço pede uma pausa, as receitas esperam sem atropelar umas às outras; e o programa explica o que fazer quando o Mac ou o Linux não deixam atualizar naquela pasta.
+
 ## [3.11.0] — 2026-12-01
 
 - **Atualizar sem susto com o antivírus.** A atualização agora usa o jeito de sempre do Windows: o programa baixa a versão nova, confere se ela chegou perfeita e abre o instalador, numa janelinha de instalação que fecha o programa, atualiza e abre de novo. Nada de comandos escondidos, que alguns antivírus estranhavam. Se algo der errado no meio, a versão de antes volta e explica o que aconteceu.

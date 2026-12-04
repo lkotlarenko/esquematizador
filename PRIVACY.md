@@ -27,6 +27,13 @@ Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
 Nenhuma dessas conexões envia seu nome, suas receitas ou suas chaves para outro lugar
 além do próprio serviço indicado na tabela.
 
+**Cópia de segurança.** Uma vez por semana, o programa guarda uma cópia dos seus dias,
+modelos, variáveis e configurações numa pasta do seu computador: a pasta do Google Drive
+(se você usa o Drive, ela sobe para a sua conta pelo próprio Google Drive), a pasta dos
+documentos ou a que você escolher. As chaves do YouTube e da Groq **nunca** vão na cópia.
+Dá para desligar em **Configurações → Rotina**. No Windows, as chaves ficam guardadas de
+um jeito que só a sua conta do Windows, neste computador, consegue ler.
+
 ---
 
 ## Privacy (English summary)
@@ -37,4 +44,7 @@ when the user asks for that feature. When a video description has no ingredient
 list and "listen to videos" is on, the video's audio is downloaded and sent to Groq
 for transcription, then deleted. The automatic connections — the daily update check
 (GitHub), video thumbnails (YouTube) and refreshing the optional listening components
-(GitHub) — can each be turned off in the settings. All settings, keys and history are stored locally on the user's computer.
+(GitHub) — can each be turned off in the settings. All settings, keys and history are stored locally on the user's computer (on Windows the
+keys are encrypted for the user's account with DPAPI). A weekly backup of days, templates,
+variables and settings — never the keys — is written to a local folder (the Google Drive
+sync folder when the user has one, which Google Drive then uploads); it can be turned off.

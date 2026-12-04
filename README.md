@@ -73,7 +73,7 @@ Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, suas ch
 
 Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar a qualquer passo. Nada é salvo antes do final.
 
-1. **Boas-vindas.** Clique em **Continuar**.
+1. **Boas-vindas.** Clique em **Continuar**. Já usava o programa em outro computador? Aqui mesmo dá para **Trazer minhas coisas de volta** de uma cópia de segurança.
 2. **Seu nome e sua divulgação.** Escreva o seu nome: ele aparece no final de cada receita, como quem a escreveu ("Receita escrita por…"), e o primeiro nome aparece na saudação da tela inicial, como *"Boa noite, Ana!"*. O nome é obrigatório. Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação; se deixar o perfil em branco, a frase não aparece. A prévia mostra como vai ficar.
 3. **Chave do YouTube.** Os botões do guia abrem as páginas certas do Google, na ordem. Copie a chave, cole no campo e clique em **Testar**. Apareceu **"Tudo certo ✓"**? Pronto!
 4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
@@ -88,15 +88,19 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
 1. **Abra o programa** pelo atalho. A data de hoje já aparece embaixo do título.
 2. **Copie o e-mail** com os links: no e-mail, aperte **Ctrl+A** (seleciona tudo) e depois **Ctrl+C** (copia).
 3. No programa, clique em **Colar do e-mail**. Pode colar o e-mail inteiro, com saudação e tudo: o programa encontra os vídeos e ignora os repetidos.
-4. Clique no botão grande, **Buscar receitas**. Um quadro mostra o andamento, e as receitas vão aparecendo na lista.
+4. Clique no botão grande, **Buscar receitas**. Um quadro mostra o andamento (com uma estimativa, como *"faltam uns 2 minutos"*), e as receitas vão aparecendo na lista. Pode ir fazer outra coisa: quando terminar, o ícone do programa pisca na barra de tarefas (no Mac, pula no Dock).
 5. **Confira cada receita.** Clique numa receita para abrir o quadro de conferência:
    - à esquerda, a descrição do vídeo, com as linhas usadas pintadas de **verde**;
    - à direita, os ingredientes, que você pode corrigir à vontade (um por linha);
    - na dúvida, clique em **Abrir vídeo**.
    
-   Está tudo certo? Clique em **Conferi e aprovo**. O programa já pula para a próxima.
+   Está tudo certo? Clique em **Conferi e aprovo**. O programa já pula para a próxima (e, se foi sem querer, **Desfazer** no aviso volta atrás).
+   
+   Muitas receitas com a etiqueta **Pronta**? **⋯ → Aprovar todas as prontas…** mostra quais são e aprova todas de uma vez, depois de perguntar. As outras continuam esperando por você.
 6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia. O botão **Abrir pasta das receitas** leva direto até eles (no Google Drive, se você usa o Drive).
-7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo.
+7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo. Para imprimir, clique em **Imprimir**, ao lado de **Abrir documento**.
+
+O programa abre sempre no tamanho e no lugar em que você deixou a janela.
 
 ### Mudar o dia
 
@@ -108,6 +112,17 @@ Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o 
 4. Para voltar, clique em **Voltar para hoje**, ao lado da data.
 
 A saudação da tela inicial sempre segue a data e a hora de verdade do computador, mesmo quando você está olhando outro dia.
+
+Deixou o programa aberto de um dia para o outro? Passada a meia-noite, ele vai sozinho para o dia novo (se você estava no dia de hoje e nada estava sendo buscado) e avisa: *"Começou um novo dia; as receitas de ontem continuam salvas em ontem."*
+
+### "Você já fez esta receita"
+
+Se um vídeo que você colou já virou documento num outro dia, o cartão avisa: *"Você já fez esta receita em 12/03."* Ao abrir a receita, aparecem dois botões:
+
+- **Abrir a de antes** abre o documento daquele dia (no computador, no Google Drive ou na pasta em que ele estava). Se ele não estiver mais lá, o programa leva você até aquele dia.
+- **Fazer de novo hoje** tira o aviso, e a receita segue como sempre.
+
+O documento de antes nunca é trocado nem apagado.
 
 ### O que as etiquetas querem dizer
 
@@ -152,7 +167,7 @@ A primeira vez que um vídeo vier sem a lista, o programa pergunta **uma vez só
 
 ### Achar uma receita de outro dia
 
-Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
+Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. A caixa de busca dá uma dica: *Ex.: frango, chocolate*. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
 
 ### Quanto tempo você economizou
 
@@ -207,6 +222,11 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
   As linhas com o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações. O seu nome é obrigatório, então a linha com ele sempre aparece.
+- **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável**, dê um nome e escreva as opções, uma por linha:
+  - com **uma opção só**, ela aparece sempre igual (bom para uma assinatura ou um recado fixo);
+  - com **várias opções**, o programa escolhe uma para cada receita. Escolha como: **Evitar repetir em seguida (recomendado)** usa todas antes de repetir e nunca a mesma duas vezes seguidas; **Totalmente aleatório** pode sair qualquer uma; **Em ordem** vai da primeira à última e recomeça.
+
+  Cada variável vira um botão ao lado das palavras mágicas. Na prévia, **Sortear outro exemplo** mostra outra opção. **Renomear** troca o nome também nos seus modelos; se você apagar uma variável, a linha com ela fica de fora dos próximos documentos (os que já existem não mudam).
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
 - **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
 - **Prévia**: mostra na hora como fica, com uma receita de exemplo. Em telas largas ela fica ao lado; em telas menores, na aba **Prévia**. **Ver no Word** abre uma amostra de verdade.
@@ -219,13 +239,19 @@ As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / 
 
 Clique em **Configurações**, no canto de cima:
 
-- **Rotina:** a pasta dos documentos e o modo automático.
+- **Rotina:** a pasta dos documentos, o modo automático e a **cópia de segurança**.
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
 - **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**.
 - **Atualizações:** verificação automática de versões novas.
 - **Inteligência artificial:** o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
+
+### Cópia de segurança
+
+Uma vez por semana, o programa guarda uma cópia das suas coisas: os dias com as receitas, os seus modelos, as suas variáveis e as configurações. As chaves do YouTube e da Groq **não** vão na cópia (elas ficam só neste computador). A cópia vai para a pasta do Google Drive (se você usa o Drive), ou para uma pasta *Cópias do Esquematizador* junto dos documentos, ou para a pasta que você escolher em **Configurações → Rotina**. Ficam as 4 cópias mais novas.
+
+Trocou de computador? No guia de boas-vindas (ou em **Configurações → Rotina**), clique em **Trazer minhas coisas de volta…** e escolha o arquivo *Esquematizador-copia-…*. O programa só acrescenta o que falta: nada que já está no computador é apagado. Depois, é só colar as chaves de novo.
 
 ## Se algo der errado
 
@@ -244,7 +270,8 @@ Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e 
 
 ## Seus dados
 
-- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos.
+- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos. No Windows, as chaves ficam guardadas de um jeito que só a sua conta do Windows consegue ler.
+- A cópia de segurança semanal vai só para a pasta que você usa (a do Google Drive, a dos documentos ou a que escolher) e nunca leva as chaves.
 - O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive. A verificação de atualizações e as miniaturas podem ser desligadas em **Configurações**. Detalhes em [PRIVACY.md](PRIVACY.md).
 
 <p align="center"><br>Criado com 💜 pela Elly</p>

@@ -92,13 +92,17 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
 |---|---|
 | `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()` |
 | `layout/` | header, paste card, progress and summary cards, list + review panel, compact layout (one module per area) |
-| `history.py` | days: load/save, drafts, **Limpar lista** and undo |
+| `history.py` | days: load/save, drafts, **Limpar lista** and undo, following the date past midnight |
+| `earlier.py` | "Você já fez esta receita": the background lookup and **Abrir a de antes** / **Fazer de novo hoje** |
+| `approvals.py` | **Aprovar todas as prontas** and undoing approvals |
+| `backup.py` | the weekly backup and **Trazer minhas coisas de volta** |
 | `review.py` | the review panel: edit, approve, previews, the video |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
 | `summary.py` | after a batch: summary card, retry, daily-limit offer |
 | `stats_window.py` | **Estatísticas** (charts in `charts.py`) |
 | `settings/` | **Configurações** (`window.py`, one module per group of tabs, `form.py` builders) |
-| `templates/` | the template editor (`editor.py` = layout + state + actions) and its tour |
+| `wizard/` | the welcome guide (`window.py` + one module per step in `steps/`) |
+| `templates/` | the template editor (`editor.py` = layout + state + actions), its tour and **Minhas variáveis** (`variables.py`) |
 | `listening.py` `clipboard.py` `updates.py` `dialogs.py` | listening consent and pieces, copied links, updates, smaller windows |
 
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
@@ -113,8 +117,11 @@ development. Installs, updates and uninstalls never touch it.
 
 | Path | What |
 |---|---|
-| `config.json` | settings and keys (versioned; older files are migrated, damaged ones kept aside) |
+| `config.json` | settings and keys (versioned; older files are migrated, damaged ones kept aside; on Windows the keys are encrypted for her account with DPAPI, `system/secrets.py`) |
 | `days/<YYYY-MM-DD>.json` | the recipes of each day; a damaged entry is set aside, the rest loads |
+| `indice/<YYYY-MM-DD>.json` | a small summary of each day (rebuilt whenever the day file changes) for search, statistics and "Você já fez esta receita" (`storage/index.py`) |
+| `variables.json`, `variaveis-estado.json` | Minhas variáveis and which option comes next (`documents/variables.py`) |
+| `copia.json` | when the weekly backup last ran and where it went (`storage/backup.py`; the copies themselves live outside this folder) |
 | `drafts/`, `cleared/`, `cleared-archive/` | the paste box draft and the **Limpar lista** undo copies |
 | `templates/` | the user's document templates (the built-in one lives in code) |
 | `thumbs/` | video thumbnails |
@@ -169,7 +176,11 @@ on jargon in user-facing strings.
 ## Types and docstrings
 
 Everything outside `ui/`, and the shared UI building blocks listed in `pyproject.toml`
-(`[tool.mypy]`), is fully typed and checked by mypy in CI. The window mixins are typed gradually.
+(`[tool.mypy]`), is fully typed and checked by mypy in CI. The window mixins are typed gradually:
+a typed mixin inherits from `ui/state.AppBase`, which is the `AppState` class (the window's shared
+attributes and methods, written down) while type checking and a plain `object` at run time, and
+passes `window(self)` to helpers that take the whole window. `cards`, `review`, `history`,
+`summary`, `earlier`, `approvals` and `backup` are checked this way.
 Public modules, classes and functions have docstrings (ruff `D1` rules; the mixins' event-handler
 methods are exempt).
 
