@@ -233,13 +233,13 @@ CATALOG = {
     'print_failed': Friendly(
         title='Não consegui mandar para a impressora',
         what='O documento não foi enviado para imprimir.',
-        why='Isso costuma acontecer quando não há impressora escolhida no computador, ou quando o Word '
-        'não está instalado para imprimir sozinho.',
+        why='Isso costuma acontecer quando a impressora está desligada ou sem papel, ou quando nenhuma '
+        'impressora foi escolhida no computador.',
         steps=(
-            'Clique em Abrir documento e imprima pelo Word, em Arquivo → Imprimir.',
-            'Confira se a impressora está ligada e escolhida como padrão no Windows.',
+            'Confira se a impressora está ligada e tente de novo.',
+            'Ou clique em Abrir documento e imprima por lá, em Arquivo → Imprimir.',
         ),
-        short='Não deu para imprimir direto. Abra o documento e imprima pelo Word.',
+        short='Não deu para imprimir direto. Abra o documento e imprima por lá.',
         actions=(),
     ),
     'document_open': Friendly(

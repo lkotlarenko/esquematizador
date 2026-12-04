@@ -30,6 +30,13 @@ def short_date(iso: str) -> str:
     return f'{day:%d/%m}' if day.year == date.today().year else f'{day:%d/%m/%Y}'
 
 
+def waiting(earlier: Row) -> bool:
+    """True when the other day has this recipe still without a document (3.13); else it was made."""
+    return earlier.get('kind') == 'waiting'
+
+
 def notice(earlier: Row) -> str:
     """The sentence on the card and in the review panel."""
+    if waiting(earlier):
+        return f'Esta receita também está na lista de {short_date(earlier["day"])}, ainda sem documento.'
     return f'Você já fez esta receita em {short_date(earlier["day"])}.'

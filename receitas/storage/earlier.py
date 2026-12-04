@@ -8,6 +8,9 @@ row remembers where (``row['earlier']``) and the card says so. She chooses:
   Drive link or the copy in the Drive folder, else the folder it was in, else that day's list.
 * **Fazer de novo hoje** hides the notice; a new document is made today as usual.
 
+A recipe that is on another day's list *without* a document yet ("ainda sem documento") can be
+brought to today with what was already found (no new search), or left on both lists.
+
 Nothing here changes or replaces the earlier document; a new one always gets its own file.
 """
 
@@ -29,13 +32,16 @@ def made(row: Row) -> bool:
 
 
 def find_earlier(home: str | Path, ids: list[str], skip_day: str) -> dict[str, Row]:
-    """For each id that already has a document from another day: where it is (newest day first).
+    """For each id already on another day: where (newest day first).
 
-    ``{video_id: {'day': iso, 'name': …, 'file': …, 'uploaded': …}}``. Reads only the small day
-    summaries, and stops as soon as every id is found.
+    ``{video_id: {'day': iso, 'name': …, 'file': …, 'uploaded': …, 'kind': 'made' | 'waiting'}}``.
+    A document made on any day wins ("Você já fez esta receita"); otherwise the newest day that
+    still has the recipe without a document ("ainda sem documento"). Reads only the small day
+    summaries, and stops as soon as every id has a document.
     """
     wanted = set(ids)
     found: dict[str, Row] = {}
+    waiting: dict[str, Row] = {}
     for iso in index.saved_days(home):
         if not wanted:
             break
@@ -43,14 +49,21 @@ def find_earlier(home: str | Path, ids: list[str], skip_day: str) -> dict[str, R
             continue
         for row in index.day_summary(home, iso):
             vid = row.get('id')
-            if vid in wanted and made(row):
+            if vid not in wanted:
+                continue
+            if made(row):
                 found[vid] = {
                     'day': iso,
                     'name': row.get('name', ''),
                     'file': row.get('file', ''),
                     'uploaded': row.get('uploaded', ''),
+                    'kind': 'made',
                 }
                 wanted.discard(vid)
+            elif vid not in waiting:
+                waiting[vid] = {'day': iso, 'name': row.get('name', ''), 'kind': 'waiting'}
+    for vid, info in waiting.items():
+        found.setdefault(vid, info)
     return found
 
 

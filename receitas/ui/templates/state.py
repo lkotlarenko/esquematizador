@@ -6,6 +6,7 @@ import copy
 import re
 import time
 import tkinter as tk
+from difflib import get_close_matches
 from tkinter import ttk
 from typing import Any
 
@@ -21,7 +22,7 @@ from receitas.documents.templates import (
     problems,
     section,
 )
-from receitas.documents.variables import missing, rename_in_text
+from receitas.documents.variables import RESERVED, TOKEN, missing, rename_in_text, tokens_in
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.doc_preview import sample_paragraphs
@@ -226,19 +227,30 @@ class EditorState(EditorBase):
         t.focus_set()
 
     def highlight_text(self) -> None:
-        """Colour wildcards and case tags so the braces read as "special", not as typos."""
+        """Colour the words in braces so they read as "special", not as typos: the built-in ones and
+        her variables in the accent colour, case tags softly, and a name that isn't a variable (a
+        typo, or one she deleted) in amber, with the note under the editor saying why."""
         t = self.section_text
         c = self.app.colors
         t.tag_configure('wildcard', foreground=c['accent'])
         t.tag_configure('casetag', foreground=c['muted'], background=c['pale'])
-        for tag in ('wildcard', 'casetag'):
+        t.tag_configure('unknown', foreground=c['look_ink'], background=c['look_bg'], underline=True)
+        for tag in ('wildcard', 'casetag', 'unknown'):
             t.tag_remove(tag, '1.0', 'end')
         text = t.get('1.0', 'end-1c')
-        for match in re.finditer(r'\{/?[^{}\n]{3,30}\}', text):
-            name = match.group().strip('{}/')
-            kind = 'wildcard' if match.group() in WILDCARD_NAMES else 'casetag' if tag_mode(name) else None
-            if kind:
-                t.tag_add(kind, f'1.0+{match.start()}c', f'1.0+{match.end()}c')
+        mine = {'{' + n + '}' for n in self.variables.names()}
+        for match in re.finditer(r'\{/?[^{}\n]{1,30}\}', text):
+            word = match.group()
+            name = word.strip('{}/')
+            if word in WILDCARD_NAMES or word in mine:
+                kind = 'wildcard'
+            elif tag_mode(name):
+                kind = 'casetag'
+            elif TOKEN.fullmatch(word) and name not in RESERVED:
+                kind = 'unknown'
+            else:
+                continue
+            t.tag_add(kind, f'1.0+{match.start()}c', f'1.0+{match.end()}c')
 
     def move(self, step: int, coalesce: bool = False) -> None:
         i, j = self.selected, self.selected + step
@@ -305,12 +317,34 @@ class EditorState(EditorBase):
         self.status.set(notes[0] if notes else 'Guardando…')
 
     def notes(self) -> list[str]:
-        """Friendly warnings about the template, including variables she deleted or renamed."""
-        gone = missing(self.data, self.variables.retired())
+        """Friendly warnings about the template: variables she deleted or renamed, and names in
+        braces that aren't variables (they would be printed exactly as typed)."""
+        retired = self.variables.retired()
+        gone = missing(self.data, retired)
         extra = [
             f'{word} não existe mais em Minhas variáveis: a linha com ela fica de fora dos documentos.'
             for word in gone
         ]
+        mine = self.variables.names()
+        known = set(mine) | set(retired)
+        seen: list[str] = []
+        for sec in self.data['sections']:
+            for word in tokens_in(str(sec['text'])):
+                name = word.strip('{}')
+                if name in known or word in seen:
+                    continue
+                seen.append(word)
+                close = get_close_matches(
+                    name, mine + [w.strip('{}') for w in WILDCARD_NAMES], n=1, cutoff=0.7
+                )
+                extra.append(
+                    f'{word} não é uma das suas variáveis: vai aparecer escrito assim no documento.'
+                    + (
+                        f' Você quis dizer {{{close[0]}}}?'
+                        if close
+                        else ' Crie em Minhas variáveis, se quiser.'
+                    )
+                )
         return problems(self.data) + extra
 
     def refresh_history_buttons(self) -> None:

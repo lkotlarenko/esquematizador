@@ -1,6 +1,7 @@
 """The review panel: open a recipe, edit and approve its ingredients, previews and the video."""
 
 import copy
+import sys
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
@@ -10,19 +11,43 @@ from typing import Any
 from receitas.documents.pdf import save_pdf
 from receitas.documents.template import render
 from receitas.documents.updater import snapshot
-from receitas.documents.variables import VariableLibrary
+from receitas.documents.variables import VariableLibrary, tokens_in
 from receitas.domain.review import card_state, needs_warning
+from receitas.domain.text import plural
 from receitas.errors import (
     RETRY,
     AppError,
 )
 from receitas.storage.recovery import diagnostic
+from receitas.system import printing
 from receitas.system.desktop import open_path, print_file
 from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
 from receitas.ui.motion import fade_in
+from receitas.ui.print_window import ask_print
 from receitas.ui.state import AppBase, Row, window
+
+
+def preview_values(
+    library: VariableLibrary, row: Row, template: dict[str, Any]
+) -> tuple[dict[str, str], bool]:
+    """The words of her variables for a recipe's preview, and whether they are only an example.
+
+    A recipe with a document shows the words that document really got (remembered when it was
+    made); otherwise each variable shows one example, and the preview says so when that matters.
+    """
+    values = library.sample()
+    saved = row.get('variable_values')
+    if row.get('file') and isinstance(saved, dict):
+        values.update({k: v for k, v in saved.items() if isinstance(k, str) and isinstance(v, str)})
+        return values, False
+    used = {t for sec in template.get('sections', []) for t in tokens_in(str(sec.get('text', '')))}
+    varied = any(
+        '{' + v['name'] + '}' in used and len([o for o in v['options'] if o.strip()]) > 1
+        for v in library.load()
+    )
+    return values, varied
 
 
 class ReviewMixin(AppBase):
@@ -107,22 +132,61 @@ class ReviewMixin(AppBase):
             feedback.show_error(window(self), 'file_missing', actions=self.error_actions(r))
 
     def print_document(self, vid: str | None = None) -> None:
-        """Imprimir: straight to the printer on Windows; elsewhere the document opens to print it."""
+        """Imprimir, choosing the printer and the copies: Word's own print window on Windows; the
+        app's small window on macOS and Linux; else the document opens to print it from there."""
         r = self.get(vid)
         if not r or not r.get('file'):
             return
-        try:
-            if not Path(r['file']).is_file():
-                raise FileNotFoundError(r['file'])
-            if print_file(r['file']):
-                self.toast('Mandei para a impressora ✓ (o Word abre e fecha sozinho).', 'info')
+        doc = Path(r['file'])
+        if not doc.is_file():
+            feedback.show_error(window(self), 'file_missing', actions=self.error_actions(r))
+            return
+
+        def failed(error: BaseException) -> None:
+            if not isinstance(error, AppError):
+                diagnostic(self.home, error, 'imprimir')
+            feedback.show_error(window(self), 'print_failed', actions=self.error_actions(r))
+
+        if sys.platform == 'win32':
+            self.toast('Abrindo a janela de impressão do Word…', 'info')
+
+            def after_word(shown: Any, error: BaseException | None) -> None:
+                if error is not None:
+                    failed(error)
+                elif not shown:  # no Word: Windows sends it to the default printer
+                    try:
+                        print_file(str(doc))
+                        self.toast('Mandei para a impressora padrão ✓', 'info')
+                    except OSError as exc:
+                        failed(exc)
+
+            run_in_background(window(self), lambda: printing.print_with_word(doc), after_word)
+            return
+        names, default = printing.printers() if printing.can_print_here() else ([], None)
+        if not names:
+            try:
+                open_path(doc)
+            except OSError as exc:
+                failed(exc)
                 return
-            open_path(r['file'])
             self.toast('Abri o documento: use Arquivo → Imprimir (ou Ctrl+P / ⌘P).', 'info', duration=10000)
-        except OSError as exc:
-            diagnostic(self.home, exc, 'imprimir')
-            kind = 'file_missing' if isinstance(exc, FileNotFoundError) else 'print_failed'
-            feedback.show_error(window(self), kind, actions=self.error_actions(r))
+            return
+        choice = ask_print(window(self), names, default)
+        if choice is None:
+            return
+        printer, copies = choice
+        self.toast('Preparando para imprimir…', 'info')
+
+        def after_print(_value: Any, error: BaseException | None) -> None:
+            if error is not None:
+                failed(error)
+            else:
+                self.toast(
+                    f'Mandei {plural(copies, "cópia")} para a impressora{f" {printer}" if printer else ""} ✓',
+                    'info',
+                )
+
+        run_in_background(window(self), lambda: printing.print_document(doc, printer, copies), after_print)
 
     def mark_dirty(self, *_: object) -> None:
         if self.current and not self.loading_editor and not self.busy:
@@ -380,6 +444,15 @@ class ReviewMixin(AppBase):
         ttk.Button(head, text='Mudar modelo…', style='Ghost.TButton', command=change_template).pack(
             side='right'
         )
+        values, example = preview_values(VariableLibrary(self.home), r, template)
+        if example:
+            ttk.Label(
+                frame,
+                text='As suas variáveis aparecem aqui com um exemplo: cada documento escolhe as suas palavras.',
+                style='Sub.TLabel',
+                wraplength=self.px(640),
+                justify='left',
+            ).pack(anchor='w', pady=(0, self.px(8)))
         page = DocPreview(window(self), frame)
         page.show(
             render(
@@ -392,7 +465,7 @@ class ReviewMixin(AppBase):
                 ),
                 author=self.settings['author'],
                 brand=self.settings,
-                variables=VariableLibrary(self.home).sample(),  # one example; the document picks its own
+                variables=values,
             )
         )
         self.preview_page = page

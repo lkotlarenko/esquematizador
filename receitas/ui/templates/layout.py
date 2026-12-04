@@ -524,7 +524,10 @@ class EditorLayout(EditorBase):
         if not self.window.winfo_exists():
             return
         self.build_variable_chips()
+        self.highlight_text()  # a new variable stops being amber at once
         self.reshuffle()
+        notes = self.notes()
+        self.status.set(notes[0] if notes else '')
 
     def reshuffle(self) -> None:
         """Sortear outro exemplo: other options of her variables in the preview."""

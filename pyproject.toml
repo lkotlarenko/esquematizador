@@ -100,6 +100,7 @@ module = [
     "receitas.ui.launcher",
     "receitas.ui.modal",
     "receitas.ui.motion",
+    "receitas.ui.print_window",
     "receitas.ui.review",
     "receitas.ui.rowlist",
     "receitas.ui.scrolling",

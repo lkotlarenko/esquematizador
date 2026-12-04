@@ -9,6 +9,7 @@ from receitas.ui.layout.dates import friendly_date
 MENU_ITEMS = [
     ('next', 'Ir para a próxima que precisa de você'),
     ('approveall', 'Aprovar todas as prontas…'),
+    ('repeats', 'Receitas que você já fez…'),
     ('note', 'Entender esta receita'),
     ('original', 'Ver a descrição completa do vídeo'),
     ('copy', 'Copiar os ingredientes'),
@@ -45,6 +46,7 @@ class HeaderMixin:
         commands = {
             'next': self.next_review,
             'approveall': self.approve_ready,
+            'repeats': self.choose_repeats,
             'note': self.show_note,
             'original': self.show_original,
             'copy': self.copy_ingredients,

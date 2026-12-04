@@ -313,6 +313,7 @@ class App(
         )
         menu_state['retryfailed'] = bool(self.failed_rows())
         menu_state['approveall'] = not self.busy and bool(self.ready_rows())
+        menu_state['repeats'] = not self.busy and bool(self.repeated_rows())
         for key, enabled in menu_state.items():
             self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
         for key in ('pdf', 'print'):

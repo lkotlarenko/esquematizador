@@ -49,15 +49,44 @@ def main():
         a.recipes.selection_set('aaaaaaaaaaa')
         root.update()
         assert a.printbtn.winfo_manager()
+        # Without system printing (or no printer): the document opens to print from there.
         with (
-            patch('receitas.ui.review.print_file', return_value=False),
+            patch('receitas.ui.review.printing.can_print_here', return_value=False),
             patch('receitas.ui.review.open_path') as opened,
         ):
             a.print_document()
-        opened.assert_called_once_with(str(doc))
-        with patch('receitas.ui.review.print_file', return_value=True) as printed:
+        opened.assert_called_once_with(doc)
+        # macOS and Linux: her printer and the copies, then the system prints a PDF.
+        toasts = []
+        a.toast = lambda text, *args, **kw: toasts.append(text)
+        sent = []
+        with (
+            patch('receitas.ui.review.printing.can_print_here', return_value=True),
+            patch('receitas.ui.review.printing.printers', return_value=(['Sala', 'Escritorio'], 'Sala')),
+            patch('receitas.ui.review.ask_print', return_value=('Sala', 2)) as asked,
+            patch('receitas.ui.review.printing.print_document', side_effect=lambda *x: sent.append(x)),
+        ):
             a.print_document()
+            end = time.monotonic() + 10
+            while not any('Mandei' in t for t in toasts) and time.monotonic() < end:
+                root.update()
+                time.sleep(0.02)
+        asked.assert_called_once()
+        assert sent == [(doc, 'Sala', 2)], sent
+        assert 'Mandei 2 cópias para a impressora Sala ✓' in toasts, toasts
+        # Windows: Word's own print window; without Word, the default printer.
+        with (
+            patch('receitas.ui.review.sys.platform', 'win32'),
+            patch('receitas.ui.review.printing.print_with_word', return_value=False),
+            patch('receitas.ui.review.print_file', return_value=True) as printed,
+        ):
+            a.print_document()
+            end = time.monotonic() + 10
+            while not printed.called and time.monotonic() < end:
+                root.update()
+                time.sleep(0.02)
         printed.assert_called_once_with(str(doc))
+        del a.toast
 
         # The time estimate appears on the progress card once two recipes are done.
         a.stage, a.stage_total, a.completed_count = 'process_worker', 6, 1

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from receitas.domain.earlier import active, notice
+from receitas.domain.earlier import active, notice, waiting
 from receitas.errors import describe
 
 
@@ -81,6 +81,10 @@ def card_state(row: dict[str, Any], working: bool = False) -> CardState:
         return CardState(ATTENTION, 'A busca não deu certo. Toque em Entender o problema.')
     earlier = active(row)
     if earlier is not None and row.get('status') != 'processing':
+        if waiting(earlier):
+            return CardState(
+                LOOK, notice(earlier) + ' Toque para trazer para hoje ou deixar nas duas listas.'
+            )
         return CardState(LOOK, notice(earlier) + ' Toque para abrir a de antes ou fazer de novo hoje.')
     if row.get('status') == 'pending':
         return CardState(QUEUED, 'Esperando a busca começar.')

@@ -31,8 +31,27 @@ class FindEarlierTests(unittest.TestCase):
         write_day(self.home, '2026-03-02', [{'id': 'abcdefghijk', 'name': 'Bolo'}])  # never made
         found = find_earlier(self.home, ['abcdefghijk', 'zzzzzzzzzzz'], skip_day='2026-04-01')
         self.assertEqual(list(found), ['abcdefghijk'])
-        self.assertEqual(found['abcdefghijk']['day'], '2026-02-02')
+        self.assertEqual(found['abcdefghijk']['day'], '2026-02-02')  # a document wins over waiting
+        self.assertEqual(found['abcdefghijk']['kind'], 'made')
         self.assertEqual(found['abcdefghijk']['uploaded'], 'https://drive/x')
+
+    def test_a_recipe_still_waiting_on_another_day(self):
+        write_day(self.home, '2026-03-01', [{'id': 'abcdefghijk', 'name': 'Bolo'}])
+        write_day(self.home, '2026-03-02', [{'id': 'abcdefghijk', 'name': 'Bolo de novo'}])
+        found = find_earlier(self.home, ['abcdefghijk'], skip_day='2026-04-01')
+        self.assertEqual(
+            found['abcdefghijk'], {'day': '2026-03-02', 'name': 'Bolo de novo', 'kind': 'waiting'}
+        )
+        self.assertEqual(
+            notice(found['abcdefghijk']), 'Esta receita também está na lista de 02/03, ainda sem documento.'
+        )
+
+    def test_made_on_an_older_day_wins_over_waiting(self):
+        write_day(self.home, '2026-01-02', [{'id': 'abcdefghijk', 'name': 'Bolo', 'file': 'a.docx'}])
+        write_day(self.home, '2026-03-02', [{'id': 'abcdefghijk', 'name': 'Bolo'}])
+        found = find_earlier(self.home, ['abcdefghijk'], skip_day='2026-04-01')
+        self.assertEqual(found['abcdefghijk']['kind'], 'made')
+        self.assertEqual(found['abcdefghijk']['day'], '2026-01-02')
 
     def test_today_itself_is_not_earlier(self):
         write_day(self.home, '2026-04-01', [{'id': 'abcdefghijk', 'file': 'a.docx'}])
