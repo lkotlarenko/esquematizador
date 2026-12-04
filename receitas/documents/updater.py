@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
-from receitas.domain.parts import is_part, plain_heading
 from receitas.errors import AppError
 from receitas.storage.files import xml_safe
 
@@ -242,16 +241,9 @@ def ingredient_line(ingredients: str) -> str:
     warning. A recipe in parts keeps them in order and apart:
     ``massa: 3 ovos, 2 xícaras de farinha; recheio: 200 g de queijo``.
     """
-    groups: list[tuple[str, list[str]]] = [('', [])]
-    for line in ingredients.lower().split('\n'):
-        if is_part(line):
-            groups.append((plain_heading(line).rstrip(':').strip(), []))
-        elif is_ingredient(line):
-            item = ingredient_text(line).strip().rstrip(',;.').strip()
-            if item:
-                groups[-1][1].append(item)
-    parts = [(f'{label}: ' if label else '') + ', '.join(items) for label, items in groups if items]
-    return '; '.join(parts)
+    from receitas.domain.names import inline_items, join_line  # one reading for both versions
+
+    return join_line(inline_items(ingredients))
 
 
 def block_lines(

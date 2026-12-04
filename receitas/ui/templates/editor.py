@@ -12,6 +12,7 @@ from receitas.documents.templates import (
     TemplateLibrary,
 )
 from receitas.documents.variables import VariableLibrary
+from receitas.ui import present
 from receitas.ui.doc_preview import SAMPLES, prune_samples
 from receitas.ui.templates.actions import EditorActions
 from receitas.ui.templates.layout import EditorLayout
@@ -49,6 +50,7 @@ class TemplateEditor(EditorLayout, EditorState, EditorActions):
         names = self.library.names()
         active = app.settings.get('active_template', BUILTIN_NAME)
         self.open_template(active if active in names else BUILTIN_NAME)
+        present.present(app, self.window)  # appears complete, in one frame
         self.tutorial = None
         if not app.settings.get('template_tutorial_seen', False) and not tutorial:
             self.window.after(450, lambda: self.window.winfo_exists() and self.start_tutorial(first=True))

@@ -22,6 +22,8 @@ FORMAT_DEFAULTS = {
     'social_handle': '',
     'social_url': '',
     'social_text': 'Gostou? Siga {perfil} para mais receitas como essa!',
+    # {ingredientes_linha} with the ingredient names only ("farinha, leite"); see domain/names.py.
+    'inline_without_quantities': True,
 }
 
 

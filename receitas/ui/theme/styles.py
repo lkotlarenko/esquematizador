@@ -8,6 +8,7 @@ from tkinter import font as tkfont
 from tkinter import ttk
 
 from receitas.domain import seasons
+from receitas.ui.redraw import batched
 from receitas.ui.system_theme import resolve_dark
 from receitas.ui.theme.palette import BADGE_ICONS, mix_colour, palette_for, pick_font_family, seasonal_palette
 
@@ -16,6 +17,12 @@ class StylesMixin:
     """Builds every ttk style from the current palette (see ``style()``)."""
 
     def style(self):
+        # Every colour and font changes at once: on Windows the window is repainted once, not
+        # piece by piece (see ui/redraw.py).
+        with batched(self.root):
+            self._apply_style()
+
+    def _apply_style(self):
         if not hasattr(self, '_icon_cache'):
             self._icon_cache = {}
         size = max(10, min(20, int(self.settings.get('font_size', 12))))

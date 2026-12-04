@@ -25,6 +25,7 @@ class _Row(tk.Frame):
 
     grip: tk.Label
     label: tk.Label
+    painted: tuple[str, str, str] | None = None
 
 
 class RowList(ttk.Frame):
@@ -88,6 +89,26 @@ class RowList(ttk.Frame):
         if self.selected is not None and self.selected >= len(self.items):
             self.selected = None
         self._rebuild()
+
+    def set_items(self, texts: list[str]) -> None:
+        """Show exactly these rows, reusing the ones on screen (only changed texts are redrawn).
+
+        Clearing the list and adding the rows back one by one destroyed and rebuilt every row on
+        each click, which Windows painted row by row.
+        """
+        texts = list(texts)
+        if texts == self.items:
+            return
+        self.items = texts
+        if self.selected is not None and self.selected >= len(self.items):
+            self.selected = None
+        self._rebuild()
+
+    def set_item(self, index: int, text: str) -> None:
+        """Change the text of one row in place."""
+        if 0 <= index < len(self.items) and self.items[index] != text:
+            self.items[index] = text
+            self._fit()
 
     def get(self, index: int) -> str:
         """The text of one row."""
@@ -177,6 +198,10 @@ class RowList(ttk.Frame):
                 bg, fg = c['hover'], c['ink']
             else:
                 bg, fg = c['field'], c['ink']
+            colours = (bg, fg, c['muted'])
+            if getattr(row, 'painted', None) == colours:
+                continue  # unchanged rows aren't touched (a click repaints two rows, not all)
+            row.painted = colours
             row.configure(bg=bg)
             row.label.configure(bg=bg, fg=fg)
             row.grip.configure(bg=bg, fg=c['muted'])

@@ -21,10 +21,10 @@ from receitas.documents.templates import (
     STARTERS,
     WILDCARDS,
 )
-from receitas.ui import window_size
+from receitas.ui import present, window_size
 from receitas.ui.doc_preview import DocPreview
 from receitas.ui.modal import run_modal
-from receitas.ui.motion import fade_in
+from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.steady import SteadyText, on_width
@@ -45,7 +45,7 @@ class EditorLayout(EditorBase):
     def build(self) -> None:
         app, px, c = self.app, self.app.px, self.app.colors
         w = self.window = tk.Toplevel(self.parent)
-        fade_in(self.app, w)
+        present.prepare(self.app, w)  # invisible until it is complete (see editor.__init__)
         w.title('Modelos de documento')
         w.configure(bg=c['bg'])
         # Always fits the screen (1366×768 with 150 % text included); every part scrolls.
@@ -177,11 +177,12 @@ class EditorLayout(EditorBase):
         """The computer switched between light and dark while the editor was open."""
         if not self.window.winfo_exists():
             return
-        self.window.configure(bg=self.app.colors['bg'])
-        for page in (self.left, self.text_page, self.look_page):
-            page.restyle()
-        self.section_list.restyle()
-        self.show_section()
+        with batched(self.window):  # every colour changes: one repaint on Windows
+            self.window.configure(bg=self.app.colors['bg'])
+            for page in (self.left, self.text_page, self.look_page):
+                page.restyle()
+            self.section_list.restyle()
+            self.show_section()
         if getattr(self, 'tutorial', None) is not None:
             self.tutorial.restyle()
 

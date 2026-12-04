@@ -22,6 +22,9 @@ RECIPE = {
 }
 
 
+WITH_MEASURES = {'inline_without_quantities': False}  # the option off: the line keeps the measures
+
+
 def template(*lines):
     data = default_template()
     data['sections'] = [plain('text', line) for line in lines]
@@ -43,6 +46,7 @@ class InlineIngredientsTests(unittest.TestCase):
             template('{titulo}', 'Você vai precisar de: {ingredientes_linha}.', '{ingredientes}'),
             '2026-05-10',
             warning=True,
+            brand=WITH_MEASURES,
         )
         line = next(t for t in text.split('\n') if t.startswith('Você vai precisar'))
         self.assertEqual(
@@ -71,6 +75,7 @@ class InlineIngredientsTests(unittest.TestCase):
             RECIPE,
             template('{intro}', '{ingredientes}'),
             '2026-05-10',
+            brand=WITH_MEASURES,
             variables={'{intro}': 'Hoje: {ingredientes_linha}'},
         )
         self.assertTrue(paragraphs[0].text.startswith('Hoje: massa: 3 ovos, duas colheres'))
@@ -83,6 +88,7 @@ class InlineIngredientsTests(unittest.TestCase):
                 '2026-05-10',
                 d,
                 automatic=True,
+                brand=WITH_MEASURES,
             )
             texts = [p.text for p in Document(path).paragraphs]
         self.assertIn(
@@ -138,7 +144,10 @@ class PartsTests(unittest.TestCase):
     def test_list_and_line_in_the_document(self):
         recipe = dict(RECIPE, ingredients='Massa:\n2 ovos\n1 xícara de farinha\nFrango:\n500 g de frango')
         paragraphs = render(
-            recipe, template('{titulo}', 'Leva: {ingredientes_linha}', '{ingredientes}'), '2026-05-10'
+            recipe,
+            template('{titulo}', 'Leva: {ingredientes_linha}', '{ingredientes}'),
+            '2026-05-10',
+            brand=WITH_MEASURES,
         )
         texts = [(p.text, p.role) for p in paragraphs]
         self.assertIn(('Leva: massa: 2 ovos, 1 xícara de farinha; frango: 500 g de frango', 'text'), texts)

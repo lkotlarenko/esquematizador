@@ -27,6 +27,7 @@ from receitas.documents.variables import RESERVED, TOKEN, missing, rename_in_tex
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.doc_preview import sample_paragraphs
+from receitas.ui.redraw import batched
 from receitas.ui.templates.base import EditorBase, Template
 
 
@@ -84,29 +85,35 @@ class EditorState(EditorBase):
         self.last_change = 0.0
         self.status.set('')
         self.show_saving('saved')
-        self.refresh_templates()
-        self.refresh_sections()
-        self.show_section()
-        self.refresh_preview()
-        self.refresh_history_buttons()
+        with batched(self.window):  # the whole window changes: one repaint on Windows
+            self.refresh_templates()
+            self.refresh_sections()
+            self.show_section()
+            self.refresh_preview()
+            self.refresh_history_buttons()
 
     def refresh_sections(self) -> None:
         lb = self.section_list
-        lb.delete(0, 'end')
-        for i, sec in enumerate(self.data['sections'], 1):
-            lb.insert('end', f'{i}. {section_title(sec)}')
+        # The rows on screen are reused: only names that changed are redrawn.
+        lb.set_items([f'{i}. {section_title(sec)}' for i, sec in enumerate(self.data['sections'], 1)])
         if self.data['sections']:
             self.selected = max(0, min(self.selected, len(self.data['sections']) - 1))
             lb.selection_set(self.selected)
             lb.see(self.selected)
-        state = 'disabled' if self.readonly else 'normal'
+        self.refresh_section_buttons()
+
+    def refresh_section_buttons(self) -> None:
+        """Subir / Descer / Remover / Adicionar, enabled for the part chosen now."""
+        ro = self.readonly
         count = len(self.data['sections'])
-        self.up_button.configure(state='disabled' if self.readonly or self.selected == 0 else 'normal')
-        self.down_button.configure(
-            state='disabled' if self.readonly or self.selected >= count - 1 else 'normal'
+        states = (
+            (self.up_button, ro or self.selected == 0),
+            (self.down_button, ro or self.selected >= count - 1),
+            (self.remove_button, ro or count <= 1),
+            (self.add_button, ro or count >= MAX_SECTIONS),
         )
-        self.remove_button.configure(state='disabled' if self.readonly or count <= 1 else 'normal')
-        self.add_button.configure(state='disabled' if self.readonly or count >= MAX_SECTIONS else state)
+        for button, off in states:
+            set_state(button, 'disabled' if off else 'normal')
 
     def show_section(self) -> None:
         self.loading = True
@@ -120,28 +127,38 @@ class EditorState(EditorBase):
         self.highlight_text()
         t.edit_reset()
         t.edit_modified(False)
+        # Only controls whose value differs are touched: every change redraws a control.
         for key, (var, _, to_label) in self.vars.items():
             value = sec['style'][key]
-            var.set(value if to_label is None else to_label.get(value, str(value)))
+            shown = value if to_label is None else to_label.get(value, str(value))
+            if var.get() != shown:
+                var.set(shown)
         for key, var in self.option_vars.items():
-            var.set(self.data['options'][key])
+            if var.get() != self.data['options'][key]:
+                var.set(self.data['options'][key])
         ro = self.readonly
-        if ro:
-            self.readonly_note.pack(fill='x', pady=(0, self.app.px(10)), before=self.editor_heading)
-        else:
-            self.readonly_note.pack_forget()
-        t.configure(state='disabled' if ro else 'normal')
-        if ro:
-            t.configure(bg=self.app.colors['surface_alt'])
-        else:
-            self.app.apply_text_style(t)
-        for widget in self.style_widgets:
-            if isinstance(widget, ttk.Combobox):
-                widget.configure(state='disabled' if ro else 'readonly')
+        look = (ro, getattr(self.app, '_theme_generation', 0))
+        if look != getattr(self, '_shown_look', None):
+            # Read-only or not (and the colours) only change with the template or the theme.
+            self._shown_look = look
+            if ro:
+                self.readonly_note.pack(fill='x', pady=(0, self.app.px(10)), before=self.editor_heading)
             else:
-                widget.configure(state='disabled' if ro else 'normal')
-        for b in self.chips:
-            b.configure(state='disabled' if ro else 'normal')
+                self.readonly_note.pack_forget()
+            t.configure(state='disabled' if ro else 'normal')
+            if ro:
+                t.configure(bg=self.app.colors['surface_alt'])
+            else:
+                self.app.apply_text_style(t)
+            for widget in self.style_widgets:
+                if isinstance(widget, ttk.Combobox):
+                    set_state(widget, 'disabled' if ro else 'readonly')
+                else:
+                    set_state(widget, 'disabled' if ro else 'normal')
+            for b in self.chips:
+                set_state(b, 'disabled' if ro else 'normal')
+        else:
+            t.configure(state='disabled' if ro else 'normal')
         self.loading = False
 
     def variable_renamed(self, old: str, new: str) -> None:
@@ -167,8 +184,11 @@ class EditorState(EditorBase):
         sel = self.section_list.curselection()
         if sel and sel[0] != self.selected:
             self.selected = sel[0]
-            self.refresh_sections()
-            self.show_section()
+            # The list already shows the new choice: only the buttons and the part's fields change.
+            self.section_list.see(self.selected)
+            with batched(self.window):  # the part's fields change together: one repaint on Windows
+                self.refresh_section_buttons()
+                self.show_section()
 
     def text_changed(self, _event: object = None) -> None:
         t = self.section_text
@@ -179,11 +199,9 @@ class EditorState(EditorBase):
             return
         self.data['sections'][self.selected]['text'] = t.get('1.0', 'end-1c')
         self.highlight_text()
-        self.section_list.delete(self.selected)
-        self.section_list.insert(
+        self.section_list.set_item(
             self.selected, f'{self.selected + 1}. {section_title(self.data["sections"][self.selected])}'
         )
-        self.section_list.selection_set(self.selected)
         self.changed(coalesce=True)
 
     def style_changed(self) -> None:
@@ -466,3 +484,12 @@ class EditorState(EditorBase):
             self.window.after_cancel(self._save_job)
             self._save_job = None
         return self.save()
+
+
+def set_state(widget: Any, state: str) -> None:
+    """Enable or disable a control only when it changes (an unchanged one isn't redrawn)."""
+    try:
+        if str(widget.cget('state')) != state:
+            widget.configure(state=state)
+    except tk.TclError:
+        pass

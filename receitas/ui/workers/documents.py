@@ -9,9 +9,12 @@ from typing import Any
 from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.variables import VariableLibrary
+from receitas.domain.names import needs_names, wants_names
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import OPEN_SETTINGS, AppError, technical_details
 from receitas.services.drive import documents_root
+from receitas.services.groq import fill_inline_names
+from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.state import AppBase, Row, window
@@ -61,10 +64,19 @@ class DocumentsMixin(AppBase):
         # With Google Drive, Drive holds the real document: a recipe made again replaces its own
         # earlier copy here (kept in document-backups) instead of becoming "Receita (2)".
         replace_own = s.get('drive_mode', 'off') != 'off'
+        names_wanted = wants_names(s)
         for r in rows:
             if self.stop.is_set():
                 break
             self.events.put(('working', r['name'] or r['id']))
+            if names_wanted and needs_names(r):
+                # The names for {ingredientes_linha}, asked once per list (kept on the recipe);
+                # without them the document still uses names made by rules.
+                try:
+                    fill_inline_names(r, k.get('GROQ_API_KEY', ''), self.stop)
+                except Exception as exc:  # Pausar included: this document is still made
+                    if not isinstance(exc, ServiceError):
+                        diagnostic(self.home, exc, 'nomes dos ingredientes')
             try:
                 warning = needs_warning(r)
                 values, rotation = variables.draw()  # her own {variables}: chosen for this recipe

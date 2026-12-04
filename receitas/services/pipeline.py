@@ -19,11 +19,12 @@ from typing import Any
 
 from receitas.documents.updater import snapshot
 from receitas.domain.audit import finish_list
+from receitas.domain.names import wants_names
 from receitas.domain.stats import metrics_for
 from receitas.errors import technical_details
 from receitas.services import listen
 from receitas.services.components import Components
-from receitas.services.groq import extract
+from receitas.services.groq import extract, fill_inline_names
 from receitas.services.http import Cancelled, ServiceError, waiting_notice
 
 # Shown on the card while a service asked us to wait (the recipe is never skipped for that).
@@ -110,11 +111,25 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
             error_detail=technical_details(exc),
             note='Algo deu errado ao ler esta receita.',
         )
+    if row['status'] in ('grounded', 'review') and wants_names(ctx.settings):
+        _names(row, ctx)
     if row['status'] in ('grounded', 'review') or (
         row['status'] == 'error' and not (previous.get('ingredients') or previous.get('file'))
     ):
         row['extraction_status'] = row['status']
     return row
+
+
+def _names(row: Row, ctx: ReadContext) -> None:
+    """The names for {ingredientes_linha} (a tiny extra request), so the preview shows them already.
+    Optional: if anything goes wrong the reading stays exactly as it is."""
+    try:
+        with waiting_notice(lambda seconds: ctx.step(row['id'], WAITING)):
+            fill_inline_names(row, ctx.groq_key, ctx.cancel)
+    except Cancelled:
+        pass  # the list was read; the names come with the document
+    except Exception as exc:
+        ctx.report(exc, 'nomes dos ingredientes')
 
 
 def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: Row, started: float) -> None:

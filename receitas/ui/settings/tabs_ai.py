@@ -34,6 +34,14 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
         'Estas opções já vêm ajustadas. Mude só se alguém que cuida do programa pedir.',
         top=0,
     )
+    heading(ai, 'Ingredientes numa linha', top=12)
+    switch(
+        ai,
+        'inline_without_quantities',
+        'Tirar medidas da lista de ingredientes em linha',
+        hint='Transforma "3 ovos, 250 g de farinha" em "ovos, farinha" quando o modelo usa '
+        '{ingredientes_linha}. A lista normal de ingredientes continua com todas as medidas.',
+    )
     heading(ai, 'Quando a descrição não tiver a lista', top=12)
     captions = tk.BooleanVar(value=app.settings.get('transcript_fallback', True))
     hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))

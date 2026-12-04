@@ -14,8 +14,9 @@ from typing import Any
 from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
 from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
-from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block, ingredient_line
+from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
 from receitas.documents.variables import TOKEN, tokens_in
+from receitas.domain.names import fingerprint, inline_line
 from receitas.storage.files import xml_safe
 
 BOOKMARK = 'Ingredientes'
@@ -39,7 +40,7 @@ class Paragraph:
     bookmark_end: bool = False
 
 
-SAMPLE_RECIPE = {
+SAMPLE_RECIPE: dict[str, Any] = {
     'id': 'AbCdEfGhIjK',
     'name': 'Bolo de cenoura com cobertura de chocolate',
     'channel': 'Cozinha de Exemplo',
@@ -47,6 +48,16 @@ SAMPLE_RECIPE = {
     '2 xícaras de farinha de trigo\n1 colher (sopa) de fermento em pó',
     'source_kind': 'description',
 }
+# The names the model would give, so the preview shows the real result without asking it.
+SAMPLE_RECIPE['inline_names'] = {
+    'for': fingerprint(SAMPLE_RECIPE['ingredients']),
+    'names': ['cenouras', 'ovos', 'óleo', 'açúcar', 'farinha de trigo', 'fermento em pó'],
+}
+
+
+def without_quantities(settings: dict[str, Any] | None) -> bool:
+    """Whether ``{ingredientes_linha}`` shows only the names (Configurações → Inteligência artificial)."""
+    return bool((settings or {}).get('inline_without_quantities', True))
 
 
 def values_for(
@@ -64,7 +75,7 @@ def values_for(
         '{link}': VIDEO_URL + recipe['id'],
         '{data}': date.fromisoformat(iso).strftime('%d/%m/%Y'),
         '{preparo}': '',
-        '{ingredientes_linha}': ingredient_line(recipe.get('ingredients', '')),
+        '{ingredientes_linha}': inline_line(recipe, without_quantities(opts)),
         '{autor}': (author or '').strip(),
         '{perfil}': handle,
         '{divulgacao}': promo if handle else '',

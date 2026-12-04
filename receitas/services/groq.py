@@ -273,3 +273,91 @@ def spoken_audit(
         return reconcile_spoken(primary, _content(data, 'spoken audit'), sources)
     except ValueError:
         raise ServiceError('bad_response', detail='spoken audit format') from None
+
+
+# --- names without measures, for {ingredientes_linha} (3.17) -----------------------------------
+
+#: Small, fast production models, the first that answers wins. Both are Groq production models;
+#: the 20B one answers a short list in well under a second.
+NAMES_MODELS = ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')
+NAMES_PATIENCE = 20.0  # seconds of "please wait" accepted before using the names made by rules
+
+
+def ingredient_names(items: list[str], key: str, cancel: Any = None) -> list[str]:
+    """The ingredient names without measures, one per item (raises ServiceError when unreachable).
+
+    Only the ingredient lines are sent. Each model in ``NAMES_MODELS`` is tried in turn; an answer
+    that doesn't fit the list is not used.
+    """
+    from receitas.domain.names import PROMPT as NAMES_PROMPT
+    from receitas.domain.names import SCHEMA as NAMES_SCHEMA
+    from receitas.domain.names import check_names
+    from receitas.services.http import Patience, current_context, waiting_notice
+
+    if not items:
+        return []
+    if not key:
+        raise ServiceError('groq_key_missing')
+    context = current_context()
+    notice = context[0] if context and context[0] else (lambda _seconds: None)
+    last: ServiceError = ServiceError('bad_response', detail='names: no model answered')
+    for model in NAMES_MODELS:
+        body = {
+            'model': model,
+            'messages': [
+                {'role': 'system', 'content': NAMES_PROMPT},
+                {'role': 'user', 'content': json.dumps(items, ensure_ascii=False)},
+            ],
+            'response_format': {
+                'type': 'json_schema',
+                'json_schema': {'name': 'nomes', 'strict': True, 'schema': NAMES_SCHEMA},
+            },
+            'max_completion_tokens': 2048,
+            'reasoning_effort': 'low',
+            'include_reasoning': False,
+            'temperature': 0,
+        }
+        try:
+            with waiting_notice(notice, Patience(NAMES_PATIENCE)):
+                data = request(
+                    'POST',
+                    'https://api.groq.com/openai/v1/chat/completions',
+                    headers={'Authorization': 'Bearer ' + key},
+                    json=body,
+                    cancel=cancel,
+                )
+            choice = data['choices'][0]
+            if choice.get('finish_reason') != 'stop':
+                raise ValueError('incomplete')
+            names = check_names(items, json.loads(choice['message']['content']))
+            if names is None:
+                raise ValueError('names do not fit the list')
+            return names
+        except Cancelled:
+            raise
+        except ServiceError as exc:
+            last = exc
+            if exc.kind in ('groq_key_missing', 'groq_key_invalid', 'offline'):
+                break  # another model won't help
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            last = ServiceError('bad_response', detail=f'names: {type(exc).__name__}')
+    raise last
+
+
+def fill_inline_names(recipe: dict[str, Any], key: str, cancel: Any = None) -> bool:
+    """Save the names for ``{ingredientes_linha}`` on the recipe, if it hasn't got them for this
+    exact list. Returns True when the model's names were saved; False keeps the rule-based ones
+    (nothing is saved, so a later document can try again). Never raises, except for Pausar."""
+    from receitas.domain.names import fingerprint, inline_items, needs_names
+
+    if not needs_names(recipe):
+        return False
+    items = [item for _, item in inline_items(recipe.get('ingredients', ''))]
+    try:
+        names = ingredient_names(items, key, cancel)
+    except Cancelled:
+        raise
+    except ServiceError:
+        return False
+    recipe['inline_names'] = {'for': fingerprint(recipe.get('ingredients', '')), 'names': names}
+    return True

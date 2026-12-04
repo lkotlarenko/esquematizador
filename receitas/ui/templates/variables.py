@@ -30,9 +30,9 @@ from receitas.documents.variables import (
 )
 from receitas.domain.text import plural
 from receitas.storage.recovery import diagnostic
-from receitas.ui import feedback, scrolling
+from receitas.ui import feedback, present, scrolling
 from receitas.ui.modal import run_modal
-from receitas.ui.motion import fade_in
+from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
 from receitas.ui.steady import SteadyText, on_width
 
@@ -137,7 +137,7 @@ class VariablesWindow:
         self.index: int | None = None
         px = app.px
         w = self.window = tk.Toplevel(parent)
-        fade_in(app, w)
+        present.prepare(app, w)  # invisible until it is complete
         w.title('Minhas variáveis')
         w.configure(bg=app.colors['bg'])
         # Generous by default and resizable, always inside the screen (1366×768 at 150 % included).
@@ -271,6 +271,7 @@ class VariablesWindow:
         w.bind('<Escape>', lambda e: self.close())
         w.protocol('WM_DELETE_WINDOW', self.close)
         self.fill_list(0 if self.variables else None)
+        present.present(app, w)  # appears complete, in one frame
 
     # --- the list -------------------------------------------------------------------
     def fill_list(self, select: int | None) -> None:
@@ -294,7 +295,8 @@ class VariablesWindow:
         ):
             self.save()
         self.index = picked[0]
-        self.show_form()
+        with batched(self.window):  # the whole form changes: one repaint on Windows
+            self.show_form()
 
     def show_form(self) -> None:
         """Fill the right side with the chosen variable (or explain how to start)."""

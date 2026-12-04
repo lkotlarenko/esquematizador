@@ -8,8 +8,8 @@ from tkinter import ttk
 
 from receitas.config.validation import NAME_REQUIRED, SetupError, save_configuration
 from receitas.storage.recovery import diagnostic
-from receitas.ui import feedback, scrolling
-from receitas.ui.motion import fade_in
+from receitas.ui import feedback, present, scrolling
+from receitas.ui.redraw import batched
 from receitas.ui.settings.form import form_helpers
 from receitas.ui.settings.tabs_about import tab_credits
 from receitas.ui.settings.tabs_ai import tab_advanced, tab_ai
@@ -58,6 +58,10 @@ class SideNav(ttk.Frame):
         """Show a section by index; without arguments, return the current section index."""
         if index is None:
             return self.current
+        with batched(self.host.winfo_toplevel()):  # one repaint on Windows
+            return self._select(index)
+
+    def _select(self, index):
         self.current = index
         # Only what changes is touched (two buttons, two pages): restyling every button and
         # packing the page again made Windows repaint the whole window on each click.
@@ -109,7 +113,7 @@ class SettingsMixin:
         c = self.colors
         w = tk.Toplevel(self.root)
         self.settings_dialog = w
-        fade_in(self, w)
+        present.prepare(self, w)  # invisible until every page is built
         w.title('Configurações')
         w.configure(bg=c['bg'])
         width = min(px(980), self.root.winfo_screenwidth() - 60)
@@ -118,7 +122,6 @@ class SettingsMixin:
         w.minsize(min(px(720), width), min(px(520), height))
         w.resizable(True, True)
         w.transient(self.root)
-        safe_grab(w)
         outer = ttk.Frame(w, padding=self.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Configurações', style='Title.TLabel').pack(anchor='w', pady=(0, px(12)))
@@ -237,3 +240,5 @@ class SettingsMixin:
             side='right', padx=(0, px(8))
         )
         w.bind('<Escape>', lambda e: w.destroy())
+        present.present(self, w)  # appears complete, in one frame
+        safe_grab(w)
