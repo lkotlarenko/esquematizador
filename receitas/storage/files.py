@@ -73,6 +73,24 @@ def atomic_json(path: str | Path, data: Any) -> None:
             os.unlink(tmp)
 
 
+def atomic_json_if_changed(path: str | Path, data: Any) -> bool:
+    """``atomic_json`` unless the file already holds exactly this; True when it was written.
+
+    Reading a small file is much cheaper than writing and syncing it (and, on Windows, than the
+    antivirus scan every new file gets). The file itself is compared, so it doesn't matter who
+    wrote it last.
+    """
+    path = Path(path)
+    text = json_text(data)
+    try:
+        if path.read_text(encoding='utf-8') == text:
+            return False
+    except (OSError, UnicodeError):
+        pass
+    atomic_json(path, data)
+    return True
+
+
 def read_json(path: str | Path, default: Any) -> Any:
     """The JSON in ``path``, or ``default`` when the file doesn't exist."""
     p = Path(path)

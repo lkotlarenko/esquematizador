@@ -31,6 +31,10 @@ TABS = [
 ]
 
 
+# The settings that change how the whole window looks (saving others doesn't restyle it).
+LOOK_KEYS = ('theme', 'font_size', 'high_contrast', 'seasonal_themes_off')
+
+
 class SideNav(ttk.Frame):
     """A calm vertical list of sections (instead of crowded tabs)."""
 
@@ -208,6 +212,7 @@ class SettingsMixin:
             if settings['open_folder_when_ready'] != self.settings.get('open_folder_when_ready'):
                 settings['open_folder_asked'] = True  # changing it here is her answer: no question later
             keys = {k: vals[k].get().strip() for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY')}
+            looks_before = {k: self.settings.get(k) for k in LOOK_KEYS}
             listen_mode = vals.get('_listen_mode')
             if listen_mode is not None and listen_mode.get() != getattr(listen_mode, 'initial', None):
                 # Choosing the option here is her answer: no question later.
@@ -228,7 +233,11 @@ class SettingsMixin:
             self.thumbs.enabled = settings['show_thumbnails'] and not os.environ.get('ESQUEMATIZADOR_OFFLINE')
             if self.thumbs.enabled:
                 self.thumbs.failed.clear()
-            self.style()
+            if any(self.settings.get(k) != looks_before[k] for k in LOOK_KEYS):
+                self.style()  # colours or letter size changed: the whole window is restyled
+            else:
+                self.refresh()  # same look: only what other settings show (name, thumbnails)
+                self.update_view()
             self.update_mode()
             self.adjust_access_size()
             self.toast('Configurações salvas ✓')

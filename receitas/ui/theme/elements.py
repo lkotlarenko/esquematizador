@@ -13,6 +13,7 @@ from receitas.ui import assets
 # made scrolling about a third faster than 48 px (3.10 measurements; 2 px was very slow).
 BOX_MIDDLE = 200
 DRAWN_MIDDLE = 16  # the part actually drawn; widening it afterwards is an exact pixel copy
+_DRAWN: dict[tuple[object, ...], object] = {}  # the shapes already drawn, by shape and colours
 
 
 class ElementsMixin:
@@ -36,13 +37,18 @@ class ElementsMixin:
         cached = self._box_cache.get(key)
         if cached is not None:
             return cached
-        # Drawn small (smoothing the corners is the costly part), then the flat middle is widened.
-        drawn = min(middle, DRAWN_MIDDLE)
-        size = 2 * r + 4 + drawn
-        img = assets.rounded(size, size, 0, parent)
-        img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
-        if middle > drawn:
-            img = assets.widen_middle(img, r + 2, middle)
+        img = _DRAWN.get(key)
+        if img is None:
+            # Drawn small (smoothing the corners is the costly part), then the flat middle is widened.
+            drawn = min(middle, DRAWN_MIDDLE)
+            size = 2 * r + 4 + drawn
+            img = assets.rounded(size, size, 0, parent)
+            img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
+            if middle > drawn:
+                img = assets.widen_middle(img, r + 2, middle)
+            if len(_DRAWN) > 1200:
+                _DRAWN.clear()
+            _DRAWN[key] = img  # kept across themes: switching back and forth draws nothing again
         self._box_cache[key] = result = (self._image(img), r + 2)
         return result
 

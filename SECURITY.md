@@ -34,3 +34,22 @@ is published and the report is credited (unless you prefer to stay anonymous).
 - Release artifacts are built exclusively by GitHub Actions from the tagged source.
   Each release includes `SHA256SUMS.txt`, and the in-app updater refuses any download
   that does not match it.
+
+## How the repository is protected
+
+- **`main`** can never be force-pushed or deleted (no exceptions). Changes from anyone other
+  than the maintainer go through a pull request with one approving review and green CI on
+  Linux, Windows and macOS.
+- **Release tags (`v*`)** are permanent: they cannot be deleted, moved or overwritten, and only
+  the maintainer can create them. Each release is built from its tag by GitHub Actions.
+- **GitHub Actions:** the default `GITHUB_TOKEN` is read-only and cannot approve pull requests;
+  every workflow declares least-privilege `permissions:` (write access only on the single job
+  that publishes the site or the release); only GitHub-owned actions and the SignPath signing
+  action may run, each pinned to a full commit SHA; checkouts keep no credentials; there is no
+  `pull_request_target`, and no value from a pull request is ever placed inside a script.
+  Workflows from outside contributors wait for the maintainer's approval before running, and
+  pull requests never receive secrets. `tests/test_workflow_security.py` checks all of this on
+  every change.
+- **Secrets:** secret scanning with push protection is on; Dependabot alerts and security
+  updates are on, and Dependabot proposes weekly updates for the pinned actions and packages.
+

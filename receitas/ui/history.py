@@ -7,7 +7,7 @@ from pathlib import Path
 from receitas.domain.review import ATTENTION, card_state
 from receitas.domain.text import plural
 from receitas.storage import index
-from receitas.storage.files import atomic_json, atomic_text
+from receitas.storage.files import atomic_json, atomic_json_if_changed, atomic_text
 from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
 from receitas.ui import feedback
 from receitas.ui.cards import forget_thumbnails
@@ -136,9 +136,10 @@ class HistoryMixin(AppBase):
         return self.home / 'days' / (self.iso + '.json')
 
     def persist(self) -> None:
-        atomic_json(self.statefile(), self.rows)
+        changed = atomic_json_if_changed(self.statefile(), self.rows)
         self.history_unsaved = False
-        index.refresh(self.home, self.iso, self.rows)  # search and statistics read this summary
+        if changed:
+            index.refresh(self.home, self.iso, self.rows)  # search and statistics read this summary
 
     def today(self) -> None:
         if self.busy:

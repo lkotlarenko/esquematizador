@@ -103,7 +103,21 @@ def main():
         a.settings_window()
         moved = changes_after_showing(root, a.settings_dialog)
         assert moved == [], f'Configurações changed after appearing: {moved[:8]}'
-        a.settings_dialog.destroy()
+        # Saving without changing how the window looks doesn't restyle the whole window.
+        from tests.helpers import button
+
+        restyled = []
+        real_style = a.style
+        a.style = lambda: (restyled.append(True), real_style())
+        button(a.settings_dialog, 'Salvar configurações').invoke()
+        pump(root, 0.2)
+        assert restyled == [], 'saved without visual changes: no restyle'
+        a.settings_window('appearance')
+        pump(root, 0.2)
+        a.settings_form_vals['high_contrast'].set(True)
+        button(a.settings_dialog, 'Salvar configurações').invoke()
+        pump(root, 0.2)
+        assert restyled == [True], 'high contrast changed: restyled once'
         root.destroy()
     print('gui_atomic_windows ok')
 

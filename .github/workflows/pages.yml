@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -20,11 +18,17 @@ jobs:
     name: Publish the site
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:  # only this job may publish the site
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false  # the token is not left in the checkout
       - name: Collect the site files (developer notes in docs/*.md stay out)
         run: |
           mkdir _site

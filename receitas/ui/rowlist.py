@@ -33,6 +33,9 @@ class RowList(ttk.Frame):
 
     ROW = 36
 
+    _see_later: str | None = None
+    _see_index: int = 0
+
     def __init__(
         self, parent: tk.Misc, app: App, rows: int = 7, on_drag: Callable[..., Any] | None = None
     ) -> None:
@@ -136,11 +139,22 @@ class RowList(ttk.Frame):
         index = int((top + y) // self.app.px(self.ROW))
         return max(0, min(len(self.items) - 1, index))
 
+    def _see_when_ready(self) -> None:
+        self._see_later = None
+        if self.canvas.winfo_exists() and self.canvas.winfo_height() > 1:
+            self.see(self._see_index)
+
     def see(self, index: int) -> None:
         """Scroll so the row is visible."""
         if not 0 <= index < len(self.items):
             return
-        self.canvas.update_idletasks()
+        if self.canvas.winfo_height() <= 1:
+            # Not laid out yet (the window is still being built): scroll once it is, instead of
+            # forcing the whole window to lay itself out right now.
+            if not getattr(self, '_see_later', None):
+                self._see_later = self.canvas.after_idle(self._see_when_ready)
+            self._see_index = index
+            return
         row = self.app.px(self.ROW)
         total = max(row * len(self.items), 1)
         view_top = self.canvas.canvasy(0)
