@@ -98,6 +98,8 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
    
    Muitas receitas com a etiqueta **Pronta**? **⋯ → Aprovar todas as prontas…** mostra quais são e aprova todas de uma vez, depois de perguntar. As outras continuam esperando por você.
 6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia. O botão **Abrir pasta das receitas** leva direto até eles (no Google Drive, se você usa o Drive).
+
+   Quer que a pasta abra sozinha? Na primeira vez que os documentos ficarem prontos, o programa pergunta: **Sim, sempre**, **Sim, só desta vez** ou **Não, obrigado**. Dá para mudar quando quiser em **Configurações → Rotina** (*Abrir a pasta das receitas quando os documentos ficarem prontos*). Com o Google Drive, a pasta abre no navegador; sem ele (ou sem internet), aqui no computador. Mesmo com muitos documentos de uma vez, ela abre uma vez só.
 7. Dê **dois cliques** numa receita para abrir o documento e escrever o modo de preparo. Para imprimir, clique em **Imprimir**, ao lado de **Abrir documento**: no Windows abre a janela de impressão do próprio Word, onde você escolhe a impressora e quantas cópias; no Mac e no Linux aparece uma janelinha com as suas impressoras e o número de cópias.
 
 O programa abre sempre no tamanho e no lugar em que você deixou a janela.
@@ -113,7 +115,7 @@ Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o 
 
 A saudação da tela inicial sempre segue a data e a hora de verdade do computador, mesmo quando você está olhando outro dia.
 
-Deixou o programa aberto de um dia para o outro? Passada a meia-noite, ele vai sozinho para o dia novo (se você estava no dia de hoje, nada estava sendo buscado e não havia correção por salvar) e avisa: *"Começou um novo dia; as receitas de ontem continuam salvas em ontem."*
+Deixou o programa aberto de um dia para o outro? Passada a meia-noite, ele vai sozinho para o dia novo (se você estava no dia de hoje, nada estava sendo buscado e não havia correção por salvar) e avisa: *"Começou um novo dia; as receitas de ontem continuam salvas em ontem."* Se você escolheu outro dia (amanhã, por exemplo), ele nunca muda o dia sozinho.
 
 ### "Você já fez esta receita"
 
@@ -249,7 +251,7 @@ As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / 
 
 Clique em **Configurações**, no canto de cima:
 
-- **Rotina:** a pasta dos documentos, o modo automático e a **cópia de segurança**.
+- **Rotina:** a pasta dos documentos, o modo automático, abrir a pasta quando os documentos ficarem prontos e a **cópia de segurança**.
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.

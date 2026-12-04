@@ -95,6 +95,7 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
 | `history.py` | days: load/save, drafts, **Limpar lista** and undo, following the date past midnight |
 | `earlier.py` | "Você já fez esta receita": the background lookup, **Abrir a de antes** / **Fazer de novo hoje**, one choice for all repeats, and **Trazer para hoje** for a recipe still waiting on another day |
 | `approvals.py` | **Aprovar todas as prontas** and undoing approvals |
+| `ready_folder.py` | opening the recipes folder once a wave of new documents is ready (asked once; Drive in the browser when online) |
 | `backup.py` | the weekly backup (light: templates, variables, settings, day summaries), its status line in Rotina, and **Trazer minhas coisas de volta** |
 | `review.py` | the review panel: edit, approve, previews (with the words the document got), the video, printing (`print_window.py`, `system/printing.py`) |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
@@ -181,8 +182,8 @@ Everything outside `ui/`, and the shared UI building blocks listed in `pyproject
 a typed mixin inherits from `ui/state.AppBase`, which is the `AppState` class (the window's shared
 attributes and methods, written down) while type checking and a plain `object` at run time, and
 passes `window(self)` to helpers that take the whole window. `cards`, `review`, `history`,
-`summary`, `earlier`, `approvals`, `backup` and every background worker (`workers/`) are checked
-this way. The template editor does the same with its own `templates/base.EditorBase`. Python
+`summary`, `earlier`, `approvals`, `backup`, `ready_folder`, the settings tabs, the welcome-guide steps
+and every background worker (`workers/`) are checked this way. The template editor does the same with its own `templates/base.EditorBase`. Python
 3.11 is the oldest supported; CI also runs 3.12 (shipped) and 3.14.
 
 Heavy libraries load when first needed, not at start-up: python-docx when a Word file is made or

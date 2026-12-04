@@ -3,6 +3,15 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.14.0] — 2026-12-04
+
+- **Abrir a pasta quando os documentos ficarem prontos.** Uma opção nova em **Configurações → Rotina**: assim que os documentos novos ficam prontos, o programa abre a pasta das receitas. Com o Google Drive, ela abre no navegador; sem ele (ou sem internet), abre a pasta aqui no computador. Quando muitos documentos ficam prontos juntos, ou você aprova várias receitas seguidas, a pasta abre uma vez só. A opção começa desligada; na primeira vez que os documentos ficarem prontos, o programa pergunta uma vez: **Sim, sempre**, **Sim, só desta vez** ou **Não, obrigado**.
+- **Buscar receitas sem tropeço.** Um link de playlist que ficou na caixa não impede mais o botão **Buscar receitas**: as receitas da lista são buscadas normalmente, e o link continua lá para você conferir.
+- **Letras pequenas nos modelos.** Marcas como *{minusculas}* escritas sem acento não aparecem mais como "errinho" no editor de modelos, e não dá para criar uma variável com esse nome (ele já serve para mudar as letras).
+- **A janela de impressão na frente.** No Windows, a janela de impressão do Word aparece na frente, e não escondida atrás do programa.
+- **Sem travar com o Google Drive desligado.** **Abrir a de antes** e a pasta das receitas procuram os arquivos sem prender a tela, mesmo quando o Google Drive demora para responder.
+- **Passou da meia-noite.** Conferimos de novo: se você escolheu outro dia (amanhã, por exemplo, para adiantar as receitas), o programa nunca muda o dia sozinho. Só quem está em *Hoje* passa para o dia novo.
+
 ## [3.13.0] — 2026-12-04
 
 - **Imprimir do seu jeito.** No Windows, **Imprimir** abre a janela de impressão do próprio Word, onde você escolhe a impressora e quantas cópias; no Mac e no Linux, o programa mostra uma janelinha com as suas impressoras e o número de cópias.

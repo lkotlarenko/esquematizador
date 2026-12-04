@@ -47,6 +47,8 @@ GUIDE = [
         'Crie os documentos',
         'Quando terminar de conferir, clique em "Criar documentos", no canto de baixo. Os arquivos do Word ficam na sua '
         'pasta de receitas, separados por dia.\n\n'
+        'Quer que a pasta das receitas abra sozinha quando os documentos ficarem prontos? Na primeira vez o programa '
+        'pergunta, e depois dá para mudar em Configurações → Rotina.\n\n'
         'Dê dois cliques numa receita para abrir o documento e terminar de escrever o modo de preparo. '
         'Para imprimir, clique em "Imprimir" e escolha a impressora e quantas cópias.\n\n'
         'Se o aviso CONFERIR LISTA aparecer no documento, é só um lembrete: corrija a lista no programa e clique em '
@@ -64,7 +66,8 @@ GUIDE = [
         'Para organizar hoje as receitas de amanhã (ou terminar as de ontem), clique na data embaixo do título '
         '"Receitas de hoje" e escolha o dia no calendário. Os dias que já têm receitas aparecem marcados.\n\n'
         'Se o programa ficar aberto depois da meia-noite, ele passa sozinho para o dia novo e avisa (só espera se '
-        'houver uma correção por salvar); as receitas de ontem continuam guardadas em ontem.\n\n'
+        'houver uma correção por salvar); as receitas de ontem continuam guardadas em ontem. Se você escolheu '
+        'outro dia, ele nunca muda o dia sozinho.\n\n'
         'Tudo o que você buscar e criar fica guardado naquele dia. Para voltar, clique em "Voltar para hoje", '
         'ao lado da data.',
     ),
