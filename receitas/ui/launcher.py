@@ -63,6 +63,10 @@ def run_desktop() -> None:
         root.after(6000, app.listening_startup)
         app.watch_clipboard()
         app.schedule_backup()
+        try:
+            app.active_template()  # the template in use adds its variables to Minhas variáveis if missing
+        except Exception as exc:  # only a comfort: the template still works with the words it carries
+            diagnostic(app.home, exc, 'variáveis do modelo')
         root.after(1500, lambda: app.offer_quota_retry() or app.remind_waiting())
         if not app.report_failed_update():
             app.schedule_update_check()

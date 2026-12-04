@@ -20,6 +20,9 @@ def settle(root):
 def main():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
+        # The Modelo Padrão brings a variable of its own; this test starts from none at all.
+        quiet = patch('receitas.documents.templates.library.TemplateLibrary.adopt', return_value=[])
+        quiet.start()
         root = tk.Tk()
         a = App(root, home)
         settle(root)

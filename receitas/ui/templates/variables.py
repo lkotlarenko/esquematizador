@@ -60,6 +60,63 @@ def rename_everywhere(library: TemplateLibrary, old: str, new: str) -> int:
     return changed
 
 
+class OptionBox:
+    """One option of a variable: a box that wraps its words and grows from 2 to 6 lines as she types.
+
+    Tab and Shift+Tab move between boxes and buttons (they never type a tab); Enter starts a new
+    line inside the option; Ctrl+Enter adds another option (set up by the window).
+    """
+
+    MIN_LINES, MAX_LINES = 2, 6
+
+    def __init__(self, parent: tk.Misc, app: Any, text: str, on_change: Callable[[], object]) -> None:
+        self.on_change = on_change
+        self.text = tk.Text(parent, height=self.MIN_LINES, width=10, wrap='word', undo=True)
+        app.apply_text_style(self.text)
+        self.text.insert('1.0', text)
+        self.text.edit_modified(False)
+        self.text.bind('<<Modified>>', self._changed, add='+')
+        self.text.bind('<Configure>', lambda _event: self.fit(), add='+')
+        self.text.bind('<Tab>', lambda _event: self._move(1))
+        self.text.bind('<Shift-Tab>', lambda _event: self._move(-1))
+        self.text.bind('<ISO_Left_Tab>', lambda _event: self._move(-1))
+
+    def get(self) -> str:
+        """The option as written."""
+        return str(self.text.get('1.0', 'end-1c'))
+
+    def set(self, value: str) -> None:
+        """Replace the option's words."""
+        self.text.delete('1.0', 'end')
+        self.text.insert('1.0', value)
+        self.fit()
+        self.on_change()
+
+    def fit(self) -> None:
+        """As tall as the words need (2 to 6 lines), so long options are fully visible."""
+        try:
+            counted = self.text.count('1.0', 'end', 'displaylines')
+        except tk.TclError:
+            return
+        lines = int(counted[0]) if isinstance(counted, tuple) else int(counted or 1)
+        wanted = max(self.MIN_LINES, min(self.MAX_LINES, lines))
+        if int(self.text.cget('height')) != wanted:
+            self.text.configure(height=wanted)
+
+    def _changed(self, _event: object = None) -> None:
+        if not self.text.edit_modified():
+            return
+        self.text.edit_modified(False)
+        self.fit()
+        self.on_change()
+
+    def _move(self, step: int) -> str:
+        target = self.text.tk_focusNext() if step > 0 else self.text.tk_focusPrev()
+        if target is not None:
+            target.focus_set()
+        return 'break'
+
+
 class VariablesWindow:
     """The 'Minhas variáveis' window. ``on_change()`` runs after anything was saved."""
 
@@ -176,8 +233,8 @@ class VariablesWindow:
         self.rows_canvas.bind(
             '<Configure>', lambda e: self.rows_canvas.itemconfigure(self.rows_window, width=e.width)
         )
-        self.option_vars: list[tk.StringVar] = []
-        self.option_entries: list[ttk.Entry] = []
+        self.option_vars: list[OptionBox] = []
+        self.option_entries: list[tk.Text] = []
         self.focused = 0
         self.add_button = ttk.Button(
             options, text='+ Adicionar opção', style='Card.TButton', command=self.add_option
@@ -271,30 +328,33 @@ class VariablesWindow:
         self.focused = 0
 
     def add_option(self, text: str = '', focus: bool = True) -> None:
-        """+ Adicionar opção (a new row, ready for typing)."""
+        """+ Adicionar opção (a new box, ready for typing)."""
         if len(self.option_vars) >= MAX_OPTIONS:
             self.status.set(f'Dá para ter até {MAX_OPTIONS} opções em uma variável.')
             return
         px = self.app.px
         index = len(self.option_vars)
         row = ttk.Frame(self.rows_frame, style='Surface.TFrame')
-        row.pack(fill='x', pady=(0, px(6)))
-        var = tk.StringVar(master=self.window, value=text)
+        row.pack(fill='x', pady=(0, px(8)))
         # The button first, on the right, so a long option never squeezes it out of sight.
         ttk.Button(
             row, text='Tirar', style='CardLink.TButton', command=partial(self.remove_option, index), width=0
-        ).pack(side='right', padx=(px(8), px(2)))
-        entry = ttk.Entry(row, textvariable=var, width=10)
-        entry.pack(side='left', fill='x', expand=True)
-        entry.bind('<FocusIn>', lambda _event: self.focus_option(index), add='+')
-        var.trace_add('write', lambda *_: self.update_example())
-        self.option_vars.append(var)
-        self.option_entries.append(entry)
+        ).pack(side='right', anchor='n', padx=(px(8), px(2)))
+        box = OptionBox(row, self.app, text, on_change=self.update_example)
+        box.text.pack(side='left', fill='x', expand=True)
+        box.text.bind('<FocusIn>', lambda _event: self.focus_option(index), add='+')
+        box.text.bind('<Control-Return>', self._another_option)
+        self.option_vars.append(box)
+        self.option_entries.append(box.text)
         if focus:
-            entry.focus_set()
+            box.text.focus_set()
             self.focus_option(index)
             self.rows_canvas.update_idletasks()
             self.rows_canvas.yview_moveto(1.0)
+
+    def _another_option(self, _event: object = None) -> str:
+        self.add_option()
+        return 'break'
 
     def remove_option(self, index: int) -> None:
         """Tirar: take this option out (the row disappears; nothing is saved until Salvar)."""

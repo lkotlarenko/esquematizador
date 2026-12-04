@@ -66,12 +66,28 @@ def main():
         )
         assert '{intro}' not in chip_texts and '{ingredientes}' not in chip_texts
         assert all(inside(c, win) for c in w.chips), 'chips wrap instead of being cut off'
-        w.option_entries[1].icursor('end')
+        w.option_entries[1].mark_set('insert', 'end-1c')
         w.focus_option(1)
         next(c for c in w.chips if c.cget('text') == '{saudacao}').invoke()
         next(c for c in w.chips if c.cget('text') == '{receita}').invoke()
         settle(root)
         assert w.option_vars[1].get() == 'Oi, gente!{saudacao}{receita}', w.option_vars[1].get()
+
+        # Long options: the box wraps the words and grows (2 to 6 lines); Tab moves on, never types.
+        long_text = 'Hoje vamos fazer uma receita deliciosa, daquelas que a família inteira adora, ' * 3
+        w.option_vars[0].set(long_text)
+        settle(root)
+        box = w.option_entries[0]
+        assert str(box.cget('wrap')) == 'word'
+        assert 3 <= int(box.cget('height')) <= 6, box.cget('height')
+        assert int(w.option_entries[1].cget('height')) == 2
+        box.focus_set()
+        box.event_generate('<Tab>')
+        settle(root)
+        assert '\t' not in w.option_vars[0].get()
+        w.option_vars[0].set('Olá!')
+        settle(root)
+        assert int(box.cget('height')) == 2
 
         # The example shows the option as it will look, with her other variable filled in.
         w.option_vars[1].set('Oi, gente! {saudacao} Hoje tem {receita}.')

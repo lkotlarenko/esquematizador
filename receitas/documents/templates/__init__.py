@@ -122,6 +122,9 @@ from receitas.documents.templates.schema import (
     STYLE_DEFAULTS as STYLE_DEFAULTS,
 )
 from receitas.documents.templates.schema import (
+    VARIABLES_KEY as VARIABLES_KEY,
+)
+from receitas.documents.templates.schema import (
     WILDCARD_NAMES as WILDCARD_NAMES,
 )
 from receitas.documents.templates.schema import (

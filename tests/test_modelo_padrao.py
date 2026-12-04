@@ -1,4 +1,4 @@
-"""The built-in "Modelo Padrão" (3.11): its parts, its look, and real documents made with it."""
+"""The built-in "Modelo Padrão" (3.16): its parts, its look, its variable, and real documents made with it."""
 
 import tempfile
 import unittest
@@ -23,7 +23,8 @@ PARTS = [
     ('video', '{link}\n\nCanal {canal}'),
     ('title', '{titulo}'),
     ('text', 'Como fazer {receita}'),
-    ('text', 'Para a receita de {receita},'),
+    ('text', '{intro_do_como_fazer}'),
+    ('text', '{ingredientes_linha}'),
     ('text', 'Ingredientes da receita de {receita}'),
     ('ingredients', '{ingredientes}'),
     ('preparation', 'Modo de preparo'),
@@ -45,11 +46,14 @@ class Shape(unittest.TestCase):
     def test_look(self):
         sections = default_template()['sections']
         self.assertTrue(all(s['style']['font'] == 'Calibri' for s in sections))
-        headings = [sections[i]['style'] for i in (2, 4, 6)]
+        headings = [sections[i]['style'] for i in (2, 5, 7)]
         for style in headings:
             self.assertEqual((style['size'], style['bold'], style['color']), (13, True, HEADING_BLUE))
             self.assertFalse(style['blank_after'], 'the heading sits right above its content')
-        self.assertEqual(sections[3]['style']['size'], 13)
+        self.assertEqual(sections[3]['style']['size'], 11)  # the intro
+        self.assertEqual(sections[4]['style']['case'], 'lower')  # the ingredients in one line
+        self.assertTrue(all(s.get('title') for s in sections), 'every part has a name in the list')
+        self.assertEqual([v['name'] for v in default_template()['variaveis']], ['intro_do_como_fazer'])
         self.assertEqual(list_style(default_template()), 'bullet')
         self.assertEqual(ingredient_case(default_template()), 'lower')
 

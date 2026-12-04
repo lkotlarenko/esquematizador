@@ -15,19 +15,79 @@ from receitas.documents.templates.schema import (
     MAX_SHARED_FILE,
     MIGRATED_NAME,
     SHARE_MARK,
+    VARIABLES_KEY,
     TemplateError,
     clean_name,
     clean_template,
     is_builtin,
 )
+from receitas.documents.variables import VariableLibrary, tokens_in, usable
 from receitas.storage.files import atomic_json, read_json, safe_filename
+
+MAX_NESTING = 4  # same as documents/template.py
 
 
 class TemplateLibrary:
-    """User templates as JSON files. The built-in model is always listed first."""
+    """User templates as JSON files. The built-in model is always listed first.
+
+    Each template also carries the definitions of the custom variables it uses (``variaveis``), so a
+    template sent to someone, or brought back from a copy, works as it did. Opening one adds those
+    she doesn't have yet to Minhas variáveis (hers always win; one she deleted never comes back).
+    """
 
     def __init__(self, home: Path | str) -> None:
-        self.folder = Path(home) / FOLDER
+        self.home = Path(home)
+        self.folder = self.home / FOLDER
+        self.last_conflicts: list[dict[str, Any]] = []  # set by import_from: same name, other text
+
+    # --- the variables a template carries ----------------------------------------------------
+    def bundle(self, template: dict[str, Any]) -> dict[str, Any]:
+        """The template with the definitions of every custom variable it uses (hers first)."""
+        used = {
+            t.strip('{}') for sec in template.get('sections', []) for t in tokens_in(str(sec.get('text', '')))
+        }
+        mine = {v['name']: v for v in VariableLibrary(self.home).load()}
+        carried = {
+            v['name']: v for v in template.get(VARIABLES_KEY, []) if isinstance(v, dict) and 'name' in v
+        }
+        nested = set(used)
+        for _ in range(MAX_NESTING):  # variables used inside the options of other variables
+            for name in list(nested):
+                var = mine.get(name) or carried.get(name)
+                for option in (var or {}).get('options', []):
+                    nested |= {t.strip('{}') for t in tokens_in(option)}
+        found = [mine.get(n) or carried[n] for n in sorted(nested) if n in mine or n in carried]
+        result = dict(template)
+        if found:
+            result[VARIABLES_KEY] = [copy.deepcopy(v) for v in found]
+        else:
+            result.pop(VARIABLES_KEY, None)
+        return result
+
+    def adopt(self, template: dict[str, Any]) -> list[dict[str, Any]]:
+        """Add the template's variables she doesn't have (never one she deleted on purpose).
+
+        Returns the ones whose name she already uses for different words (hers are kept).
+        """
+        carried = [v for v in template.get(VARIABLES_KEY, []) if isinstance(v, dict)]
+        if not carried:
+            return []
+        library = VariableLibrary(self.home)
+        mine = library.load()
+        names = {v['name']: v for v in mine}
+        retired = set(library.retired())
+        new = [v for v in carried if v['name'] not in names and v['name'] not in retired]
+        conflicts = [
+            v
+            for v in carried
+            if v['name'] in names and usable(names[v['name']]['options']) != usable(v['options'])
+        ]
+        if new:
+            try:
+                library.save(mine + [copy.deepcopy(v) for v in new])
+            except OSError:
+                pass  # the template still works with the words it carries
+        return conflicts
 
     def _files(self) -> dict[str, tuple[Path, dict[str, Any]]]:
         if not self.folder.is_dir():
@@ -57,9 +117,12 @@ class TemplateLibrary:
     def get(self, name: str) -> dict[str, Any]:
         """A copy of the named template; raises TemplateError when there is none."""
         if is_builtin(name):
-            return default_template()
+            data = default_template()
+            self.adopt(data)
+            return data
         for n, (_, data) in self._files().items():
             if n.casefold() == clean_name(name, False).casefold():
+                self.adopt(data)
                 return copy.deepcopy(data)
         raise TemplateError(f'Não encontrei o modelo "{name}".')
 
@@ -88,8 +151,8 @@ class TemplateLibrary:
         return path
 
     def save(self, template: dict[str, Any], old_name: str | None = None) -> dict[str, Any]:
-        """Create or update a user template. Returns the cleaned template."""
-        template = clean_template(template)
+        """Create or update a user template. Returns the cleaned template (with its variables)."""
+        template = clean_template(self.bundle(clean_template(template)))
         name = template['name']
         if is_builtin(name):
             raise TemplateError(f'O nome "{BUILTIN_NAME}" é do modelo que vem com o programa. Escolha outro.')
@@ -127,7 +190,7 @@ class TemplateLibrary:
 
     def export_to(self, name: str, path: Path) -> Path:
         """Write a template to a file she can send to someone (any template, the built-in too)."""
-        data = clean_template(self.get(name))
+        data = clean_template(self.bundle(self.get(name)))
         atomic_json(Path(path), dict(data, app=SHARE_MARK))
         return Path(path)
 
@@ -148,7 +211,9 @@ class TemplateLibrary:
             name = 'Modelo importado'
         name = re.sub(r' \(\d+\)$', '', name)  # "Elegante (2)" comes back as "Elegante (3)", not "(2) (2)"
         data['name'] = self.unique_name(name[:54])
-        return self.save(data)
+        carried = clean_template(data)
+        self.last_conflicts = self.adopt(carried)  # same name, other words: the editor asks her
+        return self.save(carried)
 
     def rename(self, name: str, new_name: str) -> dict[str, Any]:
         """Give a template a new name (the file follows) and return it."""

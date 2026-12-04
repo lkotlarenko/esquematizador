@@ -6,8 +6,10 @@ from typing import Any
 
 from receitas.documents.casing import CASE_MODES, spans, strip_tags
 from receitas.documents.casing import problems as case_problems
+from receitas.documents.variables import clean_variables
 
 FORMAT_VERSION = 1
+VARIABLES_KEY = 'variaveis'  # the definitions of the custom variables a template uses (3.16)
 MAX_SECTION_TITLE = 40  # her own name for a part, shown in the editor's list (never in Word)
 
 
@@ -282,6 +284,9 @@ def clean_template(data: Any, name: str | None = None) -> dict[str, Any]:
         'options': options,
         'sections': cleaned,
     }
+    bundled = clean_variables({'variables': data.get(VARIABLES_KEY, [])})
+    if bundled:
+        result[VARIABLES_KEY] = bundled  # her variables this template uses, so it works anywhere
     if not ingredient_lines(result):
         raise TemplateError(
             'O modelo precisa mostrar a lista de ingredientes. '

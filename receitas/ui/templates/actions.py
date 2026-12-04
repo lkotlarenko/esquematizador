@@ -84,10 +84,38 @@ class EditorActions(EditorBase):
             diagnostic(self.app.home, exc, 'importar modelo')
             self.status.set('Não consegui abrir esse arquivo. Confira se ele terminou de baixar.')
             return
+        conflicts = list(self.library.last_conflicts)
+        if conflicts and self.ask_variables(conflicts):
+            self.use_their_variables(conflicts)
         self.open_template(data['name'])
+        self.variables_changed()  # new chips for the variables the template brought
         self.status.set(
             f'"{data["name"]}" foi adicionado aos seus modelos. Clique em "Usar este modelo" para usar.'
         )
+
+    def ask_variables(self, conflicts: list[dict[str, Any]]) -> bool:
+        """The template brought variables with names she already uses: keep hers, or take its words?"""
+        names = ', '.join('{' + v['name'] + '}' for v in conflicts)
+        return bool(
+            feedback.choose(
+                self.app,
+                'O modelo traz variáveis com nomes que você já usa',
+                f'{names}: o modelo recebido tem outras palavras nessas variáveis.\n\n'
+                'Se ficar com as suas, o modelo usa as suas palavras. Se usar as do modelo, as suas '
+                'variáveis com esses nomes mudam para as palavras dele (em todos os seus modelos).',
+                [('Ficar com as minhas', False, 'primary'), ('Usar as do modelo', True, 'ghost')],
+                escape=False,
+            )
+        )
+
+    def use_their_variables(self, conflicts: list[dict[str, Any]]) -> None:
+        """Replace her variables of those names with the template's words."""
+        incoming = {v['name']: v for v in conflicts}
+        try:
+            mine = self.variables.load()
+            self.variables.save([incoming.get(v['name'], v) for v in mine])
+        except OSError as exc:
+            diagnostic(self.app.home, exc, 'variáveis do modelo')
 
     # --- template actions -------------------------------------------------------------
     def use_template(self) -> None:

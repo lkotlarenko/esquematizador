@@ -15,18 +15,42 @@ from receitas.documents.templates.schema import (
 HEADING_BLUE = '1F3864'
 
 
-def _calibri(kind: str, text: str, **style: Any) -> dict[str, Any]:
-    """A section in the built-in model's look: Calibri 11 unless said otherwise."""
-    return {'kind': kind, 'text': text, 'style': {**STYLE_DEFAULTS, 'font': 'Calibri', 'size': 11, **style}}
+def _calibri(kind: str, text: str, title: str = '', **style: Any) -> dict[str, Any]:
+    """A section in the built-in model's look: Calibri 11 unless said otherwise (and its name)."""
+    section = {
+        'kind': kind,
+        'text': text,
+        'style': {**STYLE_DEFAULTS, 'font': 'Calibri', 'size': 11, **style},
+    }
+    if title:
+        section['title'] = title
+    return section
+
+
+# The custom variable the built-in model uses (3.16), added to Minhas variáveis the first time the
+# model is used; she can change its words there (her own version always wins).
+DEFAULT_VARIABLES = [
+    {
+        'name': 'intro_do_como_fazer',
+        'options': [
+            'Para fazer esta receita, você vai precisar de:',
+            'Separe estes ingredientes:',
+            'Os ingredientes que vamos usar são:',
+        ],
+        'mode': 'bag',
+    }
+]
 
 
 def default_template() -> dict[str, Any]:
-    """The built-in "Modelo Padrão".
+    """The built-in "Modelo Padrão" (3.16).
 
-    Video link and channel; the recipe title; dark-blue headings in Calibri 13 ("Como fazer…",
-    "Ingredientes da receita de…", "Modo de preparo"); the ingredients as a bulleted list in
-    lowercase; room for the method; the promotion line; the author line (always filled in, since
-    "Seu nome" is required) and the reference link.
+    Video link and channel; the recipe title; "Como fazer…" with a short intro (her variable
+    ``{intro_do_como_fazer}``) and the ingredients in one line; the ingredient list as bullets in
+    lowercase under "Ingredientes da receita de…"; room for the method; the promotion line; a
+    subtitle placeholder; the author line (always filled in, since "Seu nome" is required) and the
+    reference link. Dark-blue Calibri 13 headings, Calibri 11 text; each part has a name in the
+    editor's list.
     """
     heading = {'size': 13, 'bold': True, 'color': HEADING_BLUE, 'blank_after': False}
     return {
@@ -34,19 +58,25 @@ def default_template() -> dict[str, Any]:
         'name': BUILTIN_NAME,
         'options': dict(OPTION_DEFAULTS),
         'sections': [
-            _calibri('video', '{link}\n\nCanal {canal}'),
-            _calibri('title', '{titulo}'),
-            _calibri('text', 'Como fazer {receita}', **heading),
-            _calibri('text', 'Para a receita de {receita},', size=13),
-            _calibri('text', 'Ingredientes da receita de {receita}', **heading),
-            _calibri('ingredients', '{ingredientes}', list='bullet', case='lower'),
-            _calibri('preparation', 'Modo de preparo', **heading),
-            _calibri('text', '{preparo}'),
-            _calibri('text', '{divulgacao}'),
-            _calibri('text', 'SUBTITULO'),
-            _calibri('footer', 'Receita escrita por {autor} em {data}.'),
-            _calibri('footer', 'Referência:\n{link}', blank_after=False),
+            _calibri('video', '{link}\n\nCanal {canal}', title='Informações do vídeo'),
+            _calibri('title', '{titulo}', title='Título receita'),
+            _calibri('text', 'Como fazer {receita}', title='Título como fazer', **heading),
+            _calibri('text', '{intro_do_como_fazer}', title='Intro como fazer', blank_after=False),
+            _calibri('text', '{ingredientes_linha}', title='Ingredientes como fazer', case='lower'),
+            _calibri(
+                'text', 'Ingredientes da receita de {receita}', title='Título lista ingredientes', **heading
+            ),
+            _calibri(
+                'ingredients', '{ingredientes}', title='Lista ingredientes', list='bullet', case='lower'
+            ),
+            _calibri('preparation', 'Modo de preparo', title='Título modo de preparo', **heading),
+            _calibri('text', '{preparo}', title='Modo preparo'),
+            _calibri('text', '{divulgacao}', title='Divulgação'),
+            _calibri('text', 'SUBTITULO', title='Subtítulo'),
+            _calibri('footer', 'Receita escrita por {autor} em {data}.', title='Informações redatora'),
+            _calibri('footer', 'Referência:\n{link}', title='Referência', blank_after=False),
         ],
+        'variaveis': [dict(v, options=list(v['options'])) for v in DEFAULT_VARIABLES],
     }
 
 
