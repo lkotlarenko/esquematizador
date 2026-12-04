@@ -246,8 +246,9 @@ class ProtectedKeysTests(unittest.TestCase):
 
     def test_plain_keys_from_before_are_protected_on_first_start(self):
         cfg = ConfigStore(self.home)
-        settings, _keys, _ = cfg.load([])
-        cfg.save(settings, self.keys)  # not Windows: plain, as before 3.12
+        with patch.object(store.secrets, 'available', return_value=False):  # as saved before 3.12
+            settings, _keys, _ = cfg.load([])
+            cfg.save(settings, self.keys)
         self.assertIn('chave-yt-exemplo', (self.home / 'config.json').read_text(encoding='utf-8'))
         with self.windows():
             _settings, keys, _ = ConfigStore(self.home).load([])
@@ -270,7 +271,10 @@ class ProtectedKeysTests(unittest.TestCase):
         self.assertIsNone(open_keys('não é base64!'))
 
     def test_nothing_is_sealed_off_windows(self):
-        self.assertIsNone(seal_keys(self.keys) if not store.secrets.available() else None)
+        with patch.object(store.secrets, 'available', return_value=False):
+            self.assertIsNone(seal_keys(self.keys))
+        with self.windows():
+            self.assertIsNone(seal_keys({'YOUTUBE_API_KEY': '', 'GROQ_API_KEY': ''}))  # nothing to protect
 
     @unittest.skipUnless(os.name == 'nt', 'Windows only')
     def test_real_windows_round_trip(self):

@@ -2,6 +2,7 @@
 
 import tkinter as tk
 from datetime import date, datetime
+from pathlib import Path
 
 from receitas.domain.review import ATTENTION, card_state
 from receitas.storage import index
@@ -9,18 +10,19 @@ from receitas.storage.files import atomic_json, atomic_text
 from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
 from receitas.ui import feedback
 from receitas.ui.cards import forget_thumbnails
+from receitas.ui.state import AppBase, window
 
 DAY_CHECK_MS = 60 * 1000  # how often the real date is checked (watch_day)
 
 
-class HistoryMixin:
+class HistoryMixin(AppBase):
     """Days of recipes: loading and saving, drafts, "Limpar lista" and its undo; mixed into ``App``."""
 
-    def choose_date(self):
+    def choose_date(self) -> None:
         self.calendar_window()
 
     # --- clearing and restoring -------------------------------------------
-    def clear_list(self):
+    def clear_list(self) -> None:
         if self.busy or not self.ensure_history_saved():
             return
         pasted = self.input.get('1.0', 'end-1c')
@@ -44,7 +46,7 @@ class HistoryMixin:
                 pass
         except OSError as exc:
             diagnostic(self.home, exc, 'limpar lista')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.rows = []
         self.current = None
@@ -62,7 +64,7 @@ class HistoryMixin:
         what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
         self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)
 
-    def restore_list(self):
+    def restore_list(self) -> None:
         if self.busy or not self.ensure_history_saved():
             return
         if self.rows or self.input.get('1.0', 'end-1c').strip():
@@ -82,7 +84,7 @@ class HistoryMixin:
             atomic_json(self.statefile(), data['rows'])
         except OSError as exc:
             diagnostic(self.home, exc, 'restaurar lista')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.load_day()
         self.input.insert('1.0', data.get('input', ''))
@@ -90,17 +92,17 @@ class HistoryMixin:
         self.update_placeholder()
         self.toast('A lista voltou.')
 
-    def show_recovery(self):
+    def show_recovery(self) -> None:
         if self.recovery_notices:
             notices = '\n\n'.join(self.recovery_notices)
             self.recovery_notices.clear()
             self.root.after_idle(lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
 
     # --- drafts and history ------------------------------------------------
-    def draft_path(self):
+    def draft_path(self) -> Path:
         return self.home / 'drafts' / f'{self.iso}.json'
 
-    def save_draft(self):
+    def save_draft(self) -> bool:
         if self.draft_id is not None:
             self.root.after_cancel(self.draft_id)
             self.draft_id = None
@@ -116,7 +118,7 @@ class HistoryMixin:
             self.status.set('Não consegui guardar os links colados. Confira o espaço no computador.')
             return False
 
-    def draft_changed(self, _=None):
+    def draft_changed(self, _: object = None) -> None:
         if not self.input.edit_modified():
             return
         self.input.edit_modified(False)
@@ -124,26 +126,26 @@ class HistoryMixin:
             self.root.after_cancel(self.draft_id)
         self.draft_id = self.root.after(500, self.save_draft)
 
-    def restore_draft(self):
+    def restore_draft(self) -> None:
         draft = load_recoverable(self.draft_path(), '', clean_draft, self.recovery_notices)
         self.input.delete('1.0', 'end')
         self.input.insert('1.0', draft)
 
-    def statefile(self):
+    def statefile(self) -> Path:
         return self.home / 'days' / (self.iso + '.json')
 
-    def persist(self):
+    def persist(self) -> None:
         atomic_json(self.statefile(), self.rows)
         self.history_unsaved = False
         index.refresh(self.home, self.iso, self.rows)  # search and statistics read this summary
 
-    def today(self):
+    def today(self) -> None:
         if self.busy:
             return
         self.change_day(date.today().isoformat())
 
     # --- days ----------------------------------------------------------------
-    def load_day(self):
+    def load_day(self) -> None:
         self.rows = load_rows(self.statefile(), self.recovery_notices)
         forget_thumbnails(self, {r['id'] for r in self.rows})  # other days' pictures leave memory
         self.current = None
@@ -174,7 +176,7 @@ class HistoryMixin:
         self.update_controls()
         self.update_view()
 
-    def watch_day(self, today=None):
+    def watch_day(self, today: str | None = None) -> None:
         """Once a minute: follow the real date when it changes while she is on "today".
 
         Left open overnight, the app used to keep filing new recipes under yesterday. Now, if she
@@ -213,7 +215,7 @@ class HistoryMixin:
         except tk.TclError:
             pass
 
-    def day_change_allowed(self):
+    def day_change_allowed(self) -> bool:
         """Nothing would be interrupted: no search, no recipe open for review, no window on top."""
         if self.busy or self.editor_dirty or self.current is not None:
             return False
@@ -222,7 +224,7 @@ class HistoryMixin:
         except tk.TclError:
             return False
 
-    def change_day(self, target):
+    def change_day(self, target: str) -> None:
         if self.busy:
             return
         if not self.check_edits() or not self.ensure_history_saved():
@@ -245,7 +247,7 @@ class HistoryMixin:
             load_rows(self.home / 'days' / f'{target}.json', self.recovery_notices)
         except OSError as exc:
             diagnostic(self.home, exc, 'trocar de dia')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.iso = target
         self.input.delete('1.0', 'end')
@@ -253,7 +255,7 @@ class HistoryMixin:
         self.load_day()
         self.show_recovery()
 
-    def ensure_history_saved(self):
+    def ensure_history_saved(self) -> bool:
         if not self.history_unsaved:
             return True
         try:
@@ -261,10 +263,10 @@ class HistoryMixin:
             return True
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico pendente')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return False
 
-    def save_history(self):
+    def save_history(self) -> None:
         if self.busy:
             return
         try:
@@ -272,4 +274,4 @@ class HistoryMixin:
             self.toast('Histórico salvo.')
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico manual')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())

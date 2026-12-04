@@ -1,0 +1,220 @@
+"""The recipe list and the review panel, and what is visible right now (wide or compact window)."""
+
+import tkinter as tk
+from datetime import date, datetime
+from tkinter import ttk
+
+from receitas.domain import seasons
+from receitas.ui.cards import RecipeList
+from receitas.ui.layout.dates import friendly_date
+
+
+class ContentMixin:
+    """The recipe list and the review panel, and what is visible right now (wide or compact window)."""
+
+    def _build_content(self, parent):
+        px = self.px
+        content = ttk.Frame(parent)
+        self.content = content
+        content.columnconfigure(0, weight=0, minsize=px(360))
+        content.columnconfigure(1, weight=1)
+        content.rowconfigure(0, weight=1)
+        left = ttk.Frame(content)
+        self.list_panel = left
+        left.grid(row=0, column=0, sticky='nsew')
+        head = ttk.Frame(left)
+        head.pack(fill='x', pady=(0, px(8)))
+        self.list_title = ttk.Label(head, text='Receitas', style='Section.TLabel')
+        self.list_title.pack(side='left')
+        self.counts = tk.StringVar()
+        self.count_label = ttk.Label(head, textvariable=self.counts, style='Sub.TLabel')
+        self.count_label.pack(side='left', padx=(px(10), 0))
+        self.clearbtn = ttk.Button(
+            head, text='Limpar lista', style='Ghost.TButton', compound='left', command=self.clear_list
+        )
+        self.clearbtn.pack(side='right')
+        self.recipes = RecipeList(left, self, self.select_row, self.open_selected_document)
+        self.recipes.pack(fill='both', expand=True)
+
+        panel = self.card(content, 'Card.TFrame')
+        self.review_panel = panel
+        # Packed first so the main action stays visible even when the window is short.
+        bar = ttk.Frame(panel, style='Surface.TFrame')
+        bar.pack(side='bottom', fill='x', pady=(px(14), 0))
+        self.reviewbtn = ttk.Button(
+            bar, text='Conferi e aprovo', style='CardPrimary.TButton', compound='left', command=self.approve
+        )
+        self.reviewbtn.pack(side='right')
+        self.docbtn = ttk.Button(
+            bar,
+            text='Abrir documento',
+            style='CardGhost.TButton',
+            compound='left',
+            command=self.open_document,
+        )
+        top = ttk.Frame(panel, style='Surface.TFrame')
+        top.pack(fill='x')
+        self.backbtn = ttk.Button(
+            top, text='Lista', style='CardGhost.TButton', compound='left', command=self.back_to_list
+        )
+        self.closepanel = ttk.Button(top, style='CardIcon.TButton', command=self.back_to_list)
+        self.closepanel.pack(side='right')
+        self.name = tk.StringVar()
+        self.name.trace_add('write', self.mark_dirty)
+        self.nameentry = ttk.Entry(top, textvariable=self.name, style='Card.TEntry', font=self.headingfont)
+        self.nameentry.pack(side='left', fill='x', expand=True, padx=(0, px(8)))
+        meta = ttk.Frame(panel, style='Surface.TFrame')
+        meta.pack(fill='x', pady=(px(6), 0))
+        self.channel = tk.StringVar()
+        ttk.Label(meta, textvariable=self.channel, style='CardSub.TLabel').pack(side='left')
+        self.videobtn = ttk.Button(
+            meta, text='Abrir vídeo', style='CardGhost.TButton', compound='left', command=self.video
+        )
+        self.videobtn.pack(side='right')
+        self.notebox = self.card(panel, 'Look.TFrame')
+        self.notebox.pack(fill='x', pady=(px(10), px(12)))
+        self.note_icon = ttk.Label(self.notebox, style='Look.TLabel')
+        self.note_icon.pack(side='left', anchor='n', padx=(0, px(10)))
+        self.note = tk.StringVar()
+        self.note_label = ttk.Label(self.notebox, textvariable=self.note, style='Look.TLabel', justify='left')
+        self.note_label.pack(side='left', fill='x', expand=True)
+        self.notebox.bind(
+            '<Configure>', lambda e: self.note_label.configure(wraplength=max(160, e.width - px(190)))
+        )
+        self.detailsbtn = ttk.Button(
+            self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
+        )
+        self.build_earlier_box(panel)  # "Você já fez esta receita", shown under the note when needed
+        compare = ttk.Frame(panel, style='Surface.TFrame')
+        compare.pack(fill='both', expand=True)
+        compare.columnconfigure((0, 1), weight=1, uniform='compare')
+        compare.rowconfigure(1, weight=1)
+        self.source_title = tk.StringVar(value='Descrição do vídeo')
+        ttk.Label(compare, textvariable=self.source_title, style='CardSmall.TLabel').grid(
+            row=0, column=0, sticky='w', pady=(0, px(4))
+        )
+        ttk.Label(compare, text='Ingredientes (pode corrigir)', style='CardSmall.TLabel').grid(
+            row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4))
+        )
+        left_box = ttk.Frame(compare, style='Surface.TFrame')
+        left_box.grid(row=1, column=0, sticky='nsew')
+        right_box = ttk.Frame(compare, style='Surface.TFrame')
+        right_box.grid(row=1, column=1, sticky='nsew', padx=(px(12), 0))
+        self.source = self.textbox(left_box, readonly=True)
+        self.source.configure(state='disabled')
+        self.ingredients = self.textbox(right_box)
+        self.ingredients.bind('<<Modified>>', self.on_edit)
+
+    # --- what is visible right now -------------------------------------------
+    def update_view(self):
+        px = self.px
+        has_rows = bool(self.rows)
+        now = datetime.now()
+        if self.iso == date.today().isoformat():
+            self.header_title.configure(text='Receitas de hoje')
+            self.todaybtn.pack_forget()
+        else:
+            self.header_title.configure(text='Receitas do dia')
+            if not self.todaybtn.winfo_manager():
+                self.todaybtn.pack(side='left', padx=(px(4), 0))
+        self.dayvar.set(friendly_date(self.iso))
+        # Greeting from the real date and clock, never from the day being viewed.
+        hello = seasons.greeting(seasons.display_name(self.settings), now, seasons.season())
+        self.compose_title.configure(text=f'{hello} Cole aqui o e-mail com os links das receitas ♡')
+        self.arrange_compose(compact=has_rows)
+        # The paste card steps aside while a batch runs (the progress card takes its place) and,
+        # on small windows, while a recipe is being reviewed.
+        reviewing_small = bool(self.compact_layout) and has_rows and self.current is not None
+        self._show(self.compose, not reviewing_small and not self.busy)
+        self.placeholder.configure(
+            text='Tem mais links? Cole aqui (Ctrl+V)…'
+            if has_rows
+            else 'Clique aqui e aperte Ctrl+V para colar…'
+        )
+        # Cards always stack above the recipe area, which takes whatever space is left.
+        self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
+        welcome = not has_rows and not self.busy and not getattr(self, 'clip_offer', None)
+        if welcome:
+            for mark, icon in self.welcome_icons:
+                mark.configure(image=self.icon(icon, 26, self.colors['accent']))
+        self._show(self.welcome, welcome, pady=(px(36), 0), padx=px(26))
+        below = self.content if self.content.winfo_manager() else None
+        self._show(
+            self.clip_card,
+            bool(getattr(self, 'clip_offer', None)) and not self.busy,
+            pady=(px(14), 0),
+            before=self.progress_card
+            if self.progress_card.winfo_manager()
+            else self.summary_card
+            if self.summary_card.winfo_manager()
+            else below,
+        )
+        self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
+        self._show(
+            self.summary_card,
+            bool(getattr(self, 'summary', None)) and not self.busy,
+            pady=(px(14), 0),
+            before=below,
+        )
+        compact = bool(self.compact_layout)
+        panel = has_rows and self.current is not None
+        if compact:
+            if panel:
+                self.list_panel.grid_remove()
+                self.review_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+                if not self.backbtn.winfo_manager():
+                    self.backbtn.pack(side='left', before=self.nameentry, padx=(0, px(6)))
+                self.closepanel.pack_forget()
+            else:
+                self.review_panel.grid_remove()
+                self.list_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+        else:
+            self.backbtn.pack_forget()
+            if not self.closepanel.winfo_manager():
+                self.closepanel.pack(side='right')
+            self.list_panel.grid(row=0, column=0, columnspan=1 if panel else 2, sticky='nsew')
+            if panel:
+                self.review_panel.grid(row=0, column=1, sticky='nsew', padx=(px(18), 0))
+            else:
+                self.review_panel.grid_remove()
+        self.update_placeholder()
+
+    def _show(self, widget, visible, **pack):
+        if pack.get('before') is None:
+            pack.pop('before', None)
+        if visible and not widget.winfo_manager():
+            if widget is self.compose and 'before' not in pack:
+                children = [w for w in self.body.pack_slaves() if w is not widget]
+                if children:
+                    pack['before'] = children[0]
+            widget.pack(fill=pack.pop('fill', 'x'), **pack)
+            return True
+        if not visible and widget.winfo_manager():
+            widget.pack_forget()
+        return False
+
+    def back_to_list(self):
+        if not self.check_edits():
+            return
+        self.recipes.selection_clear()
+        self.load_editor(None)
+        self.update_view()
+
+    def adapt_layout(self, event):
+        if event.widget is not self.root:
+            return
+        # The header keeps its words until the window is really narrow; then icons, tightly spaced.
+        narrow = event.width < self.px(880)
+        if narrow != getattr(self, 'header_narrow', None):
+            self.header_narrow = narrow
+            for button, label in ((self.helpbtn, 'Como usar'), (self.settings_btn, 'Configurações')):
+                button.configure(text='' if narrow else label, width=0 if narrow else '')
+        short = event.height < self.px(520)
+        if short != getattr(self, 'short_window', None):
+            self.short_window = short
+            self.update_controls()
+        compact = event.width < self.px(1040)
+        if compact == self.compact_layout:
+            return
+        self.compact_layout = compact
+        self.update_view()

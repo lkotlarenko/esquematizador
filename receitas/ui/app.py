@@ -34,6 +34,7 @@ from receitas.ui import feedback, scrolling
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
+from receitas.ui.earlier import EarlierMixin
 from receitas.ui.history import DAY_CHECK_MS, HistoryMixin
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.listening import ListeningMixin
@@ -54,6 +55,7 @@ class App(
     ThemeMixin,
     LayoutMixin,
     HistoryMixin,
+    EarlierMixin,
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
@@ -304,6 +306,7 @@ class App(
             self.detailsbtn.pack(side='right', anchor='n', padx=(self.px(8), 0))
         elif not explain:
             self.detailsbtn.pack_forget()
+        self.update_earlier(r)
 
     def get(self, vid=None):
         return next((r for r in self.rows if r['id'] == (vid or self.current)), None)
@@ -347,6 +350,7 @@ class App(
             return False
         self.summary = None
         self.refresh()
+        self.check_earlier(fresh)  # made on an earlier day? (in the background)
         repeated = dup + len(new) - len(fresh)
         self.status.set(
             f'{len(fresh)} receita{"s" if len(fresh) != 1 else ""} nova{"s" if len(fresh) != 1 else ""} na lista'

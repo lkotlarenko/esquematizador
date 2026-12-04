@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from receitas.domain.earlier import active, notice
 from receitas.errors import describe
 
 
@@ -78,6 +79,9 @@ def card_state(row: dict[str, Any], working: bool = False) -> CardState:
                 ATTENTION, 'O envio ao Google Drive não deu certo. O documento continua no computador.'
             )
         return CardState(ATTENTION, 'A busca não deu certo. Toque em Entender o problema.')
+    earlier = active(row)
+    if earlier is not None and row.get('status') != 'processing':
+        return CardState(LOOK, notice(earlier) + ' Toque para abrir a de antes ou fazer de novo hoje.')
     if row.get('status') == 'pending':
         return CardState(QUEUED, 'Esperando a busca começar.')
     if row.get('status') == 'processing':

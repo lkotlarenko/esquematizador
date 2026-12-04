@@ -182,7 +182,7 @@ def main():
         assert wz.templates_button.winfo_exists()
         wz.output.set(str(home / 'docs'))
         wz.author.set('Pessoa Exemplo')  # the name is required
-        with patch('receitas.ui.wizard.feedback.ask', return_value=True):
+        with patch('receitas.ui.wizard.window.feedback.ask', return_value=True):
             wz.templates_button.invoke()
         settle(root, 60)
         editor = a.template_window

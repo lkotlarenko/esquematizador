@@ -35,7 +35,11 @@ class ConfigTests(unittest.TestCase):
         self.store.save(dict(DEFAULTS, author='Pessoa Exemplo'), {'GROQ_API_KEY': ' gsk_test '})
         data = json.loads(self.store.path.read_text())
         self.assertEqual(data['version'], CONFIG_VERSION)
-        self.assertEqual(data['keys']['GROQ_API_KEY'], 'gsk_test')
+        if 'protected_keys' in data:  # Windows: encrypted for this user, never in plain text
+            self.assertEqual(data['keys']['GROQ_API_KEY'], '')
+            self.assertNotIn('gsk_test', self.store.path.read_text())
+        else:
+            self.assertEqual(data['keys']['GROQ_API_KEY'], 'gsk_test')
         settings, keys, migrated = ConfigStore(self.home).load([])
         self.assertEqual(settings['author'], 'Pessoa Exemplo')
         self.assertEqual(keys['GROQ_API_KEY'], 'gsk_test')

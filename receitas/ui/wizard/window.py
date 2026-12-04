@@ -2,7 +2,6 @@
 
 import os
 import tkinter as tk
-from datetime import date
 from pathlib import Path
 from tkinter import filedialog, ttk
 
@@ -25,6 +24,7 @@ from receitas.ui import feedback, scrolling
 from receitas.ui.background import run_in_background
 from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
+from receitas.ui.wizard.steps import BUILDERS
 
 TITLES = [
     'Boas-vindas',
@@ -369,7 +369,6 @@ class SetupWizard:
             page = self.pages[i] = ttk.Frame(self.content)
         self.body = page
         page.pack(fill='both', expand=True)
-        px = self.app.px
         self.title.configure(text=TITLES[i])
         self.progress.set(f'Passo {i + 1} de {len(TITLES)}')
         self.bar['value'] = i + 1
@@ -381,156 +380,7 @@ class SetupWizard:
                 self.testbtn.configure(state='disabled' if self.pending else 'normal')
             self.canvas.yview_moveto(0)
             return
-        if i == 0:
-            self.text('Que bom ter você aqui ♡', 'Section.TLabel')
-            self.text(
-                'Vamos deixar tudo pronto juntos, em poucos minutos. Você vai precisar de uma conta Google '
-                '(a do Gmail serve), de uma conta na Groq e de uma pasta para guardar os documentos.'
-            )
-            self.diagram(['Seu nome', 'As duas chaves', 'Sua pasta'])
-            self.text(
-                'Pode voltar a qualquer passo. Nada é salvo antes do final, e nenhuma receita sua é apagada. '
-                'Se quiser rever este guia depois, ele fica em Como usar.',
-                'Sub.TLabel',
-            )
-        elif i == 1:
-            if not self.first and self.app.migrated:
-                self.text(
-                    'Esta versão não traz mais nomes nem perfis prontos. Confira abaixo como eles devem aparecer '
-                    'nos seus documentos.',
-                    'Section.TLabel',
-                )
-            self.text(
-                'Como você se chama? O seu nome aparece no final de cada receita, como quem a escreveu, '
-                'e o primeiro nome aparece na saudação da tela inicial. (Não é o nome do canal do YouTube.)'
-            )
-            self.field('Seu nome', self.author)
-            self.text('Ex.: Ana Souza', 'Small.TLabel', pady=(0, px(8)))
-            preview = self.app.card(self.body, 'Card.TFrame')
-            preview.pack(fill='x', pady=(px(4), px(8)))
-            credit = tk.StringVar(self.w)
-            self.author.trace_add(
-                'write',
-                lambda *_: credit.set(
-                    f'Receita escrita por {self.author.get().strip()} em {date.today():%d/%m/%Y}.'
-                    if self.author.get().strip()
-                    else 'Escreva o seu nome acima: ele vai no final de cada receita.'
-                ),
-            )
-            self.author.set(self.author.get())
-            ttk.Label(preview, textvariable=credit, style='CardSub.TLabel').pack(anchor='w')
-            self.text('Divulgação nas redes sociais (opcional)', 'Section.TLabel', pady=(px(14), px(2)))
-            self.text(
-                'Quer convidar quem lê a seguir seu perfil? Preencha abaixo. '
-                'Se deixar o perfil em branco, a frase não aparece.',
-                'Sub.TLabel',
-            )
-            self.field('Perfil (ex.: @seu_perfil)', self.social['social_handle'])
-            self.field('Endereço do perfil (opcional, começa com https://)', self.social['social_url'])
-            self.field('Frase de divulgação ({perfil} vira o seu perfil)', self.social['social_text'])
-            sample = self.app.card(self.body, 'Card.TFrame')
-            sample.pack(fill='x', pady=(px(6), 0))
-            ttk.Label(sample, textvariable=self.social_preview, style='CardSub.TLabel').pack(anchor='w')
-        elif i in (2, 3):
-            self.key_page(KEY_NAMES[i - 2])
-            self.key_buttons[i] = self.testbtn
-            self.testbtn.configure(state='disabled' if self.pending else 'normal')
-        elif i == 4:
-            self.field('Pasta para os documentos', self.output, True)
-            self.text('Dentro dela, o programa cria uma pasta para cada dia. Nada é apagado.', 'Sub.TLabel')
-            self.text(
-                'Dica: o jeito que as receitas ficam no Word (letras, cores, ordem das partes) pode ser mudado '
-                'quando quiser, em Configurações → Documentos → Abrir modelos.',
-                'Small.TLabel',
-            )
-            ttk.Checkbutton(
-                self.body,
-                text='  Criar os documentos sozinho, sem esperar minha conferência',
-                variable=self.auto,
-                style='Switch.TCheckbutton',
-            ).pack(anchor='w', pady=(px(12), px(2)))
-            self.text(
-                'Desligado (recomendado): você confere cada receita e depois cria os documentos. '
-                'Ligado: os documentos saem direto, e os que tiverem dúvida recebem o aviso CONFERIR LISTA.',
-                'Small.TLabel',
-            )
-            self.text('Google Drive (opcional)', 'Section.TLabel', pady=(px(14), px(2)))
-            ttk.Radiobutton(
-                self.body, text='Guardar só no computador', variable=self.drive, value='off'
-            ).pack(anchor='w')
-            ttk.Radiobutton(
-                self.body,
-                text='Copiar também para a pasta do Google Drive',
-                variable=self.drive,
-                value='sync',
-            ).pack(anchor='w')
-            if self.app.settings['drive_mode'] == 'api':
-                ttk.Radiobutton(
-                    self.body,
-                    text='Manter o envio direto que já está configurado',
-                    variable=self.drive,
-                    value='api',
-                ).pack(anchor='w')
-            self.field('Pasta do Google Drive (se escolheu copiar)', self.sync, True)
-            if self.detected_drive:
-                self.text(
-                    f'Encontrei o seu Google Drive em {self.detected_drive[0]}. '
-                    'Os documentos vão para a pasta "Receitas" dentro dele.',
-                    'Small.TLabel',
-                )
-            else:
-                self.link('Como instalar o Google Drive no computador', 'drive')
-        elif i == 5:
-            self.diagram(['Colar o e-mail', 'Buscar receitas', 'Conferir', 'Criar documentos'])
-            self.step(1, 'Copie o e-mail com os links e clique em "Colar do e-mail".')
-            self.step(2, 'Clique no botão grande, "Buscar receitas". As receitas vão aparecendo na lista.')
-            self.step(3, 'Clique numa receita para conferir os ingredientes ao lado da descrição do vídeo.')
-            self.step(4, 'Clique em "Conferi e aprovo" e, no final, em "Criar documentos".')
-            self.text('O guia Como usar fica sempre no alto da janela.', 'Sub.TLabel')
-        else:
-            self.text('Confira se está tudo certo:', 'Section.TLabel')
-            summary = self.app.card(self.body, 'Card.TFrame')
-            summary.pack(fill='x', pady=(px(4), px(10)))
-            tested = {
-                k: self.tested.get(k) == self.keys[k].get().strip() and bool(self.keys[k].get().strip())
-                for k in KEY_NAMES
-            }
-            for label, value in (
-                ('Seu nome', self.author.get().strip() or 'falta escrever'),
-                ('Perfil', self.social['social_handle'].get().strip() or 'sem divulgação'),
-                ('Pasta', self.output.get()),
-                ('Chave do YouTube', 'testada ✓' if tested[KEY_NAMES[0]] else 'ainda não testada'),
-                ('Chave da Groq', 'testada ✓' if tested[KEY_NAMES[1]] else 'ainda não testada'),
-            ):
-                row = ttk.Frame(summary, style='Surface.TFrame')
-                row.pack(fill='x', pady=px(2))
-                ttk.Label(row, text=label, style='CardSmall.TLabel', width=18).pack(side='left')
-                ttk.Label(row, text=value, style='Card.TLabel').pack(side='left')
-            self.text(
-                'Ainda não tem as chaves? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
-                'Sub.TLabel',
-            )
-            looks = self.app.card(self.body, 'Card.TFrame')
-            looks.pack(fill='x', pady=(px(10), 0))
-            ttk.Label(looks, text='Quer deixar os documentos com a sua cara?', style='CardTitle.TLabel').pack(
-                anchor='w'
-            )
-            tip = ttk.Label(
-                looks,
-                text='Você pode escolher as letras, as cores e a ordem das partes das receitas no Word, quando quiser. '
-                'Um passo a passo mostra como, com calma.',
-                style='CardSub.TLabel',
-                justify='left',
-            )
-            tip.pack(anchor='w', fill='x', pady=(px(4), px(8)))
-            self.labels.append(tip)
-            self.templates_button = ttk.Button(
-                looks,
-                text='Salvar e abrir os modelos',
-                style='Card.TButton',
-                command=lambda: self.finish(then_templates=True),
-            )
-            self.templates_button.pack(anchor='w')
+        BUILDERS[i](self)  # each step is in its own module under steps/
         self.canvas.yview_moveto(0)
         self.bind_wheel(self.body)
 

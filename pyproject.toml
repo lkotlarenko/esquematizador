@@ -60,7 +60,9 @@ ignore = [
 "scripts/**" = ["D"]
 "installer/**" = ["D"]
 "__main__.py" = ["D"]
-"receitas/ui/{app,cards,clipboard,dialogs,history,layout,listening,review,stats_window,summary,tutorial,updates,wizard}.py" = ["D102"]
+"receitas/ui/{app,cards,clipboard,dialogs,history,layout,listening,review,stats_window,summary,tutorial,updates}.py" = ["D102"]
+"receitas/ui/{layout,wizard}/*.py" = ["D102"]
+"receitas/ui/state.py" = ["D102"]
 "receitas/ui/{settings,templates,workers}/*.py" = ["D102"]
 "receitas/ui/theme/{elements,styles,widgets}.py" = ["D102"]
 
@@ -87,15 +89,21 @@ ignore_errors = true
 module = [
     "receitas.ui.assets",
     "receitas.ui.background",
+    "receitas.ui.cards",
     "receitas.ui.charts",
     "receitas.ui.doc_preview",
+    "receitas.ui.earlier",
     "receitas.ui.feedback",
+    "receitas.ui.history",
     "receitas.ui.launcher",
     "receitas.ui.modal",
     "receitas.ui.motion",
+    "receitas.ui.review",
     "receitas.ui.rowlist",
     "receitas.ui.scrolling",
     "receitas.ui.seasonal",
+    "receitas.ui.state",
+    "receitas.ui.summary",
     "receitas.ui.system_theme",
     "receitas.ui.textfit",
     "receitas.ui.theme.helpers",

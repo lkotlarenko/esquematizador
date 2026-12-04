@@ -2,15 +2,17 @@
 
 import json
 from datetime import date
+from pathlib import Path
 
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.ui import feedback
+from receitas.ui.state import AppBase, Row, window
 
 
-def time_saved(rows):
+def time_saved(rows: list[Row]) -> str:
     """ "Você economizou cerca de 18 minutos nesta lista." for the recipes just read ('' if under a minute)."""
     fresh = [r for r in rows if r.get('metrics') and r.get('status') != 'error']
     minutes = sum(saved_minutes(r) for r in fresh)
@@ -19,14 +21,14 @@ def time_saved(rows):
     return f'Você economizou {format_minutes(minutes)} nesta lista.'
 
 
-class SummaryMixin:
+class SummaryMixin(AppBase):
     """After a batch: the summary card, retrying failed recipes, the daily-limit offer."""
 
-    def failed_rows(self):
+    def failed_rows(self) -> list[Row]:
         """Recipes whose search stopped with an error (a document already made is not counted)."""
         return [r for r in self.rows if r['status'] == 'error' and not r.get('file')]
 
-    def retry_failed(self):
+    def retry_failed(self) -> None:
         rows = self.failed_rows()
         if not rows or self.busy:
             return
@@ -35,7 +37,7 @@ class SummaryMixin:
         self.start(rows, self.process_worker)
 
     # --- end-of-batch summary -----------------------------------------------------------
-    def batch_summary(self, rows):
+    def batch_summary(self, rows: list[Row]) -> tuple[int, int, int, str]:
         """Plain-language summary of the recipes touched by the batch that just ended."""
         kinds = [card_state(r).kind for r in rows]
         ready, look, need = kinds.count(READY), kinds.count(LOOK), kinds.count(ATTENTION)
@@ -48,9 +50,9 @@ class SummaryMixin:
             parts.append(f'{need} precisa{"m" if need != 1 else ""} de você')
         return ready, look, need, ' · '.join(parts)
 
-    def finish_batch(self):
+    def finish_batch(self) -> None:
         stage = self.stage
-        touched = [self.get(i) for i in getattr(self, 'batch_ids', []) if self.get(i)]
+        touched = [r for r in (self.get(i) for i in getattr(self, 'batch_ids', [])) if r is not None]
         paused = self.stop.is_set()
         ready, look, need, text = self.batch_summary(touched)
         exportable = len(self.exportable())
@@ -100,7 +102,7 @@ class SummaryMixin:
         elif stage == 'update_worker' and touched and not notices:
             self.toast('Documento atualizado ✓')
         if title:
-            self.summary = {
+            self.summary = {  # shown by show_summary
                 'icon': icon,
                 'title': title,
                 'text': text,
@@ -119,14 +121,18 @@ class SummaryMixin:
         messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
         if kinds:
             row = touched[0] if len(touched) == 1 else None
-            self.root.after_idle(lambda: feedback.show_error(self, kinds[0], actions=self.error_actions(row)))
+            self.root.after_idle(
+                lambda: feedback.show_error(window(self), kinds[0], actions=self.error_actions(row))
+            )
         elif messages:
             self.root.after_idle(
                 lambda: self.inform('Atenção', '\n\n'.join(dict.fromkeys(messages)), icon='alert')
             )
 
-    def show_summary(self):
+    def show_summary(self) -> None:
         s = self.summary
+        if s is None:
+            return
         c = self.colors
         tone = c['attention_ink'] if s['icon'] == 'alert' else c['accent']
         self.summary_icon.configure(image=self.icon(s['icon'], 28, tone))
@@ -153,10 +159,10 @@ class SummaryMixin:
         self.update_view()
 
     # --- daily limit -------------------------------------------------------------------
-    def quota_state_path(self):
+    def quota_state_path(self) -> Path:
         return self.home / 'limite-diario.json'
 
-    def remember_quota(self, rows):
+    def remember_quota(self, rows: list[Row]) -> None:
         """When the daily limit stopped some recipes, offer to retry them once it has renewed."""
         stopped = [r['id'] for r in rows if r.get('error_kind') == 'quota']
         if stopped:
@@ -168,7 +174,7 @@ class SummaryMixin:
             except OSError:
                 pass
 
-    def offer_quota_retry(self, today=None):
+    def offer_quota_retry(self, today: str | None = None) -> bool:
         """At startup: the limit renews every day, so yesterday's stopped recipes can go again."""
         path = self.quota_state_path()
         try:
@@ -184,7 +190,7 @@ class SummaryMixin:
             pass
         n = len(ids)
 
-        def retry():
+        def retry() -> None:
             if self.iso != day:
                 self.change_day(day)
             rows = [r for r in self.failed_rows() if r['id'] in ids]
@@ -200,7 +206,7 @@ class SummaryMixin:
         return True
 
     # --- reminder of recipes waiting -------------------------------------------------
-    def waiting_from_earlier_days(self, today=None):
+    def waiting_from_earlier_days(self, today: str | None = None) -> list[tuple[str, Row]]:
         """Recipes from the last week that still wait for her review (no document yet)."""
         today = today or date.today().isoformat()
         waiting = []
@@ -214,10 +220,10 @@ class SummaryMixin:
                 waiting.append((iso, row))
         return waiting
 
-    def remind_waiting(self, today=None):
+    def remind_waiting(self, today: str | None = None) -> bool:
         """Once a day, a gentle note about recipes from earlier days still waiting.
 
-        Off unless she turns it on (Configurações → Rotina), and never in automatic mode,
+        Off unless she turns it on (Configurações → Dia a dia), and never in automatic mode,
         where documents are created without waiting for her review.
         """
         if not self.settings.get('remind_waiting', False) or self.settings.get('auto_generate'):
@@ -239,7 +245,7 @@ class SummaryMixin:
         n = len(waiting)
         newest = waiting[0][0]
 
-        def show():
+        def show() -> None:
             if not self.busy:
                 self.change_day(newest)
 

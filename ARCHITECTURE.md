@@ -28,7 +28,7 @@ receitas/
     audit.py language.py models.py prompts.py spoken.py arrange.py
     review.py          card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
     stats.py seasons.py text.py clipboard.py
-  documents/           Word output: templates.py (schema, built-ins, library), template.py
+  documents/           Word output: templates/ (schema, builtins, legacy, library), template.py
                        (fill → paragraphs), writer.py, updater.py, casing.py, formatting.py, pdf.py
   services/            the outside world (worker threads only)
     pipeline.py        one recipe from metadata to a checked list — no Tk, fully unit-tested
@@ -91,7 +91,7 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
 | Mixin | Area |
 |---|---|
 | `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()` |
-| `layout.py` | header, paste card, progress and summary cards, list + review panel, compact layout |
+| `layout/` | header, paste card, progress and summary cards, list + review panel, compact layout (one module per area) |
 | `history.py` | days: load/save, drafts, **Limpar lista** and undo |
 | `review.py` | the review panel: edit, approve, previews, the video |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |

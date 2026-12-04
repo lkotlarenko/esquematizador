@@ -2,8 +2,10 @@
 
 import copy
 import tkinter as tk
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import ttk
+from typing import Any
 
 from receitas.documents.pdf import save_pdf
 from receitas.documents.template import render
@@ -19,33 +21,34 @@ from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
 from receitas.ui.motion import fade_in
+from receitas.ui.state import AppBase, Row, window
 
 
-class ReviewMixin:
+class ReviewMixin(AppBase):
     """The review panel: open a recipe, edit, approve, previews, the video; mixed into ``App``."""
 
-    def copy_ingredients(self):
-        if self.busy or not self.get():
+    def copy_ingredients(self) -> None:
+        r = self.get()
+        if self.busy or not r:
             return
         value = self.ingredients.get('1.0', 'end-1c').strip().lower()
         if not value:
             self.toast('Ainda não há ingredientes para copiar.', 'info')
             return
         # Keep the warning when copying an unapproved, uncertain ingredient list.
-        r = self.get()
         if self.editor_dirty or r.get('document_dirty') or needs_warning(r):
             value = 'CONFERIR LISTA:\n' + value
         self.root.clipboard_clear()
         self.root.clipboard_append(value)
         self.toast('Ingredientes copiados ♡')
 
-    def show_note(self):
+    def show_note(self) -> None:
         r = self.get()
         if not r:
             return
         if r.get('error_kind') and r['status'] in ('error', 'save_error', 'upload_error'):
             error = AppError(r['error_kind'], detail=r.get('error_detail', ''))
-            feedback.show_error(self, error, actions=self.error_actions(r))
+            feedback.show_error(window(self), error, actions=self.error_actions(r))
             return
         state = card_state(r)
         details = [part.strip() for part in (r.get('note') or '').split('|') if part.strip()]
@@ -54,7 +57,7 @@ class ReviewMixin:
             message += '\n\n' + '\n'.join('• ' + part for part in details[:6])
         self.inform('Sobre esta receita', message, icon='eye' if state.kind != 'attention' else 'alert')
 
-    def show_original(self):
+    def show_original(self) -> None:
         r = self.get()
         if not r:
             return
@@ -71,7 +74,7 @@ class ReviewMixin:
         t.insert('1.0', r['description'])
         t.configure(state='disabled')
 
-    def next_review(self):
+    def next_review(self) -> None:
         if self.busy:
             return
         self.dismiss_summary()
@@ -90,7 +93,7 @@ class ReviewMixin:
         self.recipes.selection_set(target)
         self.recipes.see(target)
 
-    def open_document(self):
+    def open_document(self) -> None:
         r = self.get()
         if not r or not r.get('file'):
             return
@@ -100,24 +103,25 @@ class ReviewMixin:
             open_path(r['file'])
         except OSError as exc:
             diagnostic(self.home, exc, 'abrir documento')
-            feedback.show_error(self, 'file_missing', actions=self.error_actions(r))
+            feedback.show_error(window(self), 'file_missing', actions=self.error_actions(r))
 
-    def mark_dirty(self, *_):
+    def mark_dirty(self, *_: object) -> None:
         if self.current and not self.loading_editor and not self.busy:
             self.editor_dirty = True
-            if self.get() and (self.get()['channel'] or self.get().get('file')):
+            r = self.get()
+            if r and (r['channel'] or r.get('file')):
                 self.reviewbtn.configure(state='normal')
 
-    def on_edit(self, *_):
+    def on_edit(self, *_: object) -> None:
         if self.ingredients.edit_modified():
             self.mark_dirty()
             self.ingredients.edit_modified(False)
 
-    def check_edits(self):
+    def check_edits(self) -> bool:
         if not self.editor_dirty:
             return True
         answer = feedback.choose(
-            self,
+            window(self),
             'Guardar suas correções?',
             'Você mudou esta receita e ainda não salvou.',
             [
@@ -134,7 +138,7 @@ class ReviewMixin:
         self.load_editor(self.current)
         return True
 
-    def select_row(self, vid=None):
+    def select_row(self, vid: str | None = None) -> None:
         if vid == self.current:
             self.update_view()
             return
@@ -145,7 +149,7 @@ class ReviewMixin:
         self.load_editor(vid)
         self.update_view()
 
-    def load_editor(self, vid):
+    def load_editor(self, vid: str | None) -> None:
         self.loading_editor = True
         self.current = vid
         r = self.get()
@@ -159,7 +163,7 @@ class ReviewMixin:
         self.ingredients.edit_modified(False)
         self.source.configure(state='normal')
         self.source.delete('1.0', 'end')
-        evidence = set()
+        evidence: set[int] = set()
         if r:
             evidence = {x['line'] for x in r['evidence']}
             transcript = r.get('source_kind') == 'transcript'
@@ -183,7 +187,7 @@ class ReviewMixin:
             self.update_controls()
 
     # --- reviewing ---------------------------------------------------------------
-    def save_review(self):
+    def save_review(self) -> bool:
         r = self.get()
         if not r or self.busy:
             return False
@@ -234,20 +238,23 @@ class ReviewMixin:
             r.clear()
             r.update(previous)
             diagnostic(self.home, exc, 'salvar revisão')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return False
         self.editor_dirty = False
         self.refresh()
         self.update_notebox(r)
         return True
 
-    def approve(self):
-        if self.get() and self.get().get('file'):
+    def approve(self) -> None:
+        r = self.get()
+        if r and r.get('file'):
             self.update_document()
             return
         if not self.save_review():
             return
         r = self.get()
+        if r is None:
+            return
         if not r['channel'] or not r['ingredients'].strip():
             self.inform(
                 'Ainda falta um pedacinho',
@@ -264,25 +271,14 @@ class ReviewMixin:
             r.clear()
             r.update(previous)
             diagnostic(self.home, exc, 'aprovar')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.refresh()
         self.update_notebox(r)
         order = list(self.recipes.get_children())
         idx = order.index(r['id'])
         next_id = next(
-            (
-                x
-                for x in order[idx + 1 :] + order[:idx]
-                if not self.get(x)['approved']
-                and (
-                    self.get(x).get('export_warning')
-                    or (
-                        not self.get(x).get('file') and self.get(x)['status'] not in ('pending', 'processing')
-                    )
-                )
-            ),
-            None,
+            (x for x in order[idx + 1 :] + order[:idx] if self.waits_for_review(self.get(x))), None
         )
         if next_id:
             self.toast('Aprovada ✓ Indo para a próxima.')
@@ -294,12 +290,21 @@ class ReviewMixin:
                 f'Tudo conferido ✓ Clique em Criar documentos ({ready}).' if ready else 'Aprovada ✓',
             )
 
-    def confirm_remote(self):
+    @staticmethod
+    def waits_for_review(r: Row | None) -> bool:
+        """Not approved yet and either flagged or still without a document (and already read)."""
+        if r is None or r['approved']:
+            return False
+        return bool(r.get('export_warning')) or (
+            not r.get('file') and r['status'] not in ('pending', 'processing')
+        )
+
+    def confirm_remote(self) -> None:
         r = self.get()
         if self.busy or not r or not r.get('remote_update_required'):
             return
         if not feedback.ask(
-            self,
+            window(self),
             'Cópia do Google Drive',
             'Você já atualizou a lista na cópia do Google Drive? Isso só tira o lembrete; nenhum arquivo é alterado.',
             confirm='Já atualizei',
@@ -312,17 +317,17 @@ class ReviewMixin:
         except OSError as exc:
             r.update(previous)
             diagnostic(self.home, exc, 'conferir cópia')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.refresh()
         self.update_notebox(r)
 
-    def video(self, vid=None):
+    def video(self, vid: str | None = None) -> None:
         r = self.get(vid)
         if r and r['id']:
             self.open_link('https://www.youtube.com/watch?v=' + r['id'])
 
-    def preview(self):
+    def preview(self) -> None:
         r = self.get()
         if not r:
             return
@@ -341,14 +346,14 @@ class ReviewMixin:
         head.pack(fill='x', pady=(0, self.px(10)))
         ttk.Label(head, text=f'Modelo: {template["name"]}', style='Sub.TLabel').pack(side='left')
 
-        def change_template():
+        def change_template() -> None:
             w.destroy()
             self.template_editor()
 
         ttk.Button(head, text='Mudar modelo…', style='Ghost.TButton', command=change_template).pack(
             side='right'
         )
-        page = DocPreview(self, frame)
+        page = DocPreview(window(self), frame)
         page.show(
             render(
                 draft,
@@ -364,23 +369,26 @@ class ReviewMixin:
         )
         self.preview_page = page
 
-    def save_pdf(self, vid=None, convert=None):
+    def save_pdf(self, vid: str | None = None, convert: Callable[[Path], Path] | None = None) -> None:
         """⋯ → "Salvar esta receita em PDF": made next to the document, by Word or LibreOffice."""
         r = self.get(vid)
         if not r or not r.get('file'):
             return
         convert = convert or save_pdf
+        make = convert
         self.toast('Criando o PDF… pode levar alguns segundos.', 'info')
         source = r['file']
 
-        def done(value, error):
+        def done(value: Any, error: BaseException | None) -> None:
             if error is not None:
                 if not isinstance(error, AppError):
                     diagnostic(self.home, error, 'pdf')
                     error = AppError('pdf_failed', detail=type(error).__name__)
-                feedback.show_error(self, error, actions={RETRY: lambda: self.save_pdf(r['id'], convert)})
+                feedback.show_error(
+                    window(self), error, actions={RETRY: lambda: self.save_pdf(r['id'], make)}
+                )
             else:
                 self.last_pdf = value
                 self.toast('PDF criado ✓', action=lambda: open_path(value), action_label='Abrir')
 
-        run_in_background(self, lambda: convert(source), done)
+        run_in_background(window(self), lambda: make(Path(source)), done)
