@@ -1,5 +1,7 @@
-"""Minhas variáveis: a small window to create, change, rename and delete her own variables.
+"""Minhas variáveis: the window to create, change, rename and delete her own variables.
 
+Each option has its own row (+ Adicionar opção / Tirar); the magic words and her other variables
+are chips she clicks to put into the option being written, and an example shows how it turns out.
 Each variable becomes a chip in the template editor (``{intro}``). Changes are saved when she
 clicks **Salvar**; renaming also updates every template of hers that used the old name.
 """
@@ -8,10 +10,13 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from functools import partial
 from tkinter import ttk
 from typing import Any
 
-from receitas.documents.templates import TemplateLibrary, is_builtin
+from receitas.documents.formatting import options as brand_options
+from receitas.documents.template import SAMPLE_RECIPE, pieces_for, values_for
+from receitas.documents.templates import WILDCARD_NAMES, TemplateLibrary, is_builtin
 from receitas.documents.variables import (
     MAX_OPTIONS,
     MAX_VARIABLES,
@@ -25,7 +30,7 @@ from receitas.documents.variables import (
 )
 from receitas.domain.text import plural
 from receitas.storage.recovery import diagnostic
-from receitas.ui import feedback
+from receitas.ui import feedback, scrolling
 from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
@@ -77,22 +82,25 @@ class VariablesWindow:
         fade_in(app, w)
         w.title('Minhas variáveis')
         w.configure(bg=app.colors['bg'])
-        w.geometry(f'{min(px(760), w.winfo_screenwidth() - 40)}x{min(px(560), w.winfo_screenheight() - 80)}')
-        w.minsize(min(px(520), w.winfo_screenwidth() - 20), min(px(420), w.winfo_screenheight() - 60))
+        # Generous by default and resizable, always inside the screen (1366×768 at 150 % included).
+        width = min(px(1120), w.winfo_screenwidth() - 40)
+        height = min(px(840), w.winfo_screenheight() - 80)
+        w.geometry(f'{width}x{height}')
+        w.minsize(min(px(760), width), min(px(560), height))
+        w.resizable(True, True)
         outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Minhas variáveis', style='Title.TLabel').pack(anchor='w')
         intro = ttk.Label(
             outer,
-            text='Palavras suas para os modelos, como {intro}. Com várias opções, o programa escolhe uma '
-            'para cada receita; com uma só, ela aparece sempre igual. Uma opção pode usar as palavras mágicas e '
-            'as suas outras variáveis, como "Olá! {saudacao} Hoje tem {receita}."',
+            text='Palavras suas para os modelos, como {intro}. Uma opção pode usar as palavras mágicas e as suas '
+            'outras variáveis: é só clicar nelas.',
             style='Sub.TLabel',
             justify='left',
         )
         intro.pack(anchor='w', fill='x', pady=(px(4), px(12)))
         outer.bind(
-            '<Configure>', lambda e: intro.configure(wraplength=max(px(200), e.width - px(10))), add='+'
+            '<Configure>', lambda e: intro.configure(wraplength=max(px(200), e.width - px(72))), add='+'
         )
         footer = ttk.Frame(outer)
         footer.pack(side='bottom', fill='x', pady=(px(12), 0))
@@ -106,6 +114,7 @@ class VariablesWindow:
         left = ttk.Frame(body)
         left.grid(row=0, column=0, sticky='nsw', padx=(0, px(14)))
         self.list = RowList(left, app, rows=8)
+        self.list.canvas.configure(width=px(280))  # the names are short: more room for the options
         self.list.pack(fill='both', expand=True)
         self.list.bind('<<ListboxSelect>>', lambda e: self.choose(), add='+')
         ttk.Button(left, text='+ Nova variável', style='Card.TButton', command=self.new).pack(
@@ -113,29 +122,98 @@ class VariablesWindow:
         )
         right = self.form = app.card(body, 'Card.TFrame')
         right.grid(row=0, column=1, sticky='nsew')
-        ttk.Label(right, text='Nome', style='CardSmall.TLabel').pack(anchor='w')
+        right.columnconfigure(0, weight=1)
+        right.columnconfigure(1, weight=0, minsize=px(300))  # the chips wrap inside this width
+        right.rowconfigure(1, weight=1)
+        # The name and every action stay at the top, always visible.
+        head = ttk.Frame(right, style='Surface.TFrame')
+        head.grid(row=0, column=0, columnspan=2, sticky='ew', pady=(0, px(10)))
         self.name_text = tk.StringVar(master=w)
-        ttk.Label(right, textvariable=self.name_text, style='CardTitle.TLabel').pack(anchor='w')
-        ttk.Label(right, text='Opções (uma por linha)', style='CardSmall.TLabel').pack(
-            anchor='w', pady=(px(10), px(4))
+        ttk.Label(head, textvariable=self.name_text, style='CardTitle.TLabel').pack(side='left')
+        self.save_button = ttk.Button(
+            head, text='Salvar', style='CardPrimary.TButton', command=self.save, width=0
         )
-        holder = ttk.Frame(right, style='Surface.TFrame')
-        holder.pack(fill='both', expand=True)
-        self.options = app.textbox(holder, height=6)
-        ttk.Label(right, text='Quando houver várias opções:', style='CardSmall.TLabel').pack(
-            anchor='w', pady=(px(10), px(2))
+        self.save_button.pack(side='right')
+        self.delete_button = ttk.Button(
+            head, text='Apagar', style='Card.TButton', command=self.delete, width=0
         )
+        self.delete_button.pack(side='right', padx=(0, px(6)))
+        self.rename_button = ttk.Button(
+            head, text='Renomear', style='Card.TButton', command=self.rename, width=0
+        )
+        self.rename_button.pack(side='right', padx=(0, px(4)))
+        # Left: the options, one row each, and how one is chosen.
+        options = ttk.Frame(right, style='Surface.TFrame')
+        options.grid(row=1, column=0, sticky='nsew', padx=(0, px(16)))
+        options.columnconfigure(0, weight=1)
+        options.rowconfigure(2, weight=1)
+        ttk.Label(options, text='Opções', style='CardSmall.TLabel').grid(row=0, column=0, sticky='w')
+        hint = ttk.Label(
+            options,
+            text='Cada opção numa linha própria. Com várias, o programa escolhe uma para cada receita.',
+            style='CardSmall.TLabel',
+            justify='left',
+        )
+        hint.grid(row=1, column=0, sticky='ew', pady=(0, px(6)))
+        options.bind(
+            '<Configure>', lambda e: hint.configure(wraplength=max(px(160), e.width - px(8))), add='+'
+        )
+        frame = ttk.Frame(options, style='Surface.TFrame')
+        frame.grid(row=2, column=0, sticky='nsew')
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        self.rows_canvas = tk.Canvas(frame, highlightthickness=0, borderwidth=0, bg=app.colors['surface'])
+        self.rows_canvas.grid(row=0, column=0, sticky='nsew')
+        bar = ttk.Scrollbar(frame, orient='vertical', command=self.rows_canvas.yview)
+        bar.grid(row=0, column=1, sticky='ns')
+        self.rows_canvas.configure(yscrollcommand=bar.set, height=px(170))
+        scrolling.register(self.rows_canvas, px(32))
+        self.rows_frame = ttk.Frame(self.rows_canvas, style='Surface.TFrame')
+        self.rows_window = self.rows_canvas.create_window((0, 0), window=self.rows_frame, anchor='nw')
+        self.rows_frame.bind(
+            '<Configure>', lambda e: self.rows_canvas.configure(scrollregion=self.rows_canvas.bbox('all'))
+        )
+        self.rows_canvas.bind(
+            '<Configure>', lambda e: self.rows_canvas.itemconfigure(self.rows_window, width=e.width)
+        )
+        self.option_vars: list[tk.StringVar] = []
+        self.option_entries: list[ttk.Entry] = []
+        self.focused = 0
+        self.add_button = ttk.Button(
+            options, text='+ Adicionar opção', style='Card.TButton', command=self.add_option
+        )
+        self.add_button.grid(row=3, column=0, sticky='w', pady=(px(8), 0))
+        modes = ttk.Frame(options, style='Surface.TFrame')
+        modes.grid(row=4, column=0, sticky='ew', pady=(px(12), 0))
+        ttk.Label(modes, text='Quando houver várias opções:', style='CardSmall.TLabel').pack(anchor='w')
         self.mode = tk.StringVar(master=w, value='bag')
         for key, label in MODES:
-            ttk.Radiobutton(right, text=label, variable=self.mode, value=key).pack(anchor='w')
-        actions = ttk.Frame(right, style='Surface.TFrame')
-        actions.pack(fill='x', pady=(px(12), 0))
-        self.save_button = ttk.Button(actions, text='Salvar', style='CardPrimary.TButton', command=self.save)
-        self.save_button.pack(side='left')
-        self.rename_button = ttk.Button(actions, text='Renomear', style='Card.TButton', command=self.rename)
-        self.rename_button.pack(side='left', padx=(px(8), 0))
-        self.delete_button = ttk.Button(actions, text='Apagar', style='Card.TButton', command=self.delete)
-        self.delete_button.pack(side='left', padx=(px(8), 0))
+            ttk.Radiobutton(modes, text=label, variable=self.mode, value=key, style='Card.TRadiobutton').pack(
+                anchor='w', pady=px(1)
+            )
+        # Right: words to click (no names to remember) and how the option turns out.
+        words = ttk.Frame(right, style='Surface.TFrame')
+        words.grid(row=1, column=1, sticky='nsew')
+        words.columnconfigure(0, weight=1)
+        ttk.Label(words, text='Clique para colocar na opção:', style='CardSmall.TLabel').grid(
+            row=0, column=0, sticky='w', pady=(0, px(6))
+        )
+        self.chips_frame = ttk.Frame(words, style='Surface.TFrame')
+        self.chips_frame.grid(row=1, column=0, sticky='ew')
+        self.chips_frame.bind('<Configure>', lambda e: self.lay_chips(e.width), add='+')
+        self.chips: list[ttk.Button] = []
+        self.chip_width = 0
+        preview = ttk.Frame(words, style='Inset.TFrame', padding=px(10))
+        preview.grid(row=2, column=0, sticky='ew', pady=(px(12), 0))
+        ttk.Label(preview, text='Exemplo de como fica:', style='InsetSmall.TLabel').pack(anchor='w')
+        self.example = tk.StringVar(master=w)
+        self.example_label = ttk.Label(
+            preview, textvariable=self.example, style='Inset.TLabel', justify='left'
+        )
+        self.example_label.pack(anchor='w', fill='x')
+        preview.bind(
+            '<Configure>', lambda e: self.example_label.configure(wraplength=max(px(120), e.width - px(24)))
+        )
         w.bind('<Escape>', lambda e: self.close())
         w.protocol('WM_DELETE_WINDOW', self.close)
         self.fill_list(0 if self.variables else None)
@@ -168,28 +246,152 @@ class VariablesWindow:
         """Fill the right side with the chosen variable (or explain how to start)."""
         has = self.index is not None and self.index < len(self.variables)
         state = 'normal' if has else 'disabled'
-        for button in (self.save_button, self.rename_button, self.delete_button):
+        for button in (self.save_button, self.rename_button, self.delete_button, self.add_button):
             button.configure(state=state)
-        self.options.configure(state='normal')
-        self.options.delete('1.0', 'end')
         if has:
             var = self.variables[self.index]  # type: ignore[index]
             self.name_text.set('{' + var['name'] + '}')
-            self.options.insert('1.0', '\n'.join(var['options']))
+            self.set_options(var['options'] or [''])
             self.mode.set(var['mode'])
         else:
             self.name_text.set('Nenhuma variável ainda')
-            self.options.configure(state='disabled')
+            self.set_options([])
             self.status.set('Clique em "+ Nova variável" para criar a primeira.')
+        self.build_chips()
+        self.update_example()
+
+    # --- the option rows ------------------------------------------------------------------
+    def set_options(self, options: list[str]) -> None:
+        """One row per option (the old one-box layout's lines become rows)."""
+        for child in self.rows_frame.winfo_children():
+            child.destroy()
+        self.option_vars, self.option_entries = [], []
+        for text in options:
+            self.add_option(text, focus=False)
+        self.focused = 0
+
+    def add_option(self, text: str = '', focus: bool = True) -> None:
+        """+ Adicionar opção (a new row, ready for typing)."""
+        if len(self.option_vars) >= MAX_OPTIONS:
+            self.status.set(f'Dá para ter até {MAX_OPTIONS} opções em uma variável.')
+            return
+        px = self.app.px
+        index = len(self.option_vars)
+        row = ttk.Frame(self.rows_frame, style='Surface.TFrame')
+        row.pack(fill='x', pady=(0, px(6)))
+        var = tk.StringVar(master=self.window, value=text)
+        # The button first, on the right, so a long option never squeezes it out of sight.
+        ttk.Button(
+            row, text='Tirar', style='CardLink.TButton', command=partial(self.remove_option, index), width=0
+        ).pack(side='right', padx=(px(8), px(2)))
+        entry = ttk.Entry(row, textvariable=var, width=10)
+        entry.pack(side='left', fill='x', expand=True)
+        entry.bind('<FocusIn>', lambda _event: self.focus_option(index), add='+')
+        var.trace_add('write', lambda *_: self.update_example())
+        self.option_vars.append(var)
+        self.option_entries.append(entry)
+        if focus:
+            entry.focus_set()
+            self.focus_option(index)
+            self.rows_canvas.update_idletasks()
+            self.rows_canvas.yview_moveto(1.0)
+
+    def remove_option(self, index: int) -> None:
+        """Tirar: take this option out (the row disappears; nothing is saved until Salvar)."""
+        texts = self.options_now(keep_empty=True)
+        if 0 <= index < len(texts):
+            del texts[index]
+        self.set_options(texts or [''])
+        self.update_example()
+
+    def focus_option(self, index: int) -> None:
+        self.focused = index
+        self.update_example()
+
+    def options_now(self, keep_empty: bool = False) -> list[str]:
+        """The options as written right now (empty rows left out unless ``keep_empty``)."""
+        texts = [v.get().strip() for v in self.option_vars]
+        return texts if keep_empty else [t for t in texts if t][:MAX_OPTIONS]
+
+    # --- words to click -------------------------------------------------------------------
+    def build_chips(self) -> None:
+        """The magic words and her other variables, as chips."""
+        for chip in self.chips:
+            chip.destroy()
+        self.chips = []
+        current = (
+            self.variables[self.index]['name']
+            if self.index is not None and self.index < len(self.variables)
+            else ''
+        )
+        words = [w for w in WILDCARD_NAMES if w not in ('{ingredientes}', '{preparo}')]
+        words += ['{' + v['name'] + '}' for v in self.variables if v['name'] != current]
+        for word in words:
+            chip = ttk.Button(
+                self.chips_frame,
+                text=word,
+                style='CardChip.TButton',
+                command=partial(self.insert_word, word),
+                width=0,
+            )
+            self.chips.append(chip)
+        self.chip_width = 0
+        self.lay_chips(self.chips_frame.winfo_width())
+
+    def lay_chips(self, width: int) -> None:
+        """As many chips per row as fit (they wrap, never cut off)."""
+        if width <= 1 or width == self.chip_width:
+            return
+        self.chip_width = width
+        gap = self.app.px(6)
+        x = y = row_height = 0
+        for chip in self.chips:
+            w, h = chip.winfo_reqwidth(), chip.winfo_reqheight()
+            if x and x + w > width:
+                x, y, row_height = 0, y + row_height + gap, 0
+            chip.place(x=x, y=y)
+            x += w + gap
+            row_height = max(row_height, h)
+        self.chips_frame.configure(height=max(1, y + row_height))
+
+    def insert_word(self, word: str) -> None:
+        """Put the word where she is typing (or into the last option)."""
+        if self.index is None or self.index >= len(self.variables):
+            return
+        if not self.option_entries:
+            self.add_option()
+        index = min(self.focused, len(self.option_entries) - 1)
+        entry = self.option_entries[index]
+        entry.insert('insert', word)
+        entry.focus_set()
+        self.update_example()
+
+    def update_example(self) -> None:
+        """How the option being written turns out, with a sample recipe and her other variables."""
+        texts = self.options_now(keep_empty=True)
+        if not texts or self.index is None or self.index >= len(self.variables):
+            self.example.set('—')
+            return
+        text = texts[min(self.focused, len(texts) - 1)] or next((t for t in texts if t), '')
+        if not text:
+            self.example.set('Escreva uma opção para ver o exemplo.')
+            return
+        name = '{' + self.variables[self.index]['name'] + '}'
+        settings = self.app.settings
+        values = {
+            **self.library.sample(),
+            **values_for(SAMPLE_RECIPE, self.app.iso, settings.get('author', ''), brand_options(settings)),
+            name: text,
+        }
+        pieces = pieces_for(name, values, brand_options(settings)['social_handle'].strip())
+        self.example.set(''.join(t for t, _ in pieces) or '(fica em branco)')
 
     def dirty(self) -> bool:
         """True when the form differs from what is saved."""
         if self.index is None or self.index >= len(self.variables):
             return False
         var = self.variables[self.index]
-        return options_from_text(self.options.get('1.0', 'end-1c')) != usable(var['options']) or (
-            self.mode.get() != var['mode']
-        )
+        return self.options_now() != usable(var['options']) or self.mode.get() != var['mode']
 
     # --- actions ----------------------------------------------------------------------
     def ask_name(self, title: str, initial: str = '') -> str | None:
@@ -257,14 +459,15 @@ class VariablesWindow:
         self.variables.append({'name': name, 'options': [], 'mode': 'bag'})
         if self.write(f'{{{name}}} criada. Escreva as opções e clique em Salvar.'):
             self.fill_list(len(self.variables) - 1)
-            self.options.focus_set()
+            if self.option_entries:
+                self.option_entries[0].focus_set()
 
     def save(self) -> None:
         """Salvar: the options and the way of choosing."""
         if self.index is None:
             return
         var = self.variables[self.index]
-        var['options'] = options_from_text(self.options.get('1.0', 'end-1c'))
+        var['options'] = self.options_now()
         var['mode'] = self.mode.get()
         if self.write(f'{{{var["name"]}}} guardada ✓'):
             self.fill_list(self.index)

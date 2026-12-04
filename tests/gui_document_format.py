@@ -99,7 +99,7 @@ def main():
             root.update()
             root.after(60)
         e.flush()
-        assert e.saved and 'guardado' in e.status.get(), e.status.get()
+        assert e.saved and e.save_text.get() == 'Alterações salvas ✓', e.save_text.get()
         root.update()
         assert 'Hoje: Bolo de cenoura com cobertura de chocolate' in e.preview.plain_text()
 

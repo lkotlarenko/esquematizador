@@ -14,6 +14,7 @@ from receitas.documents.casing import close_tag, open_tag, strip_tags, tag_mode
 from receitas.documents.templates import (
     BUILTIN_NAME,
     KINDS,
+    MAX_SECTION_TITLE,
     MAX_SECTIONS,
     WILDCARD_NAMES,
     TemplateError,
@@ -30,7 +31,10 @@ from receitas.ui.templates.base import EditorBase, Template
 
 
 def section_title(sec: dict[str, Any]) -> str:
-    """How a section is named in the editor's list: its kind and the start of its text."""
+    """How a section is named in the editor's list: the name she gave it, or its kind and the start
+    of its text."""
+    if str(sec.get('title', '')).strip():
+        return str(sec['title']).strip()
     label = KINDS[sec['kind']][0]
     first = next(
         (strip_tags(line).strip() for line in sec['text'].split('\n') if strip_tags(line).strip()), ''
@@ -79,6 +83,7 @@ class EditorState(EditorBase):
         self.snapshot = copy.deepcopy(self.data)
         self.last_change = 0.0
         self.status.set('')
+        self.show_saving('saved')
         self.refresh_templates()
         self.refresh_sections()
         self.show_section()
@@ -313,8 +318,51 @@ class EditorState(EditorBase):
         if self._save_job is not None:
             self.window.after_cancel(self._save_job)
         self._save_job = self.window.after(500, self.save)
+        self.show_saving('saving')
         notes = self.notes()
-        self.status.set(notes[0] if notes else 'Guardando…')
+        self.status.set(notes[0] if notes else '')
+
+    def show_saving(self, state: str) -> None:
+        """The badge at the top: Salvando… / Alterações salvas ✓ / Ainda não foi salvo."""
+        badge = getattr(self, 'save_badge', None)
+        if badge is None:
+            return
+        if self.readonly:
+            if badge.winfo_manager():
+                badge.pack_forget()
+            return
+        if not badge.winfo_manager():
+            badge.pack(side='right', anchor='n', padx=(0, self.app.px(10)), before=self.tutorial_button)
+        tone, text = {
+            'saving': ('Queued', 'Salvando…'),
+            'saved': ('Ready', 'Alterações salvas ✓'),
+            'failed': ('Attention', 'Ainda não foi salvo'),
+        }[state]
+        badge.configure(style=f'{tone}.TFrame')
+        self.save_label.configure(style=f'{tone}.TLabel')
+        self.save_text.set(text)
+
+    def rename_section(self) -> None:
+        """Renomear parte: her own name for it in this list (the document doesn't change)."""
+        if self.readonly or not self.data.get('sections'):
+            return
+        sec = self.data['sections'][self.selected]
+        name = self.ask_name(
+            'Renomear esta parte',
+            str(sec.get('title', '')) or section_title(sec),
+            label='Nome da parte (aparece só aqui na lista; deixe em branco para voltar ao nome automático)',
+            allow_empty=True,
+        )
+        if name is None:
+            return
+        name = ' '.join(name.split())[:MAX_SECTION_TITLE]
+        automatic = section_title({**sec, 'title': ''})
+        if name and name != automatic:
+            sec['title'] = name
+        else:
+            sec.pop('title', None)
+        self.refresh_sections()
+        self.changed()
 
     def notes(self) -> list[str]:
         """Friendly warnings about the template: variables she deleted or renamed, and names in
@@ -400,14 +448,17 @@ class EditorState(EditorBase):
             self.data = self.library.save(self.data, old_name=self.name)
         except TemplateError as exc:
             self.status.set('Ainda não guardei: ' + str(exc))
+            self.show_saving('failed')
             return False
         except OSError as exc:
             diagnostic(self.app.home, exc, 'modelo do documento')
             self.status.set('Não consegui guardar o modelo. Confira o espaço no disco e tente de novo.')
+            self.show_saving('failed')
             return False
         self.saved = True
+        self.show_saving('saved')
         notes = self.notes()
-        self.status.set(notes[0] if notes else 'Tudo guardado ✓')
+        self.status.set(notes[0] if notes else '')
         return True
 
     def flush(self) -> bool:

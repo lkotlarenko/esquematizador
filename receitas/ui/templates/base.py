@@ -103,6 +103,10 @@ class EditorFields:
     preview_box: Any
     preview_side: Any
     preview_tab: Any
+    save_badge: Any
+    save_label: Any
+    save_text: tk.StringVar
+    rename_part_button: Any
 
     # --- shared methods ----------------------------------------------------------------------
     @property
@@ -142,6 +146,11 @@ class EditorFields:
     def open_in_word(self) -> None: ...
     def close(self) -> None: ...
     def start_tutorial(self, first: bool = False) -> Any: ...
+    def rename_section(self) -> None: ...
+    def show_saving(self, state: str) -> None: ...
+    def ask_name(
+        self, title: str, initial: str, label: str = 'Nome do modelo', allow_empty: bool = False
+    ) -> str | None: ...
 
 
 if TYPE_CHECKING:

@@ -38,7 +38,15 @@ def main():
         assert 'Nenhuma variável' in w.name_text.get()
         with patch.object(w, 'ask_name', return_value='intro'):
             w.new()
-        w.options.insert('1.0', 'Oi, gente!\nOlá, pessoal!\nBem-vindos!')
+        # One row per option: write in the first, add two more with "+ Adicionar opção".
+        assert len(w.option_entries) == 1 and w.option_vars[0].get() == ''
+        w.option_vars[0].set('Oi, gente!')
+        w.add_button.invoke()
+        w.option_vars[1].set('Olá, pessoal!')
+        w.add_option('Bem-vindos!')
+        w.add_option('Para tirar')
+        w.remove_option(3)  # "Tirar" takes a row out
+        assert w.options_now() == ['Oi, gente!', 'Olá, pessoal!', 'Bem-vindos!']
         w.mode.set('bag')
         assert w.dirty()
         w.save()

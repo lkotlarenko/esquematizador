@@ -16,7 +16,7 @@ from receitas.documents.templates import (
 from receitas.storage.files import safe_filename
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
-from receitas.ui import feedback
+from receitas.ui import feedback, window_size
 from receitas.ui.doc_preview import SAMPLES, sample_paragraphs
 from receitas.ui.modal import run_modal
 from receitas.ui.templates.base import EditorBase
@@ -110,17 +110,25 @@ class EditorActions(EditorBase):
         self.open_template(data['name'])
         self.status.set(f'Criei "{data["name"]}". Agora é só mudar o que quiser.')
 
-    def ask_name(self, title: str, initial: str) -> str | None:
+    def ask_name(
+        self, title: str, initial: str, label: str = 'Nome do modelo', allow_empty: bool = False
+    ) -> str | None:
+        """Ask for a name; None when she cancels (an empty name only when ``allow_empty``)."""
         app, px = self.app, self.app.px
         w, outer, buttons = feedback._dialog(app, title)
         ttk.Label(outer, text=title, style='Section.TLabel').pack(anchor='w')
-        ttk.Label(outer, text='Nome do modelo', style='TLabel').pack(anchor='w', pady=(px(10), px(4)))
+        ttk.Label(outer, text=label, style='TLabel', wraplength=px(420), justify='left').pack(
+            anchor='w', pady=(px(10), px(4))
+        )
         var = tk.StringVar(master=w, value=initial)
         entry = ttk.Entry(outer, textvariable=var, width=40)
         entry.pack(fill='x')
         result: dict[str, str | None] = {'value': None}
 
         def done(value: str | None) -> None:
+            if value is not None and not value.strip() and not allow_empty:
+                entry.focus_set()  # a name is needed here
+                return
             result['value'] = value
             w.destroy()
 
@@ -249,6 +257,7 @@ class EditorActions(EditorBase):
                 return
         self.stop_timers()
         if self.window.winfo_exists():
+            self.remember_size()
             self.window.grab_release()
             self.window.destroy()
         if self.parent is not self.app.root and self.parent.winfo_exists():
@@ -256,6 +265,17 @@ class EditorActions(EditorBase):
                 self.parent.grab_set()
             except tk.TclError:
                 pass
+
+    def remember_size(self) -> None:
+        """Keep the window's size and place (or that it was maximised) for the next time."""
+        geometry = window_size.current(self.window)
+        if not geometry or geometry == self.app.settings.get('template_editor_geometry'):
+            return
+        self.app.settings['template_editor_geometry'] = geometry
+        try:
+            self.app.store.save(self.app.settings, self.app.local_keys)
+        except OSError:
+            pass  # only a comfort: next time it opens at the usual size
 
     def stop_timers(self) -> None:
         """Cancel pending saves/previews and the tour before the window goes away."""

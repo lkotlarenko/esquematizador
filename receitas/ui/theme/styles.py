@@ -136,6 +136,9 @@ class StylesMixin:
         self._frame_style('ReadonlyField.TFrame', c['surface_alt'], surface, 10, padding=6)
         self._frame_style('Inset.TFrame', c['surface_alt'], surface, 12, padding=12)
         st.configure('Inset.TLabel', background=c['surface_alt'], foreground=c['ink'], font=self.bodyfont)
+        st.configure(
+            'InsetSmall.TLabel', background=c['surface_alt'], foreground=c['muted'], font=self.smallfont
+        )
         st.configure('Card.TNotebook', background=surface, borderwidth=0)
         tab = self._element(
             'Card.TNotebook.Tab',

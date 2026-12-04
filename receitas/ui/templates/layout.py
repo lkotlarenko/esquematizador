@@ -21,6 +21,7 @@ from receitas.documents.templates import (
     STARTERS,
     WILDCARDS,
 )
+from receitas.ui import window_size
 from receitas.ui.doc_preview import DocPreview
 from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
@@ -51,7 +52,15 @@ class EditorLayout(EditorBase):
         height = min(px(760), w.winfo_screenheight() - 80)
         w.geometry(f'{width}x{height}')
         w.minsize(min(px(720), width), min(px(460), height))
-        w.transient(self.parent)
+        # Not "transient": on Windows that would take away the maximise button. It opens at the size
+        # and place she left it (maximised too), always inside the screen.
+        w.resizable(True, True)
+        window_size.apply(
+            w,
+            str(app.settings.get('template_editor_geometry', '')),
+            min(px(720), width),
+            min(px(460), height),
+        )
         outer = ttk.Frame(w, padding=(app.space('lg'), app.space('md')))
         outer.pack(fill='both', expand=True)
         head = ttk.Frame(outer)
@@ -60,6 +69,12 @@ class EditorLayout(EditorBase):
             head, text='Como funciona?', style='Ghost.TButton', command=lambda: self.start_tutorial()
         )
         self.tutorial_button.pack(side='right', anchor='n')
+        # A calm, always-visible answer to "did it save?".
+        self.save_badge = ttk.Frame(head, style='Ready.TFrame', padding=(px(12), px(5)))
+        self.save_badge.pack(side='right', anchor='n', padx=(0, px(10)))
+        self.save_text = tk.StringVar(master=w, value='Alterações salvas ✓')
+        self.save_label = ttk.Label(self.save_badge, textvariable=self.save_text, style='Ready.TLabel')
+        self.save_label.pack()
         titles = ttk.Frame(head)
         titles.pack(side='left', fill='x', expand=True)
         ttk.Label(titles, text='Modelos de documento', style='Title.TLabel').pack(anchor='w')
@@ -237,7 +252,7 @@ class EditorLayout(EditorBase):
         ttk.Label(card, text='Partes do documento', style='CardTitle.TLabel').pack(anchor='w')
         self.sections_hint = ttk.Label(
             card,
-            text='Clique numa parte para mudar o texto ou a aparência.',
+            text='Clique numa parte para mudar o texto ou a aparência. Dois cliques dão um nome a ela.',
             style='CardSmall.TLabel',
             justify='left',
             wraplength=px(250),
@@ -270,6 +285,11 @@ class EditorLayout(EditorBase):
             actions, text='Remover', style='CardChip.TButton', command=self.remove
         )
         self.remove_button.grid(row=0, column=1, sticky='ew', padx=(px(3), 0))
+        self.rename_part_button = ttk.Button(
+            actions, text='Renomear parte…', style='CardChip.TButton', command=self.rename_section
+        )
+        self.rename_part_button.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(px(6), 0))
+        self.section_list.bind('<<RowActivate>>', lambda e: self.rename_section(), add='+')
         self.add_menu = tk.Menu(self.window, tearoff=False)
         for kind, (label, _, _) in KINDS.items():
             self.add_menu.add_command(label=label, command=lambda k=kind: self.add(k))

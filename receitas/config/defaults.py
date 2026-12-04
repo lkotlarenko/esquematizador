@@ -59,6 +59,8 @@ DEFAULTS: dict[str, Any] = {
     'open_folder_asked': False,
     # The main window's last size and place ('' = centred, as on the first day).
     'window_geometry': '',
+    # The template editor's last size and place, or 'zoomed' when it was maximised.
+    'template_editor_geometry': '',
 }
 
 

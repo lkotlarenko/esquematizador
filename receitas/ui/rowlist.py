@@ -154,6 +154,7 @@ class RowList(ttk.Frame):
                 widget.bind('<B1-Motion>', self._motion, add='+')
                 widget.bind('<Enter>', partial(self._row_event, self._hover, i), add='+')
                 widget.bind('<Leave>', lambda e: self._hover(None), add='+')
+                widget.bind('<Double-Button-1>', lambda e: self.event_generate('<<RowActivate>>'), add='+')
             row.grip, row.label = grip, label
             self.rows.append(row)
         self._fit()

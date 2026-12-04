@@ -89,6 +89,9 @@ from receitas.documents.templates.schema import (
     LISTS as LISTS,
 )
 from receitas.documents.templates.schema import (
+    MAX_SECTION_TITLE as MAX_SECTION_TITLE,
+)
+from receitas.documents.templates.schema import (
     MAX_SECTIONS as MAX_SECTIONS,
 )
 from receitas.documents.templates.schema import (

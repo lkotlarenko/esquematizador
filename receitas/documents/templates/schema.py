@@ -8,6 +8,7 @@ from receitas.documents.casing import CASE_MODES, spans, strip_tags
 from receitas.documents.casing import problems as case_problems
 
 FORMAT_VERSION = 1
+MAX_SECTION_TITLE = 40  # her own name for a part, shown in the editor's list (never in Word)
 
 
 BUILTIN_NAME = 'Modelo Padrão'
@@ -265,7 +266,11 @@ def clean_template(data: Any, name: str | None = None) -> dict[str, Any]:
             raise TemplateError('O texto de uma seção ficou longo demais.')
         if any(ord(c) < 32 and c not in '\n\t' for c in text):
             raise TemplateError('Uma seção tem caracteres que não podem ir para o Word.')
-        cleaned.append({'kind': kind, 'text': text, 'style': clean_style(item.get('style'))})
+        entry = {'kind': kind, 'text': text, 'style': clean_style(item.get('style'))}
+        title = item.get('title')
+        if isinstance(title, str) and title.strip():
+            entry['title'] = ' '.join(title.split())[:MAX_SECTION_TITLE]  # her name for the part (list only)
+        cleaned.append(entry)
     options = dict(OPTION_DEFAULTS)
     if isinstance(data.get('options'), dict):
         for key in OPTION_DEFAULTS:
