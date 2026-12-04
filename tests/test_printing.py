@@ -66,7 +66,7 @@ class SystemPrintingTests(unittest.TestCase):
     def test_lp_command(self):
         self.assertEqual(
             printing.lp_command(Path('/tmp/a.pdf'), 'Sala', 3),
-            ['lp', '-n', '3', '-d', 'Sala', '--', '/tmp/a.pdf'],
+            ['lp', '-n', '3', '-d', 'Sala', '--', str(Path('/tmp/a.pdf'))],
         )
         self.assertEqual(printing.lp_command(Path('/tmp/a.pdf'), None, 99)[:3], ['lp', '-n', '20'])
 
