@@ -75,18 +75,37 @@ _PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES) + '|' + TOK
 
 
 PROTECTED = ('{link}', '{perfil}')
+# Built-in words that also work inside the options of her own variables ("Hoje tem {receita}!").
+# The list and the step-by-step stand on their own lines, so inside an option they stay as typed.
+INSIDE_OPTIONS = tuple(w for w in WILDCARD_NAMES if w not in ('{ingredientes}', '{preparo}'))
 
 
-def pieces_for(text: str, values: dict[str, Any], handle: str) -> list[tuple[str, bool]]:
-    """``[(text, protected)]`` for a piece of a line: wildcards filled in, links and profile protected."""
-    out = []
+def builtin_values(values: dict[str, Any]) -> dict[str, Any]:
+    """Only the built-in words, for filling in the text of her options (never her other variables)."""
+    return {w: values[w] for w in INSIDE_OPTIONS if w in values}
+
+
+def expanded(text: str, values: dict[str, Any]) -> str:
+    """A line with the text of her variables put in place (to decide which lines are kept)."""
+    return text + ''.join(' ' + str(values[t]) for t in tokens_in(text) if t in values)
+
+
+def pieces_for(text: str, values: dict[str, Any], handle: str, inner: bool = False) -> list[tuple[str, bool]]:
+    """``[(text, protected)]`` for a piece of a line: wildcards filled in, links and profile protected.
+
+    The text of her own variables may hold built-in words too; they are filled in one level deep
+    (``inner``), so a variable never brings in another variable.
+    """
+    out: list[tuple[str, bool]] = []
     end = 0
     for match in _PATTERN.finditer(text):
         if match.start() > end:
             out.append((text[end : match.start()], False))
         name = match.group()
         value = values.get(name, name)  # a word in braces that means nothing stays as typed
-        if name in PROTECTED:
+        if not inner and name not in WILDCARD_NAMES and name in values and '{' in str(value):
+            out += pieces_for(str(value), builtin_values(values), handle, inner=True)
+        elif name in PROTECTED:
             out.append((value, True))
         elif name == '{divulgacao}' and handle and handle in value:
             before, _, after = value.partition(handle)
@@ -142,7 +161,8 @@ def render(
         has_list = any(strip_tags(line).strip() == '{ingredientes}' for line in lines)
         section_case = style.get('case', 'original')
         for line in lines:
-            if any(w in line and not values[w] for w in OPTIONAL_WILDCARDS):
+            full = expanded(line, values)  # with the words her variables bring in
+            if any(w in full and not values[w] for w in OPTIONAL_WILDCARDS):
                 continue  # no half sentences while the name or profile is empty
             if any(t in values and not str(values[t]).strip() for t in tokens_in(line)):
                 continue  # her variable is empty or was deleted: same rule
@@ -177,13 +197,13 @@ def render(
                 paragraphs.append(Paragraph('', style, 'blank', section=index))
                 continue
             links = {}
-            if template['options']['video_links'] and '{link}' in line:
+            if template['options']['video_links'] and '{link}' in full:
                 links[link] = link
             if (
                 template['options']['profile_links']
                 and handle
                 and url
-                and ('{divulgacao}' in line or '{perfil}' in line)
+                and ('{divulgacao}' in full or '{perfil}' in full)
             ):
                 links[handle] = url
             if '{ingredientes}' in line:  # beside other words: plain text, as 3.1 did

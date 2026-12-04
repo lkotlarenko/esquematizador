@@ -142,13 +142,80 @@ def save_pdf(docx: Path, run: Callable[..., Any] = subprocess.run) -> Path:
         office = libreoffice()
         if office is None:
             raise AppError('pdf_unavailable', detail='no word or libreoffice')
-    with tempfile.TemporaryDirectory() as out:
-        result = _run(run, [str(office), '--headless', '--convert-to', 'pdf', '--outdir', out, str(docx)])
+    runner = run_tree if run is subprocess.run else run
+    with (
+        tempfile.TemporaryDirectory() as out,
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile,
+    ):
+        result = _run(runner, office_command(office, docx, out, profile))
         made = Path(out) / (docx.stem + '.pdf')
         if not made.is_file():
             raise AppError('pdf_failed', detail=f'libreoffice exit {result.returncode}')
         shutil.move(str(made), target)
     return target
+
+
+def office_command(office: Path, docx: Path, out: str, profile: str) -> list[str]:
+    """LibreOffice's conversion, with its own settings folder for this one document.
+
+    With her settings folder, a LibreOffice she has open (or one left stuck) makes the conversion
+    end at once without a PDF; a separate folder each time avoids both.
+    """
+    return [
+        str(office),
+        f'-env:UserInstallation={Path(profile).resolve().as_uri()}',
+        '--headless',
+        '--convert-to',
+        'pdf',
+        '--outdir',
+        out,
+        str(docx),
+    ]
+
+
+def close_tree(pid: int) -> None:
+    """End a program and everything it started (LibreOffice's launcher starts the real program)."""
+    try:
+        if os.name == 'nt':
+            subprocess.run(
+                ['taskkill', '/T', '/F', '/PID', str(pid)],
+                capture_output=True,
+                creationflags=NO_WINDOW,
+                check=False,
+                timeout=30,
+            )
+        else:
+            os.killpg(pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass  # already gone
+
+
+def run_tree(
+    command: list[str],
+    capture_output: bool = True,
+    timeout: float | None = None,
+    creationflags: int = 0,
+    check: bool = False,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    """Like ``subprocess.run``, but a program that takes too long is closed with all it started."""
+    pipe = subprocess.PIPE if capture_output else None
+    child = subprocess.Popen(
+        command,
+        stdout=pipe,
+        stderr=pipe,
+        creationflags=creationflags,
+        start_new_session=os.name != 'nt',
+        env=env,
+    )
+    try:
+        out, err = child.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        close_tree(child.pid)
+        child.kill()
+        out, err = child.communicate()
+        raise subprocess.TimeoutExpired(command, timeout or 0, output=out, stderr=err) from None
+    return subprocess.CompletedProcess(command, child.returncode, out, err)
 
 
 def _run(run: Callable[..., Any], command: list[str], env: dict[str, str] | None = None) -> Any:

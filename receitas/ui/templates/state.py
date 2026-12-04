@@ -18,7 +18,7 @@ from receitas.documents.templates import (
     problems,
     section,
 )
-from receitas.documents.variables import missing
+from receitas.documents.variables import missing, rename_in_text
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.doc_preview import sample_paragraphs
@@ -133,6 +133,17 @@ class EditorState:
         for b in self.chips:
             b.configure(state='disabled' if ro else 'normal')
         self.loading = False
+
+    def variable_renamed(self, old, new):
+        """Minhas variáveis renamed ``{old}``: use ``{new}`` in the open template, its undo steps too."""
+        if self.data is None or self.readonly:
+            return
+        for data in (self.data, self.snapshot, *self.history, *self.future):
+            for sec in data['sections']:
+                sec['text'] = rename_in_text(sec['text'], old, new)
+        self.refresh_sections()
+        self.show_section()
+        self.schedule_preview()
 
     # --- events ----------------------------------------------------------------------
     def template_clicked(self, _event=None):

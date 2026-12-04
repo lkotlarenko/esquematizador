@@ -13,11 +13,25 @@ from typing import Any
 
 from receitas.config.defaults import DEFAULTS
 from receitas.config.validation import effective_keys
-from receitas.storage.backup import BackupError, due, latest, make_backup, restore_backup
+from receitas.domain.earlier import short_date
+from receitas.errors import OPEN_SETTINGS, RETRY
+from receitas.storage.backup import (
+    BackupError,
+    destination,
+    due,
+    latest,
+    make_backup,
+    note_failure,
+    restore_backup,
+    status,
+)
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
+from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.state import AppBase, window
+
+KEY_NAMES = ('YOUTUBE_API_KEY', 'GROQ_API_KEY')
 
 FIRST_CHECK_MS = 20 * 1000  # after start-up, once everything else has settled
 
@@ -33,24 +47,29 @@ class BackupMixin(AppBase):
         self.root.after(FIRST_CHECK_MS, self.backup_if_due)
 
     def backup_if_due(self) -> None:
-        """The weekly copy (silent when it works; one calm note when it can't be made)."""
+        """The weekly copy: silent when it works; one calm note the first time it can't be made
+        (Configurações → Rotina shows how it went; she is never reminded at every start)."""
         if getattr(self, 'closed', False) or not self.settings.get('backup_auto', True):
             return
-        if not due(self.home) or not any((self.home / 'days').glob('*.json')):
+        if not due(self.home):
             return
         settings = dict(self.settings)
+        home = self.home
 
         def done(_path: Any, error: BaseException | None) -> None:
-            if error is not None:
-                diagnostic(self.home, error, 'cópia de segurança')
+            if error is None:
+                return
+            diagnostic(home, error, 'cópia de segurança')
+            if note_failure(home):
                 self.toast(
-                    'Não consegui fazer a cópia de segurança desta semana. Confira a pasta das cópias em '
-                    'Configurações → Rotina.',
+                    'Não consegui fazer a cópia de segurança desta semana. Veja em Configurações → Rotina.',
                     'info',
+                    action=lambda: self.settings_window('routine'),
+                    action_label='Ver',
                     duration=10000,
                 )
 
-        run_in_background(window(self), lambda: make_backup(self.home, settings), done)
+        run_in_background(window(self), lambda: make_backup(home, settings), done)
 
     def backup_now(self, then: Callable[[Path | None], object] | None = None) -> None:
         """Fazer uma cópia agora."""
@@ -60,14 +79,14 @@ class BackupMixin(AppBase):
         def done(path: Any, error: BaseException | None) -> None:
             if error is not None:
                 diagnostic(self.home, error, 'cópia de segurança')
-                self.inform(
-                    'Não consegui fazer a cópia',
-                    'O que aconteceu: a cópia não pôde ser gravada.\n\n'
-                    'Por que isso costuma acontecer: a pasta escolhida não existe mais, está sem espaço ou '
-                    'é só para leitura.\n\n'
-                    'O que tentar agora: escolha outra pasta para as cópias em Configurações → Rotina e '
-                    'tente de novo.',
-                    icon='alert',
+                note_failure(self.home)
+                feedback.show_error(
+                    window(self),
+                    'backup_failed',
+                    actions={
+                        RETRY: lambda: self.backup_now(then),
+                        OPEN_SETTINGS: lambda: self.settings_window('routine'),
+                    },
                 )
             else:
                 self.toast(
@@ -79,6 +98,29 @@ class BackupMixin(AppBase):
                 then(None if error else path)
 
         run_in_background(window(self), lambda: make_backup(self.home, settings), done)
+
+    def backup_summary(self) -> str:
+        """One calm line for Configurações → Rotina: when the last copy was made (or what went wrong)."""
+        info = status(self.home)
+        last, failed = str(info.get('last', '')), str(info.get('failed', ''))
+        if failed:
+            return (
+                f'A última tentativa, em {short_date(failed)}, não deu certo. '
+                'Clique em Fazer uma cópia agora para tentar de novo.'
+            )
+        if last:
+            return f'Última cópia: {short_date(last)} ✓'
+        return 'Ainda não há nenhuma cópia. A primeira é feita sozinha logo depois de abrir o programa.'
+
+    def open_backups(self) -> None:
+        """Abrir pasta das cópias (made now if it doesn't exist yet)."""
+        folder = destination(self.settings, self.home)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            open_path(folder)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'abrir pasta das cópias')
+            self.inform('Não consegui abrir a pasta', 'As cópias ficam em:\n\n' + str(folder))
 
     def open_backup_folder(self, path: Path) -> None:
         """Show the folder that holds the copies."""
@@ -95,7 +137,7 @@ class BackupMixin(AppBase):
             self.toast('Espere a busca terminar para trazer as suas coisas de volta.', 'info')
             return
         if path is None:
-            suggestion = latest(self.settings)
+            suggestion = latest(self.settings, self.home)
             path = filedialog.askopenfilename(
                 parent=parent or self.root,
                 title='Escolha a cópia do Esquematizador',
@@ -110,16 +152,7 @@ class BackupMixin(AppBase):
             if error is not None:
                 if not isinstance(error, BackupError):
                     diagnostic(self.home, error, 'trazer cópia')
-                self.inform(
-                    'Não deu para usar este arquivo',
-                    'O que aconteceu: '
-                    + (str(error) if isinstance(error, BackupError) else 'a cópia não pôde ser lida.')
-                    + '\n\nPor que isso costuma acontecer: o arquivo escolhido é outro, ou a cópia ainda não '
-                    'terminou de chegar pelo Google Drive.\n\n'
-                    'O que tentar agora: escolha um arquivo chamado "Esquematizador-copia-…" e, se ele '
-                    'estiver no Google Drive, espere a sincronização terminar.',
-                    icon='alert',
-                )
+                feedback.show_error(window(self), getattr(error, 'kind', 'backup_damaged'))
                 if then is not None:
                     then(False)
                 return
@@ -135,11 +168,17 @@ class BackupMixin(AppBase):
                 parts.append(f'{added["variables"]} variáve{"is" if added["variables"] != 1 else "l"}')
             if added['settings']:
                 parts.append('as suas configurações')
+            keys_missing = not all(self.keys.get(k) for k in KEY_NAMES)
             self.toast(
                 (
                     'Trouxe de volta '
                     + ', '.join(parts)
-                    + ' ✓ As chaves do YouTube e da Groq precisam ser coladas de novo.'
+                    + ' ✓'
+                    + (
+                        ' As chaves do YouTube e da Groq precisam ser coladas de novo.'
+                        if keys_missing
+                        else ''
+                    )
                 )
                 if parts
                 else 'Tudo o que estava na cópia já está neste computador ✓',

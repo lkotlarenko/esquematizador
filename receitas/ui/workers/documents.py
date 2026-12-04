@@ -56,6 +56,7 @@ class DocumentsMixin:
             self.events.put(('working', r['name'] or r['id']))
             try:
                 warning = needs_warning(r)
+                values, rotation = variables.draw()  # her own {variables}: chosen for this recipe
                 r['file'] = save_document(
                     r,
                     s['template_data'],
@@ -64,8 +65,11 @@ class DocumentsMixin:
                     automatic=s['auto_generate'],
                     author=s['author'],
                     brand=s,
-                    variables=variables.resolve(),  # her own {variables}: chosen for this recipe
+                    variables=values,
                 )
+                variables.commit(rotation)  # only now: a document that failed used up nothing
+                # What this document says, so its preview shows the same words (not a new example).
+                r['variable_values'] = {k: v for k, v in values.items() if v}
                 r['status'] = 'saved'
                 r['export_warning'] = warning
                 r['error_kind'] = ''

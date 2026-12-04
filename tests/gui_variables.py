@@ -33,7 +33,7 @@ def main():
         assert not e.readonly
 
         # Create {intro} with three options in the window.
-        w = VariablesWindow(a, e.window, on_change=e.variables_changed)
+        w = VariablesWindow(a, e.window, on_change=e.variables_changed, on_rename=e.variable_renamed)
         settle(root)
         assert 'Nenhuma variável' in w.name_text.get()
         with patch.object(w, 'ask_name', return_value='intro'):
@@ -68,11 +68,21 @@ def main():
         assert len(seen) > 1  # "Sortear outro exemplo" really draws again
         assert VariableLibrary(home)._state() == {}  # previews never move the choice forward
 
-        # Rename: the template follows.
+        # Rename: the template follows, on disk and in the open editor. (3.12 left the old name in
+        # the editor, and the next keystroke saved it back: its line then vanished from documents.)
         with patch.object(w, 'ask_name', return_value='saudacao'):
             w.rename()
         settle(root)
         assert e.library.get(e.name)['sections'][0]['text'].startswith('{saudacao}')
+        assert e.section_text.get('1.0', '1.end').startswith('{saudacao}'), e.section_text.get('1.0', '1.end')
+        e.section_text.insert('end', ' ')
+        e.section_text.edit_modified(True)
+        e.text_changed()
+        e.flush()
+        assert e.library.get(e.name)['sections'][0]['text'].startswith('{saudacao}')
+        assert not any('{intro}' in n for n in e.notes()), e.notes()
+        steps = [e.data, *e.history, *e.future]  # undo steps follow too
+        assert not any('{intro}' in sec['text'] for data in steps for sec in data['sections'])
         e.open_template(e.name)
         settle(root)
 

@@ -270,6 +270,40 @@ class ProtectedKeysTests(unittest.TestCase):
         self.assertFalse(keys.get('YOUTUBE_API_KEY'))
         self.assertIsNone(open_keys('não é base64!'))
 
+    def test_keys_windows_wont_open_once_are_kept_for_the_next_start(self):
+        with self.windows():
+            cfg = ConfigStore(self.home)
+            settings, _keys, _ = cfg.load([])
+            cfg.save(settings, self.keys)
+        with patch.multiple(
+            store.secrets, available=lambda: True, protect=fake_protect, unprotect=lambda b: None
+        ):
+            hiccup = ConfigStore(self.home)  # a slow login: Windows refuses this time
+            notices = []
+            settings, keys, _ = hiccup.load(notices)
+            self.assertFalse(keys.get('YOUTUBE_API_KEY'))
+            hiccup.save(dict(settings, theme='dark'), keys)  # she changes any setting meanwhile
+        with self.windows():
+            settings, keys, _ = ConfigStore(self.home).load([])  # the next start works again
+        self.assertEqual(keys['YOUTUBE_API_KEY'], 'chave-yt-exemplo')
+        self.assertEqual(settings['theme'], 'dark')
+
+    def test_new_keys_replace_the_ones_that_would_not_open(self):
+        with self.windows():
+            cfg = ConfigStore(self.home)
+            settings, _keys, _ = cfg.load([])
+            cfg.save(settings, self.keys)
+        with patch.multiple(
+            store.secrets, available=lambda: True, protect=fake_protect, unprotect=lambda b: None
+        ):
+            again = ConfigStore(self.home)
+            settings, _keys, _ = again.load([])
+            again.save(settings, {'YOUTUBE_API_KEY': 'nova-yt', 'GROQ_API_KEY': 'nova-groq'})
+            self.assertIsNone(again.unopened_keys)
+        with self.windows():
+            _settings, keys, _ = ConfigStore(self.home).load([])
+        self.assertEqual(keys['YOUTUBE_API_KEY'], 'nova-yt')
+
     def test_nothing_is_sealed_off_windows(self):
         with patch.object(store.secrets, 'available', return_value=False):
             self.assertIsNone(seal_keys(self.keys))

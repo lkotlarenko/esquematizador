@@ -502,7 +502,9 @@ class EditorLayout:
 
     def open_variables(self):
         """Minhas variáveis: create or change her variables, then refresh the chips and preview."""
-        window = VariablesWindow(self.app, self.window, on_change=self.variables_changed)
+        window = VariablesWindow(
+            self.app, self.window, on_change=self.variables_changed, on_rename=self.variable_renamed
+        )
         run_modal(self.app, window.window)
         self.variables_changed()
 

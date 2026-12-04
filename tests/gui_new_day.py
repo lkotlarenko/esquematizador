@@ -43,6 +43,26 @@ def main():
         count = len(toasts)
         a.watch_day(after)
         assert a.iso == today and a.today_iso == after and len(toasts) == count
+
+        # A card that is only selected doesn't hold the new day back (3.12 waited forever: opening
+        # a day selects the first card that needs her); an unsaved edit in the review does.
+        a.change_day(after)
+        root.update()
+        a.input.insert('1.0', 'https://youtu.be/abcdefghijk')
+        assert a.add()
+        root.update()
+        a.recipes.selection_set('abcdefghijk')
+        root.update()
+        assert a.current == 'abcdefghijk'
+        later = (date.fromisoformat(after) + timedelta(days=1)).isoformat()
+        a.editor_dirty = True
+        a.watch_day(later)
+        assert a.iso == after, 'an unsaved edit must keep the day'
+        a.editor_dirty = False
+        a.watch_day(later)
+        root.update()
+        assert a.iso == later, a.iso
+        assert a.current is None
         a.close()
     print('gui_new_day ok')
 

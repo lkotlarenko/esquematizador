@@ -102,6 +102,14 @@ class LibraryTests(unittest.TestCase):
         self.lib.sample()
         self.assertEqual(VariableLibrary(self.home).resolve()['{intro}'], 'Olá!')
 
+    def test_a_document_that_failed_uses_up_nothing(self):
+        values, _rotation = self.lib.draw()  # the document then failed: nothing committed
+        self.assertEqual(values['{intro}'], 'Oi!')
+        values, rotation = self.lib.draw()
+        self.assertEqual(values['{intro}'], 'Oi!')  # the same option again
+        self.lib.commit(rotation)
+        self.assertEqual(self.lib.draw()[0]['{intro}'], 'Olá!')
+
     def test_deleted_and_renamed_names_are_remembered(self):
         self.lib.save([{'name': 'saudacao', 'options': ['Oi!'], 'mode': 'bag'}])
         self.assertEqual(self.lib.retired(), ['intro'])
@@ -159,6 +167,43 @@ class RenderTests(unittest.TestCase):
             variables={'{titulo}': 'X'},
         )
         self.assertTrue(text.startswith('Bolo de cenoura'))
+
+    def test_built_in_words_inside_her_options_are_filled_in(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{intro}', '{ingredientes}', '{fim}'),
+            '2026-05-10',
+            author='Pessoa Exemplo',
+            variables={'{intro}': 'Hoje tem {receita} do {canal}!', '{fim}': 'Por {autor}, {data}. {outra}'},
+        )
+        self.assertTrue(
+            text.startswith('Hoje tem bolo de cenoura com cobertura de chocolate do Cozinha'), text
+        )
+        self.assertIn('Por Pessoa Exemplo, 10/05/2026. {outra}', text)  # never another variable
+        self.assertNotIn('{receita}', text)
+
+    def test_option_with_an_empty_name_leaves_its_line_out(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', '{ingredientes}', '{fim}'),
+            '2026-05-10',
+            author='',
+            variables={'{fim}': 'Receita de {autor}'},
+        )
+        self.assertNotIn('Receita de', text)
+
+    def test_link_inside_an_option_is_a_real_link(self):
+        from receitas.documents.template import render
+
+        paragraphs = render(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', '{ingredientes}', '{fonte}'),
+            '2026-05-10',
+            variables={'{fonte}': 'Vídeo: {link}'},
+        )
+        last = paragraphs[-1]
+        self.assertIn('youtube.com/watch?v=AbCdEfGhIjK', last.text)
+        self.assertTrue(last.links)
 
     def test_editor_notes_and_rename(self):
         data = template_with('{intro}', '{ingredientes}', '{velha}', '{nada}')

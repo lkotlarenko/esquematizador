@@ -16,31 +16,72 @@ URL_RE = re.compile(
 
 
 ID_RE = re.compile(r'[A-Za-z0-9_-]{11}\Z')
+SHORT_HOSTS = ('youtu.be', 'www.youtu.be')
+YOUTUBE_HOSTS = (
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+    'music.youtube.com',
+    'youtube-nocookie.com',
+    'www.youtube-nocookie.com',
+)
+
+
+def _parts(url: str) -> Any:
+    if not re.match(r'https?://', url, re.I):
+        url = 'https://' + url
+    return urlparse(url.rstrip('.,;!?'))
+
+
+def _inner(p: Any) -> str:
+    """The real link inside a wrapped one (e-mail safety links, Google redirects), or ''."""
+    host = (p.hostname or '').lower()
+    query = parse_qs(p.query)
+    if (
+        host == 'google.com' or host.endswith('.google.com') or '.google.com.' in f'.{host}.'
+    ) and p.path == '/url':
+        keys: tuple[str, ...] = ('q', 'url')
+    elif host.endswith('safelinks.protection.outlook.com'):
+        keys = ('url',)
+    elif host in YOUTUBE_HOSTS and p.path == '/attribution_link':
+        keys = ('u',)
+    elif host == 'consent.youtube.com':
+        keys = ('continue',)
+    elif host in ('l.facebook.com', 'lm.facebook.com', 'l.instagram.com'):
+        keys = ('u',)
+    else:
+        return ''
+    inner = next((query[k][0] for k in keys if query.get(k)), '')
+    return 'https://www.youtube.com' + inner if inner.startswith('/') else inner
+
+
+def unwrap(url: str) -> str:
+    """The link itself, without the wrappers e-mail programs put around links (up to 3 deep)."""
+    for _ in range(3):
+        try:
+            inner = _inner(_parts(url))
+        except ValueError:
+            break
+        if not inner:
+            break
+        url = inner
+    return url
 
 
 def video_id(url: str) -> str | None:
-    """The 11-character YouTube id in a link (any common form), or None."""
-    if not re.match(r'https?://', url, re.I):
-        url = 'https://' + url
+    """The 11-character YouTube id in a link (any common form, also wrapped by e-mail), or None."""
     try:
-        p = urlparse(url.rstrip('.,;!?'))
+        p = _parts(unwrap(url))
         if p.scheme.lower() not in ('http', 'https') or p.username or p.password:
             return None
         host = (p.hostname or '').lower()
         parts = p.path.strip('/').split('/')
-        if host in ('youtu.be', 'www.youtu.be'):
-            v = parts[0]
-        elif host in (
-            'youtube.com',
-            'www.youtube.com',
-            'm.youtube.com',
-            'music.youtube.com',
-            'youtube-nocookie.com',
-            'www.youtube-nocookie.com',
-        ):
+        if host in SHORT_HOSTS:
+            v = re.split(r'[&?#]', parts[0])[0]  # 'youtu.be/ID&t=30' as some apps write it
+        elif host in YOUTUBE_HOSTS:
             v = (
                 parse_qs(p.query).get('v', [''])[0]
-                if p.path == '/watch'
+                if p.path.rstrip('/') == '/watch'
                 else parts[1]
                 if len(parts) > 1 and parts[0] in ('shorts', 'live', 'embed', 'v')
                 else ''
@@ -50,6 +91,38 @@ def video_id(url: str) -> str | None:
         return v if ID_RE.fullmatch(v) else None
     except (ValueError, IndexError):
         return None
+
+
+def not_a_video(url: str) -> str | None:
+    """For a YouTube link that isn't of one video: ``'playlist' | 'clip' | 'channel' | 'other'``."""
+    if video_id(url):
+        return None
+    try:
+        p = _parts(unwrap(url))
+    except ValueError:
+        return None
+    host = (p.hostname or '').lower()
+    if host not in YOUTUBE_HOSTS + SHORT_HOSTS:
+        return None  # other sites in the e-mail (a store, an unsubscribe link…) are simply not recipes
+    path = p.path.lower()
+    if path.startswith('/playlist') or 'list' in parse_qs(p.query):
+        return 'playlist'
+    if path.startswith('/clip'):
+        return 'clip'
+    if path.startswith(('/@', '/channel', '/c/', '/user')):
+        return 'channel'
+    return 'other'
+
+
+def left_out(text: str) -> list[tuple[str, str]]:
+    """YouTube links in the text that can't be added (a playlist, a clip…): ``[(link, kind)]``."""
+    found: list[tuple[str, str]] = []
+    for line in html.unescape(text).splitlines():
+        for m in URL_RE.finditer(line):
+            kind = not_a_video(m.group())
+            if kind and m.group() not in [f for f, _ in found]:
+                found.append((m.group(), kind))
+    return found
 
 
 def parse_email(text: str) -> tuple[Any, ...]:

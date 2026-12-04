@@ -184,8 +184,9 @@ class VariableLibrary:
             data = {}
         return data if isinstance(data, dict) else {}
 
-    def resolve(self, rng: random.Random | None = None) -> dict[str, str]:
-        """Values for one real document: ``{'{intro}': 'Oi, gente!'}``; the choice moves forward."""
+    def draw(self, rng: random.Random | None = None) -> tuple[dict[str, str], dict[str, Any]]:
+        """Values for one real document, and the state to ``commit`` once the document exists
+        (a document that fails doesn't use up an option)."""
         rng = rng or random.Random()
         variables = self.load()
         state = self._state()
@@ -194,11 +195,20 @@ class VariableLibrary:
             value, state[var['name']] = pick(var, state.get(var['name']), rng)
             values['{' + var['name'] + '}'] = value
         state = {k: v for k, v in state.items() if k in {var['name'] for var in variables}}
+        return {**self._retired_values(), **values}, state
+
+    def commit(self, state: dict[str, Any]) -> None:
+        """Remember which options were used (after the document was made)."""
         try:
             atomic_json(self.state_path, state)
         except OSError:
             pass  # the next document may repeat an option; nothing else is affected
-        return {**self._retired_values(), **values}
+
+    def resolve(self, rng: random.Random | None = None) -> dict[str, str]:
+        """Values for one real document: ``{'{intro}': 'Oi, gente!'}``; the choice moves forward."""
+        values, state = self.draw(rng)
+        self.commit(state)
+        return values
 
     def _retired_values(self) -> dict[str, str]:
         return {'{' + n + '}': '' for n in self.retired()}

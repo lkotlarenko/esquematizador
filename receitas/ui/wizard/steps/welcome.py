@@ -26,7 +26,8 @@ def build(wizard):
     tip = ttk.Label(
         card,
         text='Se você tem uma cópia de segurança (um arquivo "Esquematizador-copia-…"), dá para trazer os seus '
-        'dias, modelos e configurações de volta agora. Nada que já está aqui é apagado.',
+        'modelos, variáveis e configurações de volta agora, com a lista dos dias. Nada que já está aqui é '
+        'apagado.',
         style='CardSub.TLabel',
         justify='left',
     )

@@ -56,9 +56,16 @@ def rename_everywhere(library: TemplateLibrary, old: str, new: str) -> int:
 class VariablesWindow:
     """The 'Minhas variáveis' window. ``on_change()`` runs after anything was saved."""
 
-    def __init__(self, app: Any, parent: tk.Misc, on_change: Callable[[], object] | None = None) -> None:
+    def __init__(
+        self,
+        app: Any,
+        parent: tk.Misc,
+        on_change: Callable[[], object] | None = None,
+        on_rename: Callable[[str, str], object] | None = None,
+    ) -> None:
         self.app = app
         self.on_change = on_change
+        self.on_rename = on_rename  # the open template editor follows a rename too (see rename)
         self.library = VariableLibrary(app.home)
         self.templates = TemplateLibrary(app.home)
         self.variables = self.library.load()
@@ -277,6 +284,10 @@ class VariablesWindow:
             diagnostic(self.app.home, exc, 'renomear variável nos modelos')
             changed = 0
             self.status.set(f'Agora ela se chama {{{new}}}. Troque {{{old}}} por {{{new}}} nos seus modelos.')
+        if self.on_rename:
+            # The template open in the editor keeps its text in memory and saves it again on the
+            # next keystroke: without this, the old name came back and its line vanished (3.12).
+            self.on_rename(old, new)
         if changed:
             self.status.set(
                 f'Agora ela se chama {{{new}}} ✓ (troquei também em {changed} modelo{"s" if changed != 1 else ""}).'

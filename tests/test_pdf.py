@@ -2,7 +2,9 @@
 
 import os
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -121,6 +123,61 @@ class Unit(unittest.TestCase):
         with self.assertRaises(AppError) as caught:
             save_pdf(self.root / 'nao-existe.docx')
         self.assertEqual(caught.exception.kind, 'file_missing')
+
+
+def gone(pid, wait=5.0):
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return True
+        try:  # a finished program waits as a 'zombie' until it is collected
+            if Path(f'/proc/{pid}/stat').read_text().split()[2] == 'Z':
+                return True
+        except (OSError, IndexError):
+            pass
+        time.sleep(0.05)
+    return False
+
+
+class LibreOfficeTests(unittest.TestCase):
+    def test_libreoffice_gets_its_own_settings_folder(self):
+        seen = []
+
+        def fake_run(command, **_):
+            seen.append(command)
+            out = Path(command[command.index('--outdir') + 1])
+            (out / 'Bolo.pdf').write_bytes(b'%PDF')
+            return subprocess.CompletedProcess(command, 0, b'', b'')
+
+        with tempfile.TemporaryDirectory() as d:
+            docx = Path(d) / 'Bolo.docx'
+            docx.write_bytes(b'x')
+            with (
+                patch.object(pdf, 'powershell', return_value=None),
+                patch.object(pdf, 'libreoffice', return_value=Path('soffice')),
+            ):
+                self.assertTrue(save_pdf(docx, run=fake_run).is_file())
+        flag = next(a for a in seen[0] if a.startswith('-env:UserInstallation='))
+        self.assertTrue(flag.split('=', 1)[1].startswith('file:'))
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX process groups')
+    def test_a_stuck_program_is_closed_with_what_it_started(self):
+        with tempfile.TemporaryDirectory() as d:
+            marker = Path(d) / 'filho.pid'
+            command = ['sh', '-c', f'sleep 30 & echo $! > {marker}; wait']
+            started = time.monotonic()
+            with self.assertRaises(subprocess.TimeoutExpired):
+                pdf.run_tree(command, timeout=1)
+            self.assertLess(time.monotonic() - started, 10)
+            child = int(marker.read_text())
+            self.assertTrue(gone(child), 'the program it started is gone too')
+
+    def test_run_tree_returns_like_subprocess_run(self):
+        done = pdf.run_tree([sys.executable, '-c', 'print("ok")'], timeout=30)
+        self.assertEqual(done.returncode, 0)
+        self.assertIn(b'ok', done.stdout)
 
 
 @unittest.skipUnless(libreoffice() or os.name == 'nt', 'needs LibreOffice, or Windows')

@@ -276,6 +276,47 @@ CATALOG = {
         short='Não consegui salvar no computador. Confira o espaço e se o arquivo está aberto.',
         actions=(RETRY, OPEN_SETTINGS),
     ),
+    'links_not_videos': Friendly(
+        title='Esses links não levam a um vídeo',
+        what='Os links colados levam a uma playlist, a um canal ou a um trecho (clip), e não ao vídeo da receita.',
+        why='No YouTube, compartilhar uma playlist, um canal ou um trecho gera um link diferente do link do vídeo.',
+        steps=(
+            'Abra o link no YouTube e clique no vídeo da receita.',
+            'Copie o endereço desse vídeo (ou use Compartilhar → Copiar link) e cole aqui de novo.',
+        ),
+        short='O link não leva a um vídeo.',
+        actions=(),
+    ),
+    'backup_failed': Friendly(
+        title='Não consegui fazer a cópia de segurança',
+        what='A cópia dos seus modelos, variáveis e configurações não pôde ser gravada.',
+        why='A pasta das cópias não existe mais, está sem espaço, ou o Google Drive estava ocupado com ela.',
+        steps=(
+            'Clique em Tentar novamente daqui a pouco.',
+            'Se continuar, escolha outra pasta para as cópias em Configurações → Rotina.',
+        ),
+        short='A cópia de segurança não pôde ser gravada.',
+        actions=(RETRY, OPEN_SETTINGS),
+    ),
+    'backup_not_ours': Friendly(
+        title='Este arquivo não é uma cópia do programa',
+        what='O arquivo escolhido não é uma cópia de segurança do Esquematizador.',
+        why='É fácil escolher outro arquivo .zip parecido sem querer.',
+        steps=('Escolha um arquivo chamado "Esquematizador-copia-…" (com a data no nome).',),
+        short='Este arquivo não é uma cópia do Esquematizador.',
+        actions=(),
+    ),
+    'backup_damaged': Friendly(
+        title='Não deu para usar esta cópia',
+        what='A cópia de segurança não pôde ser lida até o fim. Nada foi mudado neste computador.',
+        why='A cópia pode ainda estar chegando pelo Google Drive, ou ficou incompleta.',
+        steps=(
+            'Se ela está no Google Drive, espere a sincronização terminar e tente de novo.',
+            'Ou escolha uma cópia de outra data.',
+        ),
+        short='A cópia não pôde ser lida até o fim.',
+        actions=(),
+    ),
     'update_offline': Friendly(
         title='Não consegui baixar a atualização',
         what='O download da nova versão não terminou.',

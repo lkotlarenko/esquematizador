@@ -40,27 +40,39 @@ def tab_routine(app, form, page):
     switch(
         routine,
         'backup_auto',
-        'Fazer uma cópia das minhas coisas toda semana',
-        hint='Guarda os dias, os modelos, as suas variáveis e as configurações (as chaves não vão na cópia). '
-        'Ficam as 4 cópias mais novas.',
+        'Fazer uma cópia dos meus modelos, variáveis e configurações toda semana',
+        hint='Suas receitas prontas já ficam no Google Drive; a cópia guarda o que só existe aqui no programa '
+        '(com uma lista leve dos dias, para "Você já fez esta receita" e Estatísticas). As chaves não vão '
+        'na cópia. Ficam as 4 cópias mais novas.',
     )
     field(
         routine,
         'backup_folder',
-        'Pasta das cópias (em branco: na pasta do Google Drive ou junto dos documentos)',
+        'Pasta das cópias (em branco: numa pasta separada dentro do Google Drive, ou aqui no computador)',
         filedialog.askdirectory,
     )
+    summary = tk.StringVar(master=form.window, value=app.backup_summary())
+    ttk.Label(routine, textvariable=summary, style='CardSmall.TLabel').pack(anchor='w', pady=(app.px(8), 0))
     row = ttk.Frame(routine, style='Surface.TFrame')
     row.pack(anchor='w', pady=(app.px(8), 0))
-    ttk.Button(row, text='Fazer uma cópia agora', style='Card.TButton', command=app.backup_now).pack(
-        side='left'
+
+    def copy_now():
+        def done(_path):
+            if form.window.winfo_exists():
+                summary.set(app.backup_summary())
+
+        app.backup_now(then=done)
+
+    ttk.Button(row, text='Fazer uma cópia agora', style='Card.TButton', command=copy_now).pack(side='left')
+    ttk.Button(row, text='Abrir pasta das cópias', style='Card.TButton', command=app.open_backups).pack(
+        side='left', padx=(app.px(8), 0)
     )
     ttk.Button(
-        row,
+        routine,
         text='Trazer minhas coisas de volta…',
         style='Card.TButton',
         command=lambda: app.restore_from_file(parent=form.window),
-    ).pack(side='left', padx=(app.px(8), 0))
+    ).pack(anchor='w', pady=(app.px(8), 0))
 
 
 def tab_documents(app, form, page):

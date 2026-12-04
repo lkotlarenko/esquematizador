@@ -16,7 +16,7 @@ from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
 from receitas.documents.formatting import recipe_title
 from receitas.domain import seasons
-from receitas.domain.parsing import parse_email
+from receitas.domain.parsing import left_out, parse_email
 from receitas.domain.review import ATTENTION, CardState, card_state, eligible_for_export
 from receitas.errors import (
     OPEN_AI,
@@ -51,6 +51,28 @@ from receitas.ui.updates import UpdatesMixin
 from receitas.ui.workers import WorkersMixin
 
 APP_HOME = app_home()
+
+
+LEFT_OUT_KINDS = {
+    'playlist': 'uma playlist',
+    'clip': 'um trecho (clip)',
+    'channel': 'um canal',
+    'other': 'uma página do YouTube',
+}
+
+
+def left_out_note(skipped):
+    """The calm note for links left in the box (a playlist, a clip…) after the others were added."""
+    if len(skipped) == 1:
+        what = LEFT_OUT_KINDS.get(skipped[0][1], LEFT_OUT_KINDS['other'])
+        return (
+            f'Um link ficou na caixa: ele leva a {what}, não ao vídeo de uma receita. '
+            'Abra no YouTube, clique no vídeo e copie o link dele.'
+        )
+    return (
+        f'{len(skipped)} links ficaram na caixa: eles levam a playlists, canais ou trechos, não ao vídeo '
+        'de uma receita. Abra no YouTube, clique no vídeo e copie o link dele.'
+    )
 
 
 class App(
@@ -339,10 +361,15 @@ class App(
         )
 
     def add(self):
-        new, dup = parse_email(self.input.get('1.0', 'end'))
+        pasted = self.input.get('1.0', 'end')
+        new, dup = parse_email(pasted)
+        skipped = left_out(pasted)  # a playlist, a channel or a clip: never lost silently
         known = {r['id'] for r in self.rows}
         fresh = [r for r in new if r['id'] not in known]
         if not new:
+            if skipped:
+                feedback.show_error(self, 'links_not_videos')
+                return False
             self.inform(
                 'Não encontrei links de vídeos',
                 'O texto colado não tem links de vídeos do YouTube. Confira se copiou o e-mail inteiro e tente de novo.',
@@ -370,6 +397,10 @@ class App(
             )
         )
         self.input.delete('1.0', 'end')
+        if skipped:
+            # They stay in the box so she can look at them; the rest of the e-mail was added.
+            self.input.insert('1.0', '\n'.join(link for link, _ in skipped))
+            self.toast(left_out_note(skipped), 'info', duration=14000)
         self.save_draft()
         self.update_view()
         return True

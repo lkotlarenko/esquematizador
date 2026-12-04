@@ -176,6 +176,10 @@ class ConfigStore:
     def __init__(self, home: str | Path) -> None:
         self.home = Path(home)
         self.path = self.home / CONFIG_NAME
+        # Protected keys that Windows wouldn't open this time (a slow login, a profile hiccup). They
+        # are written back untouched on every save, and tried again at the next start, until she
+        # pastes new keys; 3.12 dropped them on the first save after such a hiccup.
+        self.unopened_keys: str | None = None
 
     def exists(self) -> bool:
         """True when there is a configuration to load (current or from an older version)."""
@@ -201,6 +205,8 @@ class ConfigStore:
             if result is None:
                 return dict(DEFAULTS), clean_keys({}), False
             settings, keys = result
+            locked = raw.get('protected_keys')
+            self.unopened_keys = locked if 'keys' in problems and isinstance(locked, str) and locked else None
             version = raw.get('version', CONFIG_VERSION)
             plain_keys = (
                 any(v for v in (raw.get('keys') or {}).values())
@@ -282,6 +288,10 @@ class ConfigStore:
         if sealed:  # Windows: only her account on this computer can read them back
             data['keys'] = clean_keys({})
             data['protected_keys'] = sealed
+        if any(keys.values()):
+            self.unopened_keys = None  # she pasted keys again: those replace the locked ones
+        elif self.unopened_keys:
+            data['protected_keys'] = self.unopened_keys  # kept for the next start
         atomic_json(self.path, data)
         if os.name != 'nt':
             try:

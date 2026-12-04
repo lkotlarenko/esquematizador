@@ -182,7 +182,7 @@ class HistoryMixin(AppBase):
         Left open overnight, the app used to keep filing new recipes under yesterday. Now, if she
         was looking at today and nothing is running, it moves to the new day (any text waiting in
         the paste box comes along) and says so. A day she picked herself is never changed, and a
-        search or an open window is never interrupted (it tries again a minute later).
+        search, an unsaved edit or an open window is never interrupted (it tries again a minute later).
         """
         if getattr(self, 'closed', False):
             return
@@ -216,8 +216,12 @@ class HistoryMixin(AppBase):
             pass
 
     def day_change_allowed(self) -> bool:
-        """Nothing would be interrupted: no search, no recipe open for review, no window on top."""
-        if self.busy or self.editor_dirty or self.current is not None:
+        """Nothing would be interrupted: no search, no unsaved edit in the review, no window on top.
+
+        A recipe that is only selected doesn't hold the day back (3.12 waited for no selection,
+        but opening a day selects the first card that needs her, so the new day rarely came).
+        """
+        if self.busy or self.editor_dirty:
             return False
         try:
             return self.root.grab_current() is None
