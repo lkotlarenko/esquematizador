@@ -84,6 +84,15 @@ class WidgetsMixin:
             self._icon_cache[cache_key] = ImageTk.PhotoImage(img, master=self.root)
         return self._icon_cache[cache_key]
 
+    def button_icon(self, name, size=18, color=None):
+        """An icon for a button, with its own muted copy for when the button is disabled.
+
+        Without that copy, Windows draws a disabled button's picture itself, grey and "etched"
+        (a 3D emboss that looks broken next to the app's flat colours). With it, the picture just
+        fades to the same muted colour as the disabled text.
+        """
+        return (self.icon(name, size, color), 'disabled', self.icon(name, size, self.colors['disabled_ink']))
+
     # Inner padding of every rounded container, all on the spacing scale (``SPACE``).
     CARD_PADDING = {
         'Card.TFrame': SPACE['lg'],

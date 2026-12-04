@@ -98,7 +98,7 @@ class Extras:
 
         ink = self.colors['ink']
         ttk.Button(
-            header, image=self.icon('back', 18, ink), style='Icon.TButton', command=lambda: move(-1)
+            header, image=self.button_icon('back', 18, ink), style='Icon.TButton', command=lambda: move(-1)
         ).pack(side='left')
         ttk.Button(header, image=self._forward_icon(), style='Icon.TButton', command=lambda: move(1)).pack(
             side='right'

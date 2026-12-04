@@ -48,5 +48,11 @@ def check_button(window, text):
     from tkinter import ttk
 
     return next(
-        x for x in descendants(window) if isinstance(x, ttk.Checkbutton) and x.cget('text').strip() == text
+        x for x in descendants(window) if isinstance(x, ttk.Checkbutton) and switch_text(x).strip() == text
     )
+
+
+def switch_text(widget):
+    """A switch's words: on the switch itself, or (Configurações) in the label beside it."""
+    label = getattr(widget, 'label', None)
+    return str(label.cget('text')) if label is not None else str(widget.cget('text'))

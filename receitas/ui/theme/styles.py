@@ -139,6 +139,7 @@ class StylesMixin:
         st.configure(
             'InsetSmall.TLabel', background=c['surface_alt'], foreground=c['muted'], font=self.smallfont
         )
+        st.configure('InsetRow.TFrame', background=c['surface_alt'])  # a plain row inside an inset box
         st.configure('Card.TNotebook', background=surface, borderwidth=0)
         tab = self._element(
             'Card.TNotebook.Tab',

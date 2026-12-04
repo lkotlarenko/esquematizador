@@ -13,7 +13,7 @@ from receitas.storage.files import atomic_json
 from receitas.ui.app import App
 from receitas.ui.settings import TABS
 from receitas.ui.theme import palette_for
-from tests.helpers import descendants
+from tests.helpers import descendants, switch_text
 
 
 def main():
@@ -36,7 +36,7 @@ def main():
         tabs.select(2)
         root.update()
         next(
-            x for x in descendants(w) if isinstance(x, tk.ttk.Radiobutton) and 'Escuro' in x.cget('text')
+            x for x in descendants(w) if isinstance(x, tk.ttk.Radiobutton) and 'Escuro' in switch_text(x)
         ).invoke()
         next(
             x

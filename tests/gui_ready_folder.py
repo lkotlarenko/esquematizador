@@ -13,7 +13,7 @@ from unittest.mock import patch
 from receitas.domain.parsing import parse_email
 from receitas.storage.files import day_name
 from receitas.ui.app import App
-from tests.helpers import button, descendants
+from tests.helpers import button, descendants, switch_text
 
 
 def pump(root, until, seconds=20):
@@ -150,7 +150,7 @@ def main():
         switch = next(
             x
             for x in descendants(w)
-            if isinstance(x, ttk.Checkbutton) and 'Abrir a pasta das receitas' in str(x.cget('text'))
+            if isinstance(x, ttk.Checkbutton) and 'Abrir a pasta das receitas' in switch_text(x)
         )
         switch.invoke()
         button(w, 'Salvar configurações').invoke()

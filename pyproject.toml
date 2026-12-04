@@ -102,6 +102,7 @@ module = [
     "receitas.ui.history",
     "receitas.ui.launcher",
     "receitas.ui.modal",
+    "receitas.ui.menu_panel",
     "receitas.ui.motion",
     "receitas.ui.print_window",
     "receitas.ui.ready_folder",

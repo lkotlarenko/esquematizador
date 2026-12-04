@@ -11,7 +11,7 @@ from receitas.errors import RETRY
 from receitas.services.http import ServiceError
 from receitas.ui.app import App
 from receitas.update.release import Release
-from tests.helpers import descendants
+from tests.helpers import descendants, switch_text
 
 
 def wait(root, app, seconds=10):
@@ -182,7 +182,7 @@ def main():
             w
             for w in descendants(b.settings_dialog)
             if isinstance(w, tk.ttk.Checkbutton)
-            and 'Verificar atualizações automaticamente' in w.cget('text')
+            and 'Verificar atualizações automaticamente' in switch_text(w)
         )
         assert switch.winfo_viewable()
         switch.invoke()

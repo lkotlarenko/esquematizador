@@ -18,7 +18,7 @@ def tab_routine(app: Any, form: Any, page: Any) -> None:
         filedialog.askdirectory,
         hint='Dentro dela, o programa cria uma pasta para cada dia. Documentos antigos nunca são apagados.',
     )
-    heading(routine, 'Como trabalhar')
+    heading(routine, 'Como trabalhar', 'O que o programa faz sozinho, para você não precisar lembrar.')
     switch(
         routine,
         'auto_generate',
@@ -27,16 +27,18 @@ def tab_routine(app: Any, form: Any, page: Any) -> None:
     )
     switch(
         routine,
-        'clipboard_check',
-        'Avisar quando eu copiar links de receitas',
-        hint='Ao abrir o programa ou voltar para ele, oferece colocar no quadro as receitas copiadas. Só pergunta uma vez por texto copiado.',
-    )
-    switch(
-        routine,
         'open_folder_when_ready',
         'Abrir a pasta das receitas quando os documentos ficarem prontos',
         hint='Com o Google Drive ligado, abre a pasta no navegador; sem ele, abre a pasta aqui no computador. '
         'Abre uma vez só, mesmo quando muitos documentos ficam prontos juntos.',
+    )
+    heading(routine, 'Avisos', 'Quando o programa chama a sua atenção.')
+    switch(
+        routine,
+        'clipboard_check',
+        'Avisar quando eu copiar links de receitas',
+        hint='Ao abrir o programa ou voltar para ele, oferece colocar no quadro as receitas copiadas. '
+        'Só pergunta uma vez por texto copiado.',
     )
     switch(
         routine,
@@ -44,7 +46,7 @@ def tab_routine(app: Any, form: Any, page: Any) -> None:
         'Avisar quando ficar receita de outro dia esperando conferência',
         hint='Ao abrir o programa, no máximo uma vez por dia. Não avisa no modo automático.',
     )
-    heading(routine, 'Cópia de segurança')
+    heading(routine, 'Cópia de segurança', 'Para trazer as suas coisas de volta num computador novo.')
     switch(
         routine,
         'backup_auto',
@@ -60,7 +62,9 @@ def tab_routine(app: Any, form: Any, page: Any) -> None:
         filedialog.askdirectory,
     )
     summary = tk.StringVar(master=form.window, value=app.backup_summary())
-    ttk.Label(routine, textvariable=summary, style='CardSmall.TLabel').pack(anchor='w', pady=(app.px(8), 0))
+    form.wraps(
+        ttk.Label(routine, textvariable=summary, style='CardSmall.TLabel', justify='left'), routine
+    ).pack(anchor='w', pady=(app.px(8), 0))
     row = ttk.Frame(routine, style='Surface.TFrame')
     row.pack(anchor='w', pady=(app.px(8), 0))
 

@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from receitas.ui.layout.compose import ComposeMixin
 from receitas.ui.layout.content import ContentMixin
-from receitas.ui.layout.header import MENU_ITEMS, HeaderMixin
+from receitas.ui.layout.header import MENU_COLUMNS, MENU_GROUPS, HeaderMixin
 from receitas.ui.layout.status import StatusMixin
 from receitas.ui.seasonal import SeasonBand
 from receitas.ui.theme import bind_shortcut
@@ -57,21 +57,22 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self._build_content(self.body)
         self.toaster_ready()
         self.menu_actions = {}
-        for item in MENU_ITEMS:
-            if item is None:
+        self.extra_actions = {}
+        groups = dict(MENU_GROUPS)
+        for column, names in enumerate(MENU_COLUMNS):
+            if column:
                 self.menu.add_separator()
-                continue
-            key, label = item
-            self.menu.add_command(label=label, command=self.menu_command(key))
-            self.menu_actions[key] = self.menu.index('end')
-        # Rarely used things live one level down, so the menu stays short.
-        self.extra_menu = tk.Menu(self.menu, tearoff=False)
-        self.extra_menu.add_command(label='Salvar esta receita em PDF', command=lambda: self.save_pdf())
-        self.extra_actions = {'pdf': self.extra_menu.index('end')}
-        self.extra_menu.add_command(label='Imprimir esta receita', command=lambda: self.print_document())
-        self.extra_actions['print'] = self.extra_menu.index('end')
-        self.menu.add_separator()
-        self.menu.add_cascade(label='Mais opções', menu=self.extra_menu)
+            for name in names:
+                self.menu.add_heading(name)
+                for key, label in groups[name]:
+                    if key in ('pdf', 'print'):
+                        command = self.save_pdf if key == 'pdf' else self.print_document
+                        self.menu.add_command(label=label, command=lambda c=command: c())
+                        self.extra_actions[key] = self.menu.index('end')
+                    else:
+                        self.menu.add_command(label=label, command=self.menu_command(key))
+                        self.menu_actions[key] = self.menu.index('end')
+        self.extra_menu = self.menu  # PDF and printing now sit with the other recipe actions
         self.lockables = [
             self.settings_btn,
             self.pastebtn,
@@ -100,22 +101,22 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         c = self.colors
         ink, muted = c['ink'], c['muted']
         self.daylabel.configure(image=self.icon('calendar', 16, muted))
-        self.settings_btn.configure(image=self.icon('gear', 18, ink))
-        self.helpbtn.configure(image=self.icon('help', 18, ink))
-        self.more.configure(image=self.icon('more', 20, ink))
-        self.runbtn.configure(image=self.icon('sparkle', 18, c['accent_ink']))
-        self.pastebtn.configure(image=self.icon('paste', 18, ink))
-        self.stopbtn.configure(image=self.icon('pause', 16, ink))
-        self.clearbtn.configure(image=self.icon('trash', 16, muted))
-        self.closepanel.configure(image=self.icon('close', 16, muted))
-        self.summary_close.configure(image=self.icon('close', 16, muted))
-        self.backbtn.configure(image=self.icon('back', 16, ink))
-        self.videobtn.configure(image=self.icon('play', 18, ink))
-        self.docbtn.configure(image=self.icon('doc', 18, ink))
-        self.printbtn.configure(image=self.icon('printer', 18, ink))
-        self.reviewbtn.configure(image=self.icon('check', 18, c['accent_ink']))
-        self.exportbtn.configure(image=self.icon('doc', 18, c['accent_ink']))
-        self.folderbtn.configure(image=self.icon('folder', 18, c['accent']))
+        self.settings_btn.configure(image=self.button_icon('gear', 18, ink))
+        self.helpbtn.configure(image=self.button_icon('help', 18, ink))
+        self.more.configure(image=self.button_icon('more', 20, ink))
+        self.runbtn.configure(image=self.button_icon('sparkle', 18, c['accent_ink']))
+        self.pastebtn.configure(image=self.button_icon('paste', 18, ink))
+        self.stopbtn.configure(image=self.button_icon('pause', 16, ink))
+        self.clearbtn.configure(image=self.button_icon('trash', 16, muted))
+        self.closepanel.configure(image=self.button_icon('close', 16, muted))
+        self.summary_close.configure(image=self.button_icon('close', 16, muted))
+        self.backbtn.configure(image=self.button_icon('back', 16, ink))
+        self.videobtn.configure(image=self.button_icon('play', 18, ink))
+        self.docbtn.configure(image=self.button_icon('doc', 18, ink))
+        self.printbtn.configure(image=self.button_icon('printer', 18, ink))
+        self.reviewbtn.configure(image=self.button_icon('check', 18, c['accent_ink']))
+        self.exportbtn.configure(image=self.button_icon('doc', 18, c['accent_ink']))
+        self.folderbtn.configure(image=self.button_icon('folder', 18, c['accent']))
         self.ttk_style.configure(
             'Placeholder.TLabel', background=c['field'], foreground=muted, font=self.bodyfont
         )

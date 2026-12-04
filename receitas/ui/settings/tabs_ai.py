@@ -129,7 +129,7 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
     vals['cleanup_model_chosen'] = tk.BooleanVar(value=app.settings.get('cleanup_model_chosen', False))
     auditbox = model_picker('cleanup_model', 'Segunda leitura')
     parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')
-    parallelbox = ai.winfo_children()[-1]
+    parallelbox = parallel.widget
 
     def mode_changed(*_: Any) -> None:
         auditbox.configure(state='readonly' if modevar.get() == 'audit' else 'disabled')

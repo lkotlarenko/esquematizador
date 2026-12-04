@@ -10,19 +10,45 @@ from receitas.ui.theme.widgets import SPACE
 
 
 def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
-    """The small builders every tab uses (titles, notes, text fields, switches, choices)."""
+    """The small builders every tab uses (titles, notes, text fields, switches, choices).
+
+    Every text wraps to the page's real width (``rewrap``, called when a page changes size), so
+    nothing is cut off at the right, whatever the window size or text size."""
     px = app.px
+    wrapping: list[tuple[Any, Any, int]] = []  # (label, page, room taken on its left)
+
+    def wraps(label: Any, parent: Any, indent: int = 0) -> Any:
+        page = parent
+        while page is not None and not getattr(page, 'settings_page', False):
+            page = page.master
+        wrapping.append((label, page, indent))
+        label.configure(wraplength=max(px(200), wrap - indent))
+        return label
+
+    def rewrap(page: Any, width: int) -> None:
+        """Re-wrap a page's texts to its width (called by the window when a page is resized)."""
+        room = width - px(60)  # the page's own padding on both sides
+        for label, owner, indent in wrapping:
+            if owner is page:
+                try:
+                    label.configure(wraplength=max(px(160), room - indent))
+                except tk.TclError:
+                    pass
 
     def heading(parent: Any, title: Any, detail: Any = None, top: Any = SPACE['xl']) -> None:
-        """A section title (and a line about it); gaps come from the spacing scale."""
-        ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(px(top), px(2)))
+        """A group title (and a line about it), with a thin line above it to separate the groups."""
+        if top:
+            tk.Frame(parent, height=1, bg=app.colors['border']).pack(fill='x', pady=(px(top), 0))
+        ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(
+            anchor='w', pady=(px(SPACE['lg']) if top else 0, px(2))
+        )
         if detail:
-            ttk.Label(parent, text=detail, style='CardSub.TLabel', wraplength=wrap, justify='left').pack(
+            wraps(ttk.Label(parent, text=detail, style='CardSub.TLabel', justify='left'), parent).pack(
                 anchor='w', pady=(0, app.space('sm'))
             )
 
     def note(parent: Any, text: Any) -> None:
-        ttk.Label(parent, text=text, style='CardSmall.TLabel', wraplength=wrap, justify='left').pack(
+        wraps(ttk.Label(parent, text=text, style='CardSmall.TLabel', justify='left'), parent).pack(
             anchor='w', pady=(px(4), px(4))
         )
 
@@ -35,7 +61,9 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
         initial: Any = None,
         hint: Any = None,
     ) -> Any:
-        ttk.Label(parent, text=label, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
+        wraps(ttk.Label(parent, text=label, style='Card.TLabel', justify='left'), parent).pack(
+            anchor='w', pady=(px(12), px(4))
+        )
         row = ttk.Frame(parent, style='Surface.TFrame')
         row.pack(fill='x')
         v = tk.StringVar(value=app.settings.get(key, '') if initial is None else initial)
@@ -69,26 +97,61 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
         return v
 
     def switch(parent: Any, key: Any, label: Any, hint: Any = None) -> Any:
+        """A switch with its text beside it (the text wraps, and clicking it flips the switch too)."""
         v = tk.BooleanVar(value=app.settings[key])
         vals[key] = v
-        ttk.Checkbutton(parent, text='  ' + label, variable=v, style='CardSwitch.TCheckbutton').pack(
-            anchor='w', pady=(px(6), 0)
+        row = ttk.Frame(parent, style='Surface.TFrame')
+        row.pack(fill='x', pady=(px(10), 0))
+        toggle = ttk.Checkbutton(row, variable=v, style='CardSwitch.TCheckbutton')
+        toggle.pack(side='left', anchor='n')
+        text = wraps(
+            ttk.Label(row, text=label, style='Card.TLabel', justify='left', cursor='hand2'), parent, px(52)
         )
+        text.pack(side='left', anchor='w', fill='x', expand=True, padx=(px(8), 0))
+
+        def flip(_event: Any = None) -> None:
+            if str(toggle.cget('state')) != 'disabled':
+                toggle.invoke()
+
+        text.bind('<Button-1>', flip)
+        toggle.label = text  # type: ignore[attr-defined]  # tests and screen readers find the words here
+        v.widget = toggle  # type: ignore[attr-defined]  # a tab can enable or disable the switch
         if hint:
-            ttk.Label(
-                parent, text=hint, style='CardSmall.TLabel', wraplength=wrap - px(52), justify='left'
-            ).pack(anchor='w', padx=(px(52), 0))
+            wraps(
+                ttk.Label(parent, text=hint, style='CardSmall.TLabel', justify='left'), parent, px(52)
+            ).pack(anchor='w', padx=(px(52), 0), pady=(px(2), 0))
         return v
 
     def choice(parent: Any, key: Any, options: Any, initial: Any = None) -> Any:
+        """Options to pick one of (each text wraps, and clicking it picks the option too)."""
         v = tk.StringVar(value=app.settings.get(key) if initial is None else initial)
         vals[key] = v
         for value, label in options:
-            ttk.Radiobutton(parent, text=label, value=value, variable=v, style='Card.TRadiobutton').pack(
-                anchor='w', pady=px(3)
+            row = ttk.Frame(parent, style='Surface.TFrame')
+            row.pack(fill='x', pady=px(3))
+            button = ttk.Radiobutton(row, value=value, variable=v, style='Card.TRadiobutton')
+            button.pack(side='left', anchor='n')
+            text = wraps(
+                ttk.Label(row, text=label, style='Card.TLabel', justify='left', cursor='hand2'),
+                parent,
+                px(36),
             )
+            text.pack(side='left', anchor='w', fill='x', expand=True, padx=(px(2), 0))
+            text.bind(
+                '<Button-1>', lambda e, b=button: b.invoke() if str(b.cget('state')) != 'disabled' else None
+            )
+            button.label = text  # type: ignore[attr-defined]  # tests find the words here
         return v
 
     return SimpleNamespace(
-        heading=heading, note=note, field=field, switch=switch, choice=choice, window=w, wrap=wrap, vals=vals
+        heading=heading,
+        note=note,
+        field=field,
+        switch=switch,
+        choice=choice,
+        window=w,
+        wrap=wrap,
+        vals=vals,
+        wraps=wraps,
+        rewrap=rewrap,
     )

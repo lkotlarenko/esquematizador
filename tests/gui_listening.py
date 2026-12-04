@@ -12,7 +12,7 @@ from receitas.domain.extraction import validate_selection
 from receitas.services.components import Components
 from receitas.ui.app import App
 from tests import QUESTIONS
-from tests.helpers import descendants
+from tests.helpers import descendants, switch_text
 
 
 def main():
@@ -195,7 +195,7 @@ def main():
         radio = next(
             x
             for x in descendants(w)
-            if isinstance(x, tk.ttk.Radiobutton) and 'só nas legendas' in x.cget('text')
+            if isinstance(x, tk.ttk.Radiobutton) and 'só nas legendas' in switch_text(x)
         )
         radio.invoke()
         next(

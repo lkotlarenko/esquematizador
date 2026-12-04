@@ -90,7 +90,7 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
     ttk.Label(card, textvariable=status, style='Inset.TLabel', wraplength=wrap - px(40), justify='left').pack(
         anchor='w'
     )
-    row = ttk.Frame(card, style='Inset.TFrame')
+    row = ttk.Frame(card, style='InsetRow.TFrame')
     row.pack(fill='x', pady=(px(8), 0))
     use_btn = ttk.Button(row, text='Usar esta pasta', style='CardChip.TButton')
     test_btn = ttk.Button(row, text='Testar envio', style='CardChip.TButton')

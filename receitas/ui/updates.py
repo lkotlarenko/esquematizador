@@ -281,7 +281,7 @@ class UpdateDialog:
             compound='left',
             command=self.start,
         )
-        self.now_btn.configure(image=app.icon('download', 18, c['accent_ink']))
+        self.now_btn.configure(image=app.button_icon('download', 18, c['accent_ink']))
         self.now_btn.pack(side='right')
         self.later_btn = ttk.Button(buttons, text='Depois', style='Ghost.TButton', command=self.later)
         self.later_btn.pack(side='right', padx=(0, px(8)))

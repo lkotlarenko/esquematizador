@@ -106,9 +106,11 @@ class SettingsMixin:
         fade_in(self, w)
         w.title('Configurações')
         w.configure(bg=c['bg'])
-        w.geometry(
-            f'{min(px(860), self.root.winfo_screenwidth() - 60)}x{min(px(720), self.root.winfo_screenheight() - 80)}'
-        )
+        width = min(px(980), self.root.winfo_screenwidth() - 60)
+        height = min(px(780), self.root.winfo_screenheight() - 80)
+        w.geometry(f'{width}x{height}')
+        w.minsize(min(px(720), width), min(px(520), height))
+        w.resizable(True, True)
         w.transient(self.root)
         safe_grab(w)
         outer = ttk.Frame(w, padding=self.space('xl'))
@@ -122,8 +124,9 @@ class SettingsMixin:
         tabs.pack(side='left', fill='y', padx=(0, px(18)))
         tabs.host.pack(side='left', fill='both', expand=True)
         self.settings_tabs = tabs
-        wrap = px(500)
+        wrap = px(560)
         pages = {}
+        form = None
 
         def page(key, label):
             shell = self.card(tabs.host, 'Card.TFrame', padding=px(4))
@@ -135,10 +138,17 @@ class SettingsMixin:
             bar.pack(side='right', fill='y')
             canvas.pack(side='left', fill='both', expand=True)
             canvas.configure(yscrollcommand=bar.set)
-            content = ttk.Frame(canvas, style='Surface.TFrame', padding=(px(18), px(14), px(18), px(16)))
+            content = ttk.Frame(canvas, style='Surface.TFrame', padding=(px(22), px(18), px(22), px(20)))
+            content.settings_page = True  # the texts inside wrap to this page's width (form.rewrap)
             item = canvas.create_window((0, 0), window=content, anchor='nw')
             content.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
-            canvas.bind('<Configure>', lambda e: canvas.itemconfigure(item, width=e.width))
+
+            def fit(event, content=content, item=item, canvas=canvas):
+                canvas.itemconfigure(item, width=event.width)
+                if form is not None:
+                    form.rewrap(content, event.width)
+
+            canvas.bind('<Configure>', fit)
 
             scrolling.register(canvas, px(24))  # the wheel works anywhere on the page, even on new rows
             pages[key] = content

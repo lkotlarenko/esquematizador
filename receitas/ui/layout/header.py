@@ -5,39 +5,72 @@ from tkinter import ttk
 
 from receitas.domain import seasons
 from receitas.ui.layout.dates import friendly_date
+from receitas.ui.menu_panel import MenuPanel
 
-MENU_ITEMS = [
-    ('next', 'Ir para a próxima que precisa de você'),
-    ('approveall', 'Aprovar todas as prontas…'),
-    ('repeats', 'Receitas que você já fez…'),
-    ('note', 'Entender esta receita'),
-    ('original', 'Ver a descrição completa do vídeo'),
-    ('copy', 'Copiar os ingredientes'),
-    ('save', 'Salvar alterações da receita'),
-    ('preview', 'Ver prévia do documento'),
-    ('single', 'Criar só o documento desta receita'),
-    ('retry', 'Buscar esta receita de novo'),
-    ('retryfailed', 'Tentar de novo as que deram erro'),
-    ('remote', 'Já atualizei a cópia no Google Drive'),
-    ('remove', 'Tirar esta receita da lista'),
-    None,
-    ('folder', 'Abrir pasta das receitas'),
-    ('sync', 'Enviar documentos ao Google Drive'),
-    ('resend', 'Tentar enviar de novo ao Google Drive'),
-    ('add', 'Adicionar links sem buscar'),
-    ('restore', 'Trazer de volta a lista apagada'),
-    None,
-    ('search', 'Procurar receitas…  (Ctrl+F)'),
-    ('stats', 'Estatísticas'),
-    ('today', 'Voltar para hoje'),
-    ('date', 'Escolher outro dia…'),
-    ('historysave', 'Salvar o histórico agora'),
-    ('data', 'Abrir a pasta de dados (para pedir ajuda)'),
-    None,
-    ('updates', 'Procurar atualizações'),
-    ('help', 'Como usar'),
-    ('about', 'Sobre o Esquematizador'),
+# The ⋯ Mais opções panel: one column per group, a small heading on each (see ui/menu_panel.py).
+MENU_GROUPS = [
+    (
+        'Esta receita',
+        [
+            ('note', 'Entender esta receita'),
+            ('original', 'Ver a descrição completa do vídeo'),
+            ('copy', 'Copiar os ingredientes'),
+            ('save', 'Salvar alterações da receita'),
+            ('preview', 'Ver prévia do documento'),
+            ('single', 'Criar só o documento desta receita'),
+            ('pdf', 'Salvar esta receita em PDF'),
+            ('print', 'Imprimir esta receita'),
+            ('retry', 'Buscar esta receita de novo'),
+            ('remote', 'Já atualizei a cópia no Google Drive'),
+            ('remove', 'Tirar esta receita da lista'),
+        ],
+    ),
+    (
+        'A lista do dia',
+        [
+            ('next', 'Ir para a próxima que precisa de você'),
+            ('approveall', 'Aprovar todas as prontas…'),
+            ('repeats', 'Receitas que você já fez…'),
+            ('retryfailed', 'Tentar de novo as que deram erro'),
+            ('add', 'Adicionar links sem buscar'),
+            ('restore', 'Trazer de volta a lista apagada'),
+            ('historysave', 'Salvar o histórico agora'),
+        ],
+    ),
+    (
+        'Documentos e Google Drive',
+        [
+            ('folder', 'Abrir pasta das receitas'),
+            ('sync', 'Enviar documentos ao Google Drive'),
+            ('resend', 'Tentar enviar de novo ao Google Drive'),
+        ],
+    ),
+    (
+        'Dias e receitas',
+        [
+            ('search', 'Procurar receitas…  (Ctrl+F)'),
+            ('stats', 'Estatísticas'),
+            ('today', 'Voltar para hoje'),
+            ('date', 'Escolher outro dia…'),
+        ],
+    ),
+    (
+        'Ajuda',
+        [
+            ('updates', 'Procurar atualizações'),
+            ('help', 'Como usar'),
+            ('data', 'Abrir a pasta de dados (para pedir ajuda)'),
+            ('about', 'Sobre o Esquematizador'),
+        ],
+    ),
 ]
+# Groups that share a column (so the panel stays short on small screens).
+MENU_COLUMNS = [
+    ['Esta receita'],
+    ['A lista do dia', 'Documentos e Google Drive'],
+    ['Dias e receitas', 'Ajuda'],
+]
+MENU_ITEMS = [item for _, items in MENU_GROUPS for item in items]
 
 
 class HeaderMixin:
@@ -100,10 +133,10 @@ class HeaderMixin:
         )
         self.daylabel.pack(side='left')
         self.todaybtn = ttk.Button(dates, text='Voltar para hoje', style='Link.TButton', command=self.today)
-        self.more = ttk.Menubutton(h, style='TMenubutton', direction='below')
+        self.more = ttk.Button(h, text='Mais opções', style='Ghost.TButton', compound='left')
         self.more.pack(side='right')
-        self.menu = tk.Menu(self.more, tearoff=False)
-        self.more.configure(menu=self.menu)
+        self.menu = MenuPanel(self, self.more)
+        self.more.configure(command=self.menu.toggle)
         self.settings_btn = ttk.Button(
             h, text='Configurações', style='Ghost.TButton', compound='left', command=self.settings_window
         )
