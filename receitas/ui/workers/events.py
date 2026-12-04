@@ -38,6 +38,7 @@ class EventsMixin(AppBase):
                 kind, val = self.events.get_nowait()
                 if kind == 'row':
                     self.active_ids.discard(val['id'])
+                    self.note_created(val)  # for "abrir a pasta quando ficarem prontos"
                     old = self.get(val['id'])
                     if old is not None:
                         old.update(val)
@@ -125,6 +126,8 @@ class EventsMixin(AppBase):
                             )
                         ):
                             self.upload()
+                    if not closing:
+                        self.after_wave()  # open (or offer) the recipes folder once the wave ends
         except queue.Empty:
             pass
         except OSError as exc:

@@ -124,8 +124,13 @@ def main():
         assert e.section_text.tag_ranges('unknown'), 'a name that is not a variable is marked'
         marked = [str(i) for i in e.section_text.tag_ranges('wildcard')]
         assert marked, 'her variable is coloured like the built-in words'
+        e.section_text.insert('1.0', '{minusculas}x{/minusculas} ')
+        e.section_text.edit_modified(True)
+        e.text_changed()
+        root.update()
         notes = e.notes()
         assert any('{intor}' in n and 'Você quis dizer {intro}?' in n for n in notes), notes
+        assert not any('{minusculas}' in n for n in notes), 'a case tag in small letters is not a typo'
         e.window.destroy()
         a.close()
     print('gui_repeats_waiting ok')

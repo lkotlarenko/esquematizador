@@ -3,9 +3,10 @@
 import tkinter as tk
 from tkinter import filedialog, ttk
 from tkinter import font as tkfont
+from typing import Any
 
 
-def tab_routine(app, form, page):
+def tab_routine(app: Any, form: Any, page: Any) -> None:
     """Rotina."""
     heading, field, switch = form.heading, form.field, form.switch
     routine = page
@@ -29,6 +30,13 @@ def tab_routine(app, form, page):
         'clipboard_check',
         'Avisar quando eu copiar links de receitas',
         hint='Ao abrir o programa ou voltar para ele, oferece colocar no quadro as receitas copiadas. Só pergunta uma vez por texto copiado.',
+    )
+    switch(
+        routine,
+        'open_folder_when_ready',
+        'Abrir a pasta das receitas quando os documentos ficarem prontos',
+        hint='Com o Google Drive ligado, abre a pasta no navegador; sem ele, abre a pasta aqui no computador. '
+        'Abre uma vez só, mesmo quando muitos documentos ficam prontos juntos.',
     )
     switch(
         routine,
@@ -56,8 +64,8 @@ def tab_routine(app, form, page):
     row = ttk.Frame(routine, style='Surface.TFrame')
     row.pack(anchor='w', pady=(app.px(8), 0))
 
-    def copy_now():
-        def done(_path):
+    def copy_now() -> None:
+        def done(_path: Any) -> None:
             if form.window.winfo_exists():
                 summary.set(app.backup_summary())
 
@@ -75,7 +83,7 @@ def tab_routine(app, form, page):
     ).pack(anchor='w', pady=(app.px(8), 0))
 
 
-def tab_documents(app, form, page):
+def tab_documents(app: Any, form: Any, page: Any) -> None:
     """Documentos."""
     px, w, wrap, vals, heading, field = app.px, form.window, form.wrap, form.vals, form.heading, form.field
     documents = page
@@ -90,7 +98,7 @@ def tab_documents(app, form, page):
     model_card.pack(fill='x', pady=(px(4), 0))
     model_name = tk.StringVar(master=w)
 
-    def refresh_model():
+    def refresh_model() -> None:
         model_name.set('Em uso: ' + app.active_template()['name'])
 
     refresh_model()
@@ -118,7 +126,7 @@ def tab_documents(app, form, page):
     field(documents, 'social_text', 'Frase de divulgação ({perfil} vira o seu perfil)')
     preview_social = tk.StringVar(master=w)
 
-    def refresh_social(*_):
+    def refresh_social(*_: Any) -> None:
         handle = vals['social_handle'].get().strip()
         preview_social.set(
             vals['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
@@ -139,7 +147,7 @@ def tab_documents(app, form, page):
     )
 
 
-def tab_appearance(app, form, page):
+def tab_appearance(app: Any, form: Any, page: Any) -> None:
     """Aparência."""
     px, w, vals, heading, note, switch, choice = (
         app.px,

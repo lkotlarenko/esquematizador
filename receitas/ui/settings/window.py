@@ -185,6 +185,8 @@ class SettingsMixin:
                     [('Entendi', True, 'primary')],
                 )
                 return
+            if settings['open_folder_when_ready'] != self.settings.get('open_folder_when_ready'):
+                settings['open_folder_asked'] = True  # changing it here is her answer: no question later
             keys = {k: vals[k].get().strip() for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY')}
             listen_mode = vals.get('_listen_mode')
             if listen_mode is not None and listen_mode.get() != getattr(listen_mode, 'initial', None):

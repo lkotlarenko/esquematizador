@@ -3,9 +3,10 @@
 import tkinter as tk
 from datetime import date
 from tkinter import ttk
+from typing import Any
 
 
-def build(wizard):
+def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     px = wizard.app.px
     if not wizard.first and wizard.app.migrated:

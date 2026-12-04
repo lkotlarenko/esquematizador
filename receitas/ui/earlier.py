@@ -141,30 +141,38 @@ class EarlierMixin(AppBase):
             box.pack(fill='x', pady=(0, self.px(12)), after=self.notebox)
 
     def open_earlier(self) -> None:
-        """Abrir a de antes: the file, its Google Drive link, its folder, or that day's list."""
+        """Abrir a de antes: the file, its Google Drive link, its folder, or that day's list.
+
+        Looking for the file runs in the background: on a Google Drive drive that is offline, just
+        asking whether a file exists can take a few seconds on Windows."""
         row = self.get()
         earlier = row.get('earlier') if row else None
         if not isinstance(earlier, dict):
             return
-        kind, where = open_target(earlier)
-        if kind == 'link':
-            self.open_link(where)
-            return
-        if kind in ('file', 'folder'):
-            try:
-                open_path(Path(where))
+        info = dict(earlier)
+
+        def done(found: Any, error: BaseException | None) -> None:
+            kind, where = found if error is None else ('day', str(info.get('day', '')))
+            if kind == 'link':
+                self.open_link(where)
                 return
-            except OSError as exc:
-                diagnostic(self.home, exc, 'abrir documento de antes')
-        day = str(earlier.get('day', ''))
-        self.toast(
-            'Não encontrei o documento de antes neste computador (ele pode ter sido movido ou apagado). '
-            'A receita continua na lista daquele dia.',
-            'info',
-            action=lambda: self.change_day(day),
-            action_label='Ver aquele dia',
-            duration=12000,
-        )
+            if kind in ('file', 'folder'):
+                try:
+                    open_path(Path(where))
+                    return
+                except OSError as exc:
+                    diagnostic(self.home, exc, 'abrir documento de antes')
+            day = str(info.get('day', ''))
+            self.toast(
+                'Não encontrei o documento de antes neste computador (ele pode ter sido movido ou apagado). '
+                'A receita continua na lista daquele dia.',
+                'info',
+                action=lambda: self.change_day(day),
+                action_label='Ver aquele dia',
+                duration=12000,
+            )
+
+        run_in_background(window(self), lambda: open_target(info), done)
 
     def ignore_earlier(self) -> None:
         """Fazer de novo hoje: the notice goes away and the recipe follows the usual way."""

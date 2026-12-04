@@ -27,6 +27,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from receitas.documents.casing import tag_mode
 from receitas.storage.files import atomic_json, read_json
 
 FILE = 'variables.json'
@@ -78,6 +79,10 @@ def check_name(text: str, taken: list[str] | tuple[str, ...] = ()) -> str:
         raise VariableError('Escreva um nome com pelo menos uma letra, por exemplo: intro.')
     if name in RESERVED:
         raise VariableError(f'{{{name}}} já é uma das palavras mágicas do programa. Escolha outro nome.')
+    if tag_mode(name):
+        raise VariableError(
+            f'{{{name}}} já serve para mudar as letras de um pedaço do texto. Escolha outro nome.'
+        )
     if name in taken:
         raise VariableError(f'Você já tem uma variável chamada {{{name}}}. Escolha outro nome.')
     return name

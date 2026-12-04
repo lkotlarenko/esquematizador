@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any
 
+from receitas.domain.parsing import left_out, parse_email
 from receitas.domain.review import eligible_for_export
 from receitas.errors import technical_details
 from receitas.services.components import Components
@@ -24,8 +25,14 @@ class SearchMixin(AppBase):
             return
         if self.busy or not self.check_edits():
             return
-        if self.input.get('1.0', 'end').strip() and not self.add():
-            return
+        pasted = self.input.get('1.0', 'end')
+        if pasted.strip():
+            if parse_email(pasted)[0] or not left_out(pasted):
+                if not self.add():
+                    return
+            # Only a playlist or clip link left in the box (from the last paste): it stays there,
+            # and the recipes already on the list are searched as usual.
+
         missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
         if missing and any(r['status'] in ('pending', 'error') for r in self.rows):
             if self.settings['auto_generate']:

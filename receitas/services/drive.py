@@ -424,3 +424,14 @@ def recipes_location(settings: dict[str, Any], home: Path, iso: str) -> tuple[An
             day if day.is_dir() else synced
         )
     return None, local
+
+
+def drive_reachable(timeout: float = 2.5) -> bool:
+    """True when Google Drive answers on the internet right now (a quick check, no sign-in)."""
+    import socket
+
+    try:
+        with socket.create_connection(('drive.google.com', 443), timeout=timeout):
+            return True
+    except OSError:
+        return False

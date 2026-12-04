@@ -4,15 +4,16 @@ import os
 import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
+from typing import Any
 
 from receitas.ui.theme.widgets import SPACE
 
 
-def form_helpers(app, w, wrap, vals):
+def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
     """The small builders every tab uses (titles, notes, text fields, switches, choices)."""
     px = app.px
 
-    def heading(parent, title, detail=None, top=SPACE['xl']):
+    def heading(parent: Any, title: Any, detail: Any = None, top: Any = SPACE['xl']) -> None:
         """A section title (and a line about it); gaps come from the spacing scale."""
         ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(px(top), px(2)))
         if detail:
@@ -20,12 +21,20 @@ def form_helpers(app, w, wrap, vals):
                 anchor='w', pady=(0, app.space('sm'))
             )
 
-    def note(parent, text):
+    def note(parent: Any, text: Any) -> None:
         ttk.Label(parent, text=text, style='CardSmall.TLabel', wraplength=wrap, justify='left').pack(
             anchor='w', pady=(px(4), px(4))
         )
 
-    def field(parent, key, label, chooser=None, secret=False, initial=None, hint=None):
+    def field(
+        parent: Any,
+        key: Any,
+        label: Any,
+        chooser: Any = None,
+        secret: Any = False,
+        initial: Any = None,
+        hint: Any = None,
+    ) -> Any:
         ttk.Label(parent, text=label, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
         row = ttk.Frame(parent, style='Surface.TFrame')
         row.pack(fill='x')
@@ -59,7 +68,7 @@ def form_helpers(app, w, wrap, vals):
             note(parent, hint)
         return v
 
-    def switch(parent, key, label, hint=None):
+    def switch(parent: Any, key: Any, label: Any, hint: Any = None) -> Any:
         v = tk.BooleanVar(value=app.settings[key])
         vals[key] = v
         ttk.Checkbutton(parent, text='  ' + label, variable=v, style='CardSwitch.TCheckbutton').pack(
@@ -71,7 +80,7 @@ def form_helpers(app, w, wrap, vals):
             ).pack(anchor='w', padx=(px(52), 0))
         return v
 
-    def choice(parent, key, options, initial=None):
+    def choice(parent: Any, key: Any, options: Any, initial: Any = None) -> Any:
         v = tk.StringVar(value=app.settings.get(key) if initial is None else initial)
         vals[key] = v
         for value, label in options:

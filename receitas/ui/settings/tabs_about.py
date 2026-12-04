@@ -1,13 +1,14 @@
 """Settings page: Créditos (version, credit line, AI notice, privacy, licence)."""
 
 from tkinter import ttk
+from typing import Any
 
 from receitas import __version__
 from receitas.texts import AI_NOTICE, AI_TITLE, CREDIT
 from receitas.update import REPOSITORY
 
 
-def tab_credits(app, form, page):
+def tab_credits(app: Any, form: Any, page: Any) -> None:
     """Créditos: who made it, the version, the AI notice and the licence."""
     px, heading = app.px, form.heading
     top = ttk.Frame(page, style='Surface.TFrame')
@@ -36,7 +37,7 @@ def tab_credits(app, form, page):
         'à vontade. Usa ferramentas livres como Python, python-docx e yt-dlp.',
     )
 
-    def open_repository():
+    def open_repository() -> None:
         app.open_link(f'https://github.com/{REPOSITORY}')
 
     ttk.Button(

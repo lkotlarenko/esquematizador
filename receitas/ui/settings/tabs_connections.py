@@ -3,6 +3,7 @@
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
+from typing import Any
 
 from receitas import __version__
 from receitas.services.drive import (
@@ -19,7 +20,7 @@ from receitas.ui.background import run_in_background
 from receitas.update import installer
 
 
-def tab_keys(app, form, page):
+def tab_keys(app: Any, form: Any, page: Any) -> None:
     """Chaves."""
     px, w, heading, field = app.px, form.window, form.heading, form.field
     keys_page = page
@@ -52,7 +53,7 @@ def tab_keys(app, form, page):
     ).pack(anchor='w', pady=(px(14), 0))
 
 
-def tab_drive(app, form, page):
+def tab_drive(app: Any, form: Any, page: Any) -> None:
     """Google Drive."""
     px, w, wrap, vals, heading, field, switch, choice = (
         app.px,
@@ -95,7 +96,7 @@ def tab_drive(app, form, page):
     test_btn = ttk.Button(row, text='Testar envio', style='CardChip.TButton')
     test_btn.pack(side='right')
 
-    def refresh_status(*_):
+    def refresh_status(*_: Any) -> None:
         path = Path(sync_var.get().strip()) if sync_var.get().strip() else None
         use_btn.pack_forget()
         if path and path.is_dir():
@@ -113,11 +114,11 @@ def tab_drive(app, form, page):
                 '(é gratuito) ou escolha a pasta à mão.'
             )
 
-    def use_detected():
+    def use_detected() -> None:
         sync_var.set(str(suggested_folder(detected[0])))
         vals['drive_mode'].set('sync')
 
-    def test():
+    def test() -> None:
         # The Drive folder can be slow to answer: test in the background, one test at a time.
         if str(test_btn.cget('state')) == 'disabled':
             return
@@ -125,7 +126,7 @@ def tab_drive(app, form, page):
         status.set('Testando a pasta do Google Drive…')
         folder = sync_var.get().strip()
 
-        def done(where, error):
+        def done(where: Any, error: Any) -> None:
             if isinstance(error, ServiceError):
                 text = str(error)
             elif error is not None:
@@ -160,14 +161,14 @@ def tab_drive(app, form, page):
     switch(drive, 'drive_convert', 'Transformar em Google Docs ao enviar')
     msg = tk.StringVar(master=w)
 
-    def drive_job(job, busy_text, done_text):
+    def drive_job(job: Any, busy_text: Any, done_text: Any) -> None:
         local = dict(app.settings)
         local.update({k: v.get() for k, v in vals.items() if k in app.settings})
         for b in (authbtn, apitest):
             b.configure(state='disabled')
         msg.set(busy_text)
 
-        def done(value, error):
+        def done(value: Any, error: Any) -> None:
             if isinstance(error, ServiceError):
                 text = str(error)
             elif error is not None:
@@ -182,13 +183,13 @@ def tab_drive(app, form, page):
 
         run_in_background(app, lambda: job(local), done, poll_ms=200)
 
-    def auth():
-        def connect(local):
+    def auth() -> None:
+        def connect(local: Any) -> None:
             connect_drive(local, app.token, True).close()
 
         drive_job(connect, 'Abrindo o navegador para você autorizar…', lambda _: 'Conta conectada ✓')
 
-    def api_test():
+    def api_test() -> None:
         drive_job(
             lambda local: test_api(local, app.token),
             'Testando o envio…',
@@ -204,7 +205,7 @@ def tab_drive(app, form, page):
     ttk.Label(drive, textvariable=msg, wraplength=wrap, style='Card.TLabel').pack(anchor='w', pady=(px(6), 0))
 
 
-def tab_updates(app, form, page):
+def tab_updates(app: Any, form: Any, page: Any) -> None:
     """Atualizações."""
     px, w, heading, note, switch = app.px, form.window, form.heading, form.note, form.switch
     updates = page

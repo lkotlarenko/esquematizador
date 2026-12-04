@@ -1,7 +1,9 @@
 """Step 6: the everyday routine in four steps."""
 
+from typing import Any
 
-def build(wizard):
+
+def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     wizard.diagram(['Colar o e-mail', 'Buscar receitas', 'Conferir', 'Criar documentos'])
     wizard.step(1, 'Copie o e-mail com os links e clique em "Colar do e-mail".')

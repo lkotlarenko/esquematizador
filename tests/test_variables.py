@@ -33,7 +33,14 @@ class NameTests(unittest.TestCase):
         self.assertEqual(check_name('Despedida'), 'despedida')
 
     def test_bad_names_are_explained(self):
-        for text, taken in (('', ()), ('!!!', ()), ('título', ()), ('intro', ('intro',))):
+        for text, taken in (
+            ('', ()),
+            ('!!!', ()),
+            ('título', ()),
+            ('intro', ('intro',)),
+            ('minúsculas', ()),  # already a case tag ({minúsculas}…{/minúsculas})
+            ('Maiusculas', ()),
+        ):
             with self.subTest(text=text), self.assertRaises(VariableError) as caught:
                 check_name(text, taken)
             self.assertNotIn('Error', str(caught.exception))

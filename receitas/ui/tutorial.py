@@ -7,6 +7,7 @@ The first time the editor opens, the tour is offered by itself, with "Não mostr
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 TITLE = 'Como montar e editar seus modelos'
 
@@ -52,7 +53,7 @@ STEPS = (
 class Tutorial:
     """The step-by-step tour of the template editor (highlights one area at a time)."""
 
-    def __init__(self, editor, first=False):
+    def __init__(self, editor: Any, first: Any = False) -> None:
         self.editor = editor
         self.app = editor.app
         self.window = editor.window
@@ -87,7 +88,7 @@ class Tutorial:
         self.show()
 
     # --- steps ------------------------------------------------------------------------
-    def target(self, key):
+    def target(self, key: Any) -> Any:
         e = self.editor
         if key == 'templates':
             return e.templates_card
@@ -102,7 +103,7 @@ class Tutorial:
         e.show_preview()
         return e.preview_side if e.wide else e.tabs_card
 
-    def show(self):
+    def show(self) -> None:
         if self.closed:
             return
         key, title, text = STEPS[self.index]
@@ -117,7 +118,7 @@ class Tutorial:
         self.place()
         self.next_button.focus_set()
 
-    def place(self):
+    def place(self) -> None:
         """Outline the control and put the card beside it, inside the window."""
         if self.closed or not self.widget.winfo_exists():
             return
@@ -157,27 +158,27 @@ class Tutorial:
         cy = max(px(8), min(cy, win_h - card_h - px(8)))
         self.card.place(x=cx, y=cy, width=card_w)
 
-    def restyle(self):
+    def restyle(self) -> None:
         for frame in self.ring:
             frame.configure(bg=self.app.colors['accent'])
 
-    def _moved(self, event):
+    def _moved(self, event: Any) -> None:
         if event.widget is self.window and not self.closed:
             self.window.after_idle(self.place)
 
-    def next(self):
+    def next(self) -> None:
         if self.index >= len(STEPS) - 1:
             self.close(finished=True)
             return
         self.index += 1
         self.show()
 
-    def back(self):
+    def back(self) -> None:
         if self.index:
             self.index -= 1
             self.show()
 
-    def close(self, finished=False):
+    def close(self, finished: Any = False) -> None:
         if self.closed:
             return
         self.closed = True

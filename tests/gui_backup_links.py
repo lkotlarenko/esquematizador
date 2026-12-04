@@ -45,6 +45,19 @@ def main():
         with patch('receitas.ui.app.feedback.show_error', lambda app, kind, **kw: shown.append(kind)):
             assert not a.add()  # only the playlist: explained, nothing added
         assert shown == ['links_not_videos'], shown
+        # The playlist left in the box never stops "Buscar receitas" for the recipes on the list.
+        a.keys = {'YOUTUBE_API_KEY': 'x', 'GROQ_API_KEY': 'y'}
+        started = []
+        with (
+            patch.object(
+                a, 'start', side_effect=lambda rows, worker: started.append([r['id'] for r in rows])
+            ),
+            patch('receitas.ui.app.feedback.show_error', lambda app, kind, **kw: shown.append(kind)),
+        ):
+            a.process()
+        assert started == [['abcdefghijk']], started
+        assert shown == ['links_not_videos'], 'no second explanation'
+        assert 'playlist' in a.input.get('1.0', 'end-1c')  # still there for her to look at
         a.input.delete('1.0', 'end')
 
         # Rotina: no copy yet; "Fazer uma cópia agora"; then the date.

@@ -2,9 +2,10 @@
 computer) 'Trazer minhas coisas de volta' from a weekly copy."""
 
 from tkinter import ttk
+from typing import Any
 
 
-def build(wizard):
+def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     px = wizard.app.px
     wizard.text('Que bom ter você aqui ♡', 'Section.TLabel')
@@ -38,10 +39,10 @@ def build(wizard):
     ).pack(anchor='w')
 
 
-def restore(wizard):
+def restore(wizard: Any) -> None:
     """Bring a copy back, then show what came back in the guide's own fields."""
 
-    def after(ok):
+    def after(ok: Any) -> None:
         if not ok or wizard.closed:
             return
         settings = wizard.app.settings

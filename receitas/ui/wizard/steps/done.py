@@ -1,11 +1,12 @@
 """Step 7: a summary of every choice before saving, and the way into the templates."""
 
 from tkinter import ttk
+from typing import Any
 
 from receitas.config.store import KEY_NAMES
 
 
-def build(wizard):
+def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     px = wizard.app.px
     wizard.text('Confira se está tudo certo:', 'Section.TLabel')

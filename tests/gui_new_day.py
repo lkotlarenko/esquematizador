@@ -63,6 +63,33 @@ def main():
         root.update()
         assert a.iso == later, a.iso
         assert a.current is None
+
+        # She picked a future day to prepare recipes ahead (tomorrow, or later): midnight never moves
+        # her away from it, with or without a selected card. Only "Hoje" follows the clock.
+        real_today = later
+        ahead = (date.fromisoformat(real_today) + timedelta(days=3)).isoformat()
+        a.change_day(ahead)
+        root.update()
+        assert a.iso == ahead
+        next_midnight = (date.fromisoformat(real_today) + timedelta(days=1)).isoformat()
+        count = len(toasts)
+        for _ in range(3):
+            a.watch_day(next_midnight)
+            root.update()
+        assert a.iso == ahead, a.iso
+        assert a.today_iso == next_midnight and len(toasts) == count
+        # Picking exactly "tomorrow" and staying there through midnight: still her choice.
+        tomorrow2 = (date.fromisoformat(next_midnight) + timedelta(days=1)).isoformat()
+        a.change_day(tomorrow2)
+        root.update()
+        a.watch_day(tomorrow2)
+        root.update()
+        assert a.iso == tomorrow2 and len(toasts) == count  # no "novo dia" notice, no jump
+        # Once that day has really arrived she is on "Hoje", so the following midnight moves on as usual.
+        after_that = (date.fromisoformat(tomorrow2) + timedelta(days=1)).isoformat()
+        a.watch_day(after_that)
+        root.update()
+        assert a.iso == after_that, a.iso
         a.close()
     print('gui_new_day ok')
 

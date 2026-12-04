@@ -1,9 +1,10 @@
 """Step 5: where the documents go, automatic documents, and Google Drive."""
 
 from tkinter import ttk
+from typing import Any
 
 
-def build(wizard):
+def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     px = wizard.app.px
     wizard.field('Pasta para os documentos', wizard.output, True)

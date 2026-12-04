@@ -22,6 +22,13 @@ def pump(root, until, seconds=10):
     return False
 
 
+def wait(root, until, seconds=10):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and not until():
+        root.update()
+        time.sleep(0.02)
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
@@ -66,13 +73,15 @@ def main():
         root.update()
         assert a.earlierbox.winfo_manager(), 'the box shows in the review panel'
         with patch('receitas.ui.earlier.open_path') as opened:
-            a.open_earlier()
+            a.open_earlier()  # the file is looked for in the background
+            wait(root, lambda: opened.called)
         opened.assert_called_once_with(doc)
 
         # Document moved away: the Drive copy, then the folder, then that day.
         doc.rename(doc.with_suffix('.bak'))
         with patch('receitas.ui.earlier.open_path') as opened:
             a.open_earlier()
+            wait(root, lambda: opened.called)
         opened.assert_called_once_with(doc.parent)
 
         a.ignore_earlier()

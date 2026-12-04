@@ -2,6 +2,7 @@
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
@@ -9,7 +10,7 @@ from receitas.services.components import Components
 from receitas.texts import AI_NOTICE, AI_TITLE
 
 
-def tab_ai(app, form, page):
+def tab_ai(app: Any, form: Any, page: Any) -> Any:
     """Inteligência artificial."""
     px, wrap, vals, heading, note, switch, choice = (
         app.px,
@@ -44,10 +45,10 @@ def tab_ai(app, form, page):
         if captions.get()
         else 'off'
     )
-    mode.initial = mode.get()
+    mode.initial = mode.get()  # type: ignore[attr-defined]  # read back by settings/window.save
     vals['_listen_mode'] = mode
 
-    def mode_set(*_):
+    def mode_set(*_: Any) -> None:
         captions.set(mode.get() != 'off')
         hearing.set(mode.get() == 'listen')
 
@@ -64,10 +65,12 @@ def tab_ai(app, form, page):
     pieces.pack(fill='x', pady=(px(6), 0))
     ttk.Label(pieces, textvariable=pieces_status, style='CardSmall.TLabel').pack(side='left')
 
-    def download():
+    def download() -> None:
         pieces_status.set('Baixando… pode continuar usando o programa.')
         app.download_listening_pieces(
-            done=lambda error: page.winfo_exists() and pieces_status.set(Components(app.home).summary())
+            done=lambda error: (
+                pieces_status.set(Components(app.home).summary()) if page.winfo_exists() else None
+            )
         )
 
     ttk.Button(pieces, text='Baixar as peças agora', style='CardChip.TButton', command=download).pack(
@@ -79,7 +82,7 @@ def tab_ai(app, form, page):
         'que escreve o que foi falado. O áudio é apagado logo depois.',
     )
 
-    def model_picker(key, title):
+    def model_picker(key: Any, title: Any) -> Any:
         ttk.Label(ai, text=title, style='Card.TLabel').pack(anchor='w', pady=(px(12), px(4)))
         choices = {label: mid for mid, (label, _) in MODELS.items()}
         current = app.settings[key]
@@ -95,7 +98,7 @@ def tab_ai(app, form, page):
             anchor='w', pady=(px(4), 0)
         )
 
-        def update(*_):
+        def update(*_: Any) -> None:
             mid = choices[display.get()]
             value.set(mid)
             if key == 'cleanup_model' and mid != current:
@@ -128,7 +131,7 @@ def tab_ai(app, form, page):
     parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')
     parallelbox = ai.winfo_children()[-1]
 
-    def mode_changed(*_):
+    def mode_changed(*_: Any) -> None:
         auditbox.configure(state='readonly' if modevar.get() == 'audit' else 'disabled')
         parallelbox.configure(state='normal' if modevar.get() == 'double' else 'disabled')
 
@@ -144,15 +147,15 @@ def tab_ai(app, form, page):
     wr = ttk.Frame(ai, style='Surface.TFrame')
     wr.pack(fill='x', pady=(px(10), 0))
     ttk.Label(wr, text='Receitas ao mesmo tempo:', style='Card.TLabel').pack(side='left')
-    ttk.Combobox(wr, values=[1, 2, 3, 4, 5, 6], textvariable=workers, width=5, state='readonly').pack(
-        side='left', padx=px(8)
-    )
+    ttk.Combobox(
+        wr, values=['1', '2', '3', '4', '5', '6'], textvariable=workers, width=5, state='readonly'
+    ).pack(side='left', padx=px(8))
     note(ai, 'Se o serviço pedir pausas com frequência, diminua este número.')
 
     return {'modevar': modevar}
 
 
-def tab_advanced(app, form, page):
+def tab_advanced(app: Any, form: Any, page: Any) -> Any:
     """Avançado."""
     px, heading = app.px, form.heading
     adv = page
@@ -174,7 +177,7 @@ def tab_advanced(app, form, page):
     audittext.insert('1.0', AUDIT_PROMPT)
     audittext.configure(state='disabled')
 
-    def restore():
+    def restore() -> None:
         prompt.delete('1.0', 'end')
         prompt.insert('1.0', PROMPT)
 

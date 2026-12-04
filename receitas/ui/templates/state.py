@@ -331,8 +331,8 @@ class EditorState(EditorBase):
         for sec in self.data['sections']:
             for word in tokens_in(str(sec['text'])):
                 name = word.strip('{}')
-                if name in known or word in seen:
-                    continue
+                if name in known or word in seen or tag_mode(name):
+                    continue  # a case tag written in small letters ({minusculas}) is fine too
                 seen.append(word)
                 close = get_close_matches(
                     name, mine + [w.strip('{}') for w in WILDCARD_NAMES], n=1, cutoff=0.7

@@ -53,6 +53,10 @@ DEFAULTS: dict[str, Any] = {
     # to the documents). See storage/backup.py.
     'backup_auto': True,
     'backup_folder': '',
+    # Open the recipes folder (Google Drive in the browser, or this computer) when new documents
+    # are ready; asked once the first time (open_folder_asked). See ui/ready_folder.py.
+    'open_folder_when_ready': False,
+    'open_folder_asked': False,
     # The main window's last size and place ('' = centred, as on the first day).
     'window_geometry': '',
 }

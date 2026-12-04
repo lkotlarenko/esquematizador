@@ -53,6 +53,19 @@ def uses_word() -> bool:
     return sys.platform == 'win32'
 
 
+def allow_word_in_front() -> None:
+    """Let the Word that opens next come to the front (Windows keeps other programs behind the one
+    she is using, so the print window could open hidden behind this one)."""
+    if sys.platform != 'win32':
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
+    except (AttributeError, OSError):
+        pass
+
+
 def word_print_command(shell: Path) -> list[str]:
     """How PowerShell is asked to run ``WORD_PRINT_SCRIPT``."""
     return [str(shell), '-NoProfile', '-NonInteractive', '-Command', WORD_PRINT_SCRIPT]
@@ -67,6 +80,7 @@ def print_with_word(docx: Path, run: Callable[..., Any] = subprocess.run) -> boo
     if shell is None:
         return False
     env = dict(os.environ, ESQ_PRINT_DOCX=str(docx))
+    allow_word_in_front()
     try:
         result = run(
             word_print_command(shell),

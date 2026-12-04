@@ -42,6 +42,7 @@ from receitas.ui.history import DAY_CHECK_MS, HistoryMixin
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.listening import ListeningMixin
 from receitas.ui.motion import Motion
+from receitas.ui.ready_folder import ReadyFolderMixin
 from receitas.ui.review import ReviewMixin
 from receitas.ui.settings import SettingsMixin
 from receitas.ui.stats_window import StatsMixin
@@ -83,6 +84,7 @@ class App(
     EarlierMixin,
     ApprovalsMixin,
     BackupMixin,
+    ReadyFolderMixin,
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
@@ -111,6 +113,8 @@ class App(
         self.settings, self.local_keys, self.migrated = self.store.load(self.recovery_notices)
         self.keys = effective_keys(self.local_keys)
         self.iso = date.today().isoformat()
+        self.wave_created = 0  # new documents in the batch running now (ui/ready_folder.py)
+        self.last_ready_open = None
         self.today_iso = self.iso  # the real date the app last saw (see watch_day)
         self.rows = []
         self.busy = False
