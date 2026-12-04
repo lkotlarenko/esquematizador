@@ -183,7 +183,7 @@ Aperte **Ctrl+F** (ou **Mais opções → Procurar receitas…**). Sem escrever 
 
 No fim de cada busca, o quadro de resumo mostra uma estimativa: *"Você economizou cerca de 18 minutos nesta lista."* A conta é feita para menos: ela considera o tempo de abrir o vídeo, ler ou ouvir os ingredientes, digitá-los e montar o documento, e desconta o tempo do programa e da sua conferência.
 
-Em **Mais opções → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
+Em **Mais opções → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Em **Contar pela**, escolha **Data da receita** (o dia da lista) ou **Data em que criei** (o dia em que o documento foi feito); o quadro também mostra quantas receitas foram preparadas antes do dia delas. Esses números ficam só no seu computador.
 
 ### Pausar e fechar
 
@@ -208,7 +208,7 @@ Em **Configurações → Atualizações** você pode desligar a verificação au
 
 ### Montar o seu modelo de documento
 
-Os documentos saem no **Modelo Padrão**: o link do vídeo e o canal, o nome da receita, títulos em azul-escuro (*Como fazer…*, *Ingredientes da receita de…*, *Modo de preparo*) em letra Calibri, os ingredientes numa lista com marcadores, espaço para o modo de preparo e, no final, *"Receita escrita por"* com o **seu nome** (o de **Configurações → Aparência**).
+Os documentos saem no **Modelo Padrão**: o link do vídeo e o canal, o nome da receita, títulos em azul-escuro (*Como fazer…*, *Ingredientes da receita de…*, *Modo de preparo*) em letra Calibri, uma frase de abertura que muda de receita para receita seguida dos ingredientes numa linha, os ingredientes numa lista com marcadores, espaço para o modo de preparo e, no final, *"Receita escrita por"* com o **seu nome** (o de **Configurações → Aparência**) e a data. As palavras da frase de abertura ficam em **Minhas variáveis** (`{intro_do_como_fazer}`, `{adverbio}` e `{verbo_usar}`): mude como quiser, o programa nunca troca as suas.
 
 Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no final? Abra **Configurações → Documentos** e clique em **Abrir modelos…** (ou, no fim do guia de boas-vindas, em **Salvar e abrir os modelos**).
 
@@ -224,7 +224,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Nome em minúsculas | `{receita}` | bolo de cenoura |
   | Canal | `{canal}` | o nome do canal |
   | Link do vídeo | `{link}` | o endereço do vídeo |
-  | Data | `{data}` | a data do dia |
+  | Data | `{data}` | a data do dia escolhido na lista (o dia da receita) |
   | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
   | Ingredientes numa linha | `{ingredientes_linha}` | os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase (*3 ovos, 2 xícaras de farinha, 1 colher de fermento*); nunca leva o aviso CONFERIR LISTA |
   | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
@@ -233,11 +233,13 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
   As linhas com o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações. O seu nome é obrigatório, então a linha com ele sempre aparece.
-- **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável** e dê um nome. Cada opção tem a sua própria caixa (**+ Adicionar opção** acrescenta outra, **Tirar** apaga uma). Ao lado ficam as palavras mágicas e as suas outras variáveis: é só clicar para colocar na opção que você está escrevendo, e o **Exemplo de como fica** mostra o resultado na hora:
+- **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável** e dê um nome. Cada opção tem a sua própria caixa, que cresce conforme você escreve (de 2 até 6 linhas; **Enter** pula de linha, **Tab** vai para a próxima caixa, **Ctrl+Enter** ou **+ Adicionar opção** acrescenta outra, **Tirar** apaga uma). Ao lado ficam as palavras mágicas e as suas outras variáveis: é só clicar para colocar na opção que você está escrevendo, e o **Exemplo de como fica** mostra o resultado na hora:
   - com **uma opção só**, ela aparece sempre igual (bom para uma assinatura ou um recado fixo);
   - com **várias opções**, o programa escolhe uma para cada receita. Escolha como: **Evitar repetir em seguida (recomendado)** usa todas antes de repetir e nunca a mesma duas vezes seguidas; **Totalmente aleatório** pode sair qualquer uma; **Em ordem** vai da primeira à última e recomeça.
 
   Cada variável vira um botão ao lado das palavras mágicas. Dentro das opções, as palavras mágicas também funcionam: *"Hoje tem {receita}!"* sai com o nome da receita. As suas outras variáveis também: *"Olá! {saudacao} Vamos fazer {receita}."* (até quatro níveis; se duas variáveis usarem uma à outra, aquele pedacinho fica em branco e *Minhas variáveis* avisa). Na prévia, **Sortear outro exemplo** mostra outra opção; numa receita que já virou documento, a prévia mostra as palavras que foram para aquele documento. **Renomear** troca o nome também nos seus modelos (inclusive no que está aberto); se você apagar uma variável, a linha com ela fica de fora dos próximos documentos (os que já existem não mudam).
+
+  As variáveis vão junto com o modelo: ao salvar, enviar para alguém ou receber um modelo, as variáveis que ele usa vêm junto e aparecem sozinhas em *Minhas variáveis*. As suas nunca são trocadas; se um modelo recebido tiver outras palavras numa variável com o mesmo nome, o programa pergunta se você quer **Ficar com as minhas** ou **Usar as do modelo**.
 
   No texto do modelo, as suas variáveis ficam coloridas como as palavras mágicas. Um nome entre chaves que não é variável (um errinho de digitação, por exemplo) fica marcado, e o aviso embaixo sugere o nome certo: *"Você quis dizer {intro}?"*. Esse nome sairia no documento exatamente como foi escrito.
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
@@ -258,7 +260,7 @@ Clique em **Configurações**, no canto de cima:
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
 - **Chaves:** as chaves do YouTube e da Groq.
-- **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**.
+- **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**. No modo **Enviar direto pela internet**, os documentos vão só pela internet; a pasta do Google Drive do computador não é usada, e as cópias ficam em **Documentos → Receitas** (assim nada aparece duas vezes nem vira *"Receita (2)"*).
 - **Atualizações:** verificação automática de versões novas.
 - **Inteligência artificial:** o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 

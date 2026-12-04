@@ -59,14 +59,19 @@ class SideNav(ttk.Frame):
         if index is None:
             return self.current
         self.current = index
+        # Only what changes is touched (two buttons, two pages): restyling every button and
+        # packing the page again made Windows repaint the whole window on each click.
         for i, (button, page) in enumerate(zip(self.buttons, self.pages, strict=True)):
-            button.configure(style='NavActive.TButton' if i == index else 'Nav.TButton')
-            if i != index:
+            style = 'NavActive.TButton' if i == index else 'Nav.TButton'
+            if str(button.cget('style')) != style:
+                button.configure(style=style)
+            if i != index and page.winfo_manager():
                 page.pack_forget()
                 page.place_forget()
         # Shown at once: sliding a whole section moved every control in it on each frame, which
         # Windows repaints one by one (it stuttered there).
-        self.pages[index].pack(fill='both', expand=True)
+        if self.pages[index].winfo_manager() != 'pack':
+            self.pages[index].pack(fill='both', expand=True)
         return index
 
     def tab(self, index, _option='text'):

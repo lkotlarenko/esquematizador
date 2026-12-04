@@ -30,15 +30,20 @@ def _calibri(kind: str, text: str, title: str = '', **style: Any) -> dict[str, A
 # The custom variable the built-in model uses (3.16), added to Minhas variáveis the first time the
 # model is used; she can change its words there (her own version always wins).
 DEFAULT_VARIABLES = [
+    # The intro before the ingredient line, and the two small words it varies (each recipe
+    # draws one of each, so documents of the same day don't all start the same way).
     {
         'name': 'intro_do_como_fazer',
         'options': [
-            'Para fazer esta receita, você vai precisar de:',
-            'Separe estes ingredientes:',
-            'Os ingredientes que vamos usar são:',
+            'Para a receita de {receita}, você vai seguir {adverbio} o passo a passo, '
+            '{verbo_usar} os seguintes ingredientes:',
+            'Na receita de {receita}, basta seguir {adverbio} as orientações '
+            '{verbo_usar} os ingredientes a seguir:',
         ],
         'mode': 'bag',
-    }
+    },
+    {'name': 'adverbio', 'options': ['corretamente', 'direitinho'], 'mode': 'bag'},
+    {'name': 'verbo_usar', 'options': ['utilizando', 'usando'], 'mode': 'bag'},
 ]
 
 

@@ -53,7 +53,10 @@ class Shape(unittest.TestCase):
         self.assertEqual(sections[3]['style']['size'], 11)  # the intro
         self.assertEqual(sections[4]['style']['case'], 'lower')  # the ingredients in one line
         self.assertTrue(all(s.get('title') for s in sections), 'every part has a name in the list')
-        self.assertEqual([v['name'] for v in default_template()['variaveis']], ['intro_do_como_fazer'])
+        self.assertEqual(
+            [v['name'] for v in default_template()['variaveis']],
+            ['intro_do_como_fazer', 'adverbio', 'verbo_usar'],
+        )
         self.assertEqual(list_style(default_template()), 'bullet')
         self.assertEqual(ingredient_case(default_template()), 'lower')
 

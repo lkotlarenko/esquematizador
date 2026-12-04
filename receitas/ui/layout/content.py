@@ -114,32 +114,33 @@ class ContentMixin:
         has_rows = bool(self.rows)
         now = datetime.now()
         if self.iso == date.today().isoformat():
-            self.header_title.configure(text='Receitas de hoje')
+            self._text(self.header_title, 'Receitas de hoje')
             self.todaybtn.pack_forget()
         else:
-            self.header_title.configure(text='Receitas do dia')
+            self._text(self.header_title, 'Receitas do dia')
             if not self.todaybtn.winfo_manager():
                 self.todaybtn.pack(side='left', padx=(px(4), 0))
         self.dayvar.set(friendly_date(self.iso))
         # Greeting from the real date and clock, never from the day being viewed.
         hello = seasons.greeting(seasons.display_name(self.settings), now, seasons.season())
-        self.compose_title.configure(text=f'{hello} Cole aqui o e-mail com os links das receitas ♡')
+        self._text(self.compose_title, f'{hello} Cole aqui o e-mail com os links das receitas ♡')
         self.arrange_compose(compact=has_rows)
         # The paste card steps aside while a batch runs (the progress card takes its place) and,
         # on small windows, while a recipe is being reviewed.
         reviewing_small = bool(self.compact_layout) and has_rows and self.current is not None
         self._show(self.compose, not reviewing_small and not self.busy)
-        self.placeholder.configure(
-            text='Tem mais links? Cole aqui (Ctrl+V)…'
-            if has_rows
-            else 'Clique aqui e aperte Ctrl+V para colar…'
+        self._text(
+            self.placeholder,
+            'Tem mais links? Cole aqui (Ctrl+V)…' if has_rows else 'Clique aqui e aperte Ctrl+V para colar…',
         )
         # Cards always stack above the recipe area, which takes whatever space is left.
         self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
         welcome = not has_rows and not self.busy and not getattr(self, 'clip_offer', None)
         if welcome:
             for mark, icon in self.welcome_icons:
-                mark.configure(image=self.icon(icon, 26, self.colors['accent']))
+                image = self.icon(icon, 26, self.colors['accent'])
+                if str(mark.cget('image')) != str(image):
+                    mark.configure(image=image)
         self._show(self.welcome, welcome, pady=(px(36), 0), padx=px(26))
         below = self.content if self.content.winfo_manager() else None
         self._show(
@@ -164,23 +165,57 @@ class ContentMixin:
         if compact:
             if panel:
                 self.list_panel.grid_remove()
-                self.review_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+                self._grid(self.review_panel, row=0, column=0, columnspan=2, sticky='nsew')
                 if not self.backbtn.winfo_manager():
                     self.backbtn.pack(side='left', before=self.nameentry, padx=(0, px(6)))
                 self.closepanel.pack_forget()
             else:
                 self.review_panel.grid_remove()
-                self.list_panel.grid(row=0, column=0, columnspan=2, sticky='nsew')
+                self._grid(self.list_panel, row=0, column=0, columnspan=2, sticky='nsew')
         else:
             self.backbtn.pack_forget()
             if not self.closepanel.winfo_manager():
                 self.closepanel.pack(side='right')
-            self.list_panel.grid(row=0, column=0, columnspan=1 if panel else 2, sticky='nsew')
+            self._grid(self.list_panel, row=0, column=0, columnspan=1 if panel else 2, sticky='nsew')
             if panel:
-                self.review_panel.grid(row=0, column=1, sticky='nsew', padx=(px(18), 0))
+                self._grid(self.review_panel, row=0, column=1, sticky='nsew', padx=(px(18), 0))
             else:
                 self.review_panel.grid_remove()
         self.update_placeholder()
+
+    @staticmethod
+    def _text(widget, text):
+        """Change a label's words only when they differ (an unchanged text costs no redraw)."""
+        if str(widget.cget('text')) != text:
+            widget.configure(text=text)
+
+    @staticmethod
+    def _grid(widget, **options):
+        """Place a panel in the grid unless it is already there exactly so.
+
+        Placing it again, even in the same spot, makes Tk lay the whole window out once more; on
+        Windows that showed as a flicker every time a recipe was clicked.
+        """
+        info = widget.grid_info() if widget.winfo_manager() == 'grid' else {}
+        if info:
+            padx = options.get('padx', 0)
+            wanted = {
+                'row': options['row'],
+                'column': options['column'],
+                'columnspan': options.get('columnspan', 1),
+                'sticky': ''.join(sorted(options.get('sticky', ''))),
+                'padx': padx if isinstance(padx, tuple) else (padx, padx),
+            }
+            current = {
+                'row': int(info.get('row', -1)),
+                'column': int(info.get('column', -1)),
+                'columnspan': int(info.get('columnspan', 1)),
+                'sticky': ''.join(sorted(str(info.get('sticky', '')))),
+                'padx': _pair(info.get('padx', 0)),
+            }
+            if current == wanted:
+                return
+        widget.grid(**options)
 
     def _show(self, widget, visible, **pack):
         if pack.get('before') is None:
@@ -221,3 +256,12 @@ class ContentMixin:
             return
         self.compact_layout = compact
         self.update_view()
+
+
+def _pair(value):
+    """Tk reports padding as ``5`` or ``(0, 18)``; always a pair of whole numbers."""
+    if isinstance(value, (tuple, list)):
+        items = [int(str(v)) for v in value]
+    else:
+        items = [int(v) for v in str(value).split()] or [0]
+    return (items[0], items[-1])

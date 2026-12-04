@@ -74,25 +74,31 @@ GUIDE = [
     ),
     (
         'Seus modelos de documento',
-        'Os documentos saem no Modelo Padrão: letra Calibri, títulos em azul-escuro, ingredientes em lista com '
-        'marcadores e, no final, "Receita escrita por" com o seu nome.\n\n'
+        'Os documentos saem no Modelo Padrão: letra Calibri, títulos em azul-escuro, uma frase de abertura que muda '
+        'de receita para receita, os ingredientes numa linha e em lista com marcadores e, no final, "Receita '
+        'escrita por" com o seu nome e a data do dia da receita. As palavras da frase de abertura ficam em '
+        '"Minhas variáveis…", para você mudar como quiser.\n\n'
         'Para mudar a letra, as cores ou a ordem das partes, abra Configurações → Documentos → Abrir modelos e '
         'clique em "Duplicar" para criar o seu (o Modelo Padrão vem com o programa e não muda). '
         'Na janela dos modelos, "Como funciona?" mostra um passo a passo, com calma. '
         'Os documentos que já existem não mudam. O selo no alto mostra "Salvando…" e depois "Alterações salvas ✓".\n\n'
         'Quer os ingredientes numa frase? A palavra "Ingredientes numa linha" ({ingredientes_linha}) traz todos '
         'separados por vírgula, sem o aviso CONFERIR LISTA.\n\n'
-        'Em "Minhas variáveis…" você cria palavras suas, como {intro}, cada opção na sua própria caixa: '
+        'Em "Minhas variáveis…" você cria palavras suas, como {intro}, cada opção na sua própria caixa, que '
+        'cresce conforme você escreve (Tab vai para a próxima, Ctrl+Enter acrescenta outra): '
         'o programa escolhe uma para cada receita, e "Sortear outro exemplo" mostra outra na prévia. Dentro delas, '
         'as palavras mágicas e as suas outras variáveis também funcionam ("Olá! {saudacao} Hoje tem {receita}!"). Um nome com errinho de digitação fica '
-        'marcado no modelo, com a sugestão do nome certo.',
+        'marcado no modelo, com a sugestão do nome certo.\n\n'
+        'Ao enviar ou receber um modelo, as variáveis dele vão junto. As suas nunca são trocadas: se o modelo '
+        'tiver outras palavras com o mesmo nome, o programa pergunta qual você prefere.',
     ),
     (
         'Estatísticas',
         'No fim de cada busca, o quadro de resumo mostra quanto tempo você economizou (uma conta feita para menos).\n\n'
         'Em "Mais opções" (canto de cima), escolha "Estatísticas" para ver a semana, o mês, o ano ou todo o período: '
         'quantas receitas, o tempo economizado, os canais e as palavras que mais aparecem. Clique numa barra para ver '
-        'aquelas receitas.\n\nEsses números ficam só neste computador.',
+        'aquelas receitas. Em "Contar pela", escolha "Data da receita" (o dia da lista) ou "Data em que criei".'
+        '\n\nEsses números ficam só neste computador.',
     ),
     (
         'Desfazer e recuperar',
@@ -109,7 +115,8 @@ GUIDE = [
         'Seu nome fica em Configurações → Aparência. Ele é obrigatório, porque aparece no final de cada receita '
         '("Receita escrita por…") e, com o primeiro nome, na saudação da tela inicial.\n\n'
         'Também em Configurações: o tamanho das letras e o tema claro ou escuro (Aparência), a pasta dos documentos '
-        '(Rotina) e o Google Drive.\n\n'
+        '(Rotina) e o Google Drive. No envio direto pela internet, a pasta do Google Drive do computador não é '
+        'usada: as cópias ficam em Documentos → Receitas, e nada aparece repetido.\n\n'
         'Quando sai uma versão nova, o programa avisa. Em "Atualizar agora", ele baixa e confere a versão nova e abre '
         'o instalador: é só clicar em "Instalar", e o programa é atualizado e abre de novo. Seus ajustes e receitas '
         'continuam do mesmo jeito.\n\n'

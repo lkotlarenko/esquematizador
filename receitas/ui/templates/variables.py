@@ -346,8 +346,8 @@ class VariablesWindow:
         if focus:
             box.text.focus_set()
             self.focus_option(index)
-            self.rows_canvas.update_idletasks()
-            self.rows_canvas.yview_moveto(1.0)
+            # Scroll to the new row once it is laid out (no forced drawing pass in between).
+            self.rows_canvas.after_idle(lambda: self.rows_canvas.yview_moveto(1.0))
 
     def _another_option(self, _event: object = None) -> str:
         self.add_option()

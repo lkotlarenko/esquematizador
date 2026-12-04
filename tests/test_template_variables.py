@@ -67,10 +67,31 @@ class BundleTests(unittest.TestCase):
         library = TemplateLibrary(fresh)
         library.get(BUILTIN_NAME)
         names = [v['name'] for v in VariableLibrary(fresh).load()]
-        self.assertEqual(names, ['intro_do_como_fazer'])
-        VariableLibrary(fresh).save([])  # she deleted it on purpose
+        self.assertEqual(names, ['intro_do_como_fazer', 'adverbio', 'verbo_usar'])
+        VariableLibrary(fresh).save([])  # she deleted them on purpose
         library.get(BUILTIN_NAME)
         self.assertEqual(VariableLibrary(fresh).load(), [])
+
+    def test_builtin_intro_fills_in_with_its_nested_words(self):
+        from receitas.documents.template import SAMPLE_RECIPE, pieces_for, values_for
+
+        fresh = self.root / 'nova'
+        template = TemplateLibrary(fresh).get(BUILTIN_NAME)
+        values = {**VariableLibrary(fresh).sample(), **values_for(SAMPLE_RECIPE, '2026-12-04')}
+        intro = next(s for s in template['sections'] if s['text'] == '{intro_do_como_fazer}')
+        text = ''.join(t for t, _ in pieces_for(intro['text'], values, ''))
+        self.assertIn(values['{receita}'], text)
+        self.assertTrue(any(word in text for word in ('corretamente', 'direitinho')), text)
+        self.assertTrue(any(word in text for word in ('utilizando', 'usando')), text)
+        self.assertNotIn('{', text)
+
+    def test_her_own_words_are_never_replaced_by_the_builtin(self):
+        fresh = self.root / 'nova'
+        VariableLibrary(fresh).save([{'name': 'adverbio', 'options': ['com carinho'], 'mode': 'bag'}])
+        TemplateLibrary(fresh).get(BUILTIN_NAME)
+        mine = {v['name']: v['options'] for v in VariableLibrary(fresh).load()}
+        self.assertEqual(mine['adverbio'], ['com carinho'])
+        self.assertIn('verbo_usar', mine)
 
     def test_templates_from_before_still_open(self):
         self.library.folder.mkdir(parents=True, exist_ok=True)

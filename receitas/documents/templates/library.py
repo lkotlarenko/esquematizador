@@ -43,20 +43,29 @@ class TemplateLibrary:
     # --- the variables a template carries ----------------------------------------------------
     def bundle(self, template: dict[str, Any]) -> dict[str, Any]:
         """The template with the definitions of every custom variable it uses (hers first)."""
-        used = {
-            t.strip('{}') for sec in template.get('sections', []) for t in tokens_in(str(sec.get('text', '')))
-        }
         mine = {v['name']: v for v in VariableLibrary(self.home).load()}
         carried = {
             v['name']: v for v in template.get(VARIABLES_KEY, []) if isinstance(v, dict) and 'name' in v
         }
-        nested = set(used)
+        # In the order they are first used (the template's text, then inside other options), so a
+        # template saved twice comes out the same.
+        order = list(
+            dict.fromkeys(
+                t.strip('{}')
+                for sec in template.get('sections', [])
+                for t in tokens_in(str(sec.get('text', '')))
+            )
+        )
+        level = list(order)
         for _ in range(MAX_NESTING):  # variables used inside the options of other variables
-            for name in list(nested):
+            inner = []
+            for name in level:
                 var = mine.get(name) or carried.get(name)
                 for option in (var or {}).get('options', []):
-                    nested |= {t.strip('{}') for t in tokens_in(option)}
-        found = [mine.get(n) or carried[n] for n in sorted(nested) if n in mine or n in carried]
+                    inner += [t.strip('{}') for t in tokens_in(option) if t.strip('{}') not in order]
+            level = list(dict.fromkeys(inner))
+            order += level
+        found = [mine.get(n) or carried[n] for n in order if n in mine or n in carried]
         result = dict(template)
         if found:
             result[VARIABLES_KEY] = [copy.deepcopy(v) for v in found]

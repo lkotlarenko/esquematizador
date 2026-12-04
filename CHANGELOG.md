@@ -3,6 +3,17 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.16.0] — 2026-12-04
+
+- **Envio direto sem cópias repetidas.** No modo **Enviar direto pela internet**, os documentos vão só pela internet para o seu Google Drive. A pasta do Google Drive deste computador não é mais usada: as cópias ficam na pasta **Receitas**, em Documentos. Assim, nenhuma receita aparece duas vezes, e fazer o documento de novo não cria mais um *"Receita (2)"*: ele toma o lugar do anterior, que fica guardado à parte. Em **Configurações → Google Drive**, o quadro explica certinho para onde vão os documentos em cada modo.
+- **Minhas variáveis com caixas que crescem.** Cada opção agora tem uma caixa de várias linhas, que quebra as palavras sozinha e cresce de 2 até 6 linhas conforme você escreve. **Enter** pula de linha dentro da opção, **Tab** vai para a próxima caixa e **Ctrl+Enter** acrescenta outra opção.
+- **Os modelos levam as suas variáveis junto.** Um modelo salvo, enviado para alguém ou recebido leva as variáveis que usa, com as opções. Num computador novo, elas aparecem sozinhas. As suas nunca são trocadas: se o modelo recebido tiver outras palavras numa variável com o mesmo nome, o programa pergunta se você quer **Ficar com as minhas** ou **Usar as do modelo**.
+- **Modelo Padrão novo.** O documento agora começa com o link e o canal, o nome da receita e *Como fazer…*, seguido de uma frase de abertura que muda de receita para receita (*"Para a receita de bolo de cenoura, você vai seguir direitinho o passo a passo, usando os seguintes ingredientes:"*) e dos ingredientes numa linha. Depois vêm a lista com marcadores, o modo de preparo, a divulgação e, no final, *"Receita escrita por"* com o seu nome, a data e a referência. As palavras dessa frase ficam em **Minhas variáveis**, para você mudar como quiser.
+- **A data da receita.** *{data}* sempre mostra o dia escolhido na lista, mesmo quando você adianta as receitas de amanhã. Em **Estatísticas**, escolha **Contar pela: Data da receita** ou **Data em que criei**, e veja quantas receitas foram preparadas antes do dia delas.
+- **Receitas em partes.** Quando a receita tem partes, como *Massa* e *Recheio*, cada parte fica separada, com o seu título e na ordem do vídeo. A lista e os ingredientes numa linha mostram as partes (*massa: 3 ovos, 2 xícaras de farinha; recheio: …*).
+- **Nada pula ao passar o mouse.** No editor de modelos e em **Minhas variáveis**, a dica e o exemplo têm um espaço fixo: passar o mouse pelos botões não empurra mais o resto da janela.
+- **Janelas mais leves.** Aumentar, diminuir e trocar de tela ficou mais rápido e sem rastros na tela: o programa só redesenha o que realmente mudou.
+
 ## [3.15.0] — 2026-12-04
 
 - **Ingredientes numa linha.** Uma palavra mágica nova, *{ingredientes_linha}*, coloca os ingredientes numa frase só, separados por vírgula (*3 ovos, 2 xícaras de farinha, 1 colher de fermento*), para usar no meio de um texto. Ela nunca leva o aviso CONFERIR LISTA. Fica entre as palavras mágicas do editor de modelos e de *Minhas variáveis*.
