@@ -17,31 +17,27 @@ def done(code=0, out=b'', err=b''):
 
 
 class WordTests(unittest.TestCase):
-    def test_word_shows_its_own_print_window_and_waits_for_the_pages(self):
-        script = printing.WORD_PRINT_SCRIPT
-        self.assertIn('Dialogs.Item(88).Show()', script)  # printer, copies, pages
-        self.assertIn('BackgroundPrintingStatus', script)  # closing early would cancel the pages
-        self.assertIn('$env:ESQ_PRINT_DOCX', script)
-        self.assertIn('$word.Quit()', script)
-        self.assertNotIn('ActivePrinter', script)  # never changes her default printer
-
     def test_results(self):
-        seen = []
+        shown = []
+        self.assertTrue(
+            printing.print_with_word(Path('C:/Receitas/Pão.docx'), show=lambda d, t: shown.append(d))
+        )
+        self.assertEqual(shown, [str(Path('C:/Receitas/Pão.docx'))])
 
-        def run(command, env=None, **_):
-            seen.append(env['ESQ_PRINT_DOCX'])
-            return done()
+        def missing(*_):
+            raise printing.WordMissing()
 
-        with patch.object(printing.pdf, 'powershell', return_value=Path('powershell.exe')):
-            self.assertTrue(printing.print_with_word(Path('C:/Receitas/Pão.docx'), run=run))
-            self.assertEqual(seen, [str(Path('C:/Receitas/Pão.docx'))])
-            missing = done(1, err=b'Retrieving the COM class factory failed 80040154')
-            self.assertFalse(printing.print_with_word(Path('x.docx'), run=lambda *a, **k: missing))
+        def broken(*_):
+            raise RuntimeError('impressora')
+
+        def stuck(*_):
+            raise printing.WordStuck()
+
+        self.assertFalse(printing.print_with_word(Path('x.docx'), show=missing))
+        for failing in (broken, stuck):
             with self.assertRaises(AppError) as caught:
-                printing.print_with_word(Path('x.docx'), run=lambda *a, **k: done(1))
+                printing.print_with_word(Path('x.docx'), show=failing)
             self.assertEqual(caught.exception.kind, 'print_failed')
-        with patch.object(printing.pdf, 'powershell', return_value=None):
-            self.assertFalse(printing.print_with_word(Path('x.docx')))
 
 
 class SystemPrintingTests(unittest.TestCase):

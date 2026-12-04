@@ -66,7 +66,8 @@ class WhereTheNameLives(unittest.TestCase):
     def test_docs_describe_the_installer_handoff_not_a_hidden_helper(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
         self.assertNotIn('hidden PowerShell', readme)
-        self.assertIn('/CLOSEAPPLICATIONS', readme)
+        self.assertIn('/UPDATE=1', readme)
+        self.assertNotIn('/SILENT', readme)
 
 
 if __name__ == '__main__':

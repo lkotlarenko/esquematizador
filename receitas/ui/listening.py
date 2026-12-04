@@ -1,7 +1,6 @@
 """Listening to videos without a list: the one-time question, background download and updates."""
 
 import os
-import threading
 
 from receitas.errors import RETRY, AppError
 from receitas.services.components import Components
@@ -25,12 +24,14 @@ class ListeningMixin:
         return bool(os.environ.get('ESQUEMATIZADOR_OFFLINE'))
 
     def listening_startup(self):
-        """At startup: delete leftover audio and, if the pieces exist, refresh them quietly."""
+        """At startup: delete leftover audio and tidy the pieces' folder.
+
+        Nothing is downloaded here: the pieces are refreshed only while a search she started
+        needs them (``services/listen.py``). A program that downloads and runs new programs by
+        itself in the background is what antivirus programs flag as a "downloader"."""
         prune_temp(self.home)
         Components(self.home).clean_leftovers()
         self.migrate_audio_consent()
-        if not self.offline() and self.listening_allowed() and Components(self.home).ready():
-            threading.Thread(target=Components(self.home).update, daemon=True).start()
 
     def listening_allowed(self):
         """Audio may be transcribed (she said yes once, or chose it in Configurações)."""

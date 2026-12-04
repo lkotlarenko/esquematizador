@@ -271,7 +271,14 @@ def download_with_repair(
     progress: Callable[..., Any] | None = None,
     step: Callable[..., Any] | None = None,
 ) -> Path:
-    """Download the audio; if a piece turns out to be broken, repair it once and try again."""
+    """Download the audio; if a piece turns out to be broken, repair it once and try again.
+
+    The pieces are refreshed here, at most every few days, while the search she started needs
+    them (never in the background on their own)."""
+    if hasattr(components, 'update'):
+        if step and components.update_due():
+            step('Conferindo as peças para ouvir os vídeos…')
+        components.update()  # never raises; does nothing when not due
     try:
         return download_audio(video_id, components, folder, cancel, progress)
     except AppError as exc:

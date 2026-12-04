@@ -46,6 +46,15 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install locked dependencies
         run: python -m pip install --require-hashes --no-deps -r requirements.lock -r installer/requirements-build.lock
+      - name: Build PyInstaller's starter program from source
+        # The prebuilt starter that ships with PyInstaller is shared by countless programs (some of
+        # them malicious), so antivirus programs learn to distrust it. Compiling it here, from the
+        # same hash-checked source release, gives this app a starter of its own.
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: '1'
+        run: |
+          python -m pip install --require-hashes --no-deps --force-reinstall --no-binary pyinstaller -r installer/requirements-build.lock
+          python installer/build.py bootloader-check
       - name: Build the program folder (--onedir)
         run: python installer/build.py app
       - name: Check that the program starts

@@ -1,7 +1,8 @@
 """Imprimir with a choice of printer and number of copies.
 
 * **Windows:** Word opens the document and shows its own print window (printer, copies, pages),
-  the one she already knows; when she prints or cancels, Word closes by itself. Without Word, the
+  the one she already knows; when she prints or cancels, Word closes by itself (``system/word.py``,
+  asked directly from this program). Without Word, the
   document goes to the default printer through Windows (``desktop.print_file``).
 * **macOS and Linux:** the app shows a small window with the printers this computer knows and the
   number of copies, makes a PDF of the document in a temporary folder (with LibreOffice) and hands
@@ -24,28 +25,11 @@ from typing import Any
 
 from receitas.documents import pdf
 from receitas.errors import AppError
+from receitas.system.word import WordMissing, WordStuck, show_print_window
 
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 CHOOSING = 15 * 60  # seconds she may take in Word's print window
 MAX_COPIES = 20
-
-# Word shows its print window (wdDialogFilePrint = 88) for the document, read-only; after she
-# prints, the script waits for Word to finish sending the pages (closing earlier would cancel
-# them), then Word closes. The file name travels in an environment variable (accents intact).
-WORD_PRINT_SCRIPT = '; '.join(
-    [
-        "$ErrorActionPreference = 'Stop'",
-        '$word = New-Object -ComObject Word.Application',
-        'try { $word.Visible = $true',
-        '$doc = $word.Documents.Open($env:ESQ_PRINT_DOCX, $false, $true)',
-        '$doc.Activate()',
-        '[void]$word.Dialogs.Item(88).Show()',
-        '$waited = 0',
-        'while ($word.BackgroundPrintingStatus -gt 0 -and $waited -lt 120) '
-        '{ Start-Sleep -Seconds 1; $waited++ }',
-        '$doc.Close($false) } finally { $word.Quit() }',
-    ]
-)
 
 
 def uses_word() -> bool:
@@ -53,51 +37,19 @@ def uses_word() -> bool:
     return sys.platform == 'win32'
 
 
-def allow_word_in_front() -> None:
-    """Let the Word that opens next come to the front (Windows keeps other programs behind the one
-    she is using, so the print window could open hidden behind this one)."""
-    if sys.platform != 'win32':
-        return
-    try:
-        import ctypes
-
-        ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
-    except (AttributeError, OSError):
-        pass
-
-
-def word_print_command(shell: Path) -> list[str]:
-    """How PowerShell is asked to run ``WORD_PRINT_SCRIPT``."""
-    return [str(shell), '-NoProfile', '-NonInteractive', '-Command', WORD_PRINT_SCRIPT]
-
-
-def print_with_word(docx: Path, run: Callable[..., Any] = subprocess.run) -> bool:
+def print_with_word(docx: Path, show: Callable[..., None] | None = None) -> bool:
     """Show Word's print window for the document. False when this computer has no Word.
 
     Raises ``AppError('print_failed')`` when Word is there but couldn't print.
     """
-    shell = pdf.powershell()
-    if shell is None:
-        return False
-    env = dict(os.environ, ESQ_PRINT_DOCX=str(docx))
-    allow_word_in_front()
     try:
-        result = run(
-            word_print_command(shell),
-            capture_output=True,
-            timeout=CHOOSING,
-            creationflags=NO_WINDOW,
-            check=False,
-            env=env,
-        )
-    except subprocess.TimeoutExpired:
+        (show or show_print_window)(str(docx), CHOOSING)
+    except WordMissing:
+        return False
+    except WordStuck:
         raise AppError('print_failed', detail='word print window open too long') from None
-    except OSError as exc:
+    except Exception as exc:
         raise AppError('print_failed', detail=type(exc).__name__) from None
-    if result.returncode:
-        if b'80040154' in (result.stderr or b'') + (result.stdout or b''):
-            return False  # Word isn't installed (the same code in every language)
-        raise AppError('print_failed', detail=f'word print exit {result.returncode}')
     return True
 
 

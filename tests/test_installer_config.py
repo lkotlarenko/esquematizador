@@ -64,6 +64,31 @@ class InnoSetupTests(unittest.TestCase):
         self.assertIn(f'#define AppUserModelID "{APP_ID}"', self.text)
         self.assertIn('Opções avançadas', self.text)
 
+    def test_update_form_is_visible_and_short(self):
+        self.assertIn("ExpandConstant('{param:update|0}') = '1'", self.text)
+        for page in ('wpWelcome', 'wpInfoBefore', 'AdvancedPage.ID', 'wpSelectDir', 'wpSelectTasks'):
+            self.assertIn(page, self.text.split('function ShouldSkipPage')[1].split('end;')[0])
+        self.assertIn("CustomMessage('UpdateReady')", self.text)  # "Clique em Instalar"
+        self.assertIn('postinstall skipifsilent; Check: not ShouldRelaunch', self.text)  # never opens twice
+
+    def test_antivirus_hygiene(self):
+        # Standard, non-solid compression (maximum solid packing looks like a packer to heuristics)
+        # and complete version information, consistent with the program's own.
+        self.assertEqual(self.setting('Compression'), 'lzma2')
+        self.assertEqual(self.setting('SolidCompression'), 'no')
+        for key in (
+            'VersionInfoCompany',
+            'VersionInfoCopyright',
+            'VersionInfoDescription',
+            'VersionInfoProductName',
+            'VersionInfoVersion',
+            'VersionInfoProductVersion',
+            'VersionInfoOriginalFileName',
+        ):
+            self.assertTrue(self.setting(key), key)
+        self.assertEqual(self.setting('VersionInfoCompany'), self.setting('AppPublisher'))
+        self.assertEqual(self.setting('VersionInfoOriginalFileName'), NATIVE_ASSETS['windows'])
+
     def test_silent_update_reopens_the_app(self):
         self.assertIn("ExpandConstant('{param:relaunch|0}') = '1'", self.text)
         self.assertIn('Check: ShouldRelaunch', self.text)
@@ -107,6 +132,44 @@ class PyInstallerTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 build.fetch_pinned('https://example.test/tool', '0' * 64, Path(d) / 'tool')
             self.assertFalse((Path(d) / 'tool').exists())
+
+
+class BootloaderTests(unittest.TestCase):
+    def test_windows_build_compiles_pyinstallers_starter_from_source(self):
+        windows = workflow('package.yml')['jobs']['windows']['steps']
+        names = [step.get('name', '') for step in windows]
+        compile_step = next(step for step in windows if 'starter program from source' in step.get('name', ''))
+        self.assertEqual(compile_step['env']['PYINSTALLER_COMPILE_BOOTLOADER'], '1')
+        self.assertIn('--no-binary pyinstaller', compile_step['run'])
+        self.assertIn('--require-hashes', compile_step['run'])
+        self.assertIn('bootloader-check', compile_step['run'])
+        self.assertLess(names.index(compile_step['name']), names.index('Build the program folder (--onedir)'))
+
+    def test_bootloader_check_refuses_the_prebuilt_starter(self):
+        import os
+        import tempfile
+        import time
+        import types
+
+        with tempfile.TemporaryDirectory() as d:
+            package = Path(d) / 'PyInstaller'
+            folder = package / 'bootloader' / 'Windows-64bit-intel'
+            folder.mkdir(parents=True)
+            for name in ('run.exe', 'runw.exe'):
+                (folder / name).write_bytes(b'MZ')
+            fake = types.SimpleNamespace(__file__=str(package / '__init__.py'))
+            with patch.dict('sys.modules', {'PyInstaller': fake}):
+                build.bootloader_check()  # just compiled: fine
+                old = time.time() - 3 * 24 * 3600
+                for name in ('run.exe', 'runw.exe'):
+                    os.utime(folder / name, (old, old))
+                with self.assertRaises(SystemExit):
+                    build.bootloader_check()
+
+    def test_lock_has_the_source_release_to_compile_from(self):
+        text = (ROOT / 'installer' / 'requirements-build.lock').read_text(encoding='utf-8')
+        block = text.split('pyinstaller==', 1)[1].split('\n\n')[0]
+        self.assertGreaterEqual(block.count('--hash=sha256:'), 2)
 
 
 class LinuxDesktopTests(unittest.TestCase):

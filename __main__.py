@@ -32,6 +32,9 @@ def main():
             if sys.platform == 'win32' and icon_file() is None:
                 # The titlebar and taskbar icon must ship with the app (multi-size .ico).
                 raise FileNotFoundError('Receitas.ico')
+            if sys.platform == 'win32':
+                import comtypes.client  # noqa: F401  # Word for PDFs and printing must ship too
+                import docx  # noqa: F401  # loaded later, when a document is made
             print(f'Esquematizador {__version__}: importacao OK')
             return 0
         run()

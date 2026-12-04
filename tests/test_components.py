@@ -77,6 +77,14 @@ class ParseSums(unittest.TestCase):
             self.assertIsNone(comp.digest_of(asset))
 
 
+def folder_zip(entries):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        for name, data in entries.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
 class FakeWeb:
     """Two GitHub releases served from memory; counts downloads."""
 
@@ -85,6 +93,8 @@ class FakeWeb:
         self.deno_name = comp.deno_asset(system, 'x64')
         program = 'deno.exe' if system.startswith('win') else 'deno'
         self.archive = zipped(program, deno)
+        if system.startswith('win'):  # yt-dlp's folder version: the program and its files
+            ytdlp = folder_zip({'yt-dlp.exe': ytdlp, '_internal/base_library.zip': b'biblioteca'})
         self.files = {
             'https://x/yt': ytdlp,
             'https://x/deno.zip': self.archive,
@@ -180,7 +190,51 @@ class Install(unittest.TestCase):
         self.assertTrue(pieces.ready())
         self.assertEqual(pieces.deno.name, 'deno.exe')
         self.assertEqual(pieces.deno.read_bytes(), b'deno-program')
+        # yt-dlp's folder version, never the single self-unpacking yt-dlp.exe
+        self.assertEqual(pieces.ytdlp, pieces.folder / 'yt-dlp' / 'yt-dlp.exe')
+        self.assertEqual(pieces.ytdlp.read_bytes(), b'yt-dlp-program')
+        self.assertTrue((pieces.folder / 'yt-dlp' / '_internal' / 'base_library.zip').is_file())
         self.assertEqual(sorted(self.ran), ['deno.exe', 'yt-dlp.exe'])  # both started once
+        self.assertEqual(
+            sorted(p.name for p in pieces.folder.iterdir()), ['deno.exe', 'pecas.json', 'yt-dlp']
+        )
+
+    def test_an_archive_entry_outside_its_folder_is_refused(self):
+        evil = folder_zip({'yt-dlp.exe': b'x', '../fora.exe': b'mal'})
+        web = FakeWeb('win32')
+        web.files['https://x/yt'] = evil
+        web.files['https://x/SHA2-256SUMS'] = f'{sha(evil)}  {web.ytdlp_name}\n'.encode()
+        web.digests = False
+        pieces = self.pieces('win32')
+        with patch.object(comp.requests, 'get', side_effect=web.get), self.assertRaises(AppError) as caught:
+            pieces.install()
+        self.assertEqual(caught.exception.kind, 'components_damaged')
+        self.assertFalse((pieces.folder.parent / 'fora.exe').exists())
+
+    def test_old_single_file_and_old_place_are_tidied(self):
+        pieces = self.pieces('win32')
+        pieces.folder.mkdir(parents=True, exist_ok=True)
+        (pieces.folder / 'yt-dlp.exe').write_bytes(b'antigo')  # the self-unpacking one from before
+        pieces.clean_leftovers()
+        self.assertFalse((pieces.folder / 'yt-dlp.exe').exists())
+
+    def test_windows_pieces_live_in_this_computers_own_folder(self):
+        local = self.home / 'Local'
+        with (
+            patch.dict(comp.os.environ, {'LOCALAPPDATA': str(local)}),
+            patch('receitas.config.store.app_home', return_value=self.home / 'Roaming'),
+        ):
+            usual = comp.components_folder(self.home / 'Roaming', 'win32')
+            other = comp.components_folder(self.home / 'teste', 'win32')
+            old = self.home / 'Roaming' / comp.FOLDER
+            old.mkdir(parents=True)
+            (old / 'deno.exe').write_bytes(b'd')
+            moved = comp.Components(self.home / 'Roaming', system='win32', check=lambda p: True)
+            moved.clean_leftovers()
+        self.assertEqual(usual, local / 'EsquematizadorReceitas' / 'Componentes')
+        self.assertEqual(other, self.home / 'teste' / comp.FOLDER)  # tests and development stay apart
+        self.assertEqual((usual / 'deno.exe').read_bytes(), b'd')
+        self.assertFalse(old.exists())
 
     def test_windows_powershell_sums_work_without_digests(self):
         """The 3.6.0 bug: Deno's Windows sums file is PowerShell output, not "<hash>  <name>"."""

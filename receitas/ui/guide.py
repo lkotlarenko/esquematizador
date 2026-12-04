@@ -108,7 +108,8 @@ GUIDE = [
         'Também em Configurações: o tamanho das letras e o tema claro ou escuro (Aparência), a pasta dos documentos '
         '(Rotina) e o Google Drive.\n\n'
         'Quando sai uma versão nova, o programa avisa. Em "Atualizar agora", ele baixa e confere a versão nova e abre '
-        'o instalador, que fecha o programa, atualiza e abre de novo. Seus ajustes e receitas continuam do mesmo jeito.\n\n'
+        'o instalador: é só clicar em "Instalar", e o programa é atualizado e abre de novo. Seus ajustes e receitas '
+        'continuam do mesmo jeito.\n\n'
         'Se algo der errado, o programa explica o que aconteceu e o que tentar, com um botão para tentar de novo.\n\n'
         'Atalhos: Ctrl+Enter começa a busca · Ctrl+S salva a correção · F1 abre este guia.',
     ),

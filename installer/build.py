@@ -2,6 +2,7 @@
 
   python installer/build.py app        # PyInstaller --onedir app (dist/Esquematizador[.app])
   python installer/build.py smoke      # start the built app with --check
+  python installer/build.py bootloader-check   # Windows: PyInstaller's starter was compiled here
   python installer/build.py windows    # Inno Setup → dist/Esquematizador-Instalador-Windows.exe
   python installer/build.py macos      # dist/Esquematizador-Instalador-macOS.dmg
   python installer/build.py linux      # dist/Esquematizador-Linux.AppImage
@@ -139,6 +140,29 @@ def app_executable():
     return DIST / APP_NAME / APP_NAME
 
 
+def bootloader_check(max_age_hours=6):
+    """Windows: refuse to build with PyInstaller's prebuilt starter program.
+
+    The release workflow compiles it from source right before building (see package.yml); a starter
+    older than a few hours means the stock prebuilt one, shared by countless other programs, is
+    still in place.
+    """
+    import time
+
+    import PyInstaller
+
+    folder = Path(PyInstaller.__file__).parent / 'bootloader' / 'Windows-64bit-intel'
+    starters = [folder / name for name in ('run.exe', 'runw.exe')]
+    missing = [p.name for p in starters if not p.is_file()]
+    if missing:
+        raise SystemExit(f'PyInstaller starter missing: {missing}')
+    for path in starters:
+        age = (time.time() - path.stat().st_mtime) / 3600
+        print(f'{path.name}: sha256 {sha256(path)} built {age:.1f} h ago', flush=True)
+        if age > max_age_hours:
+            raise SystemExit(f'{path.name} was not compiled in this build (prebuilt starter still in place)')
+
+
 def smoke():
     """The packaged app must start and import everything (no window is opened)."""
     run([app_executable(), '--check'])
@@ -219,6 +243,7 @@ def main(argv):
     actions = {
         'app': build_app,
         'smoke': smoke,
+        'bootloader-check': bootloader_check,
         'windows': build_windows,
         'macos': build_macos,
         'linux': build_linux,

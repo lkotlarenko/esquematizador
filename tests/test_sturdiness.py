@@ -12,9 +12,9 @@ from unittest.mock import patch
 
 from receitas.config import store
 from receitas.config.store import ConfigStore, open_keys, seal_keys
-from receitas.documents import pdf
 from receitas.services import http
 from receitas.storage import index
+from receitas.system import word
 from receitas.ui import cards
 from receitas.update import installer
 
@@ -65,44 +65,67 @@ class DayIndexTests(unittest.TestCase):
         self.assertEqual(index.saved_days(self.home), ['2026-01-02'])
 
 
-class PdfCleanupTests(unittest.TestCase):
-    def test_reads_the_word_it_started(self):
-        self.assertEqual(pdf.word_pids(b'algo\nWORD_PID 12,34\n'), [12, 34])
-        self.assertEqual(pdf.word_pids('WORD_PID \n'), [])
-        self.assertEqual(pdf.word_pids(None), [])
+class WordCleanupTests(unittest.TestCase):
+    """A stuck Word is closed (only the one started for the PDF or the print window)."""
 
-    def test_closes_only_that_word_and_survives_one_already_gone(self):
-        killed = []
+    def test_closes_only_the_word_it_started_when_stuck(self):
+        running = [{100}]  # her own Word, open before
+        closed = []
 
+        def opener():
+            running.append({100, 200})
+            return SimpleWord(hang=True)
+
+        with self.assertRaises(word.WordStuck):
+            word.with_word(
+                lambda w, started: w.wait(),
+                timeout=0.3,
+                opener=opener,
+                processes=lambda: running[-1],
+                finish=lambda: None,
+                closer=lambda pids: closed.append(set(pids)) or [],
+            )
+        self.assertEqual(closed, [{200}])
+
+    def test_word_always_quits_and_errors_come_back(self):
+        app = SimpleWord()
+        with self.assertRaises(ValueError):
+            word.with_word(
+                lambda w, started: (_ for _ in ()).throw(ValueError('documento')),
+                timeout=5,
+                opener=lambda: app,
+                processes=set,
+                finish=lambda: None,
+            )
+        self.assertTrue(app.quit_called)
+
+    def test_no_word_installed(self):
+        def missing():
+            raise OSError(-2147221164, 'Classe não registrada')
+
+        with self.assertRaises(word.WordMissing):
+            word.with_word(lambda w, s: None, timeout=5, opener=missing, processes=set, finish=lambda: None)
+
+    def test_close_processes_survives_one_already_gone(self):
         def kill(pid, sig):
             if pid == 34:
-                raise OSError('gone')
-            killed.append(pid)
+                raise ProcessLookupError()
 
-        self.assertEqual(pdf.close_word(b'WORD_PID 12,34', kill=kill), [12])
-        self.assertEqual(killed, [12])
+        self.assertEqual(word.close_processes({12, 34}, kill=kill), [12])
 
-    def test_stuck_export_closes_hidden_word(self):
-        import subprocess
 
-        def run(*args, **kwargs):
-            raise subprocess.TimeoutExpired('powershell', 1, output=b'WORD_PID 777')
+class SimpleWord:
+    def __init__(self, hang=False):
+        self.hang = hang
+        self.quit_called = False
+        self.release = threading.Event()
 
-        with tempfile.TemporaryDirectory() as d:
-            docx = Path(d) / 'Receita.docx'
-            docx.write_bytes(b'x')
-            with (
-                patch.object(pdf, 'powershell', return_value=Path('powershell.exe')),
-                patch.object(pdf, 'close_word') as close,
-            ):
-                with self.assertRaises(pdf.TookTooLong) as caught:
-                    pdf.save_pdf(docx, run=run)
-            close.assert_called_once_with(b'WORD_PID 777')
-            self.assertEqual(caught.exception.kind, 'pdf_failed')
+    def wait(self):
+        if self.hang:
+            self.release.wait(2)
 
-    def test_script_records_word_started_by_it(self):
-        self.assertIn('WORD_PID', pdf.WORD_SCRIPT)
-        self.assertIn('$before', pdf.WORD_SCRIPT)
+    def Quit(self, _save=0):  # noqa: N802 (Word's name)
+        self.quit_called = True
 
 
 class UpdateHandOverTests(unittest.TestCase):

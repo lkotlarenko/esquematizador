@@ -16,6 +16,8 @@ dependencies = [
     "google-api-python-client>=2.160,<3",
     "google-auth-oauthlib>=1.2,<2",
     "pillow>=10.4,<13",
+    # Windows: Word is asked directly for PDFs and its print window (no PowerShell).
+    "comtypes>=1.4.17,<2; sys_platform == 'win32'",
 ]
 
 [project.urls]

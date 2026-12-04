@@ -131,11 +131,34 @@ def machine() -> str:
     return 'arm64' if arch in ('arm64', 'aarch64') else 'x64'
 
 
+def components_folder(home: Path | str, system: str | None = None) -> Path:
+    """Where the pieces live: on Windows, this computer's own app folder (``%LOCALAPPDATA%``, which
+    Windows never copies between computers), next to the update cache; elsewhere, and for any data
+    folder other than the usual one (tests, development), inside the data folder."""
+    system = system or sys.platform
+    local = os.environ.get('LOCALAPPDATA', '')
+    if system.startswith('win') and local:
+        from receitas.config.store import app_home
+
+        try:
+            usual = Path(home).resolve() == app_home().resolve()
+        except OSError:
+            usual = False
+        if usual:
+            return Path(local) / 'EsquematizadorReceitas' / 'Componentes'
+    return Path(home) / FOLDER
+
+
 def ytdlp_asset(system: str | None = None, arch: str | None = None) -> str:
-    """The yt-dlp download that fits this system."""
+    """The yt-dlp download that fits this system.
+
+    On Windows, the folder version (a ``.zip`` with the program and its files), not the single
+    ``yt-dlp.exe`` that unpacks itself every time it starts: self-unpacking programs are what
+    antivirus programs distrust most, and the folder version also starts faster.
+    """
     system, arch = system or sys.platform, arch or machine()
     if system.startswith('win'):
-        return 'yt-dlp_arm64.exe' if arch == 'arm64' else 'yt-dlp.exe'
+        return 'yt-dlp_win_arm64.zip' if arch == 'arm64' else 'yt-dlp_win.zip'
     if system == 'darwin':
         return 'yt-dlp_macos'
     return 'yt-dlp_linux_aarch64' if arch == 'arm64' else 'yt-dlp_linux'
@@ -166,12 +189,15 @@ class Components:
         arch: str | None = None,
         check: Callable[..., Any] | None = None,
     ) -> None:
-        self.folder = Path(home) / FOLDER
         self.system = system or sys.platform
+        self.old_folder = Path(home) / FOLDER
+        self.folder = components_folder(home, self.system)
         self.arch = arch or machine()
         self.check = check or smoke_test
-        exe = '.exe' if self.system.startswith('win') else ''
-        self.ytdlp = self.folder / f'yt-dlp{exe}'
+        windows = self.system.startswith('win')
+        exe = '.exe' if windows else ''
+        # Windows: yt-dlp's folder version lives in its own folder (yt-dlp/yt-dlp.exe + _internal).
+        self.ytdlp = self.folder / 'yt-dlp' / 'yt-dlp.exe' if windows else self.folder / 'yt-dlp'
         self.deno = self.folder / f'deno{exe}'
         self.state_path = self.folder / 'pecas.json'
 
@@ -218,15 +244,35 @@ class Components:
         return f'Peças prontas ✓ (conferidas em {when})'
 
     def clean_leftovers(self) -> None:
-        """Half-finished downloads from an interrupted run."""
+        """Half-finished downloads from an interrupted run, and what older versions left."""
+        self.move_from_old_place()
         if not self.folder.is_dir():
             return
         for path in self.folder.iterdir():
-            if path.suffix in ('.part', '.novo') or path.name.endswith('.zip'):
+            old_single_file = self.system.startswith('win') and path.name == 'yt-dlp.exe'
+            if path.suffix in ('.part', '.novo') or path.name.endswith('.zip') or old_single_file:
                 try:
-                    path.unlink()
+                    if path.is_dir():
+                        shutil.rmtree(path)
+                    else:
+                        path.unlink()
                 except OSError:
                     pass
+
+    def move_from_old_place(self) -> None:
+        """Before 3.15 the pieces lived in the settings folder (which Windows copies between
+        computers); now they live in this computer's own folder. Move them once."""
+        old = self.old_folder
+        if old == self.folder or not old.is_dir():
+            return
+        try:
+            if self.folder.exists():
+                shutil.rmtree(old)
+            else:
+                self.folder.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(old), str(self.folder))
+        except OSError:
+            pass  # they are simply downloaded again in the new place when needed
 
     # --- health ------------------------------------------------------------------
     @staticmethod
@@ -256,7 +302,10 @@ class Components:
     def forget(self, path: Path) -> None:
         """Delete a broken piece so the next step downloads it again."""
         try:
-            path.unlink()
+            if path == self.ytdlp and path.parent != self.folder:
+                shutil.rmtree(path.parent)  # yt-dlp's folder version: the whole folder
+            else:
+                path.unlink()
         except FileNotFoundError:
             pass
         except OSError:
@@ -440,12 +489,43 @@ class Components:
         if name not in assets:
             raise AppError('components_failed', detail=f'yt-dlp asset missing: {name}')
         expected = self.expected_hash(assets, name, ('SHA2-256SUMS',))
-        part = self._fetch_verified(
-            assets[name]['browser_download_url'], self.ytdlp, expected, progress, cancel, share
-        )
-        os.replace(part, self.ytdlp)
+        if not name.endswith('.zip'):
+            part = self._fetch_verified(
+                assets[name]['browser_download_url'], self.ytdlp, expected, progress, cancel, share
+            )
+            os.replace(part, self.ytdlp)
+        else:
+            part = self._fetch_verified(
+                assets[name]['browser_download_url'], self.folder / name, expected, progress, cancel, share
+            )
+            try:
+                self._unpack_folder(part, self.ytdlp.parent, self.ytdlp.name)
+            finally:
+                part.unlink(missing_ok=True)
         self._finish(self.ytdlp, 'ytdlp', tag)
         return tag
+
+    @staticmethod
+    def _unpack_folder(archive_path: Path, target: Path, program: str) -> None:
+        """Put a verified ``.zip`` in place as a folder (every entry must stay inside it)."""
+        staged = target.with_name(target.name + '.novo')
+        shutil.rmtree(staged, ignore_errors=True)
+        try:
+            with zipfile.ZipFile(archive_path) as archive:
+                root = staged.resolve()
+                for member in archive.infolist():
+                    destination = (staged / member.filename).resolve()
+                    if destination != root and root not in destination.parents:
+                        raise AppError('components_damaged', detail='archive entry outside its folder')
+                archive.extractall(staged)
+            if not (staged / program).is_file():
+                raise AppError('components_damaged', detail=f'archive without {program}')
+            shutil.rmtree(target, ignore_errors=True)
+            os.replace(staged, target)
+        except zipfile.BadZipFile:
+            raise AppError('components_damaged', detail='archive damaged') from None
+        finally:
+            shutil.rmtree(staged, ignore_errors=True)
 
     def install_deno(
         self,

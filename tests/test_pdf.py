@@ -11,16 +11,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from receitas.documents import pdf
-from receitas.documents.pdf import (
-    WORD_SCRIPT,
-    libreoffice,
-    pdf_path,
-    save_pdf,
-    word_command,
-    word_environment,
-)
+from receitas.documents.pdf import libreoffice, pdf_path, save_pdf
 from receitas.documents.writer import save_document
 from receitas.errors import AppError
+from receitas.system.word import WordMissing, WordStuck
 
 
 def document(folder):
@@ -47,62 +41,62 @@ class Unit(unittest.TestCase):
         first.write_bytes(b'%PDF')
         self.assertEqual(pdf_path(self.docx).name, 'Bolo de fubá (2).pdf')
 
-    def test_word_is_asked_plainly_and_always_closed(self):
-        # A fixed, readable script: no encoded command, no hidden-window switch (antivirus programs
-        # treat those as warning signs), and the file names travel in environment variables.
-        command = word_command(Path('powershell.exe'))
-        self.assertEqual(command[:4], ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command'])
-        self.assertNotIn('-EncodedCommand', command)
-        self.assertNotIn('-WindowStyle', command)
-        self.assertIn('Open($env:ESQ_WORD_DOCX, $false, $true)', WORD_SCRIPT)  # opened read-only
-        self.assertIn('ExportAsFixedFormat($env:ESQ_WORD_PDF, 17)', WORD_SCRIPT)
-        self.assertIn('$word.Quit()', WORD_SCRIPT.split('finally')[1])
-        docx = Path("C:/Pasta D'Ávila/a.docx")
-        env = word_environment(docx, docx.with_suffix('.pdf'))
-        self.assertEqual(env['ESQ_WORD_DOCX'], str(docx))  # accents and apostrophes untouched
-        self.assertTrue(env['ESQ_WORD_PDF'].endswith('a.pdf'))
+    def test_windows_asks_word_directly(self):
+        # No PowerShell and no script: Word is asked from inside the program (system/word.py).
+        asked = []
 
-    def test_windows_uses_word(self):
-        def fake_run(command, env=None, **_):
-            self.assertIn('Word.Application', command[-1])
-            self.assertEqual(env['ESQ_WORD_DOCX'], str(self.docx))
-            pdf_path(self.docx).write_bytes(b'%PDF-1.7')
-            return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
+        def word(docx, target, timeout):
+            asked.append((docx, target))
+            Path(target).write_bytes(b'%PDF-1.7')
 
-        with patch.object(pdf, 'powershell', return_value=Path('powershell.exe')):
-            made = save_pdf(self.docx, run=fake_run)
+        made = save_pdf(self.docx, word=word)
         self.assertEqual(made.read_bytes(), b'%PDF-1.7')
+        self.assertEqual(asked, [(str(self.docx), str(pdf_path(self.docx).with_name(made.name)))])
 
     def test_windows_without_word_or_libreoffice(self):
-        missing = SimpleNamespace(returncode=1, stdout=b'', stderr=b'... 80040154 ...')
-        with (
-            patch.object(pdf, 'powershell', return_value=Path('powershell.exe')),
-            patch.object(pdf, 'libreoffice', return_value=None),
-        ):
-            with self.assertRaises(AppError) as caught:
-                save_pdf(self.docx, run=lambda *a, **k: missing)
+        def no_word(*_):
+            raise WordMissing()
+
+        with patch.object(pdf, 'libreoffice', return_value=None), self.assertRaises(AppError) as caught:
+            save_pdf(self.docx, word=no_word)
         self.assertEqual(caught.exception.kind, 'pdf_unavailable')
+
+    def test_stuck_word_is_explained(self):
+        def stuck(*_):
+            raise WordStuck()
+
+        with self.assertRaises(AppError) as caught:
+            save_pdf(self.docx, word=stuck)
+        self.assertEqual(caught.exception.kind, 'pdf_failed')
 
     def test_word_failure_falls_back_to_libreoffice(self):
         calls = []
 
+        def refused(*_):
+            calls.append('word')
+            raise RuntimeError('documento recusado')
+
         def fake_run(command, **_):
             calls.append(command[0])
-            if '--convert-to' in command:
-                out = Path(command[command.index('--outdir') + 1])
-                (out / (self.docx.stem + '.pdf')).write_bytes(b'%PDF')
-            return SimpleNamespace(returncode=1, stdout=b'', stderr=b'')
+            out = Path(command[command.index('--outdir') + 1])
+            (out / (self.docx.stem + '.pdf')).write_bytes(b'%PDF')
+            return SimpleNamespace(returncode=0, stdout=b'', stderr=b'')
 
-        with (
-            patch.object(pdf, 'powershell', return_value=Path('powershell.exe')),
-            patch.object(pdf, 'libreoffice', return_value=Path('soffice')),
-        ):
-            self.assertTrue(save_pdf(self.docx, run=fake_run).is_file())
-        self.assertEqual(calls, ['powershell.exe', 'soffice'])
+        with patch.object(pdf, 'libreoffice', return_value=Path('soffice')):
+            self.assertTrue(save_pdf(self.docx, run=fake_run, word=refused).is_file())
+        self.assertEqual(calls, ['word', 'soffice'])
+
+    def test_no_powershell_anywhere(self):
+        root = Path(__file__).resolve().parent.parent / 'receitas'
+        for path in root.rglob('*.py'):
+            text = path.read_text(encoding='utf-8').lower()
+            with self.subTest(file=path.name):
+                self.assertNotIn('powershell.exe', text)
+                self.assertNotIn('-comobject', text)
 
     def test_nothing_available_elsewhere(self):
         with (
-            patch.object(pdf, 'powershell', return_value=None),
+            patch.object(pdf, 'uses_word', return_value=False),
             patch.object(pdf, 'libreoffice', return_value=None),
         ):
             with self.assertRaises(AppError) as caught:
@@ -114,7 +108,7 @@ class Unit(unittest.TestCase):
             raise subprocess.TimeoutExpired('soffice', 1)
 
         with (
-            patch.object(pdf, 'powershell', return_value=None),
+            patch.object(pdf, 'uses_word', return_value=False),
             patch.object(pdf, 'libreoffice', return_value=Path('soffice')),
         ):
             with self.assertRaises(AppError) as caught:
@@ -155,7 +149,7 @@ class LibreOfficeTests(unittest.TestCase):
             docx = Path(d) / 'Bolo.docx'
             docx.write_bytes(b'x')
             with (
-                patch.object(pdf, 'powershell', return_value=None),
+                patch.object(pdf, 'uses_word', return_value=False),
                 patch.object(pdf, 'libreoffice', return_value=Path('soffice')),
             ):
                 self.assertTrue(save_pdf(docx, run=fake_run).is_file())

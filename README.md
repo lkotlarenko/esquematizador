@@ -192,7 +192,7 @@ Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de 
 
 ### Atualizações
 
-Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa a versão nova, confere se o arquivo chegou perfeito e abre o instalador de sempre. No Windows aparece uma janelinha de instalação: ela fecha o programa, atualiza e abre de novo sozinha. Se algo der errado no meio, a versão de antes volta e explica o que aconteceu. Seus ajustes, chaves, modelos e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
+Quando sair uma versão nova, o programa mostra a janela **Atualização encontrada**, com um resumo do que mudou. Clique em **Atualizar agora**: ele baixa a versão nova, confere se o arquivo chegou perfeito e abre o instalador de sempre. No Windows, o programa fecha e aparece a janela de instalação, já pronta: é só clicar em **Instalar**, e ele é atualizado e abre de novo sozinho. Se algo der errado no meio, a versão de antes volta e explica o que aconteceu. Seus ajustes, chaves, modelos e histórico ficam exatamente como estão. Se preferir, clique em **Depois**.
 
 Em **Configurações → Atualizações** você pode desligar a verificação automática ou procurar uma versão nova na hora.
 
@@ -375,7 +375,7 @@ git push origin vX.Y.Z
 
 | Installed as | Update |
 |---|---|
-| Windows installer | The installer is opened the normal Windows way (`os.startfile`, a visible window) with Inno Setup's standard switches `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /RELAUNCH=1 /LOG=…`. Setup (`CloseApplications=yes`, fixed `AppId`) closes the app, upgrades in place and reopens it. If it fails, Setup rolls back and reopens the old version with `--update-failed`, which shows the friendly error; the log is `instalacao.log` in the update cache. |
+| Windows installer | The installer is opened the normal Windows way (`os.startfile`, a visible window) in its short update form, `/SP- /UPDATE=1 /NORESTART /RELAUNCH=1 /LOG=…`: the first-install pages are skipped and she clicks **Instalar** herself (no silent or message-hiding switches). The app closes as Setup opens; Setup (`CloseApplications=yes`, fixed `AppId`) upgrades in place and reopens it. If it fails, Setup rolls back and reopens the old version with `--update-failed`, which shows the friendly error; the log is `instalacao.log` in the update cache. |
 | AppImage | The file is replaced in Python (old one kept as `.anterior` until the new version has started); the launcher `exec`s the new one after the app has closed and released its lock. |
 | macOS `.app` | `hdiutil`/`ditto` (plain argument lists) copy the new `.app` next to the old one and swap them, rolling back on failure; the launcher runs `open -n` on it after the app has closed. If the image can't be opened, nothing changes and the app explains why. |
 

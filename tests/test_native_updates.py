@@ -135,17 +135,13 @@ class WindowsInstallerTests(unittest.TestCase):
         popen.assert_not_called()  # no helper process of our own
         path, arguments, cwd = shell_open.call_args.args
         self.assertEqual((Path(path), Path(cwd)), (Path(prepared), self.root / 'cache'))
-        for switch in (
-            '/SILENT',
-            '/SUPPRESSMSGBOXES',
-            '/NORESTART',
-            '/CLOSEAPPLICATIONS',
-            '/RESTARTAPPLICATIONS',
-            '/RELAUNCH=1',
-        ):
+        for switch in ('/SP-', '/UPDATE=1', '/NORESTART', '/RELAUNCH=1'):
             self.assertIn(switch, arguments.split())
         self.assertIn('/LOG=', arguments)
-        self.assertNotIn('/VERYSILENT', arguments)  # she sees Setup's small progress window
+        # Setup opens as its visible window and she clicks Instalar: no silent or message-hiding
+        # switches (a program silently starting a downloaded installer looks like a dropper).
+        for hidden in ('/SILENT', '/VERYSILENT', '/SUPPRESSMSGBOXES'):
+            self.assertNotIn(hidden, arguments.split())
         self.assertEqual(sorted(p.name for p in (self.root / 'cache').iterdir()), [WINDOWS_INSTALLER])
 
     def test_corrupted_installer_is_refused(self):

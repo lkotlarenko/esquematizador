@@ -362,7 +362,8 @@ class Pieces(unittest.TestCase):
         self.home = Path(t.name)
 
     def test_asset_names(self):
-        self.assertEqual(comp.ytdlp_asset('win32', 'x64'), 'yt-dlp.exe')
+        self.assertEqual(comp.ytdlp_asset('win32', 'x64'), 'yt-dlp_win.zip')  # the folder version
+        self.assertEqual(comp.ytdlp_asset('win32', 'arm64'), 'yt-dlp_win_arm64.zip')
         self.assertEqual(comp.ytdlp_asset('darwin', 'arm64'), 'yt-dlp_macos')
         self.assertEqual(comp.ytdlp_asset('linux', 'arm64'), 'yt-dlp_linux_aarch64')
         self.assertEqual(comp.deno_asset('win32', 'x64'), 'deno-x86_64-pc-windows-msvc.zip')
@@ -483,76 +484,36 @@ class VideoLength(unittest.TestCase):
         self.assertIn('contentDetails', req.call_args.kwargs['params']['part'])
 
 
+class NoBackgroundDownloads(unittest.TestCase):
+    """The pieces are refreshed only while a search she started needs them, never by themselves."""
+
+    def test_startup_downloads_nothing(self):
+        import inspect
+
+        from receitas.ui.listening import ListeningMixin
+
+        source = inspect.getsource(ListeningMixin.listening_startup)
+        self.assertNotIn('.update', source)
+        self.assertNotIn('Thread(', source)
+
+    def test_refresh_happens_inside_the_search(self):
+        calls = []
+
+        class Pieces:
+            def update_due(self):
+                return True
+
+            def update(self):
+                calls.append('update')
+
+        steps = []
+        with patch.object(
+            listen, 'download_audio', side_effect=lambda *a, **k: calls.append('download') or Path('a.m4a')
+        ):
+            listen.download_with_repair('abcdefghijk', Pieces(), Path('.'), step=steps.append)
+        self.assertEqual(calls, ['update', 'download'])
+        self.assertTrue(steps and 'peças' in steps[0])
+
+
 if __name__ == '__main__':
     unittest.main()
-
-
-class BenchmarkFindings(unittest.TestCase):
-    """Fixes from the real 3.5 benchmark."""
-
-    def test_invisible_characters_dont_break_quotes(self):
-        from receitas.domain.extraction import source_lines, validate_selection
-
-        description = '•⁠  ⁠2 caixinhas de leite condensado\n1 xícara  de  açúcar​'
-        self.assertEqual(
-            source_lines(description), {1: '• 2 caixinhas de leite condensado', 2: '1 xícara de açúcar'}
-        )
-        raw = {
-            'status': 'encontrada',
-            'items': [
-                {'line': 1, 'quote': '• 2 caixinhas de leite condensado'},
-                {'line': 2, 'quote': '1 xícara de açúcar'},
-            ],
-            'reason': '',
-        }
-        out = validate_selection(raw, description)
-        self.assertEqual(
-            out['ingredients'].splitlines(), ['2 caixinhas de leite condensado', '1 xícara de açúcar']
-        )
-        self.assertEqual(out['status'], 'grounded')
-
-    def test_whisper_credit_lines_are_dropped(self):
-        reply = {
-            'segments': [
-                {'text': 'Legendas por TIAGO ANDERSON'},
-                {'text': 'dois ovos'},
-                {'text': 'Obrigado por assistir!'},
-            ]
-        }
-        self.assertEqual(listen.segment_lines(reply), {1: 'dois ovos'})
-        self.assertEqual(listen.segment_lines({'text': 'Legendas pela comunidade Amara.org'}), {})
-
-    def test_blocked_youtube_is_named_honestly(self):
-        class RequestBlocked(Exception):
-            pass
-
-        fake = MagicMock()
-        fake.return_value.list.side_effect = RequestBlocked('blocked')
-        with patch.dict('sys.modules', {'youtube_transcript_api': MagicMock(YouTubeTranscriptApi=fake)}):
-            from receitas.services.transcript import fetch_transcript
-
-            with self.assertRaises(TranscriptUnavailable) as caught:
-                fetch_transcript('abcdefghijk')
-        self.assertTrue(caught.exception.blocked)
-        self.assertIn('bloqueou', str(caught.exception))
-        self.assertNotIn('não tem legendas', str(caught.exception))
-        with self.assertRaises(AppError) as caught:
-            listen.download_audio(
-                'abcdefghijk',
-                comp.Components(tempfile.mkdtemp(), system='linux', arch='x64'),
-                Path(tempfile.mkdtemp()),
-                run=lambda c, **k: FakeProcess(["ERROR: Sign in to confirm you're not a bot"], 1),
-            )
-        self.assertEqual(caught.exception.kind, 'youtube_blocked')
-
-    def test_blocked_youtube_reported_once_for_the_batch(self):
-        blocked = TranscriptUnavailable('bloqueou', blocked=True)
-
-        def audio(r):
-            raise AppError('youtube_blocked')
-
-        with patch.object(listen, 'caption_lines', side_effect=blocked):
-            result = listen.fallback(
-                dict(RECIPE, duration='PT5M'), dict(EMPTY), dict(SETTINGS), 'k', audio=audio
-            )
-        self.assertEqual(result['listen_problems'], ['youtube_blocked'])

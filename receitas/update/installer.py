@@ -42,14 +42,14 @@ LINUX_APPIMAGE = NATIVE_ASSETS['appimage']
 UPDATABLE = ('windows', 'macos', 'appimage')
 WINDOWS_EXE = 'Esquematizador.exe'
 WINDOWS_LOG = 'instalacao.log'
-# Inno Setup's standard switches: a small progress window (no questions), close the running
-# app, install, and reopen it (/RELAUNCH=1 is read by our installer script).
+# The installer opens as its normal, visible window, in its short update form (/UPDATE=1, read by
+# our installer script: no first-install pages), and she clicks Instalar herself. No silent or
+# message-hiding switches: a program starting a freshly downloaded installer silently is exactly
+# what antivirus behaviour shields look for. /RELAUNCH=1 reopens the app when Setup finishes.
 WINDOWS_SWITCHES = (
-    '/SILENT',
-    '/SUPPRESSMSGBOXES',
+    '/SP-',
+    '/UPDATE=1',
     '/NORESTART',
-    '/CLOSEAPPLICATIONS',
-    '/RESTARTAPPLICATIONS',
     '/RELAUNCH=1',
 )
 UPDATE_FAILED_FLAG = '--update-failed'
@@ -433,11 +433,11 @@ class Installer:
             raise AppError(problem, detail=str(self.app_dir))
         download = self.download()
         self.verify(download)
-        self.progress(1.0, 'Tudo pronto. Reiniciando…')
+        self.progress(1.0, 'Tudo pronto. Vai abrir a janela de instalação: clique em Instalar.')
         return download
 
     def windows_arguments(self) -> list[str]:
-        """Inno Setup's standard upgrade switches, with its log in the update cache."""
+        """The installer's update form (visible, she clicks Instalar), with its log in the update cache."""
         return [*WINDOWS_SWITCHES, f'/LOG={self.work / WINDOWS_LOG}']
 
     def launch_apply(self, prepared: Path) -> None:
