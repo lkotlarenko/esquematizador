@@ -96,7 +96,7 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
    
    Está tudo certo? Clique em **Conferi e aprovo**. O programa já pula para a próxima (e, se foi sem querer, **Desfazer** no aviso volta atrás).
    
-   Muitas receitas com a etiqueta **Pronta**? **⋯ → Aprovar todas as prontas…** mostra quais são e aprova todas de uma vez, depois de perguntar. As outras continuam esperando por você.
+   Muitas receitas com a etiqueta **Pronta**? **Mais opções → Aprovar todas as prontas…** mostra quais são e aprova todas de uma vez, depois de perguntar. As outras continuam esperando por você.
 6. Quando terminar, clique em **Criar documentos**, no canto de baixo. Os arquivos do Word ficam na sua pasta, separados por dia. O botão **Abrir pasta das receitas** leva direto até eles (no Google Drive, se você usa o Drive).
 
    Quer que a pasta abra sozinha? Na primeira vez que os documentos ficarem prontos, o programa pergunta: **Sim, sempre**, **Sim, só desta vez** ou **Não, obrigado**. Dá para mudar quando quiser em **Configurações → Rotina** (*Abrir a pasta das receitas quando os documentos ficarem prontos*). Com o Google Drive, a pasta abre no navegador; sem ele (ou sem internet), aqui no computador. Mesmo com muitos documentos de uma vez, ela abre uma vez só.
@@ -108,7 +108,7 @@ O programa abre sempre no tamanho e no lugar em que você deixou a janela.
 
 Cada dia tem a sua lista de receitas e a sua pasta de documentos. Normalmente o programa abre no dia de hoje, mas você pode trabalhar em outro dia, por exemplo para **organizar hoje as receitas de amanhã** ou terminar as de ontem:
 
-1. Clique na **data**, embaixo do título *Receitas de hoje* (ou em **⋯ → Escolher outro dia…**).
+1. Clique na **data**, embaixo do título *Receitas de hoje* (ou em **Mais opções → Escolher outro dia…**).
 2. No calendário, clique no dia que quiser. Os dias que já têm receitas aparecem marcados.
 3. O título muda para *Receitas do dia* e tudo o que você buscar e criar fica guardado naquele dia, na pasta dele.
 4. Para voltar, clique em **Voltar para hoje**, ao lado da data.
@@ -126,7 +126,7 @@ Se um vídeo que você colou já virou documento num outro dia, o cartão avisa:
 
 O documento de antes nunca é trocado nem apagado.
 
-Várias receitas da lista já viraram documento antes? O aviso pergunta uma vez só: **Tirar da lista**, **Fazer todas de novo hoje** ou decidir uma por uma. A mesma pergunta fica em **⋯ → Receitas que você já fez…**.
+Várias receitas da lista já viraram documento antes? O aviso pergunta uma vez só: **Tirar da lista**, **Fazer todas de novo hoje** ou decidir uma por uma. A mesma pergunta fica em **Mais opções → Receitas que você já fez…**.
 
 Se o link já está na lista de **outro dia, ainda sem documento**, o cartão avisa: *"Esta receita também está na lista de 03/12, ainda sem documento."* **Trazer para hoje** traz a receita com o que já foi encontrado (sem buscar de novo) e a tira da lista daquele dia; **Deixar nas duas listas** só tira o aviso.
 
@@ -147,7 +147,7 @@ Cada receita ganha uma etiqueta colorida, com o motivo escrito logo abaixo:
 
 ### Errou? Dá para desfazer
 
-Tirou uma receita da lista ou clicou em **Limpar lista** sem querer? Aparece um aviso no cantinho de baixo com o botão **Desfazer**. Passou o tempo do aviso? Abra o menu **⋯** (no canto de cima) e escolha **Trazer de volta a lista apagada**.
+Tirou uma receita da lista ou clicou em **Limpar lista** sem querer? Aparece um aviso no cantinho de baixo com o botão **Desfazer**. Passou o tempo do aviso? Clique em **Mais opções** (no canto de cima) e escolha **Trazer de volta a lista apagada**.
 
 Os documentos do Word **nunca** são apagados pelo programa.
 
@@ -159,7 +159,7 @@ Se você ligou o modo automático, os documentos com alguma dúvida recebem o av
 
 No fim da busca, o quadro de resumo mostra o botão **Tentar de novo as que deram erro**: só as receitas com problema são buscadas outra vez. Se o limite de uso do dia acabou, no dia seguinte o programa pergunta se você quer tentar de novo as receitas que pararam.
 
-Quer o documento de uma receita só? Abra o menu **⋯** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **⋯ → Mais opções → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
+Quer o documento de uma receita só? Clique em **Mais opções** e escolha **Criar só o documento desta receita**. Para mandar a receita para alguém, **Mais opções → Salvar esta receita em PDF** cria um PDF ao lado do documento (usa o Word, ou o LibreOffice se não tiver Word).
 
 ### Copiou links? O programa avisa
 
@@ -177,13 +177,13 @@ A primeira vez que um vídeo vier sem a lista, o programa pergunta **uma vez só
 
 ### Achar uma receita de outro dia
 
-Aperte **Ctrl+F** (ou **⋯ → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. A caixa de busca dá uma dica: *Ex.: frango, chocolate*. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
+Aperte **Ctrl+F** (ou **Mais opções → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. A caixa de busca dá uma dica: *Ex.: frango, chocolate*. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.
 
 ### Quanto tempo você economizou
 
 No fim de cada busca, o quadro de resumo mostra uma estimativa: *"Você economizou cerca de 18 minutos nesta lista."* A conta é feita para menos: ela considera o tempo de abrir o vídeo, ler ou ouvir os ingredientes, digitá-los e montar o documento, e desconta o tempo do programa e da sua conferência.
 
-Em **⋯ → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
+Em **Mais opções → Estatísticas** você vê o total da semana, do mês, do ano ou de todo o período: quantas receitas foram organizadas, o tempo economizado, os canais que mais aparecem e as palavras mais comuns nas receitas. Clique numa barra para ver aquelas receitas. Esses números ficam só no seu computador.
 
 ### Pausar e fechar
 
@@ -226,13 +226,14 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Link do vídeo | `{link}` | o endereço do vídeo |
   | Data | `{data}` | a data do dia |
   | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
+  | Ingredientes numa linha | `{ingredientes_linha}` | os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase (*3 ovos, 2 xícaras de farinha, 1 colher de fermento*); nunca leva o aviso CONFERIR LISTA |
   | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
   | Seu nome | `{autor}` | o seu nome, de **Configurações → Aparência** |
   | Perfil | `{perfil}` | o seu perfil nas redes |
   | Frase de divulgação | `{divulgacao}` | a frase de divulgação |
 
   As linhas com o perfil ou a frase somem sozinhas enquanto eles estiverem vazios em Configurações. O seu nome é obrigatório, então a linha com ele sempre aparece.
-- **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável**, dê um nome e escreva as opções, uma por linha:
+- **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável** e dê um nome. Cada opção tem a sua própria caixa (**+ Adicionar opção** acrescenta outra, **Tirar** apaga uma). Ao lado ficam as palavras mágicas e as suas outras variáveis: é só clicar para colocar na opção que você está escrevendo, e o **Exemplo de como fica** mostra o resultado na hora:
   - com **uma opção só**, ela aparece sempre igual (bom para uma assinatura ou um recado fixo);
   - com **várias opções**, o programa escolhe uma para cada receita. Escolha como: **Evitar repetir em seguida (recomendado)** usa todas antes de repetir e nunca a mesma duas vezes seguidas; **Totalmente aleatório** pode sair qualquer uma; **Em ordem** vai da primeira à última e recomeça.
 
@@ -245,7 +246,9 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 
 A janela cabe em telas pequenas (1366×768), também com o texto do Windows aumentado para 125% ou 150%.
 
-As mudanças são guardadas sozinhas, e **Desfazer** / **Refazer** (ou Ctrl+Z / Ctrl+Y) voltam atrás. Documentos que já existem não mudam.
+As mudanças são guardadas sozinhas: no alto da janela aparece **Salvando…** e, logo depois, **Alterações salvas ✓**. **Desfazer** / **Refazer** (ou Ctrl+Z / Ctrl+Y) voltam atrás. Documentos que já existem não mudam.
+
+Para dar um nome seu a uma parte (só na lista, o documento não muda), dê dois cliques nela ou use **Renomear parte…**. A janela dos modelos pode ser maximizada e abre de novo do tamanho em que você deixou.
 
 ### Mudar os ajustes
 

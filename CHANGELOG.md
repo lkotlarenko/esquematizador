@@ -3,6 +3,17 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.15.0] — 2026-12-04
+
+- **Ingredientes numa linha.** Uma palavra mágica nova, *{ingredientes_linha}*, coloca os ingredientes numa frase só, separados por vírgula (*3 ovos, 2 xícaras de farinha, 1 colher de fermento*), para usar no meio de um texto. Ela nunca leva o aviso CONFERIR LISTA. Fica entre as palavras mágicas do editor de modelos e de *Minhas variáveis*.
+- **Tentar enviar novamente.** Se algum documento não for para o Google Drive, o quadro de resumo e a própria receita mostram **Tentar enviar novamente**. Só os documentos que faltaram vão de novo: nada é buscado outra vez e nenhum arquivo novo é criado no computador. Também fica em **Mais opções**.
+- **Minhas variáveis, mais fácil.** A janela abre maior, sem nada cortado, e pode ser aumentada. Cada opção tem a sua própria caixa (**+ Adicionar opção** e **Tirar**), as palavras mágicas e as suas outras variáveis ficam ao lado para colocar com um clique, e um exemplo mostra na hora como a opção fica.
+- **Modelos com mais calma.** Um selo no alto mostra **Salvando…** e depois **Alterações salvas ✓**. Dá para dar um nome seu a cada parte (dois cliques nela ou **Renomear parte…**), sem mudar o documento. A janela pode ser maximizada e abre de novo do tamanho em que você deixou.
+- **Mais opções, bem mais legível.** O botão **Mais opções** abre um painel organizado em grupos (esta receita, a lista do dia, documentos e Google Drive, dias e receitas, ajuda), com letras bem escuras, espaço entre as linhas e destaque sob o mouse, no modo claro, no escuro e no alto contraste.
+- **Botões apagados sem manchas.** Enquanto o programa trabalha, os botões que esperam ficam simplesmente mais claros, sem aquele desenho cinza "em relevo" do Windows.
+- **Configurações arrumadas.** Os textos agora quebram a linha no lugar certo (nada some na beirada), cada grupo tem um título com uma linha separando do próximo, e a Rotina ficou dividida em *Como trabalhar*, *Avisos* e *Cópia de segurança*. A janela abre maior e pode ser aumentada.
+- **Listas mais limpas.** A leitura dos ingredientes agora deixa de fora emojis, comentários e marcas que vêm junto na mesma linha da descrição, sem repetir nem mudar quantidades.
+
 ## [3.14.1] — 2026-12-04
 
 - **Menos alarmes do antivírus no Windows.** O programa e o instalador foram revisados para não parecer, aos olhos do antivírus, com aquilo que eles não são:

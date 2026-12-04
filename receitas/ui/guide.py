@@ -36,10 +36,10 @@ GUIDE = [
         'usadas pintadas de verde. À direita ficam os ingredientes, que você pode corrigir à vontade (um por linha).\n\n'
         'Na dúvida, clique em "Abrir vídeo". Quando estiver tudo certo, clique em "Conferi e aprovo": o programa já pula '
         'para a próxima receita que precisa de você. Foi sem querer? Clique em "Desfazer" no aviso.\n\n'
-        'Muitas receitas prontas? No menu ⋯, "Aprovar todas as prontas…" mostra quais são e aprova todas de uma vez.\n\n'
+        'Muitas receitas prontas? Em "Mais opções", "Aprovar todas as prontas…" mostra quais são e aprova todas de uma vez.\n\n'
         'Se aparecer "Você já fez esta receita", dá para abrir o documento daquele dia ou fazer de novo hoje. '
         'O documento de antes nunca é trocado. Com várias, o aviso pergunta uma vez só: tirar da lista ou fazer '
-        'todas de novo (também em ⋯ → "Receitas que você já fez…").\n\n'
+        'todas de novo (também em Mais opções → "Receitas que você já fez…").\n\n'
         'Se a receita está esperando na lista de outro dia, ainda sem documento, "Trazer para hoje" traz o que já '
         'foi encontrado, sem buscar de novo.',
     ),
@@ -50,7 +50,8 @@ GUIDE = [
         'Quer que a pasta das receitas abra sozinha quando os documentos ficarem prontos? Na primeira vez o programa '
         'pergunta, e depois dá para mudar em Configurações → Rotina.\n\n'
         'Dê dois cliques numa receita para abrir o documento e terminar de escrever o modo de preparo. '
-        'Para imprimir, clique em "Imprimir" e escolha a impressora e quantas cópias.\n\n'
+        'Para imprimir, clique em "Imprimir" e escolha a impressora e quantas cópias. Se o envio ao Google Drive '
+        'falhar, "Tentar enviar novamente" manda de novo só os documentos que faltaram.\n\n'
         'Se o aviso CONFERIR LISTA aparecer no documento, é só um lembrete: corrija a lista no programa e clique em '
         '"Atualizar documento". Somente os ingredientes mudam no Word, e uma cópia de segurança é guardada antes.',
     ),
@@ -78,8 +79,10 @@ GUIDE = [
         'Para mudar a letra, as cores ou a ordem das partes, abra Configurações → Documentos → Abrir modelos e '
         'clique em "Duplicar" para criar o seu (o Modelo Padrão vem com o programa e não muda). '
         'Na janela dos modelos, "Como funciona?" mostra um passo a passo, com calma. '
-        'Os documentos que já existem não mudam.\n\n'
-        'Em "Minhas variáveis…" você cria palavras suas, como {intro}, com uma frase fixa ou várias opções: '
+        'Os documentos que já existem não mudam. O selo no alto mostra "Salvando…" e depois "Alterações salvas ✓".\n\n'
+        'Quer os ingredientes numa frase? A palavra "Ingredientes numa linha" ({ingredientes_linha}) traz todos '
+        'separados por vírgula, sem o aviso CONFERIR LISTA.\n\n'
+        'Em "Minhas variáveis…" você cria palavras suas, como {intro}, cada opção na sua própria caixa: '
         'o programa escolhe uma para cada receita, e "Sortear outro exemplo" mostra outra na prévia. Dentro delas, '
         'as palavras mágicas e as suas outras variáveis também funcionam ("Olá! {saudacao} Hoje tem {receita}!"). Um nome com errinho de digitação fica '
         'marcado no modelo, com a sugestão do nome certo.',
@@ -87,14 +90,14 @@ GUIDE = [
     (
         'Estatísticas',
         'No fim de cada busca, o quadro de resumo mostra quanto tempo você economizou (uma conta feita para menos).\n\n'
-        'No menu ⋯ (canto de cima), escolha "Estatísticas" para ver a semana, o mês, o ano ou todo o período: '
+        'Em "Mais opções" (canto de cima), escolha "Estatísticas" para ver a semana, o mês, o ano ou todo o período: '
         'quantas receitas, o tempo economizado, os canais e as palavras que mais aparecem. Clique numa barra para ver '
         'aquelas receitas.\n\nEsses números ficam só neste computador.',
     ),
     (
         'Desfazer e recuperar',
         'Tirou uma receita da lista ou limpou a lista sem querer? Clique em "Desfazer" no aviso que aparece no canto de '
-        'baixo.\n\nPassou o tempo do aviso? No menu ⋯ (canto de cima), escolha "Trazer de volta a lista apagada". '
+        'baixo.\n\nPassou o tempo do aviso? Em "Mais opções" (canto de cima), escolha "Trazer de volta a lista apagada". '
         'Os documentos do Word nunca são apagados.\n\nPara ver outro dia, veja a página "Mudar o dia".\n\n'
         'Toda semana o programa guarda uma cópia de segurança dos seus modelos, variáveis e ajustes, com uma lista '
         'leve dos dias (sem as chaves), numa pasta separada do Google Drive, longe das suas receitas. Em '
