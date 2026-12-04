@@ -100,7 +100,7 @@ class WorkflowSecurity(unittest.TestCase):
                 for job_name, job in data['jobs'].items():
                     self.assertNotIn(True, (job.get('with') or {}).values(), f'{path.name}:{job_name}')
                     self.assertFalse(job.get('secrets'), f'{path.name}:{job_name}')
-                    for scope, level in (job.get('permissions') or {}).items():
+                    for level in (job.get('permissions') or {}).values():
                         self.assertNotEqual(level, 'write', f'{path.name}:{job_name}')
 
 
