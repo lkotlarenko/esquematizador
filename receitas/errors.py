@@ -230,6 +230,18 @@ CATALOG = {
         short='Documento não encontrado. Ele pode ter sido movido ou apagado.',
         actions=(),
     ),
+    'print_failed': Friendly(
+        title='Não consegui mandar para a impressora',
+        what='O documento não foi enviado para imprimir.',
+        why='Isso costuma acontecer quando não há impressora escolhida no computador, ou quando o Word '
+        'não está instalado para imprimir sozinho.',
+        steps=(
+            'Clique em Abrir documento e imprima pelo Word, em Arquivo → Imprimir.',
+            'Confira se a impressora está ligada e escolhida como padrão no Windows.',
+        ),
+        short='Não deu para imprimir direto. Abra o documento e imprima pelo Word.',
+        actions=(),
+    ),
     'document_open': Friendly(
         title='O documento está aberto no Word',
         what='Não consegui atualizar o documento porque ele está aberto em outro programa.',

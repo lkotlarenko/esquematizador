@@ -209,7 +209,7 @@ class EditorActions:
             return
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            doc = build_document(sample_paragraphs(self.app, data))
+            doc = build_document(sample_paragraphs(self.app, data, self.sample_values))
             for i in range(1, 30):
                 path = folder / (f'Amostra - {data["name"]}' + (f' ({i})' if i > 1 else '') + '.docx')
                 try:

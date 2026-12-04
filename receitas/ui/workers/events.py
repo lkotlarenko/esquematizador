@@ -3,6 +3,7 @@
 import queue
 import time
 
+from receitas.domain.eta import estimate
 from receitas.domain.review import eligible_for_export
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
@@ -33,7 +34,14 @@ class EventsMixin:
                     urgent = True
                     if self.settings.get('reduce_motion'):
                         self.progress['value'] = self.completed_count
-                    _, template = STAGE_TITLES.get(self.stage, ('', ''))
+                    title, template = STAGE_TITLES.get(self.stage, ('', ''))
+                    left = estimate(
+                        time.monotonic() - getattr(self, 'batch_started', time.monotonic()),
+                        self.completed_count,
+                        getattr(self, 'stage_total', 0),
+                    )
+                    if title:
+                        self.progress_title.set(f'{title} · {left}' if left else title)
                     if template:
                         self.pending_activity = template.format(
                             done=min(self.completed_count + 1, self.stage_total), total=self.stage_total

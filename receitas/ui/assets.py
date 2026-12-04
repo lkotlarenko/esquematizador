@@ -155,6 +155,14 @@ def _doc(d: Draw, c: RGBA, s: float) -> None:
         _stroke(d, [(8.5, y), (15.5, y)], c, s, 1.8)
 
 
+def _printer(d: Draw, c: RGBA, s: float) -> None:
+    w = round(2 * s)
+    d.rectangle((7 * s, 3 * s, 17 * s, 8 * s), outline=c, width=w)  # paper going in
+    d.rounded_rectangle((3 * s, 8 * s, 21 * s, 17 * s), radius=2.5 * s, outline=c, width=w)  # body
+    d.rectangle((7 * s, 13 * s, 17 * s, 21 * s), outline=c, width=w)  # page coming out
+    _stroke(d, [(9.5, 17), (14.5, 17)], c, s, 1.6)
+
+
 def _gear(d: Draw, c: RGBA, s: float) -> None:
     cx = cy = 12 * s
     for i in range(8):
@@ -262,6 +270,7 @@ ICONS = {
     'clock': _clock,
     'spinner': _spinner,
     'doc': _doc,
+    'printer': _printer,
     'gear': _gear,
     'help': _help,
     'calendar': _calendar,

@@ -17,9 +17,11 @@ from receitas.documents.templates import (
     WILDCARDS,
 )
 from receitas.ui.doc_preview import DocPreview
+from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
+from receitas.ui.templates.variables import VariablesWindow
 from receitas.ui.theme import bind_shortcut
 
 
@@ -342,6 +344,8 @@ class EditorLayout:
             b.bind('<FocusIn>', lambda e, w=wildcard, h=hint: self.wildcard_hint.set(f'{w} — {h}'), add='+')
             self.chips.append(b)
             self.wildcard_chips.append(b)
+        self.standard_chips = len(self.wildcard_chips)
+        self.build_variable_chips()
         hint = ttk.Label(
             page, textvariable=self.wildcard_hint, style='CardSmall.TLabel', wraplength=wrap, justify='left'
         )
@@ -462,6 +466,68 @@ class EditorLayout:
             self.option_vars[key] = var
             self.style_widgets.append(b)
 
+    def build_variable_chips(self):
+        """Her own variables as chips after the built-in ones, then "Minhas variáveis…"."""
+        for b in self.wildcard_chips[self.standard_chips :]:
+            if b in self.chips:
+                self.chips.remove(b)
+            b.destroy()
+        del self.wildcard_chips[self.standard_chips :]
+        for name in self.variables.names():
+            word = '{' + name + '}'
+            b = ttk.Button(
+                self.chips_frame,
+                text=word,
+                style='CardChip.TButton',
+                command=lambda w=word: self.insert_wildcard(w),
+            )
+            hint = f'{word} — sua variável (muda em Minhas variáveis)'
+            b.bind('<Enter>', lambda e, h=hint: self.wildcard_hint.set(h), add='+')
+            b.bind('<FocusIn>', lambda e, h=hint: self.wildcard_hint.set(h), add='+')
+            self.chips.append(b)
+            self.wildcard_chips.append(b)
+        manage = ttk.Button(
+            self.chips_frame, text='Minhas variáveis…', style='CardChip.TButton', command=self.open_variables
+        )
+        manage.bind(
+            '<Enter>',
+            lambda e: self.wildcard_hint.set('Crie palavras suas, como {intro}, com uma ou várias opções.'),
+            add='+',
+        )
+        self.chips.append(manage)
+        self.wildcard_chips.append(manage)
+        self.chip_columns = None
+        if hasattr(self, 'case_frame'):
+            self.lay_chips()
+
+    def open_variables(self):
+        """Minhas variáveis: create or change her variables, then refresh the chips and preview."""
+        window = VariablesWindow(self.app, self.window, on_change=self.variables_changed)
+        run_modal(self.app, window.window)
+        self.variables_changed()
+
+    def variables_changed(self):
+        if not self.window.winfo_exists():
+            return
+        self.build_variable_chips()
+        self.reshuffle()
+
+    def reshuffle(self):
+        """Sortear outro exemplo: other options of her variables in the preview."""
+        self.sample_values = self.variables.sample()
+        self.refresh_preview()
+        self.update_shuffle_button()
+
+    def update_shuffle_button(self):
+        button = getattr(self, 'shuffle_button', None)
+        if button is None:
+            return
+        several = any(len([o for o in v['options'] if o.strip()]) > 1 for v in self.variables.load())
+        if several and not button.winfo_manager():
+            button.pack(anchor='w', pady=(0, self.app.px(8)))
+        elif not several and button.winfo_manager():
+            button.pack_forget()
+
     def lay_chips(self, event=None):
         """Two or three chips per row, depending on the room available."""
         px = self.app.px
@@ -498,4 +564,10 @@ class EditorLayout:
         parent.bind(
             '<Configure>', lambda e: note.configure(wraplength=max(px(120), e.width - px(36))), add='+'
         )
+        holder = ttk.Frame(parent, style='Surface.TFrame')  # empty (no height) without variables
+        holder.pack(fill='x')
+        self.shuffle_button = ttk.Button(
+            holder, text='Sortear outro exemplo', style='Card.TButton', command=self.reshuffle
+        )
         self.preview = DocPreview(self.app, parent)
+        self.update_shuffle_button()

@@ -36,6 +36,31 @@ def tab_routine(app, form, page):
         'Avisar quando ficar receita de outro dia esperando conferência',
         hint='Ao abrir o programa, no máximo uma vez por dia. Não avisa no modo automático.',
     )
+    heading(routine, 'Cópia de segurança')
+    switch(
+        routine,
+        'backup_auto',
+        'Fazer uma cópia das minhas coisas toda semana',
+        hint='Guarda os dias, os modelos, as suas variáveis e as configurações (as chaves não vão na cópia). '
+        'Ficam as 4 cópias mais novas.',
+    )
+    field(
+        routine,
+        'backup_folder',
+        'Pasta das cópias (em branco: na pasta do Google Drive ou junto dos documentos)',
+        filedialog.askdirectory,
+    )
+    row = ttk.Frame(routine, style='Surface.TFrame')
+    row.pack(anchor='w', pady=(app.px(8), 0))
+    ttk.Button(row, text='Fazer uma cópia agora', style='Card.TButton', command=app.backup_now).pack(
+        side='left'
+    )
+    ttk.Button(
+        row,
+        text='Trazer minhas coisas de volta…',
+        style='Card.TButton',
+        command=lambda: app.restore_from_file(parent=form.window),
+    ).pack(side='left', padx=(app.px(8), 0))
 
 
 def tab_documents(app, form, page):

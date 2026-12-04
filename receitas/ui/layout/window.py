@@ -68,6 +68,8 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.extra_menu = tk.Menu(self.menu, tearoff=False)
         self.extra_menu.add_command(label='Salvar esta receita em PDF', command=lambda: self.save_pdf())
         self.extra_actions = {'pdf': self.extra_menu.index('end')}
+        self.extra_menu.add_command(label='Imprimir esta receita', command=lambda: self.print_document())
+        self.extra_actions['print'] = self.extra_menu.index('end')
         self.menu.add_separator()
         self.menu.add_cascade(label='Mais opções', menu=self.extra_menu)
         self.lockables = [
@@ -110,6 +112,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.backbtn.configure(image=self.icon('back', 16, ink))
         self.videobtn.configure(image=self.icon('play', 18, ink))
         self.docbtn.configure(image=self.icon('doc', 18, ink))
+        self.printbtn.configure(image=self.icon('printer', 18, ink))
         self.reviewbtn.configure(image=self.icon('check', 18, c['accent_ink']))
         self.exportbtn.configure(image=self.icon('doc', 18, c['accent_ink']))
         self.folderbtn.configure(image=self.icon('folder', 18, c['accent']))

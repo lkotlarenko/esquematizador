@@ -7,6 +7,7 @@ from receitas.documents.templates import (
     BUILTIN_NAME,
     TemplateLibrary,
 )
+from receitas.documents.variables import VariableLibrary
 from receitas.ui.doc_preview import SAMPLES, prune_samples
 from receitas.ui.templates.actions import EditorActions
 from receitas.ui.templates.layout import EditorLayout
@@ -28,6 +29,8 @@ class TemplateEditor(EditorLayout, EditorState, EditorActions):
         self.saved = True
         self._save_job = None
         self._preview_job = None
+        self.variables = VariableLibrary(app.home)
+        self.sample_values = self.variables.sample()  # one example per variable, for the preview
         prune_samples(Path(app.home) / SAMPLES)
         self.build()
         names = self.library.names()

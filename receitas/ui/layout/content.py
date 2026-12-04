@@ -52,6 +52,9 @@ class ContentMixin:
             compound='left',
             command=self.open_document,
         )
+        self.printbtn = ttk.Button(
+            bar, text='Imprimir', style='CardGhost.TButton', compound='left', command=self.print_document
+        )
         top = ttk.Frame(panel, style='Surface.TFrame')
         top.pack(fill='x')
         self.backbtn = ttk.Button(

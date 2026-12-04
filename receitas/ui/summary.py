@@ -1,6 +1,8 @@
 """After a batch: the summary card, retrying failed recipes and the daily-limit retry offer."""
 
 import json
+import sys
+import tkinter as tk
 from datetime import date
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
+from receitas.system.desktop import flash_taskbar
 from receitas.ui import feedback
 from receitas.ui.state import AppBase, Row, window
 
@@ -112,6 +115,8 @@ class SummaryMixin(AppBase):
                 'saved': saved,
             }
             self.show_summary()
+        if stage in ('process_worker', 'export_worker', 'upload_worker') and not paused and touched:
+            self.call_attention()
         if stage == 'process_worker' and not paused:
             needing = [r for r in touched if r.get('audio_offer')]
             if needing and self.consent_pending():
@@ -128,6 +133,21 @@ class SummaryMixin(AppBase):
             self.root.after_idle(
                 lambda: self.inform('Atenção', '\n\n'.join(dict.fromkeys(messages)), icon='alert')
             )
+
+    def call_attention(self) -> bool:
+        """When the work finished while she is in another program: blink the taskbar button
+        (Windows) or bounce the Dock icon (Mac). Nothing happens while the window has focus."""
+        try:
+            if self.root.focus_displayof() is not None:
+                return False
+            if sys.platform == 'win32':
+                return flash_taskbar(int(self.root.wm_frame(), 16))
+            if sys.platform == 'darwin':
+                self.root.wm_attributes('-notify', 1)  # Tk on macOS: bounce the Dock icon
+                return True
+        except (tk.TclError, ValueError, OSError):
+            pass  # only a courtesy: the summary card is there when she comes back
+        return False
 
     def show_summary(self) -> None:
         s = self.summary
@@ -223,7 +243,7 @@ class SummaryMixin(AppBase):
     def remind_waiting(self, today: str | None = None) -> bool:
         """Once a day, a gentle note about recipes from earlier days still waiting.
 
-        Off unless she turns it on (Configurações → Dia a dia), and never in automatic mode,
+        Off unless she turns it on (Configurações → Rotina), and never in automatic mode,
         where documents are created without waiting for her review.
         """
         if not self.settings.get('remind_waiting', False) or self.settings.get('auto_generate'):

@@ -18,6 +18,7 @@ from receitas.documents.templates import (
     problems,
     section,
 )
+from receitas.documents.variables import missing
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.doc_preview import sample_paragraphs
@@ -285,8 +286,17 @@ class EditorState:
         if self._save_job is not None:
             self.window.after_cancel(self._save_job)
         self._save_job = self.window.after(500, self.save)
-        notes = problems(self.data)
+        notes = self.notes()
         self.status.set(notes[0] if notes else 'Guardando…')
+
+    def notes(self):
+        """Friendly warnings about the template, including variables she deleted or renamed."""
+        gone = missing(self.data, self.variables.retired())
+        extra = [
+            f'{word} não existe mais em Minhas variáveis: a linha com ela fica de fora dos documentos.'
+            for word in gone
+        ]
+        return problems(self.data) + extra
 
     def refresh_history_buttons(self):
         ro = self.readonly
@@ -330,7 +340,7 @@ class EditorState:
 
     def refresh_preview(self):
         self._preview_job = None
-        self.preview.show(sample_paragraphs(self.app, self.data))
+        self.preview.show(sample_paragraphs(self.app, self.data, self.sample_values))
 
     def save(self):
         """Store the template being edited. Returns False if it cannot be stored yet."""
@@ -347,7 +357,7 @@ class EditorState:
             self.status.set('Não consegui guardar o modelo. Confira o espaço no disco e tente de novo.')
             return False
         self.saved = True
-        notes = problems(self.data)
+        notes = self.notes()
         self.status.set(notes[0] if notes else 'Tudo guardado ✓')
         return True
 

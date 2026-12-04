@@ -1,0 +1,234 @@
+"""Minhas variáveis: her own words for the templates, like ``{intro}`` or ``{despedida}``.
+
+A variable has a name and one or more options. In a document, ``{intro}`` becomes:
+
+* the single option, when there is only one (a reusable snippet, e.g. a fixed signature); or
+* one of the options, chosen for each recipe, in one of three ways (``mode``):
+
+  - ``bag`` — *Evitar repetir em seguida (recomendado)*: every option is used once, in a random
+    order, before any repeats, and the same one never comes twice in a row;
+  - ``random`` — *Totalmente aleatório*: any option, every time;
+  - ``order`` — *Em ordem*: the first, the second, … and back to the first.
+
+The variables live in ``variables.json`` next to ``config.json`` (shared by all her templates);
+which option comes next lives in ``variaveis-estado.json``. Previews never move that state
+forward: only real documents do.
+
+A variable that was deleted (or renamed), or that has no text, leaves its place empty, and a line
+with it is left out (no half sentences), the same way ``{perfil}`` behaves. Other words in braces
+that were never variables stay exactly as typed, as in earlier versions.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+from receitas.storage.files import atomic_json, read_json
+
+FILE = 'variables.json'
+STATE_FILE = 'variaveis-estado.json'
+MODES = (
+    ('bag', 'Evitar repetir em seguida (recomendado)'),
+    ('random', 'Totalmente aleatório'),
+    ('order', 'Em ordem'),
+)
+MODE_KEYS = tuple(k for k, _ in MODES)
+MAX_VARIABLES = 50
+MAX_OPTIONS = 40
+MAX_TEXT = 2000
+MAX_NAME = 30
+# The built-in words can't be reused as names.
+RESERVED = (
+    'titulo',
+    'receita',
+    'canal',
+    'link',
+    'data',
+    'ingredientes',
+    'preparo',
+    'autor',
+    'perfil',
+    'divulgacao',
+)
+TOKEN = re.compile(r'\{([a-z][a-z0-9_]{0,29})\}')  # 30 = MAX_NAME
+
+Variable = dict[str, Any]
+
+
+class VariableError(ValueError):
+    """A name or text that can't be used. The message is plain Portuguese for her."""
+
+
+def make_name(text: str) -> str:
+    """'Introdução do vídeo' → 'introducao_do_video' (letters, numbers and _, starting with a letter)."""
+    plain = unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode('ascii').lower()
+    name = re.sub(r'[^a-z0-9]+', '_', plain).strip('_')
+    name = re.sub(r'^[0-9_]+', '', name)
+    return name[:MAX_NAME].rstrip('_')
+
+
+def check_name(text: str, taken: list[str] | tuple[str, ...] = ()) -> str:
+    """The name to use, or ``VariableError`` with a friendly explanation."""
+    name = make_name(text)
+    if not name:
+        raise VariableError('Escreva um nome com pelo menos uma letra, por exemplo: intro.')
+    if name in RESERVED:
+        raise VariableError(f'{{{name}}} já é uma das palavras mágicas do programa. Escolha outro nome.')
+    if name in taken:
+        raise VariableError(f'Você já tem uma variável chamada {{{name}}}. Escolha outro nome.')
+    return name
+
+
+def clean_variable(data: Any) -> Variable | None:
+    """A saved variable made safe to use, or None when it can't be read."""
+    if not isinstance(data, dict):
+        return None
+    name = make_name(str(data.get('name', '')))
+    if not name or name in RESERVED:
+        return None
+    options = data.get('options', [])
+    if not isinstance(options, list):
+        options = []
+    options = [str(o)[:MAX_TEXT] for o in options if isinstance(o, str)][:MAX_OPTIONS]
+    mode = data.get('mode') if data.get('mode') in MODE_KEYS else 'bag'
+    return {'name': name, 'options': options, 'mode': mode}
+
+
+def clean_variables(data: Any) -> list[Variable]:
+    """Every readable variable, without repeated names, at most ``MAX_VARIABLES``."""
+    items = data.get('variables', []) if isinstance(data, dict) else []
+    found: list[Variable] = []
+    for item in items if isinstance(items, list) else []:
+        var = clean_variable(item)
+        if var and var['name'] not in {v['name'] for v in found}:
+            found.append(var)
+    return found[:MAX_VARIABLES]
+
+
+def usable(options: list[str]) -> list[str]:
+    """The options that have some text."""
+    return [o for o in options if o.strip()]
+
+
+def pick(var: Variable, state: dict[str, Any] | None, rng: random.Random) -> tuple[str, dict[str, Any]]:
+    """One value for one recipe, and the variable's state after it (see the module docstring)."""
+    options = usable(var['options'])
+    state = dict(state or {})
+    if not options:
+        return '', state
+    count = len(options)
+    if count == 1:
+        return options[0], state
+    if var['mode'] == 'random':
+        index = rng.randrange(count)
+    elif var['mode'] == 'order':
+        index = int(state.get('next', 0)) % count
+        state['next'] = (index + 1) % count
+    else:
+        bag = [i for i in state.get('bag', []) if isinstance(i, int) and 0 <= i < count]
+        if not bag or state.get('size') != count:
+            bag = list(range(count))
+            rng.shuffle(bag)
+            if bag[-1] == state.get('last') and count > 1:
+                bag[0], bag[-1] = bag[-1], bag[0]  # never the same twice in a row
+        index = bag.pop()
+        state.update(bag=bag, size=count)
+    state['last'] = index
+    return options[index], state
+
+
+class VariableLibrary:
+    """Her variables (``variables.json``) and which option comes next (``variaveis-estado.json``)."""
+
+    def __init__(self, home: str | Path) -> None:
+        self.home = Path(home)
+        self.path = self.home / FILE
+        self.state_path = self.home / STATE_FILE
+
+    def load(self) -> list[Variable]:
+        """Her variables, oldest first (an unreadable file means none)."""
+        try:
+            return clean_variables(read_json(self.path, {}))
+        except (OSError, ValueError):
+            return []
+
+    def retired(self) -> list[str]:
+        """Names she deleted or renamed: they print nothing (instead of the word in braces)."""
+        try:
+            data = read_json(self.path, {})
+        except (OSError, ValueError):
+            return []
+        names = data.get('retired', []) if isinstance(data, dict) else []
+        return [make_name(n) for n in names if isinstance(n, str) and make_name(n)][-200:]
+
+    def save(self, variables: list[Variable]) -> None:
+        """Write all variables at once (atomic); names that disappeared are remembered as retired."""
+        cleaned = clean_variables({'variables': variables})
+        names = {v['name'] for v in cleaned}
+        gone = [v['name'] for v in self.load() if v['name'] not in names]
+        retired = [n for n in dict.fromkeys(self.retired() + gone) if n not in names]
+        atomic_json(self.path, {'version': 1, 'variables': cleaned, 'retired': retired})
+
+    def names(self) -> list[str]:
+        """The names, for the editor's chips."""
+        return [v['name'] for v in self.load()]
+
+    def _state(self) -> dict[str, Any]:
+        try:
+            data = read_json(self.state_path, {})
+        except (OSError, ValueError):
+            data = {}
+        return data if isinstance(data, dict) else {}
+
+    def resolve(self, rng: random.Random | None = None) -> dict[str, str]:
+        """Values for one real document: ``{'{intro}': 'Oi, gente!'}``; the choice moves forward."""
+        rng = rng or random.Random()
+        variables = self.load()
+        state = self._state()
+        values = {}
+        for var in variables:
+            value, state[var['name']] = pick(var, state.get(var['name']), rng)
+            values['{' + var['name'] + '}'] = value
+        state = {k: v for k, v in state.items() if k in {var['name'] for var in variables}}
+        try:
+            atomic_json(self.state_path, state)
+        except OSError:
+            pass  # the next document may repeat an option; nothing else is affected
+        return {**self._retired_values(), **values}
+
+    def _retired_values(self) -> dict[str, str]:
+        return {'{' + n + '}': '' for n in self.retired()}
+
+    def sample(self, rng: random.Random | None = None) -> dict[str, str]:
+        """Values for a preview: any option of each variable; nothing is remembered."""
+        rng = rng or random.Random()
+        values = {}
+        for var in self.load():
+            options = usable(var['options'])
+            values['{' + var['name'] + '}'] = rng.choice(options) if options else ''
+        return {**self._retired_values(), **values}
+
+
+def tokens_in(text: str) -> list[str]:
+    """The ``{names}`` used in a text that aren't built-in words (custom variables, known or not)."""
+    return [f'{{{m}}}' for m in TOKEN.findall(text) if m not in RESERVED]
+
+
+def missing(template: dict[str, Any], retired: list[str]) -> list[str]:
+    """Deleted or renamed variables a template still uses (their lines are left out)."""
+    gone = {f'{{{n}}}' for n in retired}
+    found: list[str] = []
+    for section in template.get('sections', []):
+        for token in tokens_in(str(section.get('text', ''))):
+            if token in gone and token not in found:
+                found.append(token)
+    return found
+
+
+def rename_in_text(text: str, old: str, new: str) -> str:
+    """Replace ``{old}`` with ``{new}`` (a renamed variable keeps working in her templates)."""
+    return text.replace('{' + old + '}', '{' + new + '}')

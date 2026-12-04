@@ -1,0 +1,190 @@
+"""Minhas variáveis: names, the three ways of choosing, previews, deleted variables and documents."""
+
+import random
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from receitas.documents.template import SAMPLE_RECIPE, render_text
+from receitas.documents.templates import default_template, plain
+from receitas.documents.variables import (
+    VariableError,
+    VariableLibrary,
+    check_name,
+    clean_variables,
+    make_name,
+    missing,
+    pick,
+    rename_in_text,
+)
+
+
+def template_with(*lines):
+    data = default_template()
+    data['sections'] = [plain('text', line) for line in lines]
+    return data
+
+
+class NameTests(unittest.TestCase):
+    def test_names_are_made_plain(self):
+        self.assertEqual(make_name('Introdução do Vídeo'), 'introducao_do_video')
+        self.assertEqual(make_name('  2 dicas!  '), 'dicas')
+        self.assertEqual(check_name('Despedida'), 'despedida')
+
+    def test_bad_names_are_explained(self):
+        for text, taken in (('', ()), ('!!!', ()), ('título', ()), ('intro', ('intro',))):
+            with self.subTest(text=text), self.assertRaises(VariableError) as caught:
+                check_name(text, taken)
+            self.assertNotIn('Error', str(caught.exception))
+
+    def test_damaged_file_contents_are_cleaned(self):
+        data = {
+            'variables': [
+                {'name': 'intro', 'options': ['Oi', 3, None], 'mode': 'qualquer'},
+                {'name': 'intro', 'options': ['repetida']},
+                {'name': 'autor', 'options': ['reservado']},
+                'lixo',
+            ]
+        }
+        self.assertEqual(clean_variables(data), [{'name': 'intro', 'options': ['Oi'], 'mode': 'bag'}])
+        self.assertEqual(clean_variables('lixo'), [])
+
+
+class PickTests(unittest.TestCase):
+    def var(self, mode, options=('A', 'B', 'C')):
+        return {'name': 'intro', 'options': list(options), 'mode': mode}
+
+    def run_many(self, var, n, seed=1):
+        rng, state, out = random.Random(seed), None, []
+        for _ in range(n):
+            value, state = pick(var, state, rng)
+            out.append(value)
+        return out
+
+    def test_bag_uses_every_option_before_repeating_and_never_twice_in_a_row(self):
+        for seed in range(30):
+            out = self.run_many(self.var('bag'), 30, seed)
+            for start in range(0, 30, 3):
+                self.assertEqual(sorted(out[start : start + 3]), ['A', 'B', 'C'])
+            self.assertFalse(any(a == b for a, b in zip(out, out[1:], strict=False)), out)
+
+    def test_order_goes_round(self):
+        self.assertEqual(self.run_many(self.var('order'), 7), ['A', 'B', 'C', 'A', 'B', 'C', 'A'])
+
+    def test_random_uses_all_options(self):
+        self.assertEqual(set(Counter(self.run_many(self.var('random'), 200))), {'A', 'B', 'C'})
+
+    def test_single_option_is_a_snippet_and_empty_is_empty(self):
+        self.assertEqual(self.run_many(self.var('bag', ['Sempre']), 3), ['Sempre'] * 3)
+        self.assertEqual(self.run_many(self.var('order', ['', '  ']), 2), ['', ''])
+
+    def test_options_changed_since_last_time(self):
+        var = self.var('bag')
+        _, state = pick(var, None, random.Random(2))
+        var['options'] = ['X', 'Y']
+        value, state = pick(var, state, random.Random(2))
+        self.assertIn(value, ('X', 'Y'))
+
+
+class LibraryTests(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.home = Path(t.name)
+        self.lib = VariableLibrary(self.home)
+        self.lib.save([{'name': 'intro', 'options': ['Oi!', 'Olá!'], 'mode': 'order'}])
+
+    def test_documents_move_forward_previews_do_not(self):
+        for _ in range(5):
+            self.lib.sample()
+        self.assertEqual(self.lib.resolve()['{intro}'], 'Oi!')
+        self.lib.sample()
+        self.assertEqual(VariableLibrary(self.home).resolve()['{intro}'], 'Olá!')
+
+    def test_deleted_and_renamed_names_are_remembered(self):
+        self.lib.save([{'name': 'saudacao', 'options': ['Oi!'], 'mode': 'bag'}])
+        self.assertEqual(self.lib.retired(), ['intro'])
+        self.assertEqual(self.lib.resolve()['{intro}'], '')
+        self.lib.save([{'name': 'intro', 'options': ['De volta'], 'mode': 'bag'}])
+        self.assertNotIn('intro', self.lib.retired())
+
+    def test_unreadable_file_means_no_variables(self):
+        self.lib.path.write_text('{quebrado', encoding='utf-8')
+        self.assertEqual(self.lib.load(), [])
+        self.assertEqual(self.lib.resolve(), {})
+
+
+class RenderTests(unittest.TestCase):
+    def test_variables_fill_in_and_snippets_can_have_several_words(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{intro} {titulo}', '{ingredientes}', '{assinatura}'),
+            '2026-05-10',
+            variables={'{intro}': 'Olha só:', '{assinatura}': 'Com carinho, da cozinha'},
+        )
+        self.assertTrue(text.startswith('Olha só: Bolo de cenoura'))
+        self.assertTrue(text.endswith('Com carinho, da cozinha'))
+
+    def test_deleted_or_empty_variable_leaves_its_line_out(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', 'Hoje: {dica}', '{ingredientes}'),
+            '2026-05-10',
+            variables={'{dica}': ''},
+        )
+        self.assertNotIn('Hoje', text)
+        self.assertNotIn('{dica}', text)
+
+    def test_words_that_were_never_variables_stay_as_typed(self):
+        text = render_text(SAMPLE_RECIPE, template_with('{titulo}', '{nada}', '{ingredientes}'), '2026-05-10')
+        self.assertIn('{nada}', text)
+
+    def test_existing_templates_render_exactly_as_before(self):
+        before = render_text(SAMPLE_RECIPE, default_template(), '2026-05-10', author='Pessoa Exemplo')
+        after = render_text(
+            SAMPLE_RECIPE,
+            default_template(),
+            '2026-05-10',
+            author='Pessoa Exemplo',
+            variables={'{intro}': 'x'},
+        )
+        self.assertEqual(before, after)
+
+    def test_a_variable_cannot_replace_a_built_in_word(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', '{ingredientes}'),
+            '2026-05-10',
+            variables={'{titulo}': 'X'},
+        )
+        self.assertTrue(text.startswith('Bolo de cenoura'))
+
+    def test_editor_notes_and_rename(self):
+        data = template_with('{intro}', '{ingredientes}', '{velha}', '{nada}')
+        self.assertEqual(missing(data, ['velha']), ['{velha}'])
+        self.assertEqual(rename_in_text('{intro} e {intro_2}', 'intro', 'oi'), '{oi} e {intro_2}')
+
+
+class DocumentTests(unittest.TestCase):
+    def test_word_document_gets_the_chosen_value(self):
+        from docx import Document
+
+        from receitas.documents.writer import save_document
+
+        with tempfile.TemporaryDirectory() as d:
+            recipe = dict(SAMPLE_RECIPE, approved=True, status='approved', evidence=[])
+            path = save_document(
+                recipe,
+                template_with('{intro}', '{titulo}', '{ingredientes}'),
+                '2026-05-10',
+                d,
+                author='Pessoa Exemplo',
+                variables={'{intro}': 'Oi, gente!'},
+            )
+            texts = [p.text for p in Document(path).paragraphs]
+        self.assertEqual(texts[0], 'Oi, gente!')
+
+
+if __name__ == '__main__':
+    unittest.main()

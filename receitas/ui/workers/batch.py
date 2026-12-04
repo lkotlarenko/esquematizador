@@ -4,6 +4,7 @@ Workers never touch Tk: they put events on ``self.events``; ``events.py`` reads 
 
 import copy
 import threading
+import time
 
 from receitas.services.http import ServiceError
 from receitas.storage import index
@@ -39,6 +40,7 @@ class BatchMixin:
         self.stage_total = len(items)
         self.stop.clear()
         self.completed_count = 0
+        self.batch_started = time.monotonic()  # for "faltam uns 2 minutos"
         self.progress.configure(maximum=len(items), value=0)
         title, _ = STAGE_TITLES.get(self.stage, ('Trabalhando', ''))
         self.progress_title.set(title)

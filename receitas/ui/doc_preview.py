@@ -145,12 +145,15 @@ class DocPreview:
         return self.text.get('1.0', 'end-1c')
 
 
-def sample_paragraphs(app: App, template: dict[str, Any]) -> list[Paragraph]:
-    """A template filled with the sample recipe, for the editor's preview."""
+def sample_paragraphs(
+    app: App, template: dict[str, Any], variables: dict[str, str] | None = None
+) -> list[Paragraph]:
+    """A template filled with the sample recipe (and sample values of her variables), for previews."""
     return render(
         SAMPLE_RECIPE,
         template,
         app.iso,
         author=app.settings.get('author', ''),
         brand=brand_options(app.settings),
+        variables=variables,
     )

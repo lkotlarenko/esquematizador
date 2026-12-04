@@ -49,6 +49,12 @@ DEFAULTS: dict[str, Any] = {
     'auto_update_check': True,
     'show_thumbnails': True,
     'remind_waiting': False,
+    # Cópia de segurança: once a week, into backup_folder ('' = the Google Drive folder, or next
+    # to the documents). See storage/backup.py.
+    'backup_auto': True,
+    'backup_folder': '',
+    # The main window's last size and place ('' = centred, as on the first day).
+    'window_geometry': '',
 }
 
 

@@ -176,6 +176,7 @@ def save_document(
     automatic: bool = False,
     author: str = '',
     brand: dict[str, Any] | None = None,
+    variables: dict[str, str] | None = None,
 ) -> str:
     """Create a new .docx for an approved recipe. Never overwrites an existing file."""
     opts = validate_options(brand)
@@ -203,7 +204,9 @@ def save_document(
     while path.exists():
         path = folder / (f'{base} ({i}).docx')
         i += 1
-    doc = build_document(render(recipe, template, iso, warning=warning, author=author, brand=opts))
+    doc = build_document(
+        render(recipe, template, iso, warning=warning, author=author, brand=opts, variables=variables)
+    )
     fd, tmp = tempfile.mkstemp(suffix='.docx', dir=folder)
     os.close(fd)
     try:

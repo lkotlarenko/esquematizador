@@ -4,6 +4,7 @@ from pathlib import Path
 
 from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
+from receitas.documents.variables import VariableLibrary
 from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import OPEN_SETTINGS, AppError, technical_details
@@ -48,6 +49,7 @@ class DocumentsMixin:
 
     # --- creating documents -------------------------------------------------------
     def export_worker(self, rows, s, k, iso):
+        variables = VariableLibrary(self.home)
         for r in rows:
             if self.stop.is_set():
                 break
@@ -62,6 +64,7 @@ class DocumentsMixin:
                     automatic=s['auto_generate'],
                     author=s['author'],
                     brand=s,
+                    variables=variables.resolve(),  # her own {variables}: chosen for this recipe
                 )
                 r['status'] = 'saved'
                 r['export_warning'] = warning

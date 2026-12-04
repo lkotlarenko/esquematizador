@@ -15,6 +15,7 @@ from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
 from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
 from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
+from receitas.documents.variables import TOKEN, tokens_in
 from receitas.storage.files import xml_safe
 
 BOOKMARK = 'Ingredientes'
@@ -69,7 +70,8 @@ def values_for(
     }
 
 
-_PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES))
+# The built-in words, then any other ``{name}`` (her own variables, see documents/variables.py).
+_PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES) + '|' + TOKEN.pattern)
 
 
 PROTECTED = ('{link}', '{perfil}')
@@ -82,7 +84,8 @@ def pieces_for(text: str, values: dict[str, Any], handle: str) -> list[tuple[str
     for match in _PATTERN.finditer(text):
         if match.start() > end:
             out.append((text[end : match.start()], False))
-        name, value = match.group(), values[match.group()]
+        name = match.group()
+        value = values.get(name, name)  # a word in braces that means nothing stays as typed
         if name in PROTECTED:
             out.append((value, True))
         elif name == '{divulgacao}' and handle and handle in value:
@@ -118,12 +121,14 @@ def render(
     warning: bool = False,
     author: str = '',
     brand: dict[Any, Any] | None = None,
+    variables: dict[str, str] | None = None,
 ) -> list[Paragraph]:
-    """Paragraphs for one recipe. ``brand`` holds the social settings (handle, url, text)."""
+    """Paragraphs for one recipe. ``brand`` holds the social settings (handle, url, text);
+    ``variables`` the values of her own variables for this recipe (``{'{intro}': 'Oi!'}``)."""
     template = template or default_template()
     iso = iso or date.today().isoformat()
     opts = options(brand)
-    values = values_for(recipe, iso, author, opts)
+    values = {**(variables or {}), **values_for(recipe, iso, author, opts)}
     handle, url = opts['social_handle'].strip(), opts['social_url'].strip()
     link = values['{link}']
     sections = template['sections']
@@ -139,6 +144,8 @@ def render(
         for line in lines:
             if any(w in line and not values[w] for w in OPTIONAL_WILDCARDS):
                 continue  # no half sentences while the name or profile is empty
+            if any(t in values and not str(values[t]).strip() for t in tokens_in(line)):
+                continue  # her variable is empty or was deleted: same rule
             bare = strip_tags(line).strip()
             if bare == '{ingredientes}':
                 case = next((m for m, t in spans(line) if m and '{ingredientes}' in t), None) or section_case
@@ -213,6 +220,7 @@ def render_text(
     warning: bool = False,
     author: str = '',
     brand: dict[Any, Any] | None = None,
+    variables: dict[str, str] | None = None,
 ) -> str:
     """The document as plain text, one paragraph per line."""
-    return '\n'.join(p.text for p in render(recipe, template, iso, warning, author, brand))
+    return '\n'.join(p.text for p in render(recipe, template, iso, warning, author, brand, variables))

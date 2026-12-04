@@ -30,7 +30,9 @@ from receitas.errors import (
 from receitas.services.drive import recipes_location
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path, open_url
-from receitas.ui import feedback, scrolling
+from receitas.ui import feedback, scrolling, window_size
+from receitas.ui.approvals import ApprovalsMixin
+from receitas.ui.backup import BackupMixin
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
@@ -56,6 +58,8 @@ class App(
     LayoutMixin,
     HistoryMixin,
     EarlierMixin,
+    ApprovalsMixin,
+    BackupMixin,
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
@@ -117,6 +121,7 @@ class App(
             f'{min(1240, root.winfo_screenwidth() - 60)}x{min(840, root.winfo_screenheight() - 60)}'
         )
         root.minsize(760, 560)
+        window_size.apply(root, self.settings.get('window_geometry', ''), 760, 560)  # as she left it
         root.configure(bg=BG)
         self.install_icon()
         self.style()
@@ -248,8 +253,10 @@ class App(
             state='readonly' if row and row.get('file') else 'normal' if row else 'disabled'
         )
         self.docbtn.pack_forget()
+        self.printbtn.pack_forget()
         if row and row.get('file'):
             self.docbtn.pack(side='left')
+            self.printbtn.pack(side='left', padx=(self.px(4), 0))
         if ready:
             n = len(ready)
             self.exportbtn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
@@ -282,11 +289,13 @@ class App(
             row and not row.get('file') and eligible_for_export(row, self.settings['auto_generate'])
         )
         menu_state['retryfailed'] = bool(self.failed_rows())
+        menu_state['approveall'] = not self.busy and bool(self.ready_rows())
         for key, enabled in menu_state.items():
             self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
-        self.extra_menu.entryconfigure(
-            self.extra_actions['pdf'], state='normal' if row and row.get('file') else 'disabled'
-        )
+        for key in ('pdf', 'print'):
+            self.extra_menu.entryconfigure(
+                self.extra_actions[key], state='normal' if row and row.get('file') else 'disabled'
+            )
         self.ingredients.configure(state='normal' if row else 'disabled')
 
     def update_notebox(self, r):
@@ -465,6 +474,18 @@ class App(
             self.save_draft()
             self.shutdown()
 
+    def remember_window_size(self):
+        """Keep the window's size and place for next time (only that setting changes)."""
+        geometry = window_size.current(self.root)
+        if not geometry or geometry == self.settings.get('window_geometry'):
+            return
+        settings = dict(self.settings, window_geometry=geometry)
+        try:
+            self.store.save(settings, self.local_keys)
+            self.settings = settings
+        except OSError as exc:
+            diagnostic(self.home, exc, 'tamanho da janela')
+
     def shutdown(self):
         # Cancel pending layout, draft, guide and dialog callbacks before destroying Tk.
         for callback in self.root.tk.splitlist(self.root.tk.call('after', 'info')):
@@ -474,6 +495,7 @@ class App(
                 self.root.tk.call('after', 'cancel', callback)
             except tk.TclError:
                 pass
+        self.remember_window_size()
         self.closed = True
         if getattr(self, 'thumbs', None) is not None:
             self.thumbs.shutdown()

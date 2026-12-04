@@ -10,13 +10,14 @@ from typing import Any
 from receitas.documents.pdf import save_pdf
 from receitas.documents.template import render
 from receitas.documents.updater import snapshot
+from receitas.documents.variables import VariableLibrary
 from receitas.domain.review import card_state, needs_warning
 from receitas.errors import (
     RETRY,
     AppError,
 )
 from receitas.storage.recovery import diagnostic
-from receitas.system.desktop import open_path
+from receitas.system.desktop import open_path, print_file
 from receitas.ui import feedback
 from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
@@ -104,6 +105,24 @@ class ReviewMixin(AppBase):
         except OSError as exc:
             diagnostic(self.home, exc, 'abrir documento')
             feedback.show_error(window(self), 'file_missing', actions=self.error_actions(r))
+
+    def print_document(self, vid: str | None = None) -> None:
+        """Imprimir: straight to the printer on Windows; elsewhere the document opens to print it."""
+        r = self.get(vid)
+        if not r or not r.get('file'):
+            return
+        try:
+            if not Path(r['file']).is_file():
+                raise FileNotFoundError(r['file'])
+            if print_file(r['file']):
+                self.toast('Mandei para a impressora ✓ (o Word abre e fecha sozinho).', 'info')
+                return
+            open_path(r['file'])
+            self.toast('Abri o documento: use Arquivo → Imprimir (ou Ctrl+P / ⌘P).', 'info', duration=10000)
+        except OSError as exc:
+            diagnostic(self.home, exc, 'imprimir')
+            kind = 'file_missing' if isinstance(exc, FileNotFoundError) else 'print_failed'
+            feedback.show_error(window(self), kind, actions=self.error_actions(r))
 
     def mark_dirty(self, *_: object) -> None:
         if self.current and not self.loading_editor and not self.busy:
@@ -280,14 +299,22 @@ class ReviewMixin(AppBase):
         next_id = next(
             (x for x in order[idx + 1 :] + order[:idx] if self.waits_for_review(self.get(x))), None
         )
+        vid = r['id']
+
+        def undo() -> None:
+            self.undo_approvals({vid: previous})
+
         if next_id:
-            self.toast('Aprovada ✓ Indo para a próxima.')
+            self.toast('Aprovada ✓ Indo para a próxima.', 'success', action=undo, action_label='Desfazer')
             self.recipes.selection_set(next_id)
             self.recipes.see(next_id)
         else:
             ready = len(self.exportable())
             self.toast(
                 f'Tudo conferido ✓ Clique em Criar documentos ({ready}).' if ready else 'Aprovada ✓',
+                'success',
+                action=undo,
+                action_label='Desfazer',
             )
 
     @staticmethod
@@ -365,6 +392,7 @@ class ReviewMixin(AppBase):
                 ),
                 author=self.settings['author'],
                 brand=self.settings,
+                variables=VariableLibrary(self.home).sample(),  # one example; the document picks its own
             )
         )
         self.preview_page = page

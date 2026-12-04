@@ -120,3 +120,40 @@ def set_windows_icon(hwnd: int, ico: str | Path) -> bool:
             user32.SendMessageW(hwnd, wm_seticon, which, handle)
             done = True
     return done
+
+
+def flash_taskbar(hwnd: int, count: int = 3) -> bool:
+    """Make the app's taskbar button blink until she comes back to it (Windows' ``FlashWindowEx``).
+
+    Used when a long search finishes while she is in another program. False outside Windows.
+    """
+    if sys.platform != 'win32' or not hwnd:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    class FlashInfo(ctypes.Structure):
+        _fields_ = [
+            ('cbSize', wintypes.UINT),
+            ('hwnd', wintypes.HWND),
+            ('dwFlags', wintypes.DWORD),
+            ('uCount', wintypes.UINT),
+            ('dwTimeout', wintypes.DWORD),
+        ]
+
+    flash_all, until_foreground = 0x3, 0xC  # FLASHW_ALL, FLASHW_TIMERNOFG
+    info = FlashInfo(ctypes.sizeof(FlashInfo), hwnd, flash_all | until_foreground, count, 0)
+    ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
+    return True
+
+
+def print_file(path: str | PurePath) -> bool:
+    """Send a document straight to the printer where the system can (Windows: Word's own 'print').
+
+    Returns False when this computer can't print a Word document directly (then the caller opens
+    it so she can use Arquivo → Imprimir).
+    """
+    if sys.platform == 'win32':
+        os.startfile(str(path), 'print')  # type: ignore[attr-defined]
+        return True
+    return False
