@@ -3,6 +3,15 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.14.1] — 2026-12-04
+
+- **Menos alarmes do antivírus no Windows.** O programa e o instalador foram revisados para não parecer, aos olhos do antivírus, com aquilo que eles não são:
+  - a parte que dá a partida no programa agora é feita aqui mesmo, a partir do código aberto, e não é mais a peça pronta que milhares de outros programas usam;
+  - na atualização, a janela de instalação aparece normalmente, já pronta: é só clicar em **Instalar**, e o programa abre de novo sozinho;
+  - para salvar em PDF e imprimir, o programa conversa direto com o Word, sem abrir nenhum outro programa por trás;
+  - as peças para ouvir os vídeos só são baixadas ou atualizadas durante uma busca que você começou, nunca sozinhas ao abrir o programa, e ficam numa pasta própria deste computador.
+- **Variáveis dentro de variáveis.** Uma opção de *Minhas variáveis* agora pode usar as suas outras variáveis, como *"Olá! {saudacao} Hoje tem {receita}."*. Até quatro níveis, sem risco: se duas variáveis usarem uma à outra, aquele pedacinho fica em branco e a janela de *Minhas variáveis* avisa com calma.
+
 ## [3.14.0] — 2026-12-04
 
 - **Abrir a pasta quando os documentos ficarem prontos.** Uma opção nova em **Configurações → Rotina**: assim que os documentos novos ficam prontos, o programa abre a pasta das receitas. Com o Google Drive, ela abre no navegador; sem ele (ou sem internet), abre a pasta aqui no computador. Quando muitos documentos ficam prontos juntos, ou você aprova várias receitas seguidas, a pasta abre uma vez só. A opção começa desligada; na primeira vez que os documentos ficarem prontos, o programa pergunta uma vez: **Sim, sempre**, **Sim, só desta vez** ou **Não, obrigado**.

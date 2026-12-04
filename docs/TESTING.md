@@ -26,10 +26,10 @@ since that is where most path problems appear.
    - [ ] Paste an e-mail with 3 links (one without `https://`, e.g. `youtu.be/…`), search, approve, create documents.
    - [ ] The documents open in Word; "Atualizar documento" works after changing an ingredient (close Word first).
    - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, set *Letras* to TUDO MAIÚSCULO, "Ver no Word" opens a sample with the same capitals.
-   - [ ] Paste a video whose description has no ingredient list: answer "Baixar agora" to the one-time question; the card shows "Ouvindo o vídeo…" → "Conferindo a lista…"; the list comes back marked for review; `%APPDATA%\EsquematizadorReceitas\audio-temp` is empty afterwards. If the antivirus complains about `componentes\yt-dlp.exe`, note it.
+   - [ ] Paste a video whose description has no ingredient list: answer "Baixar agora" to the one-time question; the card shows "Ouvindo o vídeo…" → "Conferindo a lista…"; the list comes back marked for review; `%APPDATA%\EsquematizadorReceitas\audio-temp` is empty afterwards. The pieces are in `%LOCALAPPDATA%\EsquematizadorReceitas\Componentes` (`yt-dlp\yt-dlp.exe` with its `_internal` folder, and `deno.exe`), not in `%APPDATA%`. If the antivirus complains about any of them, note it.
    - [ ] Copy an e-mail with recipe links, switch to the app: the "Encontrei N receitas…" card appears once; switching away and back doesn't ask again; "Adicionar à lista" fills the box and nothing starts.
    - [ ] With Google Drive for desktop installed: Configurações → Google Drive shows "Encontrei o seu Google Drive em G:\Meu Drive"; "Usar esta pasta" then "Testar envio" says "Tudo certo ✓"; created documents appear in Meu Drive › Receitas.
-   - [ ] Paste a video with no ingredient list in its description: the listening pieces install with no "chegaram com defeito" message (3.6.0 bug: Deno's Windows checksum file); delete `%APPDATA%\EsquematizadorReceitas\componentes\deno.exe`, search again: it is downloaded again by itself.
+   - [ ] Paste a video with no ingredient list in its description: the listening pieces install with no "chegaram com defeito" message (3.6.0 bug: Deno's Windows checksum file); delete `%LOCALAPPDATA%\EsquematizadorReceitas\Componentes\deno.exe`, search again: it is downloaded again during that search (never at start-up, never in the background).
    - [ ] With Windows text at 125% and 150% (Configurações do Windows → Tela → Escala) on a 1366×768 screen: Configurações → Documentos → Abrir modelos… fits the screen; "Partes do documento" shows 7 rows; Subir/Descer, drag and the wheel work; the tour "Como funciona?" points at the right controls; Estatísticas shows "Fechar".
    - [ ] During a search of 15+ recipes, scrolling the list, opening ⋯ and clicking Pausar respond right away.
    - [ ] First video without a list: the batch finishes, then ONE question "Ouvir o vídeo para achar os ingredientes?" (main button "Usar transcrição automática (recomendado…)"); "sim" downloads the pieces and listens to that recipe right away; the next video without a list is listened to with no question.
@@ -43,7 +43,8 @@ since that is where most path problems appear.
    - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows its own decoration; shapes fade in and out at the edges and stop during a search. (Kept as a surprise: never describe them in user-facing docs.)
 3. **Update from the previous release** (install the previous version first)
    - [ ] "Atualização encontrada" appears (or ⋯ → Procurar atualizações).
-   - [ ] "Atualizar agora" → Setup's small progress window appears (no console window), the program closes, installs and **reopens by itself**; the antivirus (Windows Security, and any other installed) raises no warning during the whole update.
+   - [ ] "Atualizar agora" → the program closes and the installer window appears in its short update form ("Tudo pronto para atualizar…", no console window, no first-install pages); click **Instalar**: it installs and the program **reopens by itself**; the antivirus (Windows Security, and any other installed) raises no warning during the whole update.
+   - [ ] "Salvar esta receita em PDF" and "Imprimir" work with Word installed (Word's own print window comes to the front); Task Manager shows no `powershell.exe` started by the program at any time.
    - [ ] *Configurações → Aplicativos* shows the new version; the program folder has no leftover `.update` files.
    - [ ] Settings, keys, templates and today's recipes are unchanged.
    - [ ] After the next start, `%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao` has no `.exe` left, and no `.ps1`, `.bat`, `.cmd` or `.sh` file was created anywhere.
@@ -74,3 +75,59 @@ since that is where most path problems appear.
 
 Since 3.9 the app no longer updates ZIP copies (the bridge existed from 3.3 to 3.8). Nothing to
 test: people on those versions download the installer from the site.
+
+## Antivirus warnings (until code signing is approved)
+
+The Windows builds are made to look like what they are: a program built in public, by GitHub
+Actions, from this repository's tagged source. Things that antivirus programs score as
+suspicious were removed on purpose (3.14.1):
+
+- PyInstaller's starter program is compiled from source in the Windows build (the prebuilt one is
+  shared by countless other programs); `installer/build.py bootloader-check` refuses to build
+  with the stock one. Folder build (`--onedir`), never `--onefile`, never UPX.
+- The program and the installer carry full, matching version information.
+- Updates open the installer as its normal window (she clicks **Instalar**): no `/SILENT`,
+  `/VERYSILENT` or `/SUPPRESSMSGBOXES`, no helper scripts, nothing in `%TEMP%`.
+- No PowerShell: Word is asked directly from inside the program for PDFs and printing.
+- The listening pieces are downloaded only during a search she started (never at start-up or in
+  the background), verified against the published SHA-256, kept in `%LOCALAPPDATA%`, and yt-dlp
+  is its folder version, not the self-unpacking single `.exe`.
+
+If Windows Security (Microsoft Defender) still flags a release as a Trojan:
+
+1. Note the exact detection name: Windows Security → Proteção contra vírus e ameaças → Histórico
+   de proteção (for example `Trojan:Win32/Wacatac.B!ml`) and which file it names.
+2. Check the file's SHA-256 against `SHA256SUMS.txt` of that release
+   (`certutil -hashfile <arquivo> SHA256`). If it doesn't match, the file is not ours: delete it.
+3. Submit it to Microsoft as a false positive: <https://www.microsoft.com/wdsi/filesubmission>
+   - sign in with a Microsoft account and choose **Software developer**;
+   - product: **Microsoft Defender Antivirus (Windows 10/11)** (also *Microsoft Defender
+     SmartScreen* if SmartScreen blocked it);
+   - upload the installer (and, if it was flagged separately, `Esquematizador.exe` from the
+     program folder, zipped);
+   - choose **Incorrectly detected as malware/malicious**, paste the detection name, and explain:
+     open-source program, built by GitHub Actions from the public tagged source, checksums
+     published in `SHA256SUMS.txt`, code signing pending with SignPath Foundation;
+   - keep the submission ID; the answer usually comes within one to three days.
+4. After Microsoft clears it, refresh the definitions on the affected computer (as administrator):
+   `"%ProgramFiles%\Windows Defender\MpCmdRun.exe" -RemoveDefinitions -DynamicSignatures`, then
+   `"%ProgramFiles%\Windows Defender\MpCmdRun.exe" -SignatureUpdate`, and download the installer
+   again.
+5. Other engines: check the file on VirusTotal (the installers are public anyway) and use each
+   vendor's false-positive form for any remaining detection.
+
+## Code signing (SignPath): ready for when it is approved
+
+Nothing in the code needs to change. Once SignPath Foundation approves the project:
+
+1. In SignPath: create the project (slug, e.g. `esquematizador`), a signing policy (e.g.
+   `release-signing`, approved manually by the owner) and two artifact configurations, pasting
+   `installer/signpath/program.xml` and `installer/signpath/installer.xml`.
+2. In GitHub → Settings → Secrets and variables → Actions: the secret `SIGNPATH_API_TOKEN` and the
+   variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`,
+   `SIGNPATH_APP_CONFIGURATION_SLUG`, `SIGNPATH_INSTALLER_CONFIGURATION_SLUG`.
+3. Tag a release: `release.yml` calls `package.yml` with `sign: true`; the program folder is signed
+   first (so `Esquematizador.exe` inside the installer is signed), then the installer. The in-app
+   updater already refuses a Windows download whose signature is present but broken.
+4. Run this checklist on the first signed release: SmartScreen stops asking for "Executar assim
+   mesmo" once the certificate builds reputation.

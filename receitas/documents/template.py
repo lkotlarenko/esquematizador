@@ -78,23 +78,52 @@ PROTECTED = ('{link}', '{perfil}')
 # Built-in words that also work inside the options of her own variables ("Hoje tem {receita}!").
 # The list and the step-by-step stand on their own lines, so inside an option they stay as typed.
 INSIDE_OPTIONS = tuple(w for w in WILDCARD_NAMES if w not in ('{ingredientes}', '{preparo}'))
+STAND_ALONE = ('{ingredientes}', '{preparo}')
+# Her variables may use her other variables ("{intro}" = "Olá! {saudacao}"), up to this many levels.
+# A variable that comes back to itself ({a} → {b} → {a}), or one nested deeper, is left blank there.
+MAX_NESTING = 4
 
 
 def builtin_values(values: dict[str, Any]) -> dict[str, Any]:
-    """Only the built-in words, for filling in the text of her options (never her other variables)."""
+    """Only the built-in words, for filling in the text of her options."""
     return {w: values[w] for w in INSIDE_OPTIONS if w in values}
+
+
+def _mine(name: str, values: dict[str, Any]) -> bool:
+    """A variable of hers (not a built-in word) with a value in this document."""
+    return name not in WILDCARD_NAMES and name in values
+
+
+def resolved(name: str, values: dict[str, Any], chain: frozenset[str] = frozenset(), depth: int = 0) -> str:
+    """The plain text her variable ``name`` becomes, with her variables inside it filled in
+    (built-in words stay as they are; this is for deciding which lines are kept)."""
+    if name in chain or depth >= MAX_NESTING:
+        return ''
+    text = str(values.get(name, ''))
+    inner = chain | {name}
+    return TOKEN.sub(
+        lambda m: resolved(m.group(), values, inner, depth + 1) if _mine(m.group(), values) else m.group(),
+        text,
+    )
 
 
 def expanded(text: str, values: dict[str, Any]) -> str:
     """A line with the text of her variables put in place (to decide which lines are kept)."""
-    return text + ''.join(' ' + str(values[t]) for t in tokens_in(text) if t in values)
+    return text + ''.join(' ' + resolved(t, values) for t in tokens_in(text) if t in values)
 
 
-def pieces_for(text: str, values: dict[str, Any], handle: str, inner: bool = False) -> list[tuple[str, bool]]:
+def pieces_for(
+    text: str,
+    values: dict[str, Any],
+    handle: str,
+    chain: frozenset[str] = frozenset(),
+    depth: int = 0,
+) -> list[tuple[str, bool]]:
     """``[(text, protected)]`` for a piece of a line: wildcards filled in, links and profile protected.
 
-    The text of her own variables may hold built-in words too; they are filled in one level deep
-    (``inner``), so a variable never brings in another variable.
+    The text of her own variables may hold built-in words and her other variables; they are filled
+    in too (``chain`` holds the variables being filled, ``depth`` how deep), never looping: a
+    variable that comes back to itself, or one nested deeper than ``MAX_NESTING``, is left blank.
     """
     out: list[tuple[str, bool]] = []
     end = 0
@@ -103,8 +132,15 @@ def pieces_for(text: str, values: dict[str, Any], handle: str, inner: bool = Fal
             out.append((text[end : match.start()], False))
         name = match.group()
         value = values.get(name, name)  # a word in braces that means nothing stays as typed
-        if not inner and name not in WILDCARD_NAMES and name in values and '{' in str(value):
-            out += pieces_for(str(value), builtin_values(values), handle, inner=True)
+        if _mine(name, values):
+            if name in chain or depth >= MAX_NESTING:
+                pass  # comes back to itself, or too deep: blank here, never an endless loop
+            elif '{' in str(value):
+                out += pieces_for(str(value), values, handle, chain | {name}, depth + 1)
+            else:
+                out.append((str(value), False))
+        elif chain and name in STAND_ALONE:
+            out.append((name, False))  # inside an option, the list and the step-by-step stay as typed
         elif name in PROTECTED:
             out.append((value, True))
         elif name == '{divulgacao}' and handle and handle in value:
@@ -164,7 +200,7 @@ def render(
             full = expanded(line, values)  # with the words her variables bring in
             if any(w in full and not values[w] for w in OPTIONAL_WILDCARDS):
                 continue  # no half sentences while the name or profile is empty
-            if any(t in values and not str(values[t]).strip() for t in tokens_in(line)):
+            if any(t in values and not resolved(t, values).strip() for t in tokens_in(line)):
                 continue  # her variable is empty or was deleted: same rule
             bare = strip_tags(line).strip()
             if bare == '{ingredientes}':

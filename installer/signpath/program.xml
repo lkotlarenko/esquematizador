@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the program folder (SIGNPATH_APP_CONFIGURATION_SLUG).
+  GitHub uploads the folder dist/Esquematizador as a zip; only our own program is signed.
+  Paste this into the SignPath project once it is approved (see docs/TESTING.md).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Esquematizador.exe" product-name="Esquematizador" product-version="*">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

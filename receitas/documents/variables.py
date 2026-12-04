@@ -261,3 +261,36 @@ def missing(template: dict[str, Any], retired: list[str]) -> list[str]:
 def rename_in_text(text: str, old: str, new: str) -> str:
     """Replace ``{old}`` with ``{new}`` (a renamed variable keeps working in her templates)."""
     return text.replace('{' + old + '}', '{' + new + '}')
+
+
+def nesting_notes(variables: list[Variable], retired: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """Friendly notes about her variables used inside other variables: a name that isn't a variable
+    (it would be printed as typed) and variables that use each other in a circle (left blank there)."""
+    names = {v['name'] for v in variables}
+    uses = {v['name']: {t.strip('{}') for o in v['options'] for t in tokens_in(o)} for v in variables}
+    notes: list[str] = []
+    for var in variables:
+        for used in sorted(uses[var['name']]):
+            if used not in names and used not in retired and not tag_mode(used):
+                notes.append(
+                    f'{{{var["name"]}}} usa {{{used}}}, que não é uma das suas variáveis: '
+                    'vai aparecer escrito assim no documento.'
+                )
+    seen: set[frozenset[str]] = set()
+
+    def walk(start: str, here: str, path: list[str]) -> None:
+        for used in sorted(uses.get(here, ())):
+            if used == start:
+                circle = frozenset(path)
+                if circle not in seen:
+                    seen.add(circle)
+                    names_text = ' → '.join(f'{{{n}}}' for n in [*path, start])
+                    notes.append(
+                        f'{names_text}: elas usam uma à outra, então nesse ponto o texto fica em branco.'
+                    )
+            elif used in uses and used not in path and len(path) < 8:
+                walk(start, used, [*path, used])
+
+    for name in sorted(uses):
+        walk(name, name, [name])
+    return notes

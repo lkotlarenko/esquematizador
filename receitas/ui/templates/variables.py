@@ -19,6 +19,7 @@ from receitas.documents.variables import (
     VariableError,
     VariableLibrary,
     check_name,
+    nesting_notes,
     rename_in_text,
     usable,
 )
@@ -84,7 +85,8 @@ class VariablesWindow:
         intro = ttk.Label(
             outer,
             text='Palavras suas para os modelos, como {intro}. Com várias opções, o programa escolhe uma '
-            'para cada receita; com uma só, ela aparece sempre igual.',
+            'para cada receita; com uma só, ela aparece sempre igual. Uma opção pode usar as palavras mágicas e '
+            'as suas outras variáveis, como "Olá! {saudacao} Hoje tem {receita}."',
             style='Sub.TLabel',
             justify='left',
         )
@@ -238,7 +240,8 @@ class VariablesWindow:
             diagnostic(self.app.home, exc, 'minhas variáveis')
             self.status.set('Não consegui guardar. Confira o espaço no computador e tente de novo.')
             return False
-        self.status.set(message)
+        notes = nesting_notes(self.library.load(), self.library.retired())
+        self.status.set(message + (' ' + notes[0] if notes else ''))
         if self.on_change:
             self.on_change()
         return True

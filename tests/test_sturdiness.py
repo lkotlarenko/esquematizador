@@ -100,11 +100,15 @@ class WordCleanupTests(unittest.TestCase):
         self.assertTrue(app.quit_called)
 
     def test_no_word_installed(self):
-        def missing():
-            raise OSError(-2147221164, 'Classe não registrada')
+        for code in (-2147221164, -2147221005):  # class not registered / unknown class name
 
-        with self.assertRaises(word.WordMissing):
-            word.with_word(lambda w, s: None, timeout=5, opener=missing, processes=set, finish=lambda: None)
+            def missing(code=code):
+                raise OSError(code, 'Word não está instalado')
+
+            with self.subTest(code=code), self.assertRaises(word.WordMissing):
+                word.with_word(
+                    lambda w, s: None, timeout=5, opener=missing, processes=set, finish=lambda: None
+                )
 
     def test_close_processes_survives_one_already_gone(self):
         def kill(pid, sig):

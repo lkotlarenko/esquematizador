@@ -227,6 +227,81 @@ class RenderTests(unittest.TestCase):
         self.assertIn('youtube.com/watch?v=AbCdEfGhIjK', last.text)
         self.assertTrue(last.links)
 
+    def test_her_variables_inside_her_variables(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{intro}', '{ingredientes}'),
+            '2026-05-10',
+            variables={
+                '{intro}': 'Olá! {saudacao} Vamos fazer {receita}.',
+                '{saudacao}': 'Bom dia, {apelido}!',
+                '{apelido}': 'gente',
+            },
+        )
+        self.assertTrue(text.startswith('Olá! Bom dia, gente! Vamos fazer bolo de cenoura'), text)
+
+    def test_a_circle_never_hangs_and_is_left_blank(self):
+        import time
+
+        started = time.monotonic()
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('Antes {a} depois', '{ingredientes}', '{eu}'),
+            '2026-05-10',
+            variables={'{a}': 'A[{b}]', '{b}': 'B[{a}]', '{eu}': 'eu mesmo: {eu}.'},
+        )
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertIn('Antes A[B[]] depois', text)  # back at {a}: blank there
+        self.assertIn('eu mesmo: .', text)
+        self.assertNotIn('{a}', text)
+
+    def test_nesting_stops_after_four_levels(self):
+        values = {
+            '{n1}': '1{n2}',
+            '{n2}': '2{n3}',
+            '{n3}': '3{n4}',
+            '{n4}': '4{n5}',
+            '{n5}': '5{n6}',
+            '{n6}': '6',
+        }
+        text = render_text(
+            SAMPLE_RECIPE, template_with('{n1}', '{ingredientes}'), '2026-05-10', variables=values
+        )
+        self.assertTrue(text.startswith('1234'), text)
+        self.assertNotIn('5', text.split('\n')[0])
+
+    def test_a_line_whose_nested_variable_is_empty_is_left_out(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', 'Dica: {dica}', '{ingredientes}'),
+            '2026-05-10',
+            variables={'{dica}': '{vazia}', '{vazia}': ''},
+        )
+        self.assertNotIn('Dica', text)
+
+    def test_the_list_never_comes_in_through_a_variable(self):
+        text = render_text(
+            SAMPLE_RECIPE,
+            template_with('{titulo}', '{ingredientes}', '{fim}'),
+            '2026-05-10',
+            variables={'{fim}': 'Veja {ingredientes} e {preparo}'},
+        )
+        self.assertIn('Veja {ingredientes} e {preparo}', text)
+
+    def test_notes_about_nesting(self):
+        from receitas.documents.variables import nesting_notes
+
+        variables = [
+            {'name': 'a', 'options': ['{b}'], 'mode': 'bag'},
+            {'name': 'b', 'options': ['{a} e {sumiu}'], 'mode': 'bag'},
+            {'name': 'c', 'options': ['{minusculas}x{/minusculas} {velha}'], 'mode': 'bag'},
+        ]
+        notes = nesting_notes(variables, retired=['velha'])
+        self.assertTrue(any('{b} usa {sumiu}' in n for n in notes), notes)
+        self.assertTrue(any('usam uma à outra' in n for n in notes), notes)
+        self.assertEqual(sum('usam uma à outra' in n for n in notes), 1)  # one circle, said once
+        self.assertFalse(any('minusculas' in n or 'velha' in n for n in notes), notes)
+
     def test_editor_notes_and_rename(self):
         data = template_with('{intro}', '{ingredientes}', '{velha}', '{nada}')
         self.assertEqual(missing(data, ['velha']), ['{velha}'])

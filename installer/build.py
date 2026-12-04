@@ -193,21 +193,36 @@ def build_macos():
     (stage / 'Applications').symlink_to('/Applications')
     target = DIST / MACOS_INSTALLER
     target.unlink(missing_ok=True)
-    run(
-        [
-            'hdiutil',
-            'create',
-            '-volname',
-            'Esquematizador',
-            '-srcfolder',
-            stage,
-            '-ov',
-            '-format',
-            'UDZO',
-            target,
-        ]
-    )
+    command = [
+        'hdiutil',
+        'create',
+        '-volname',
+        'Esquematizador',
+        '-srcfolder',
+        stage,
+        '-ov',
+        '-format',
+        'UDZO',
+        target,
+    ]
+    retry(lambda: run(command), tries=4, wait=15)  # hdiutil often says "Resource busy" on build machines
     return target
+
+
+def retry(action, tries=3, wait=10.0, sleep=None):
+    """Run ``action``; a failed command is tried again a few times after a pause."""
+    import time
+
+    pause = sleep or time.sleep
+    for attempt in range(1, tries + 1):
+        try:
+            return action()
+        except subprocess.CalledProcessError:
+            if attempt == tries:
+                raise
+            print(f'(tentando de novo em {wait:.0f} s)', flush=True)
+            pause(wait)
+    return None
 
 
 def build_linux():

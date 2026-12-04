@@ -69,7 +69,7 @@ def save_pdf(
         except WordMissing:
             failure = 'no word'
         except Exception as exc:  # Word refused this document: LibreOffice may still manage
-            failure = f'word: {type(exc).__name__}'
+            failure = f'word: {type(exc).__name__} {getattr(exc, "winerror", "") or ""}'.strip()
         if target.is_file():
             return target
         office = libreoffice()

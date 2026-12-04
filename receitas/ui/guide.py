@@ -81,7 +81,7 @@ GUIDE = [
         'Os documentos que já existem não mudam.\n\n'
         'Em "Minhas variáveis…" você cria palavras suas, como {intro}, com uma frase fixa ou várias opções: '
         'o programa escolhe uma para cada receita, e "Sortear outro exemplo" mostra outra na prévia. Dentro delas, '
-        'as palavras mágicas também funcionam ("Hoje tem {receita}!"). Um nome com errinho de digitação fica '
+        'as palavras mágicas e as suas outras variáveis também funcionam ("Olá! {saudacao} Hoje tem {receita}!"). Um nome com errinho de digitação fica '
         'marcado no modelo, com a sugestão do nome certo.',
     ),
     (

@@ -20,7 +20,8 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-CLASS_NOT_REGISTERED = (-2147221164, 0x80040154)  # REGDB_E_CLASSNOTREG: Word isn't installed
+# Word isn't installed: REGDB_E_CLASSNOTREG, or CO_E_CLASSSTRING when even its name is unknown.
+CLASS_NOT_REGISTERED = (-2147221164, 0x80040154, -2147221005, 0x800401F3)
 WORD_EXE = 'winword.exe'
 
 

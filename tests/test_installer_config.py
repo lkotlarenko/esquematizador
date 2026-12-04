@@ -166,10 +166,54 @@ class BootloaderTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     build.bootloader_check()
 
+    def test_busy_disk_image_tool_is_tried_again(self):
+        import subprocess
+
+        calls = []
+
+        def flaky():
+            calls.append(1)
+            if len(calls) < 3:
+                raise subprocess.CalledProcessError(1, 'hdiutil')
+            return 'ok'
+
+        self.assertEqual(build.retry(flaky, tries=4, wait=0, sleep=lambda s: None), 'ok')
+        self.assertEqual(len(calls), 3)
+        with self.assertRaises(subprocess.CalledProcessError):
+            build.retry(
+                lambda: flaky() if False else (_ for _ in ()).throw(subprocess.CalledProcessError(1, 'x')),
+                tries=2,
+                wait=0,
+                sleep=lambda s: None,
+            )
+
     def test_lock_has_the_source_release_to_compile_from(self):
         text = (ROOT / 'installer' / 'requirements-build.lock').read_text(encoding='utf-8')
         block = text.split('pyinstaller==', 1)[1].split('\n\n')[0]
         self.assertGreaterEqual(block.count('--hash=sha256:'), 2)
+
+
+class SignPathReadinessTests(unittest.TestCase):
+    def test_artifact_configurations_sign_our_own_programs(self):
+        import xml.etree.ElementTree as ET
+
+        ns = '{http://signpath.io/artifact-configuration/v1}'
+        for file, program in (
+            ('program.xml', 'Esquematizador.exe'),
+            ('installer.xml', NATIVE_ASSETS['windows']),
+        ):
+            with self.subTest(file=file):
+                root = ET.parse(ROOT / 'installer' / 'signpath' / file).getroot()
+                self.assertEqual(root.tag, ns + 'artifact-configuration')
+                pe = root.find(f'{ns}zip-file/{ns}pe-file')
+                self.assertEqual(pe.get('path'), program)
+                self.assertIsNotNone(pe.find(ns + 'authenticode-sign'))
+
+    def test_false_positive_steps_are_documented(self):
+        text = (ROOT / 'docs' / 'TESTING.md').read_text(encoding='utf-8')
+        self.assertIn('https://www.microsoft.com/wdsi/filesubmission', text)
+        self.assertIn('Incorrectly detected as malware', text)
+        self.assertIn('installer/signpath/program.xml', text)
 
 
 class LinuxDesktopTests(unittest.TestCase):
