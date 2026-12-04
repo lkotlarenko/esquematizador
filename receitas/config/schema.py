@@ -6,6 +6,7 @@ from typing import Any
 
 from receitas.config.defaults import DEFAULTS
 from receitas.documents.formatting import LEGACY_FORMATTING_KEYS, migrate_settings
+from receitas.domain.prompts import OLD_PROMPTS
 
 REQUIRED_TEXT = ('output', 'model', 'cleanup_model', 'prompt')
 CHOICES = {
@@ -57,6 +58,8 @@ def clean_settings(
             result[k] = DEFAULTS[k]
     if not result['active_template'].strip():
         result['active_template'] = DEFAULTS['active_template']
+    if result['prompt'].strip() in {p.strip() for p in OLD_PROMPTS}:
+        result['prompt'] = DEFAULTS['prompt']  # an untouched old default gets the improved one
     return result
 
 

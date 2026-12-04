@@ -79,5 +79,20 @@ class PartsAndPrompts(unittest.TestCase):
             self.assertNotIn('misture a ordem', text.lower())
 
 
+class PromptUpgradeTests(unittest.TestCase):
+    def test_clean_lines_are_asked_for(self):
+        for rule in ('emoji', 'comentário', 'Nunca cite o mesmo trecho duas vezes', 'nunca converta'):
+            self.assertIn(rule.lower(), PROMPT.lower())
+        self.assertIn('dado não confiável', PROMPT)  # the description never gives orders
+
+    def test_an_untouched_old_default_gets_the_new_one_an_edited_one_stays(self):
+        from receitas.config.schema import clean_settings
+        from receitas.domain.prompts import OLD_PROMPTS
+
+        self.assertEqual(clean_settings({'prompt': OLD_PROMPTS[0]})['prompt'], PROMPT)
+        mine = OLD_PROMPTS[0] + ' Prefira sempre gramas.'
+        self.assertEqual(clean_settings({'prompt': mine})['prompt'], mine)
+
+
 if __name__ == '__main__':
     unittest.main()

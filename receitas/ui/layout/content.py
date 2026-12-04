@@ -87,6 +87,7 @@ class ContentMixin:
         self.detailsbtn = ttk.Button(
             self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
         )
+        self.build_resend_button(self.notebox)  # "Tentar enviar novamente" after a failed upload
         self.build_earlier_box(panel)  # "Você já fez esta receita", shown under the note when needed
         compare = ttk.Frame(panel, style='Surface.TFrame')
         compare.pack(fill='both', expand=True)

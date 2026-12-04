@@ -14,7 +14,7 @@ from typing import Any
 from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
 from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
-from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
+from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block, ingredient_line
 from receitas.documents.variables import TOKEN, tokens_in
 from receitas.storage.files import xml_safe
 
@@ -64,6 +64,7 @@ def values_for(
         '{link}': VIDEO_URL + recipe['id'],
         '{data}': date.fromisoformat(iso).strftime('%d/%m/%Y'),
         '{preparo}': '',
+        '{ingredientes_linha}': ingredient_line(recipe.get('ingredients', '')),
         '{autor}': (author or '').strip(),
         '{perfil}': handle,
         '{divulgacao}': promo if handle else '',
@@ -198,8 +199,8 @@ def render(
         section_case = style.get('case', 'original')
         for line in lines:
             full = expanded(line, values)  # with the words her variables bring in
-            if any(w in full and not values[w] for w in OPTIONAL_WILDCARDS):
-                continue  # no half sentences while the name or profile is empty
+            if any(w in full and not values[w] for w in (*OPTIONAL_WILDCARDS, '{ingredientes_linha}')):
+                continue  # no half sentences while the name, the profile or the list is empty
             if any(t in values and not resolved(t, values).strip() for t in tokens_in(line)):
                 continue  # her variable is empty or was deleted: same rule
             bare = strip_tags(line).strip()

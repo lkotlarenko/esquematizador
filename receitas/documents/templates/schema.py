@@ -31,6 +31,12 @@ WILDCARDS = (
     ('{link}', 'Link do vídeo', 'O endereço do vídeo no YouTube.'),
     ('{data}', 'Data', 'A data do dia em que o documento foi criado.'),
     ('{ingredientes}', 'Ingredientes', 'A lista de ingredientes. Fica sozinha em uma linha.'),
+    (
+        '{ingredientes_linha}',
+        'Ingredientes numa linha',
+        'Os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase '
+        '(sem o aviso CONFERIR LISTA).',
+    ),
     ('{preparo}', 'Espaço do preparo', 'Uma linha vazia para você escrever o modo de preparo no Word.'),
     ('{autor}', 'Seu nome', 'O seu nome, como está em Configurações → Aparência.'),
     ('{perfil}', 'Perfil', 'O seu perfil nas redes sociais.'),

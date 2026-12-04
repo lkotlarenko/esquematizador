@@ -9,6 +9,7 @@ from pathlib import Path
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.domain.text import plural, word
+from receitas.errors import RETRY
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.system.desktop import flash_taskbar
@@ -102,7 +103,10 @@ class SummaryMixin(AppBase):
                 )
             else:
                 icon, title = 'alert', 'Alguns documentos não foram para o Drive'
-                text = 'Eles continuam salvos no computador. Toque na receita para entender o que aconteceu.'
+                text = (
+                    'Eles continuam salvos no computador. Clique em Tentar enviar novamente; '
+                    'só os documentos que faltaram vão de novo.'
+                )
         elif stage == 'update_worker' and touched and not notices:
             self.toast('Documento atualizado ✓')
         if title:
@@ -113,6 +117,7 @@ class SummaryMixin(AppBase):
                 'review': bool(look or need),
                 'export': exportable,
                 'retry': len(self.failed_rows()) if not paused else 0,
+                'resend': len(self.failed_uploads()) if not paused else 0,
                 'saved': saved,
             }
             self.show_summary()
@@ -127,9 +132,10 @@ class SummaryMixin(AppBase):
         messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
         if kinds:
             row = touched[0] if len(touched) == 1 else None
-            self.root.after_idle(
-                lambda: feedback.show_error(window(self), kinds[0], actions=self.error_actions(row))
-            )
+            actions = self.error_actions(row)
+            if stage == 'upload_worker':
+                actions[RETRY] = self.reupload  # only the documents that didn't go, never a new search
+            self.root.after_idle(lambda: feedback.show_error(window(self), kinds[0], actions=actions))
         elif messages:
             self.root.after_idle(
                 lambda: self.inform('Atenção', '\n\n'.join(dict.fromkeys(messages)), icon='alert')
@@ -177,6 +183,11 @@ class SummaryMixin(AppBase):
             n = s['retry']
             self.summary_retry_btn.configure(text=f'Tentar de novo as que deram erro ({n})')
             self.summary_retry_btn.pack(side='right', padx=(self.px(8), 0))
+        self.summary_resend_btn.pack_forget()
+        if s.get('resend'):
+            n = s['resend']
+            self.summary_resend_btn.configure(text=f'Tentar enviar novamente ({n})')
+            self.summary_resend_btn.pack(side='right', padx=(self.px(8), 0))
         self.update_view()
 
     # --- daily limit -------------------------------------------------------------------

@@ -37,6 +37,7 @@ from receitas.ui.backup import BackupMixin
 from receitas.ui.cards import ThumbnailCache, thumbnail_photo
 from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
+from receitas.ui.drive_retry import DriveRetryMixin
 from receitas.ui.earlier import EarlierMixin
 from receitas.ui.history import DAY_CHECK_MS, HistoryMixin
 from receitas.ui.layout import LayoutMixin
@@ -85,6 +86,7 @@ class App(
     ApprovalsMixin,
     BackupMixin,
     ReadyFolderMixin,
+    DriveRetryMixin,
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
@@ -190,7 +192,12 @@ class App(
             OPEN_DATA: self.open_data_folder,
         }
         if row is not None:
-            actions[RETRY] = lambda: self.retry(row['id'], confirm=False)
+            if row.get('status') == 'upload_error':
+                actions[RETRY] = lambda: self.reupload([row])  # only the file, never a new search
+            elif row.get('status') == 'save_error':
+                actions[RETRY] = lambda: self.export_one(row['id'])
+            else:
+                actions[RETRY] = lambda: self.retry(row['id'], confirm=False)
             actions[OPEN_VIDEO] = lambda: self.video(row['id'])
         return actions
 
@@ -318,6 +325,7 @@ class App(
         menu_state['retryfailed'] = bool(self.failed_rows())
         menu_state['approveall'] = not self.busy and bool(self.ready_rows())
         menu_state['repeats'] = not self.busy and bool(self.repeated_rows())
+        menu_state['resend'] = not self.busy and bool(self.failed_uploads())
         for key, enabled in menu_state.items():
             self.menu.entryconfigure(self.menu_actions[key], state='normal' if enabled else 'disabled')
         for key in ('pdf', 'print'):
@@ -337,12 +345,14 @@ class App(
         self.note_icon.configure(style=f'{tone}.TLabel', image=self.icon(icon, 18, ink))
         self.note_label.configure(style=f'{tone}.TLabel')
         self.detailsbtn.configure(style=f'{tone}.TButton')
+        self.resendbtn.configure(style=f'{tone}.TButton')
         self.note.set(state.explanation)
         explain = state.kind in ('attention', 'look') and (r.get('error_kind') or r.get('note'))
         if explain and not self.detailsbtn.winfo_manager():
             self.detailsbtn.pack(side='right', anchor='n', padx=(self.px(8), 0))
         elif not explain:
             self.detailsbtn.pack_forget()
+        self.update_resend(r)
         self.update_earlier(r)
 
     def get(self, vid=None):

@@ -234,6 +234,21 @@ def ingredient_block(
     )
 
 
+def ingredient_line(ingredients: str) -> str:
+    """The ingredients in one line, separated by commas: ``3 ovos, 2 xícaras de farinha``.
+
+    Only the ingredients themselves (headings like "Massa:" and empty lines are left out), in the
+    same small letters as the list, and never the CONFERIR LISTA warning.
+    """
+    items = []
+    for line in ingredients.lower().split('\n'):
+        if is_ingredient(line):
+            item = ingredient_text(line).strip().rstrip(',;.').strip()
+            if item:
+                items.append(item)
+    return ', '.join(items)
+
+
 def block_lines(
     ingredients: str,
     warning: bool,

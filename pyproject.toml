@@ -96,6 +96,7 @@ module = [
     "receitas.ui.cards",
     "receitas.ui.charts",
     "receitas.ui.doc_preview",
+    "receitas.ui.drive_retry",
     "receitas.ui.earlier",
     "receitas.ui.feedback",
     "receitas.ui.history",
