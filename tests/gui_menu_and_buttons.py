@@ -55,8 +55,13 @@ def main():
         assert menu.is_open()
         w = menu.window
         assert w.winfo_rootx() >= 0 and w.winfo_rootx() + w.winfo_width() <= w.winfo_screenwidth()
-        w.event_generate('<Escape>')
+        # Escape goes wherever the keyboard is (the panel, or the main window where the
+        # desktop never gives a borderless panel the keyboard, as on macOS).
+        (root.focus_get() or w).event_generate('<Escape>')
         settle(root)
+        if menu.is_open():
+            root.event_generate('<Escape>')
+            settle(root)
         assert not menu.is_open()
         a.more.invoke()
         settle(root)

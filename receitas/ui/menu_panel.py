@@ -178,6 +178,8 @@ class MenuPanel:
         if not self.watching:
             # A click anywhere in the main window closes the panel (bound once, for good).
             self.app.root.bind('<Button-1>', self._click_outside, add='+')
+            # Escape works even where the panel never gets the keyboard (macOS, some Linux desktops).
+            self.app.root.bind('<Escape>', self._escape, add='+')
             self.watching = True
         w.update_idletasks()
         x = self.anchor.winfo_rootx() + self.anchor.winfo_width() - w.winfo_reqwidth()
@@ -251,6 +253,10 @@ class MenuPanel:
         if widget is self.anchor or str(widget).startswith(str(self.anchor)):
             return  # the ⋯ button itself toggles
         self.close()
+
+    def _escape(self, _event: Any = None) -> None:
+        if self.is_open():
+            self.close()
 
     def _maybe_close(self) -> None:
         """Close when she goes to another program (clicks inside the window close it elsewhere).
