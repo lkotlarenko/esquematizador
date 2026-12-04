@@ -9,6 +9,7 @@ from typing import Any
 
 from receitas.domain.arrange import mix_lines
 from receitas.domain.extraction import clean_text, source_lines, validate_selection
+from receitas.domain.parts import is_heading, is_part
 
 
 def flagged(result: dict[str, Any], note: str) -> dict[str, Any]:
@@ -53,11 +54,8 @@ def reconcile(primary: dict[str, Any], raw: dict[str, Any], description: str) ->
     return candidate
 
 
-# Explicit component headings should not be shuffled away from their ingredients.
-_SECTION = re.compile(
-    r'^(?:[-•*#]+\s*)?(?:(?:ingredientes\s+)?(?:para\s+(?:a|o|as|os)\s+)?(?:massa|recheio|cobertura|calda|molho|creme|farofa|ganache|finalização|montagem|decoração|marinada|base|merengue|dough|filling|topping|sauce)(?:\s+(?:da|do|de)\s+[^:]+)?|para\s+(?:a|o|as|os)\s+[^:]+)\s*:?$',
-    re.I,
-)
+# Part headings (Massa:, Frango:…) keep their ingredients together: see domain/parts.py.
+_SECTION = re.compile(r'(?!)')  # kept for older imports; the rule now lives in domain.parts
 
 
 def lowercase_result(result: dict[str, Any]) -> dict[str, Any]:
@@ -68,44 +66,47 @@ def lowercase_result(result: dict[str, Any]) -> dict[str, Any]:
 def shuffle_result(
     result: dict[str, Any], rng: Random | None = None, description: str | None = None
 ) -> dict[str, Any]:
-    """Shuffle complete lines, preserving repeated items and component boundaries."""
+    """Shuffle complete lines inside each part of the recipe; part headings stay where they are.
+
+    The list carries its part headings ("Massa:", "Frango:"), put back by ``validate_selection``:
+    each part is shuffled on its own and never mixed with another. A list without headings whose
+    description has parts can't be separated safely, so it keeps its order.
+    """
     lines = result['ingredients'].splitlines()
+    headed = any(is_part(line) for line in lines)
+    parts_in_source = any(is_part(text) for text in source_lines(description or '').values())
     if len(lines) < 2:
-        if any(_SECTION.fullmatch(text) for text in source_lines(description or '').values()):
+        if parts_in_source:
             return flagged(result, 'A receita tem partes separadas (massa, recheio…). Confira no vídeo.')
         return result
     rng = rng or random.SystemRandom()
-
-    def permute(part: list[str]) -> list[str]:
-        return mix_lines(part, rng)
-
-    evidence = result.get('evidence', [])
-    headers = [n for n, text in source_lines(description or '').items() if _SECTION.fullmatch(text)]
-    anchors = {i for i, line in enumerate(lines) if not line.strip() or _SECTION.fullmatch(line.strip())}
-    if headers and len(evidence) == len(lines):
-        groups = [sum(h <= e['line'] for h in headers) for e in evidence]
-    else:
-        groups = [0] * len(lines)
-        if headers and len(evidence) != len(lines):
+    groups: list[int] = [0] * len(lines)
+    if parts_in_source and not headed:
+        # A list from before 3.16 (no headings in it): the evidence says which part each line is from.
+        evidence = result.get('evidence', [])
+        headers = [n for n, text in source_lines(description or '').items() if is_part(text)]
+        if len(evidence) != len(lines):
             return flagged(
                 result,
                 'Não deu para separar as partes da receita com segurança, então mantive a ordem original.',
             )
+        groups = [sum(h <= e['line'] for h in headers) for e in evidence]
     output: list[str] = []
     part: list[str] = []
     group = groups[0]
     for i, line in enumerate(lines):
-        if i in anchors or groups[i] != group:
-            output.extend(permute(part))
+        anchor = not line.strip() or is_heading(line)
+        if anchor or groups[i] != group:
+            output.extend(mix_lines(part, rng))
             part = []
             group = groups[i]
-        if i in anchors:
+        if anchor:
             output.append(line)
         else:
             part.append(line)
-    output.extend(permute(part))
+    output.extend(mix_lines(part, rng))
     final = dict(result, ingredients='\n'.join(output))
-    if headers or any(lines[i].strip() for i in anchors):
+    if headed or parts_in_source:
         final = flagged(
             final,
             'A receita tem partes separadas (massa, recheio…). Misturei a ordem só dentro de cada parte. Confira no vídeo.',

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -168,6 +169,38 @@ def short_name(name: str, limit: int = MAX_NAME) -> str:
     return cut.rstrip(' .,;:-')
 
 
+VIDEO_MARK = 'youtube:'
+
+
+def made_for(path: Path) -> str | None:
+    """The video a document was made from by this program (read from its properties), or None."""
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            core = archive.read('docProps/core.xml').decode('utf-8', 'replace')
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return None
+    found = re.search(
+        r'<dc:identifier>' + re.escape(VIDEO_MARK) + r'([A-Za-z0-9_-]{11})</dc:identifier>', core
+    )
+    return found.group(1) if found else None
+
+
+def keep_aside(path: Path, folder: Path) -> Path:
+    """Move an earlier copy into ``folder`` (never deleted), under a name with the time."""
+    from datetime import datetime
+
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f'{path.stem} (antes de {datetime.now():%H-%M-%S}){path.suffix}'
+    i = 2
+    while target.exists():
+        target = folder / f'{path.stem} (antes de {datetime.now():%H-%M-%S}) {i}{path.suffix}'
+        i += 1
+    shutil.move(str(path), str(target))
+    return target
+
+
 def save_document(
     recipe: dict[str, Any],
     template: dict[str, Any] | None,
@@ -177,8 +210,15 @@ def save_document(
     author: str = '',
     brand: dict[str, Any] | None = None,
     variables: dict[str, str] | None = None,
+    replace_own: bool = False,
+    backups: Path | str | None = None,
 ) -> str:
-    """Create a new .docx for an approved recipe. Never overwrites an existing file."""
+    """Create a new .docx for an approved recipe.
+
+    Never overwrites someone else's file. With ``replace_own`` (Google Drive in use), an earlier copy
+    made by this program for the same video takes the new one's place instead of a "(2)" name; the
+    earlier copy is moved to ``backups`` first.
+    """
     opts = validate_options(brand)
     template = clean_template(template) if template is not None else default_template()
     if not eligible_for_export(recipe, automatic):
@@ -199,6 +239,8 @@ def save_document(
         or f'Receita {recipe["id"]}'
     )
     path = folder / (base + '.docx')
+    if replace_own and path.exists() and made_for(path) == recipe['id']:
+        keep_aside(path, Path(backups) if backups else folder / '.anteriores')
     # Never overwrite a previous export or a file edited externally.
     i = 2
     while path.exists():
@@ -207,6 +249,7 @@ def save_document(
     doc = build_document(
         render(recipe, template, iso, warning=warning, author=author, brand=opts, variables=variables)
     )
+    doc.core_properties.identifier = VIDEO_MARK + recipe['id']  # which video this document came from
     fd, tmp = tempfile.mkstemp(suffix='.docx', dir=folder)
     os.close(fd)
     try:

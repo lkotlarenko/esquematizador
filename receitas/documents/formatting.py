@@ -7,7 +7,7 @@ import unicodedata
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from receitas.domain.audit import _SECTION
+from receitas.domain.parts import is_heading
 
 # python-docx is imported inside the two functions that write Word files: loading it takes a
 # noticeable moment, and the window doesn't need it to open.
@@ -130,10 +130,7 @@ def is_ingredient(line: str) -> bool:
     """True for a real ingredient line (not a heading such as "Massa:" or an empty line)."""
 
     text = line.strip()
-    heading = bool(
-        _SECTION.fullmatch(text)
-        and (text.endswith(':') or re.match(r'^(?:para\s|ingredientes\s)', text, re.I))
-    )
+    heading = is_heading(text)
     return (
         bool(text)
         and not heading

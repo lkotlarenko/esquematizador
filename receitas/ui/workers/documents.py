@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ from receitas.documents.updater import block_lines, list_changes, snapshot, upda
 from receitas.documents.variables import VariableLibrary
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import OPEN_SETTINGS, AppError, technical_details
+from receitas.services.drive import documents_root
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.state import AppBase, Row, window
@@ -55,6 +57,10 @@ class DocumentsMixin(AppBase):
         from receitas.documents.writer import save_document  # python-docx loads with the first document
 
         variables = VariableLibrary(self.home)
+        root = str(documents_root(s))  # Direct mode never writes into the Drive for desktop folder
+        # With Google Drive, Drive holds the real document: a recipe made again replaces its own
+        # earlier copy here (kept in document-backups) instead of becoming "Receita (2)".
+        replace_own = s.get('drive_mode', 'off') != 'off'
         for r in rows:
             if self.stop.is_set():
                 break
@@ -66,16 +72,19 @@ class DocumentsMixin(AppBase):
                     r,
                     s['template_data'],
                     iso,
-                    s['output'],
+                    root,
                     automatic=s['auto_generate'],
                     author=s['author'],
                     brand=s,
                     variables=values,
+                    replace_own=replace_own,
+                    backups=self.home / 'document-backups' / iso,
                 )
                 variables.commit(rotation)  # only now: a document that failed used up nothing
                 # What this document says, so its preview shows the same words (not a new example).
                 r['variable_values'] = {k: v for k, v in values.items() if v}
                 r['status'] = 'saved'
+                r['created'] = datetime.now().isoformat(timespec='seconds')  # the day it was really made
                 r['export_warning'] = warning
                 r['error_kind'] = ''
                 r['error_detail'] = ''

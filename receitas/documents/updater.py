@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
+from receitas.domain.parts import is_part, plain_heading
 from receitas.errors import AppError
 from receitas.storage.files import xml_safe
 
@@ -237,16 +238,20 @@ def ingredient_block(
 def ingredient_line(ingredients: str) -> str:
     """The ingredients in one line, separated by commas: ``3 ovos, 2 xícaras de farinha``.
 
-    Only the ingredients themselves (headings like "Massa:" and empty lines are left out), in the
-    same small letters as the list, and never the CONFERIR LISTA warning.
+    Only the ingredients themselves, in the same small letters as the list, never the CONFERIR LISTA
+    warning. A recipe in parts keeps them in order and apart:
+    ``massa: 3 ovos, 2 xícaras de farinha; recheio: 200 g de queijo``.
     """
-    items = []
+    groups: list[tuple[str, list[str]]] = [('', [])]
     for line in ingredients.lower().split('\n'):
-        if is_ingredient(line):
+        if is_part(line):
+            groups.append((plain_heading(line).rstrip(':').strip(), []))
+        elif is_ingredient(line):
             item = ingredient_text(line).strip().rstrip(',;.').strip()
             if item:
-                items.append(item)
-    return ', '.join(items)
+                groups[-1][1].append(item)
+    parts = [(f'{label}: ' if label else '') + ', '.join(items) for label, items in groups if items]
+    return '; '.join(parts)
 
 
 def block_lines(

@@ -33,6 +33,7 @@ FIELDS = (
     'metrics',
     'file',
     'uploaded',
+    'created',
 )
 
 Row = dict[str, Any]

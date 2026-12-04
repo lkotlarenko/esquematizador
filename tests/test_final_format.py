@@ -58,7 +58,10 @@ class FinalFormatTests(unittest.TestCase):
         raw = selection(*[(n, q) for n, q in enumerate(source.splitlines(), 1) if n not in (1, 4)])
         result = lowercase_result(validate_selection(raw, source))
         final = shuffle_result(result, random.Random(4), source)
-        self.assertEqual(final['ingredients'], '1 xícara de farinha\n2 ovos\n1 tomate\n200 g de queijo')
+        # 3.16: the part headings stay above their own ingredients; each part is mixed on its own.
+        self.assertEqual(
+            final['ingredients'], 'massa:\n1 xícara de farinha\n2 ovos\nrecheio:\n1 tomate\n200 g de queijo'
+        )
         self.assertEqual(final['status'], 'review')
 
     def test_literal_heading_stays_fixed(self):

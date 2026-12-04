@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from receitas.domain.parts import is_part, plain_heading
+
 # Characters people can't see but models don't copy reliably (word joiners, zero-width spaces,
 # soft hyphens) and unusual spaces. Real descriptions are full of them.
 _INVISIBLE = re.compile('[\u200b\u200c\u200d\u2060\ufeff\u00ad]')
@@ -40,6 +42,28 @@ SCHEMA = {
     },
     'required': ['status', 'items', 'reason'],
 }
+
+
+def with_part_headings(items: list[str], evidence: list[dict[str, Any]], lines: dict[Any, Any]) -> list[str]:
+    """Put each part's heading ("Massa:", "Frango:") back above its first ingredient, in source order.
+
+    The readings cite only ingredients; a recipe in parts would otherwise come out as one flat list.
+    A heading the reading already cited is not repeated.
+    """
+    used = {x['line'] for x in evidence}
+    headings = sorted(n for n, text in lines.items() if is_part(text) and n not in used)
+    if not headings:
+        return items
+    out: list[str] = []
+    current = None
+    for text, item in zip(items, evidence, strict=True):
+        above = [n for n in headings if n < item['line']]
+        part = above[-1] if above else None
+        if part is not None and part != current:
+            out.append(plain_heading(lines[part]))
+        current = part if part is not None else current
+        out.append(text)
+    return out
 
 
 def validate_selection(raw: dict[str, Any], description: str) -> dict[str, Any]:
@@ -90,6 +114,7 @@ def validate_selection(raw: dict[str, Any], description: str) -> dict[str, Any]:
         evidence.append({'line': n, 'quote': q, 'pos': pos})
     evidence.sort(key=lambda x: (x['line'], x['pos']))
     clean = [re.sub(r'^\s*[-•▪◦*]+\s+', '', x['quote']).strip() for x in evidence]
+    clean = with_part_headings(clean, evidence, lines)
     # Partial-line selections are never treated as fully verified automatically.
     partial = any(x['quote'] != lines[x['line']] for x in evidence)
     status = (

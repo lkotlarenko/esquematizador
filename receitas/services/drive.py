@@ -66,6 +66,50 @@ def detect_sync_folders(
     return list(dict.fromkeys(found))
 
 
+def inside_drive_folder(path: str | PurePath, roots: list[Path] | None = None) -> bool:
+    """True when ``path`` is inside the Google Drive for desktop folder (it syncs by itself)."""
+    if not str(path).strip():
+        return False
+    parts = PurePath(path).parts
+    if any(part in DRIVE_ROOTS or part in ('Google Drive', 'GoogleDrive') for part in parts):
+        return True
+    try:
+        here = Path(path).expanduser().resolve()
+    except OSError:
+        return False
+    for root in roots if roots is not None else detect_sync_folders():
+        try:
+            if here == root.resolve() or root.resolve() in here.parents:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def local_documents_folder(home: str | PurePath | None = None) -> Path:
+    """Where Direct mode keeps the documents on this computer when the chosen folder is inside Google
+    Drive: "Receitas" in her Documentos folder (or her personal folder)."""
+    base = Path.home()
+    for name in ('Documents', 'Documentos'):
+        if (base / name).is_dir() and not inside_drive_folder(base / name, []):
+            return base / name / RECEITAS
+    return base / RECEITAS
+
+
+def documents_root(settings: dict[str, Any], roots: list[Path] | None = None) -> Path:
+    """The folder new documents are saved in on this computer.
+
+    The folder she chose, except in Direct mode (sent over the internet) when that folder is inside
+    the Google Drive for desktop folder: Drive would then also sync its own copy, so the same recipe
+    would appear twice (and a new one would come back as "Receita (2)"). There the documents stay
+    in a folder of this computer only, and reach Drive just once, through the internet.
+    """
+    chosen = Path(str(settings.get('output') or Path.home() / RECEITAS)).expanduser()
+    if settings.get('drive_mode') == 'api' and inside_drive_folder(chosen, roots):
+        return local_documents_folder()
+    return chosen
+
+
 def suggested_folder(drive_root: str | PurePath) -> Path:
     """The folder documents go to inside "Meu Drive": a "Receitas" folder of their own."""
     return Path(drive_root) / RECEITAS
@@ -401,7 +445,7 @@ def recipes_location(settings: dict[str, Any], home: Path, iso: str) -> tuple[An
       desktop doesn't tell other programs the web address); the synced folder is the fallback.
     * Só no computador: the day's folder in the documents folder.
     """
-    local = Path(settings.get('output', '')).expanduser() / day_name(iso)
+    local = documents_root(settings) / day_name(iso)
     mode = settings.get('drive_mode', 'off')
     if mode == 'api':
         try:

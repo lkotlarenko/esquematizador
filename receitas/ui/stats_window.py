@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from receitas.domain import stats
-from receitas.domain.text import plural
+from receitas.domain.text import plural, word
 from receitas.storage.search import all_days
 from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
@@ -32,6 +32,7 @@ class StatsMixin:
     """The Estatísticas window (loaded in the background); mixed into ``App``."""
 
     stats_period = 'month'
+    stats_by = 'recipe'
 
     def stats_days(self):
         """Every saved day, with the day on screen taken from memory (its newest version)."""
@@ -77,6 +78,14 @@ class StatsMixin:
             b = ttk.Button(periods, text=label, command=lambda k=key: self.stats_choose(k))
             b.pack(side='left', padx=(0, px(6)))
             self.stats_period_buttons[key] = b
+        by_row = ttk.Frame(outer)
+        by_row.pack(fill='x', pady=(0, px(12)))
+        ttk.Label(by_row, text='Contar pela:', style='Sub.TLabel').pack(side='left', padx=(0, px(8)))
+        self.stats_by_buttons = {}
+        for key, label in stats.BY_CHOICES:
+            b = ttk.Button(by_row, text=label, command=lambda k=key: self.stats_choose_by(k), width=0)
+            b.pack(side='left', padx=(0, px(6)))
+            self.stats_by_buttons[key] = b
         bottom = ttk.Frame(outer)
         bottom.pack(side='bottom', fill='x', pady=(px(12), 0))
         ttk.Button(bottom, text='Fechar', style='Primary.TButton', command=w.destroy).pack(side='right')
@@ -101,6 +110,11 @@ class StatsMixin:
         self.stats_data = days
         self.stats_render()
 
+    def stats_choose_by(self, by):
+        """Contar pela data da receita (o dia escolhido no programa) ou pela data em que criei."""
+        StatsMixin.stats_by = by
+        self.stats_render()
+
     def stats_choose(self, period):
         StatsMixin.stats_period = period
         self.stats_render()
@@ -114,6 +128,8 @@ class StatsMixin:
         self.stats_scroll.canvas.yview_moveto(0)
         for key, b in self.stats_period_buttons.items():
             b.configure(style='Primary.TButton' if key == self.stats_period else 'Ghost.TButton')
+        for key, b in getattr(self, 'stats_by_buttons', {}).items():
+            b.configure(style='Primary.TButton' if key == self.stats_by else 'Ghost.TButton')
         for child in self.stats_body.winfo_children():
             child.destroy()
         if self.stats_data is None:
@@ -121,7 +137,7 @@ class StatsMixin:
                 anchor='w', pady=(px(20), 0)
             )
             return
-        summary = stats.summarize(self.stats_data, self.stats_period)
+        summary = stats.summarize(self.stats_data, self.stats_period, by=self.stats_by)
         self.stats_summary = summary
         if not summary['recipes']:
             self._stats_empty()
@@ -162,6 +178,15 @@ class StatsMixin:
             style='CardSmall.TLabel',
             wraplength=px(200),
         ).pack(anchor='w', pady=(px(6), 0))
+        if summary.get('ahead'):
+            k = summary['ahead']
+            ttk.Label(
+                days,
+                text=f'{plural(k, "receita")} {word(k, "foi preparada", "foram preparadas")} antes do dia dela'
+                + ('s.' if k != 1 else '.'),
+                style='CardSmall.TLabel',
+                wraplength=px(200),
+            ).pack(anchor='w', pady=(px(4), 0))
         charts = ttk.Frame(self.stats_body)
         charts.pack(fill='both', expand=True, pady=(px(14), 0))
         charts.columnconfigure(0, weight=1, uniform='chart')

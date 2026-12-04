@@ -253,11 +253,16 @@ class MenuPanel:
         self.close()
 
     def _maybe_close(self) -> None:
+        """Close when she goes to another program (clicks inside the window close it elsewhere).
+
+        Some Linux desktops never give a borderless panel the keyboard focus at all, so only a
+        focus that left the whole program counts here.
+        """
+
         def later() -> None:
-            if not self.is_open() or self.window is None:
+            if not self.is_open():
                 return
-            focused = self.window.focus_displayof()
-            if focused is None or not str(focused).startswith(str(self.window)):
+            if self.app.root.focus_displayof() is None:
                 self.close()
 
         self.app.root.after(120, later)

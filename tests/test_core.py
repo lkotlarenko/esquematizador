@@ -63,7 +63,7 @@ class Core(unittest.TestCase):
             },
             '1 ovo\nMassa\n1 ovo',
         )
-        self.assertEqual(r['ingredients'], '1 ovo\n1 ovo')
+        self.assertEqual(r['ingredients'], '1 ovo\nMassa\n1 ovo')  # the part heading stays in its place
         self.assertEqual(r['status'], 'grounded')
 
     def test_empty(self):

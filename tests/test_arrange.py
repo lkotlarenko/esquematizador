@@ -89,7 +89,10 @@ class PromptUpgradeTests(unittest.TestCase):
         from receitas.config.schema import clean_settings
         from receitas.domain.prompts import OLD_PROMPTS
 
-        self.assertEqual(clean_settings({'prompt': OLD_PROMPTS[0]})['prompt'], PROMPT)
+        for old in OLD_PROMPTS:  # every earlier default (3.15 included) becomes the current one
+            self.assertEqual(clean_settings({'prompt': old})['prompt'], PROMPT)
+        self.assertIn('partes', PROMPT)
+        self.assertIn('ordem exata da fonte', PROMPT)
         mine = OLD_PROMPTS[0] + ' Prefira sempre gramas.'
         self.assertEqual(clean_settings({'prompt': mine})['prompt'], mine)
 

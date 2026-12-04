@@ -150,10 +150,31 @@ def counted(row: dict[str, Any]) -> bool:
     )
 
 
-def summarize(days: dict[Any, Any], period: str = 'all', today: date | None = None) -> dict[str, Any]:
-    """``days``: {iso: [rows]}. Totals for the period, ready for the Estatísticas screen."""
+BY_CHOICES = (('recipe', 'Data da receita'), ('made', 'Data em que criei'))
+
+
+def made_day(row: dict[str, Any], iso: str) -> str:
+    """The day the document was really created (3.16 on), else the recipe's own day."""
+    created = str(row.get('created') or '')[:10]
+    try:
+        date.fromisoformat(created)
+    except ValueError:
+        return iso
+    return created
+
+
+def summarize(
+    days: dict[Any, Any], period: str = 'all', today: date | None = None, by: str = 'recipe'
+) -> dict[str, Any]:
+    """``days``: {iso: [rows]}. Totals for the period, ready for the Estatísticas screen.
+
+    ``by``: ``'recipe'`` counts each recipe on the day it was prepared for (the day chosen in the
+    app); ``'made'`` on the day its document was actually created. ``ahead`` counts the recipes in
+    the period that were made before their day (prepared in advance).
+    """
     today = today or date.today()
     start = period_start(period, today)
+    ahead = 0
     totals = {'description': 0, 'speech': 0}
     saved = 0.0
     channels: Counter[str] = Counter()
@@ -161,14 +182,18 @@ def summarize(days: dict[Any, Any], period: str = 'all', today: date | None = No
     active: set[str] = set()
     for iso, rows in days.items():
         try:
-            day = date.fromisoformat(iso)
+            date.fromisoformat(iso)
         except ValueError:
-            continue
-        if day < start or day > today:
             continue
         for row in rows:
             if not isinstance(row, dict) or not counted(row):
                 continue
+            made = made_day(row, iso)
+            day = date.fromisoformat(made if by == 'made' else iso)
+            if day < start or (period != 'all' and day > today):
+                continue  # a week, month or year ends today; "todo o período" also shows days ahead
+            if made < iso:
+                ahead += 1
             totals['speech' if is_speech(row) else 'description'] += 1
             saved += saved_minutes(row)
             active.add(iso)
@@ -183,4 +208,6 @@ def summarize(days: dict[Any, Any], period: str = 'all', today: date | None = No
         'days': len(active),
         'channels': channels.most_common(8),
         'words': words.most_common(12),
+        'ahead': ahead,
+        'by': by,
     }

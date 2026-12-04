@@ -10,6 +10,7 @@ from receitas.services.drive import (
     connect_drive,
     describe_folder,
     detect_sync_folders,
+    documents_root,
     suggested_folder,
     test_api,
     test_sync,
@@ -99,6 +100,27 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
     def refresh_status(*_: Any) -> None:
         path = Path(sync_var.get().strip()) if sync_var.get().strip() else None
         use_btn.pack_forget()
+        mode = vals['drive_mode'].get()
+        if test_btn.winfo_manager() and mode != 'sync':
+            test_btn.pack_forget()
+        elif not test_btn.winfo_manager() and mode == 'sync':
+            test_btn.pack(side='right')
+        if mode == 'api':
+            # Direct mode never uses the Google Drive folder of this computer, even when it is installed.
+            local = documents_root({**app.settings, 'output': vals['output'].get(), 'drive_mode': 'api'})
+            name = vals['drive_folder_name'].get().strip() if 'drive_folder_name' in vals else ''
+            status.set(
+                'Envio direto: os documentos vão pela internet direto para a sua conta do Google Drive'
+                + (f', na pasta "{name}"' if name else '')
+                + '. A pasta do Google Drive deste computador não é usada. '
+                f'Aqui no computador, as cópias ficam em {local}.'
+            )
+            return
+        if mode == 'off' and not detected:
+            status.set(
+                'Os documentos ficam só neste computador. Para mandar ao Google Drive, escolha uma das opções acima.'
+            )
+            return
         if path and path.is_dir():
             status.set(f'Conectado ✓ · {describe_folder(path)}')
         elif path and path.parent.is_dir():
@@ -143,7 +165,7 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
     use_btn.configure(command=use_detected)
     test_btn.configure(command=test)
     sync_var.trace_add('write', refresh_status)
-    refresh_status()
+    vals['drive_mode'].trace_add('write', refresh_status)
     switch(drive, 'auto_upload', 'Enviar sozinho depois de criar os documentos')
     heading(
         drive,
@@ -159,6 +181,8 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
     )
     field(drive, 'drive_folder_name', 'Nome da pasta no Drive (o programa cria se ainda não existir)')
     switch(drive, 'drive_convert', 'Transformar em Google Docs ao enviar')
+    vals['drive_folder_name'].trace_add('write', refresh_status)
+    refresh_status()
     msg = tk.StringVar(master=w)
 
     def drive_job(job: Any, busy_text: Any, done_text: Any) -> None:

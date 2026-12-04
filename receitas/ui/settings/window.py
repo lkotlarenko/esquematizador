@@ -160,6 +160,7 @@ class SettingsMixin:
             index = next((i for i, (key, _) in enumerate(TABS) if key == tab), tab)
             tabs.select(index)
         vals = {}
+        self.settings_form_vals = vals  # the open window's fields (tests read them)
         form = form_helpers(self, w, wrap, vals)
         extras = {}
         for key, build in TAB_BUILDERS.items():
