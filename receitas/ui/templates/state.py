@@ -1,10 +1,13 @@
 """The template being edited: its parts, edits, undo/redo, saving and the live preview."""
 
+from __future__ import annotations
+
 import copy
 import re
 import time
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 from receitas.documents.casing import close_tag, open_tag, strip_tags, tag_mode
 from receitas.documents.templates import (
@@ -22,9 +25,10 @@ from receitas.documents.variables import missing, rename_in_text
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.doc_preview import sample_paragraphs
+from receitas.ui.templates.base import EditorBase, Template
 
 
-def section_title(sec):
+def section_title(sec: dict[str, Any]) -> str:
     """How a section is named in the editor's list: its kind and the start of its text."""
     label = KINDS[sec['kind']][0]
     first = next(
@@ -37,15 +41,15 @@ def section_title(sec):
     return f'{label} · {first}'
 
 
-class EditorState:
+class EditorState(EditorBase):
     """Reading and changing the open template."""
 
     # --- state ------------------------------------------------------------------------
     @property
-    def readonly(self):
+    def readonly(self) -> bool:
         return is_builtin(self.name or BUILTIN_NAME)
 
-    def refresh_templates(self):
+    def refresh_templates(self) -> None:
         active = self.app.settings.get('active_template', BUILTIN_NAME)
         self.names = self.library.names()
         self.template_picker.configure(values=self.names)
@@ -61,7 +65,7 @@ class EditorState:
         for index in (0, 1):  # Renomear, Excluir
             self.more_menu.entryconfigure(index, state=state)
 
-    def open_template(self, name):
+    def open_template(self, name: str) -> None:
         self.flush()
         try:
             self.data = self.library.get(name)
@@ -80,7 +84,7 @@ class EditorState:
         self.refresh_preview()
         self.refresh_history_buttons()
 
-    def refresh_sections(self):
+    def refresh_sections(self) -> None:
         lb = self.section_list
         lb.delete(0, 'end')
         for i, sec in enumerate(self.data['sections'], 1):
@@ -98,7 +102,7 @@ class EditorState:
         self.remove_button.configure(state='disabled' if self.readonly or count <= 1 else 'normal')
         self.add_button.configure(state='disabled' if self.readonly or count >= MAX_SECTIONS else state)
 
-    def show_section(self):
+    def show_section(self) -> None:
         self.loading = True
         sec = self.data['sections'][self.selected]
         self.editor_title.set(f'Parte: {KINDS[sec["kind"]][0]}')
@@ -134,9 +138,9 @@ class EditorState:
             b.configure(state='disabled' if ro else 'normal')
         self.loading = False
 
-    def variable_renamed(self, old, new):
+    def variable_renamed(self, old: str, new: str) -> None:
         """Minhas variáveis renamed ``{old}``: use ``{new}`` in the open template, its undo steps too."""
-        if self.data is None or self.readonly:
+        if self.readonly:
             return
         for data in (self.data, self.snapshot, *self.history, *self.future):
             for sec in data['sections']:
@@ -146,21 +150,21 @@ class EditorState:
         self.schedule_preview()
 
     # --- events ----------------------------------------------------------------------
-    def template_clicked(self, _event=None):
+    def template_clicked(self, _event: object = None) -> None:
         name = self.template_var.get()
         if name in self.names and name != self.name:
             self.open_template(name)
             if self.name != name:  # could not leave the current one (it has a problem)
                 self.template_var.set(self.name)
 
-    def section_clicked(self, _event=None):
+    def section_clicked(self, _event: object = None) -> None:
         sel = self.section_list.curselection()
         if sel and sel[0] != self.selected:
             self.selected = sel[0]
             self.refresh_sections()
             self.show_section()
 
-    def text_changed(self, _event=None):
+    def text_changed(self, _event: object = None) -> None:
         t = self.section_text
         if not t.edit_modified():
             return
@@ -176,7 +180,7 @@ class EditorState:
         self.section_list.selection_set(self.selected)
         self.changed(coalesce=True)
 
-    def style_changed(self):
+    def style_changed(self) -> None:
         if self.loading or self.readonly:
             return
         style = self.data['sections'][self.selected]['style']
@@ -184,14 +188,14 @@ class EditorState:
             style[key] = bool(var.get()) if to_value is None else to_value.get(var.get(), style[key])
         self.changed()
 
-    def options_changed(self):
+    def options_changed(self) -> None:
         if self.loading or self.readonly:
             return
         for key, var in self.option_vars.items():
             self.data['options'][key] = bool(var.get())
         self.changed()
 
-    def insert_wildcard(self, wildcard):
+    def insert_wildcard(self, wildcard: str) -> None:
         if self.readonly:
             return
         t = self.section_text
@@ -204,7 +208,7 @@ class EditorState:
         t.insert('insert', wildcard)
         t.focus_set()
 
-    def wrap_case(self, mode):
+    def wrap_case(self, mode: str) -> None:
         """Put a case tag around the selected text (or an empty pair with the cursor inside)."""
         if self.readonly:
             return
@@ -221,7 +225,7 @@ class EditorState:
             t.tag_remove('sel', '1.0', 'end')
         t.focus_set()
 
-    def highlight_text(self):
+    def highlight_text(self) -> None:
         """Colour wildcards and case tags so the braces read as "special", not as typos."""
         t = self.section_text
         c = self.app.colors
@@ -236,7 +240,7 @@ class EditorState:
             if kind:
                 t.tag_add(kind, f'1.0+{match.start()}c', f'1.0+{match.end()}c')
 
-    def move(self, step, coalesce=False):
+    def move(self, step: int, coalesce: bool = False) -> None:
         i, j = self.selected, self.selected + step
         sections = self.data['sections']
         if self.readonly or not 0 <= j < len(sections):
@@ -246,7 +250,7 @@ class EditorState:
         self.refresh_sections()
         self.changed(coalesce=coalesce)
 
-    def add(self, kind):
+    def add(self, kind: str) -> None:
         if self.readonly or len(self.data['sections']) >= MAX_SECTIONS:
             return
         self.data['sections'].insert(self.selected + 1, section(kind, self.data))
@@ -256,7 +260,7 @@ class EditorState:
         self.changed()
         self.section_text.focus_set()
 
-    def remove(self):
+    def remove(self) -> None:
         sections = self.data['sections']
         if self.readonly or len(sections) <= 1:
             return
@@ -275,13 +279,13 @@ class EditorState:
         self.show_section()
         self.changed()
 
-    def drag_to(self, target):
+    def drag_to(self, target: int) -> None:
         if self.readonly:
             return
         while target != self.selected and 0 <= target < len(self.data['sections']):
             self.move(1 if target > self.selected else -1, coalesce=True)
 
-    def changed(self, coalesce=False):
+    def changed(self, coalesce: bool = False) -> None:
         """Record an edit: undo history, preview, and a save half a second later."""
         now = time.monotonic()
         # Typing or dragging in quick succession is one step for "Desfazer".
@@ -300,7 +304,7 @@ class EditorState:
         notes = self.notes()
         self.status.set(notes[0] if notes else 'Guardando…')
 
-    def notes(self):
+    def notes(self) -> list[str]:
         """Friendly warnings about the template, including variables she deleted or renamed."""
         gone = missing(self.data, self.variables.retired())
         extra = [
@@ -309,12 +313,12 @@ class EditorState:
         ]
         return problems(self.data) + extra
 
-    def refresh_history_buttons(self):
+    def refresh_history_buttons(self) -> None:
         ro = self.readonly
         self.undo_button.configure(state='disabled' if ro or not self.history else 'normal')
         self.redo_button.configure(state='disabled' if ro or not self.future else 'normal')
 
-    def restore(self, data):
+    def restore(self, data: Template) -> None:
         self.data = data
         self.snapshot = copy.deepcopy(data)
         self.last_change = 0.0
@@ -328,7 +332,7 @@ class EditorState:
             self.window.after_cancel(self._save_job)
         self._save_job = self.window.after(500, self.save)
 
-    def undo(self, _event=None):
+    def undo(self, _event: object = None) -> str:
         if self.readonly or not self.history:
             return 'break'
         self.future.append(copy.deepcopy(self.data))
@@ -336,7 +340,7 @@ class EditorState:
         self.status.set('Desfeito.')
         return 'break'
 
-    def redo(self, _event=None):
+    def redo(self, _event: object = None) -> str:
         if self.readonly or not self.future:
             return 'break'
         self.history.append(copy.deepcopy(self.data))
@@ -344,16 +348,16 @@ class EditorState:
         self.status.set('Refeito.')
         return 'break'
 
-    def schedule_preview(self):
+    def schedule_preview(self) -> None:
         if self._preview_job is not None:
             self.window.after_cancel(self._preview_job)
         self._preview_job = self.window.after(120, self.refresh_preview)
 
-    def refresh_preview(self):
+    def refresh_preview(self) -> None:
         self._preview_job = None
         self.preview.show(sample_paragraphs(self.app, self.data, self.sample_values))
 
-    def save(self):
+    def save(self) -> bool:
         """Store the template being edited. Returns False if it cannot be stored yet."""
         self._save_job = None
         if self.readonly or self.saved:
@@ -372,8 +376,8 @@ class EditorState:
         self.status.set(notes[0] if notes else 'Tudo guardado ✓')
         return True
 
-    def flush(self):
+    def flush(self) -> bool:
         if self._save_job is not None:
             self.window.after_cancel(self._save_job)
             self._save_job = None
-        return self.save() if self.data is not None else True
+        return self.save()

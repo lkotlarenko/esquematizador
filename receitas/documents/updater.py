@@ -10,11 +10,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from docx import Document
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.text.paragraph import Paragraph
-
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
 from receitas.errors import AppError
 from receitas.storage.files import xml_safe
@@ -22,6 +17,37 @@ from receitas.storage.files import xml_safe
 if TYPE_CHECKING:
     from docx.document import Document as DocxDocument
     from docx.oxml.text.paragraph import CT_P
+    from docx.text.paragraph import Paragraph
+
+
+# python-docx loads only when a Word file is read or changed (the window opens faster without it).
+def qn(tag: str) -> str:
+    """The full XML name of a Word tag like ``w:r``."""
+    from docx.oxml.ns import qn as full_name
+
+    return str(full_name(tag))
+
+
+def OxmlElement(tag: str) -> Any:  # noqa: N802 (python-docx's name)
+    """A new Word XML element."""
+    from docx.oxml import OxmlElement as element
+
+    return element(tag)
+
+
+def Document(source: Any) -> DocxDocument:  # noqa: N802 (python-docx's name)
+    """Open a Word document."""
+    from docx import Document as open_document
+
+    return open_document(source)
+
+
+def paragraph_of(element: Any, parent: Any) -> Paragraph:
+    """A python-docx paragraph for an XML paragraph."""
+    from docx.text.paragraph import Paragraph as WordParagraph
+
+    return WordParagraph(element, parent)
+
 
 TRANSCRIPT_LABEL = 'Fonte: transcrição do vídeo — confira as quantidades e os ingredientes.'
 
@@ -328,7 +354,7 @@ def update_ingredient_section(
         row['ingredients'], False, bullets=bullets, case=row.get('document_case', 'original')
     ):
         if marked and model is not None and is_ingredient(line):
-            p = Paragraph(copy_paragraph(model._p, line), anchor._parent)
+            p = paragraph_of(copy_paragraph(model._p, line), anchor._parent)
             anchor._p.addprevious(p._p)
         elif marked and line.strip() and (heading is not None or model is not None):
             if heading is not None:
@@ -336,7 +362,7 @@ def update_ingredient_section(
             else:
                 assert model is not None
                 element = unlisted(copy_paragraph(model._p, line))
-            p = Paragraph(element, anchor._parent)
+            p = paragraph_of(element, anchor._parent)
             anchor._p.addprevious(p._p)
         else:
             p = anchor.insert_paragraph_before(line, style=plain_style)

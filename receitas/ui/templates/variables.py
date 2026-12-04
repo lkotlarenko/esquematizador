@@ -22,6 +22,7 @@ from receitas.documents.variables import (
     rename_in_text,
     usable,
 )
+from receitas.domain.text import plural
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.modal import run_modal
@@ -143,7 +144,7 @@ class VariablesWindow:
         self.list.delete(0, 'end')
         for var in self.variables:
             count = len(usable(var['options']))
-            self.list.insert('end', f'{{{var["name"]}}}  ·  {count} opç{"ões" if count != 1 else "ão"}')
+            self.list.insert('end', f'{{{var["name"]}}}  ·  {plural(count, "opção", "opções")}')
         self.index = select
         if select is not None and self.variables:
             self.list.selection_set(select)
@@ -290,7 +291,7 @@ class VariablesWindow:
             self.on_rename(old, new)
         if changed:
             self.status.set(
-                f'Agora ela se chama {{{new}}} ✓ (troquei também em {changed} modelo{"s" if changed != 1 else ""}).'
+                f'Agora ela se chama {{{new}}} ✓ (troquei também em {plural(changed, "modelo")}).'
             )
         self.fill_list(self.index)
 

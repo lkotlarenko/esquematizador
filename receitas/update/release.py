@@ -6,8 +6,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-import requests
-
 from receitas.errors import AppError
 from receitas.update import CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE, user_agent
 from receitas.update.version import parse
@@ -88,6 +86,8 @@ def release_from_json(data: dict[str, Any]) -> Release | None:
 
 def latest_release(timeout: tuple[int, int] = (5, 10)) -> Release | None:
     """Ask GitHub for the latest release. Raises AppError with a friendly kind on failure."""
+    import requests
+
     try:
         response = requests.get(
             LATEST_RELEASE_API,
@@ -106,3 +106,12 @@ def latest_release(timeout: tuple[int, int] = (5, 10)) -> Release | None:
         return release_from_json(response.json())
     except ValueError:
         raise AppError('bad_response', detail='release check body') from None
+
+
+def __getattr__(name: str) -> Any:
+    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
+    if name == 'requests':
+        import requests
+
+        return requests
+    raise AttributeError(name)

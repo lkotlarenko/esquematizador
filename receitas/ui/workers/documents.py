@@ -1,30 +1,33 @@
 """Creating Word documents and updating an existing one ("Atualizar documento")."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import Any
 
 from receitas.documents.templates import ingredient_case, list_style
 from receitas.documents.updater import block_lines, list_changes, snapshot, update_ingredient_section
 from receitas.documents.variables import VariableLibrary
-from receitas.documents.writer import save_document
 from receitas.domain.review import eligible_for_export, needs_warning
 from receitas.errors import OPEN_SETTINGS, AppError, technical_details
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.state import AppBase, Row, window
 
 
-class DocumentsMixin:
+class DocumentsMixin(AppBase):
     """Documents on this computer."""
 
-    def name_missing(self):
+    def name_missing(self) -> bool:
         """True (and a calm explanation) when her name is empty: documents are never made unsigned."""
         if str(self.settings.get('author', '')).strip():
             return False
         feedback.show_error(
-            self, 'name_missing', actions={OPEN_SETTINGS: lambda: self.settings_window('appearance')}
+            window(self), 'name_missing', actions={OPEN_SETTINGS: lambda: self.settings_window('appearance')}
         )
         return True
 
-    def export(self):
+    def export(self) -> None:
         if self.busy or not self.check_edits() or self.name_missing():
             return
         rows = self.exportable()
@@ -36,7 +39,7 @@ class DocumentsMixin:
         )
         self.start(rows, self.export_worker)
 
-    def export_one(self, vid=None):
+    def export_one(self, vid: str | None = None) -> None:
         """Create the document for just this recipe."""
         r = self.get(vid)
         if not r or self.busy or not self.check_edits() or self.name_missing():
@@ -48,7 +51,9 @@ class DocumentsMixin:
         self.start([r], self.export_worker)
 
     # --- creating documents -------------------------------------------------------
-    def export_worker(self, rows, s, k, iso):
+    def export_worker(self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str) -> None:
+        from receitas.documents.writer import save_document  # python-docx loads with the first document
+
         variables = VariableLibrary(self.home)
         for r in rows:
             if self.stop.is_set():
@@ -97,7 +102,7 @@ class DocumentsMixin:
             self.emit(r)
 
     # --- updating an existing document ---------------------------------------
-    def update_document(self):
+    def update_document(self) -> None:
         r = self.get()
         if not r or not r.get('file') or self.busy:
             return
@@ -122,7 +127,7 @@ class DocumentsMixin:
                 return
             r['_replace_edits'] = True
         elif not feedback.ask(
-            self,
+            window(self),
             'Atualizar o documento?',
             'Vou trocar somente a lista de ingredientes no Word e tirar o aviso "CONFERIR LISTA". '
             'O modo de preparo e o resto do texto ficam como estão, e guardo uma cópia de segurança antes.'
@@ -140,7 +145,7 @@ class DocumentsMixin:
         self.start([r], self.update_worker)
         r.pop('_replace_edits', None)  # the choice is for this update only (the worker got its copy)
 
-    def ask_replace_edited(self, r, edited):
+    def ask_replace_edited(self, r: Row, edited: Any) -> bool:
         """She changed the list in Word: show both versions and let her decide (keeping is the default)."""
         new = block_lines(
             r['ingredients'],
@@ -158,7 +163,7 @@ class DocumentsMixin:
         )
         return bool(
             feedback.compare(
-                self,
+                window(self),
                 'Você mudou a lista no Word',
                 message
                 + '\n\nO modo de preparo e o resto do documento nunca são mexidos. Se usar a lista nova, '
@@ -171,7 +176,7 @@ class DocumentsMixin:
             )
         )
 
-    def update_worker(self, rows, s, k, iso):
+    def update_worker(self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str) -> None:
         for r in rows:
             if self.stop.is_set():
                 break

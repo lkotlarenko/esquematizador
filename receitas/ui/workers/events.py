@@ -1,5 +1,7 @@
 """The event pump: worker events become card updates, gathered so the window stays smooth."""
 
+from __future__ import annotations
+
 import queue
 import time
 
@@ -7,18 +9,29 @@ from receitas.domain.eta import estimate
 from receitas.domain.review import eligible_for_export
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.state import AppBase, window
 from receitas.ui.workers.batch import STAGE_TITLES
 
 
-class EventsMixin:
+class EventsMixin(AppBase):
     """Reading worker events on the Tk thread."""
+
+    active_ids: set[str]
+    steps: dict[str, str]
+    progress_failed: bool
+    stage_total: int
+    pending_cards: set[str]
+    pending_activity: str | None
+    close_when_idle: bool
+    last_card_refresh: float
+    poll_id: str
 
     # --- the event pump -------------------------------------------------------------------
     # Card updates are gathered and drawn at most this often while work is running.
     CARD_REFRESH = 0.15
 
-    def poll(self):
-        dirty = getattr(self, 'pending_cards', set())
+    def poll(self) -> None:
+        dirty: set[str] = getattr(self, 'pending_cards', set())
         urgent = False
         try:
             for _ in range(500):
@@ -116,13 +129,13 @@ class EventsMixin:
             pass
         except OSError as exc:
             diagnostic(self.home, exc, 'histórico')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
         finally:
             if not getattr(self, 'closed', False):
                 self.flush_cards(dirty, urgent)
                 self.poll_id = self.root.after(80, self.poll)
 
-    def flush_cards(self, dirty, urgent=False):
+    def flush_cards(self, dirty: set[str], urgent: bool = False) -> None:
         """Draw the gathered changes: right away for a finished recipe, otherwise a few times a second."""
         self.pending_cards = dirty
         now = time.monotonic()

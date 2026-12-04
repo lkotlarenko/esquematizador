@@ -19,6 +19,7 @@ USER_FACING = [
     *(str(p.relative_to(ROOT)) for p in (ROOT / 'docs').glob('*') if p.suffix in ('.html', '.js', '.css')),
     'receitas/texts.py',
     'receitas/ui/dialogs.py',
+    'receitas/ui/guide.py',
     *(str(p.relative_to(ROOT)) for p in sorted((ROOT / 'receitas/ui/wizard').rglob('*.py'))),
     'receitas/ui/tutorial.py',
     *(str(p.relative_to(ROOT)) for p in (ROOT / 'receitas/ui/settings').glob('*.py')),

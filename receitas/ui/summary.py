@@ -8,6 +8,7 @@ from pathlib import Path
 
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
+from receitas.domain.text import plural, word
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.system.desktop import flash_taskbar
@@ -46,11 +47,11 @@ class SummaryMixin(AppBase):
         ready, look, need = kinds.count(READY), kinds.count(LOOK), kinds.count(ATTENTION)
         parts = []
         if ready:
-            parts.append(f'{ready} pronta{"s" if ready != 1 else ""}')
+            parts.append(plural(ready, 'pronta'))
         if look:
             parts.append(f'{look} para dar uma olhadinha')
         if need:
-            parts.append(f'{need} precisa{"m" if need != 1 else ""} de você')
+            parts.append(f'{need} {word(need, "precisa", "precisam")} de você')
         return ready, look, need, ' · '.join(parts)
 
     def finish_batch(self) -> None:
@@ -66,14 +67,14 @@ class SummaryMixin(AppBase):
             pending = sum(r['status'] == 'pending' for r in self.rows)
             icon, title = 'pause', 'Busca pausada'
             text = (
-                f'{pending} receita{"s" if pending != 1 else ""} ficou na fila. Clique em Buscar receitas para continuar.'
+                f'{plural(pending, "receita")} ficou na fila. Clique em Buscar receitas para continuar.'
                 if pending
                 else 'Clique no botão principal quando quiser continuar.'
             )
         elif stage == 'process_worker':
             total = len(touched)
             icon = 'alert' if need else 'check'
-            title = f'Pronto! {total} receita{"s" if total != 1 else ""} buscada{"s" if total != 1 else ""}'
+            title = f'Pronto! {plural(total, "receita")} {word(total, "buscada")}'
             saved = time_saved(touched)
             self.remember_quota(touched)
         elif stage == 'export_worker':
@@ -81,21 +82,21 @@ class SummaryMixin(AppBase):
             failed = len(touched) - created
             if not failed:
                 self.toast(
-                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""} ✓',
+                    f'{plural(created, "documento")} {word(created, "criado")} ✓',
                     action=self.open_recipes_folder,
                     action_label='Abrir pasta das receitas',
                 )
             else:
                 icon, title = (
                     'alert',
-                    f'{created} documento{"s" if created != 1 else ""} criado{"s" if created != 1 else ""}',
+                    f'{plural(created, "documento")} {word(created, "criado")}',
                 )
                 text = f'{failed} não deu certo. Toque na receita para entender o que aconteceu.'
         elif stage == 'upload_worker':
             sent = sum(bool(r.get('uploaded')) for r in touched)
             if sent == len(touched):
                 self.toast(
-                    f'{sent} documento{"s" if sent != 1 else ""} no Google Drive ✓',
+                    f'{plural(sent, "documento")} no Google Drive ✓',
                     action=self.open_recipes_folder,
                     action_label='Abrir no Drive',
                 )
@@ -167,7 +168,7 @@ class SummaryMixin(AppBase):
         self.summary_export_btn.pack_forget()
         if s['export']:
             n = s['export']
-            self.summary_export_btn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
+            self.summary_export_btn.configure(text=f'Criar {word(n, "documento")} ({n})')
             self.summary_export_btn.pack(side='right', padx=(self.px(8), 0))
         if s['review']:
             self.summary_review_btn.pack(side='right', padx=(self.px(8), 0))
@@ -270,7 +271,7 @@ class SummaryMixin(AppBase):
                 self.change_day(newest)
 
         self.toast(
-            f'{n} receita{"s" if n != 1 else ""} de dias anteriores ainda espera{"m" if n != 1 else ""} sua conferência.',
+            f'{plural(n, "receita")} de dias anteriores ainda {word(n, "espera", "esperam")} sua conferência.',
             'info',
             action=show,
             action_label='Ver',

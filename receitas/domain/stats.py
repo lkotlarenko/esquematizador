@@ -12,7 +12,7 @@ from collections import Counter
 from datetime import date, timedelta
 from typing import Any
 
-from receitas.domain.text import plain
+from receitas.domain.text import plain, plural
 
 # Minutes it takes to do one recipe by hand (deliberately on the low side):
 OPEN_VIDEO = 0.5  # open the link, find the recipe, check the channel
@@ -106,10 +106,10 @@ def format_minutes(minutes: float) -> str:
         return 'menos de 1 minuto'
     hours, rest = divmod(minutes, 60)
     if not hours:
-        return f'cerca de {rest} minuto{"s" if rest != 1 else ""}'
-    text = f'cerca de {hours} hora{"s" if hours != 1 else ""}'
+        return f'cerca de {plural(rest, "minuto")}'
+    text = f'cerca de {plural(hours, "hora")}'
     if rest:
-        text += f' e {rest} minuto{"s" if rest != 1 else ""}'
+        text += f' e {plural(rest, "minuto")}'
     return text
 
 

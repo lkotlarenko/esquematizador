@@ -7,12 +7,10 @@ import unicodedata
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from docx.opc.constants import RELATIONSHIP_TYPE as RT
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.shared import Pt, RGBColor
-
 from receitas.domain.audit import _SECTION
+
+# python-docx is imported inside the two functions that write Word files: loading it takes a
+# noticeable moment, and the window doesn't need it to open.
 
 if TYPE_CHECKING:
     from docx.text.paragraph import Paragraph
@@ -146,6 +144,8 @@ def is_ingredient(line: str) -> bool:
 
 def apply_ingredient_style(paragraph: Paragraph, line: str, bullets: bool) -> None:
     """Format an updated ingredient paragraph like the rest of the list (bullets or plain)."""
+    from docx.shared import Pt, RGBColor
+
     if bullets and is_ingredient(line):
         paragraph.style = 'List Bullet'
         paragraph.paragraph_format.space_after = Pt(0)
@@ -192,6 +192,10 @@ def validate_options(values: dict[str, Any] | None) -> dict[str, Any]:
 
 def hyperlink(paragraph: Paragraph, label: str, url: str) -> None:
     """Add a clickable link to a Word paragraph."""
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
     rid = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
     link = OxmlElement('w:hyperlink')
     link.set(qn('r:id'), rid)

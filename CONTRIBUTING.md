@@ -13,7 +13,7 @@ so changes should keep it calm, reliable and easy to understand.
 
 ## Running the project locally
 
-Requires Python 3.10+ with Tk (`python3-tk` on Debian/Ubuntu, `tk` on Arch).
+Requires Python 3.11+ with Tk (`python3-tk` on Debian/Ubuntu, `tk` on Arch).
 
 ```bash
 python -m venv .venv

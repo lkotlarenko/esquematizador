@@ -1,29 +1,32 @@
 """Template-level actions: use, duplicate, rename, delete, share, starters, Ver no Word, close."""
 
+from __future__ import annotations
+
 import copy
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
+from typing import Any
 
 from receitas.documents.templates import (
     BUILTIN_NAME,
     TemplateError,
     clean_template,
 )
-from receitas.documents.writer import build_document
 from receitas.storage.files import safe_filename
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
 from receitas.ui import feedback
 from receitas.ui.doc_preview import SAMPLES, sample_paragraphs
 from receitas.ui.modal import run_modal
+from receitas.ui.templates.base import EditorBase
 from receitas.ui.tutorial import Tutorial
 
 
-class EditorActions:
+class EditorActions(EditorBase):
     """What the buttons and the "Mais opções" menu do."""
 
-    def new_from_starter(self, key):
+    def new_from_starter(self, key: str) -> None:
         if not self.flush():
             return
         try:
@@ -34,7 +37,7 @@ class EditorActions:
         self.open_template(data['name'])
         self.status.set(f'Criei "{data["name"]}". Mude o que quiser e clique em "Usar este modelo".')
 
-    def export_template(self, path=None):
+    def export_template(self, path: str | None = None) -> None:
         """Save this template as a file to send by e-mail or WhatsApp."""
         if not self.flush():
             return
@@ -50,7 +53,7 @@ class EditorActions:
         if not path:
             return
         try:
-            self.library.export_to(self.name, path)
+            self.library.export_to(self.name, Path(path))
         except (TemplateError, OSError) as exc:
             diagnostic(self.app.home, exc, 'exportar modelo')
             self.status.set('Não consegui salvar o arquivo do modelo. Escolha outra pasta e tente de novo.')
@@ -59,7 +62,7 @@ class EditorActions:
             f'Pronto! O arquivo "{Path(path).name}" pode ser enviado para quem quiser usar este modelo.'
         )
 
-    def import_template(self, path=None):
+    def import_template(self, path: str | None = None) -> None:
         """Add a template someone sent (the file saved by "Enviar para alguém…")."""
         if not self.flush():
             return
@@ -73,7 +76,7 @@ class EditorActions:
         if not path:
             return
         try:
-            data = self.library.import_from(path)
+            data = self.library.import_from(Path(path))
         except TemplateError as exc:
             self.status.set(str(exc))
             return
@@ -87,7 +90,7 @@ class EditorActions:
         )
 
     # --- template actions -------------------------------------------------------------
-    def use_template(self):
+    def use_template(self) -> None:
         if not self.flush():
             return
         self.app.set_active_template(self.name)
@@ -96,7 +99,7 @@ class EditorActions:
         if self.on_change:
             self.on_change()
 
-    def duplicate(self):
+    def duplicate(self) -> None:
         if not self.flush():
             return
         try:
@@ -107,7 +110,7 @@ class EditorActions:
         self.open_template(data['name'])
         self.status.set(f'Criei "{data["name"]}". Agora é só mudar o que quiser.')
 
-    def ask_name(self, title, initial):
+    def ask_name(self, title: str, initial: str) -> str | None:
         app, px = self.app, self.app.px
         w, outer, buttons = feedback._dialog(app, title)
         ttk.Label(outer, text=title, style='Section.TLabel').pack(anchor='w')
@@ -115,9 +118,9 @@ class EditorActions:
         var = tk.StringVar(master=w, value=initial)
         entry = ttk.Entry(outer, textvariable=var, width=40)
         entry.pack(fill='x')
-        result = {'value': None}
+        result: dict[str, str | None] = {'value': None}
 
-        def done(value):
+        def done(value: str | None) -> None:
             result['value'] = value
             w.destroy()
 
@@ -135,7 +138,7 @@ class EditorActions:
         run_modal(app, w, focus=entry)
         return result['value']
 
-    def rename(self):
+    def rename(self) -> None:
         if self.readonly or not self.flush():
             return
         new = self.ask_name('Renomear modelo', self.name)
@@ -158,7 +161,7 @@ class EditorActions:
         self.open_template(data['name'])
         self.status.set('Nome trocado ✓')
 
-    def delete(self):
+    def delete(self) -> None:
         if self.readonly:
             return
         name = self.name
@@ -180,7 +183,7 @@ class EditorActions:
         except (TemplateError, OSError) as exc:
             self.status.set(str(exc) if isinstance(exc, TemplateError) else 'Não consegui excluir o modelo.')
             return
-        self.data = None
+        self.saved = True  # nothing left to keep: open_template below must not save it again
         if self.app.settings.get('active_template', '').casefold() == name.casefold():
             self.app.set_active_template(BUILTIN_NAME)
             if self.on_change:
@@ -188,14 +191,14 @@ class EditorActions:
         self.open_template(BUILTIN_NAME)
         self.status.set(f'"{name}" foi excluído.')
 
-    def open_in_word(self):
+    def open_in_word(self) -> None:
         """Create a sample document with this template and open it in Word."""
         if getattr(self, 'opening_sample', False):
             return  # a double click opens one sample, not two
         self.opening_sample = True
         self.word_button.configure(state='disabled')
 
-        def ready():
+        def ready() -> None:
             self.opening_sample = False
             if self.window.winfo_exists():
                 self.word_button.configure(state='normal')
@@ -209,11 +212,13 @@ class EditorActions:
             return
         try:
             folder.mkdir(parents=True, exist_ok=True)
+            from receitas.documents.writer import build_document
+
             doc = build_document(sample_paragraphs(self.app, data, self.sample_values))
             for i in range(1, 30):
                 path = folder / (f'Amostra - {data["name"]}' + (f' ({i})' if i > 1 else '') + '.docx')
                 try:
-                    doc.save(path)  # samples are ours; an older one may be replaced
+                    doc.save(str(path))  # samples are ours; an older one may be replaced
                     break
                 except PermissionError:
                     continue  # still open in Word
@@ -230,7 +235,7 @@ class EditorActions:
         if not getattr(self.app, 'no_open', False):
             open_path(path)
 
-    def close(self):
+    def close(self) -> None:
         if not self.flush():
             keep = feedback.choose(
                 self.app,
@@ -252,7 +257,7 @@ class EditorActions:
             except tk.TclError:
                 pass
 
-    def stop_timers(self):
+    def stop_timers(self) -> None:
         """Cancel pending saves/previews and the tour before the window goes away."""
         for name in ('_save_job', '_preview_job'):
             job = getattr(self, name, None)
@@ -265,7 +270,7 @@ class EditorActions:
         if getattr(self, 'tutorial', None) is not None:
             self.tutorial.close()
 
-    def start_tutorial(self, first=False):
+    def start_tutorial(self, first: bool = False) -> Any:
         """Como montar e editar seus modelos (offered by itself the first time)."""
         if getattr(self, 'tutorial', None) is not None:
             self.tutorial.close()

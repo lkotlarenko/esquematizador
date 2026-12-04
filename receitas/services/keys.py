@@ -1,7 +1,5 @@
 """Read-only API key checks used by the setup wizard, plus official help links."""
 
-import requests
-
 from receitas.config.store import KEY_NAMES
 from receitas.config.validation import SetupError, normalized_key
 
@@ -35,6 +33,8 @@ def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[
     params: dict[str, str | int] | None = (
         {'part': 'id', 'chart': 'mostPopular', 'maxResults': 1, 'fields': 'items(id)'} if google else None
     )
+    import requests  # loaded when a key is tested, not when the window opens
+
     try:
         with requests.get(
             url, headers=headers, params=params, timeout=(5, 10), allow_redirects=False

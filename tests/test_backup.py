@@ -201,6 +201,27 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(caught.exception.kind, 'backup_damaged')
         self.assertFalse(new.exists() and any(new.rglob('*.json')))
 
+    def test_restore_reads_one_file_at_a_time(self):
+        import tracemalloc
+
+        big = self.root / 'grande.zip'
+        text = 'farinha ovos leite ' * 3000  # ~57 kB of what was said, per recipe
+        with zipfile.ZipFile(big, 'w', zipfile.ZIP_DEFLATED) as z:
+            z.writestr(backup.MANIFEST, json.dumps({'version': 1}))
+            for n in range(300):
+                z.writestr(
+                    f'days/2025-{n // 28 + 1:02d}-{n % 28 + 1:02d}.json',
+                    json.dumps([{'id': f'v{n:010d}', 'transcript': text}]),
+                )
+        tracemalloc.start()
+        try:
+            added = backup.restore_backup(self.root / 'novo5', big, DEFAULTS)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(added['days'], 300)
+        self.assertLess(peak, 4 * 1024 * 1024, peak)  # the whole copy is ~17 MB once opened
+
     def test_old_full_copies_still_come_back(self):
         old = self.root / 'antiga.zip'
         with zipfile.ZipFile(old, 'w') as z:

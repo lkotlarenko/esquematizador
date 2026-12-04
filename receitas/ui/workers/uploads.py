@@ -1,21 +1,27 @@
 """Sending documents to Google Drive (the synced folder, or the advanced direct upload)."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import Any
 
 from receitas.errors import technical_details
 from receitas.services.drive import connect_drive, sync_local, upload_drive
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.state import AppBase, Row, window
 
 
-class UploadsMixin:
+class UploadsMixin(AppBase):
     """Google Drive."""
 
-    def upload(self):
+    token: Any
+
+    def upload(self) -> None:
         if self.settings['drive_mode'] == 'off':
             if feedback.ask(
-                self,
+                window(self),
                 'Google Drive desligado',
                 'O envio ao Google Drive está desligado. Quer ligar agora em Configurações?',
                 confirm='Abrir Configurações',
@@ -29,7 +35,7 @@ class UploadsMixin:
         self.start(rows, self.upload_worker)
 
     # --- Google Drive -----------------------------------------------------------------
-    def upload_worker(self, rows, s, k, iso):
+    def upload_worker(self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str) -> None:
         # Reuse one authenticated Drive client for the entire batch.
         drive = None
         if s['drive_mode'] == 'api':
@@ -57,7 +63,9 @@ class UploadsMixin:
                 except Exception as exc:
                     diagnostic(self.home, exc, 'encerrar Drive')
 
-    def upload_rows(self, rows, s, k, iso, drive):
+    def upload_rows(
+        self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str, drive: Any
+    ) -> None:
         for r in rows:
             if self.stop.is_set():
                 break

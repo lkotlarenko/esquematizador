@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from receitas.documents.formatting import recipe_title
 from receitas.documents.template import render_text
 from receitas.documents.templates import default_template, section
@@ -29,7 +31,7 @@ class ServiceReasons(unittest.TestCase):
     """A refusal is explained by its reason, not just by its number."""
 
     def kind(self, url, status, body):
-        with patch.object(http.requests, 'request', return_value=response(status, body)):
+        with patch.object(requests, 'request', return_value=response(status, body)):
             with self.assertRaises(http.ServiceError) as caught:
                 http.request('GET', url)
         return caught.exception.kind
@@ -63,7 +65,7 @@ class ServiceReasons(unittest.TestCase):
 
     def test_reasons_never_include_the_message_text(self):
         body = {'error': {'message': 'chave AIza-secreta', 'errors': [{'reason': 'forbidden'}]}}
-        with patch.object(http.requests, 'request', return_value=response(403, body)):
+        with patch.object(requests, 'request', return_value=response(403, body)):
             with self.assertRaises(http.ServiceError) as caught:
                 http.request('GET', self.YT)
         self.assertNotIn('secreta', caught.exception.detail)

@@ -1,7 +1,11 @@
 """The template editor: one window with the template picker, its parts, the text and look of
 the chosen part, and a live preview."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from receitas.documents.templates import (
     BUILTIN_NAME,
@@ -13,17 +17,26 @@ from receitas.ui.templates.actions import EditorActions
 from receitas.ui.templates.layout import EditorLayout
 from receitas.ui.templates.state import EditorState
 
+if TYPE_CHECKING:
+    from receitas.ui.app import App
+
 
 class TemplateEditor(EditorLayout, EditorState, EditorActions):
     """One editor window (see layout/state/actions)."""
 
-    def __init__(self, app, parent=None, on_change=None, tutorial=False):
+    def __init__(
+        self,
+        app: App,
+        parent: Any = None,
+        on_change: Callable[[], object] | None = None,
+        tutorial: bool = False,
+    ) -> None:
         self.app = app
         self.parent = parent or app.root
         self.on_change = on_change
         self.library = TemplateLibrary(app.home)
-        self.name = None
-        self.data = None
+        self.name = ''  # until open_template below
+        self.data = {}
         self.selected = 0
         self.loading = False
         self.saved = True

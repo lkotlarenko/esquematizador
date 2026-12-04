@@ -1,7 +1,12 @@
 """The template editor window: picker bar, parts list, Texto / Aparência tabs, preview."""
 
+from __future__ import annotations
+
 import tkinter as tk
+from collections.abc import Callable
+from functools import partial
 from tkinter import ttk
+from typing import Any
 
 from receitas.documents.casing import CASES, close_tag, open_tag
 from receitas.documents.templates import (
@@ -21,15 +26,21 @@ from receitas.ui.modal import run_modal
 from receitas.ui.motion import fade_in
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
+from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.variables import VariablesWindow
 from receitas.ui.theme import bind_shortcut
 
 
-class EditorLayout:
+def outside_text(action: Callable[[], object]) -> Callable[[Any], object]:
+    """A shortcut that does nothing inside a text box (there, Ctrl+Z undoes the typing instead)."""
+    return lambda event: None if isinstance(event.widget, tk.Text) else action()
+
+
+class EditorLayout(EditorBase):
     """Building and arranging the editor window."""
 
     # --- window ---------------------------------------------------------------------
-    def build(self):
+    def build(self) -> None:
         app, px, c = self.app, self.app.px, self.app.colors
         w = self.window = tk.Toplevel(self.parent)
         fade_in(self.app, w)
@@ -113,17 +124,17 @@ class EditorLayout:
         w.bind('<Escape>', lambda e: self.close())
         for key, action in (('z', self.undo), ('y', self.redo), ('Z', self.redo)):
             # Inside the text box, Ctrl+Z undoes typing (the box's own undo) instead.
-            bind_shortcut(w, key, lambda e, a=action: None if isinstance(e.widget, tk.Text) else a(), add='+')
+            bind_shortcut(w, key, outside_text(action), add='+')
         self.grab()
 
-    def fit_height(self, event):
+    def fit_height(self, event: Any) -> None:
         short = event.height < self.app.px(700)
         if short and self.head_note.winfo_manager():
             self.head_note.pack_forget()
         elif not short and not self.head_note.winfo_manager():
             self.head_note.pack(anchor='w', fill='x')
 
-    def arrange(self, event=None):
+    def arrange(self, event: Any = None) -> None:
         """Wide window: preview beside the tabs. Narrow: preview in the "Prévia" tab."""
         px = self.app.px
         width = event.width if event is not None else self.body.winfo_width()
@@ -148,7 +159,7 @@ class EditorLayout:
             self.preview_box.pack(in_=self.preview_tab, fill='both', expand=True)
         self.preview_box.lift()
 
-    def restyle(self):
+    def restyle(self) -> None:
         """The computer switched between light and dark while the editor was open."""
         if not self.window.winfo_exists():
             return
@@ -160,18 +171,18 @@ class EditorLayout:
         if getattr(self, 'tutorial', None) is not None:
             self.tutorial.restyle()
 
-    def show_preview(self):
+    def show_preview(self) -> None:
         """Make sure the preview is visible (switches to the Prévia tab on narrow windows)."""
         if not self.wide:
             self.tabs.select(self.preview_tab)
 
-    def grab(self):
+    def grab(self) -> None:
         try:
             self.window.grab_set()
         except tk.TclError:
             pass
 
-    def build_templates(self, parent):
+    def build_templates(self, parent: Any) -> None:
         px = self.app.px
         bar = self.app.card(parent, 'Card.TFrame', padding=(14, 10))
         bar.grid(row=0, column=0, columnspan=3, sticky='ew', pady=(0, px(12)))
@@ -211,14 +222,14 @@ class EditorLayout:
         self.more_menu.add_command(label='Enviar este modelo para alguém…', command=self.export_template)
         self.more_menu.add_command(label='Abrir um modelo recebido…', command=self.import_template)
 
-    def show_more(self):
+    def show_more(self) -> None:
         b = self.more_button
         try:
             self.more_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
         finally:
             self.more_menu.grab_release()
 
-    def build_sections(self, parent):
+    def build_sections(self, parent: Any) -> None:
         px = self.app.px
         card = self.app.card(parent, 'Card.TFrame')
         card.pack(fill='x')
@@ -263,24 +274,24 @@ class EditorLayout:
         for kind, (label, _, _) in KINDS.items():
             self.add_menu.add_command(label=label, command=lambda k=kind: self.add(k))
 
-    def drag_to_row(self, index):
+    def drag_to_row(self, index: int) -> None:
         if index >= 0 and index != self.selected:
             self.drag_to(index)
 
-    def show_add(self):
+    def show_add(self) -> None:
         b = self.add_button
         try:
             self.add_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
         finally:
             self.add_menu.grab_release()
 
-    def build_editor(self, page, look):
+    def build_editor(self, page: Any, look: Any) -> None:
         """The Texto and Aparência tabs (labels re-wrap to the page width)."""
         px = self.app.px
         wrap = px(340)
         self.wrapping = []
 
-        def rewrap(event):
+        def rewrap(event: Any) -> None:
             for label, inset in self.wrapping:
                 if label.winfo_exists() and str(label.winfo_toplevel()) == str(self.window):
                     label.configure(wraplength=max(px(120), event.width - inset))
@@ -290,7 +301,7 @@ class EditorLayout:
         self.build_text_tab(page, wrap)
         self.build_look_tab(look)
 
-    def build_text_tab(self, page, wrap):
+    def build_text_tab(self, page: Any, wrap: Any) -> None:
         """Texto: the part's text, the automatic-information chips and the letter-case chips."""
         app, px = self.app, self.app.px
         self.readonly_note = app.card(page, 'Inset.TFrame')
@@ -312,14 +323,14 @@ class EditorLayout:
         self.editor_title = tk.StringVar(master=self.window)
         self.editor_heading = ttk.Label(page, textvariable=self.editor_title, style='CardTitle.TLabel')
         self.editor_heading.pack(anchor='w', pady=(px(4), px(6)))
-        label = ttk.Label(
+        text_label = ttk.Label(
             page,
             text='Texto desta parte (cada linha vira uma linha no Word)',
             style='Card.TLabel',
             justify='left',
         )
-        label.pack(anchor='w')
-        self.wrapping.append((label, px(36)))
+        text_label.pack(anchor='w')
+        self.wrapping.append((text_label, px(36)))
         holder = ttk.Frame(page, style='Surface.TFrame')
         holder.pack(fill='x', pady=(px(4), 0))
         self.section_text = app.textbox(holder, height=6)
@@ -338,19 +349,18 @@ class EditorLayout:
                 chips,
                 text=label,
                 style='CardChip.TButton',
-                command=lambda w=wildcard: self.insert_wildcard(w),
+                command=partial(self.insert_wildcard, wildcard),
             )
-            b.bind('<Enter>', lambda e, w=wildcard, h=hint: self.wildcard_hint.set(f'{w} — {h}'), add='+')
-            b.bind('<FocusIn>', lambda e, w=wildcard, h=hint: self.wildcard_hint.set(f'{w} — {h}'), add='+')
+            self.hint_on(b, f'{wildcard} — {hint}')
             self.chips.append(b)
             self.wildcard_chips.append(b)
         self.standard_chips = len(self.wildcard_chips)
         self.build_variable_chips()
-        hint = ttk.Label(
+        hint_label = ttk.Label(
             page, textvariable=self.wildcard_hint, style='CardSmall.TLabel', wraplength=wrap, justify='left'
         )
-        hint.pack(anchor='w')
-        self.wrapping.append((hint, px(36)))
+        hint_label.pack(anchor='w')
+        self.wrapping.append((hint_label, px(36)))
         case_label = ttk.Label(
             page,
             text='Mudar as letras só de um pedaço (selecione o pedaço no texto e clique):',
@@ -370,17 +380,16 @@ class EditorLayout:
             ('first', 'Sempre maiúscula'),
         ):
             b = ttk.Button(
-                case_chips, text=label, style='CardChip.TButton', command=lambda m=mode: self.wrap_case(m)
+                case_chips, text=label, style='CardChip.TButton', command=partial(self.wrap_case, mode)
             )
-            tip = f'Coloca {open_tag(mode)} e {close_tag(mode)} em volta do pedaço escolhido.'
-            b.bind('<Enter>', lambda e, t=tip: self.wildcard_hint.set(t), add='+')
+            self.hint_on(b, f'Coloca {open_tag(mode)} e {close_tag(mode)} em volta do pedaço escolhido.')
             self.chips.append(b)
             self.case_chips.append(b)
         self.chip_columns = None
         page.bind('<Configure>', self.lay_chips, add='+')
         self.lay_chips()
 
-    def build_look_tab(self, look):
+    def build_look_tab(self, look: Any) -> None:
         """Aparência: font, size, colours, alignment, list style, emphasis; options of the whole template."""
         px = self.app.px
         self.look_title = tk.StringVar(master=self.window)
@@ -402,7 +411,7 @@ class EditorLayout:
         self.vars = {}
         self.style_widgets = []
 
-        def combo(row, col, key, label, choices):
+        def combo(row: int, col: int, key: str, label: str, choices: Any) -> None:
             cell = ttk.Frame(grid, style='Surface.TFrame')
             cell.grid(row=row, column=col, sticky='ew', padx=(0, px(10)), pady=(0, px(8)))
             ttk.Label(cell, text=label, style='CardSmall.TLabel').pack(anchor='w')
@@ -466,7 +475,7 @@ class EditorLayout:
             self.option_vars[key] = var
             self.style_widgets.append(b)
 
-    def build_variable_chips(self):
+    def build_variable_chips(self) -> None:
         """Her own variables as chips after the built-in ones, then "Minhas variáveis…"."""
         for b in self.wildcard_chips[self.standard_chips :]:
             if b in self.chips:
@@ -479,11 +488,9 @@ class EditorLayout:
                 self.chips_frame,
                 text=word,
                 style='CardChip.TButton',
-                command=lambda w=word: self.insert_wildcard(w),
+                command=partial(self.insert_wildcard, word),
             )
-            hint = f'{word} — sua variável (muda em Minhas variáveis)'
-            b.bind('<Enter>', lambda e, h=hint: self.wildcard_hint.set(h), add='+')
-            b.bind('<FocusIn>', lambda e, h=hint: self.wildcard_hint.set(h), add='+')
+            self.hint_on(b, f'{word} — sua variável (muda em Minhas variáveis)')
             self.chips.append(b)
             self.wildcard_chips.append(b)
         manage = ttk.Button(
@@ -500,7 +507,12 @@ class EditorLayout:
         if hasattr(self, 'case_frame'):
             self.lay_chips()
 
-    def open_variables(self):
+    def hint_on(self, widget: Any, text: str) -> None:
+        """Show ``text`` under the chips while the pointer (or the keyboard) is on ``widget``."""
+        for sequence in ('<Enter>', '<FocusIn>'):
+            widget.bind(sequence, lambda _event: self.wildcard_hint.set(text), add='+')
+
+    def open_variables(self) -> None:
         """Minhas variáveis: create or change her variables, then refresh the chips and preview."""
         window = VariablesWindow(
             self.app, self.window, on_change=self.variables_changed, on_rename=self.variable_renamed
@@ -508,19 +520,19 @@ class EditorLayout:
         run_modal(self.app, window.window)
         self.variables_changed()
 
-    def variables_changed(self):
+    def variables_changed(self) -> None:
         if not self.window.winfo_exists():
             return
         self.build_variable_chips()
         self.reshuffle()
 
-    def reshuffle(self):
+    def reshuffle(self) -> None:
         """Sortear outro exemplo: other options of her variables in the preview."""
         self.sample_values = self.variables.sample()
         self.refresh_preview()
         self.update_shuffle_button()
 
-    def update_shuffle_button(self):
+    def update_shuffle_button(self) -> None:
         button = getattr(self, 'shuffle_button', None)
         if button is None:
             return
@@ -530,7 +542,7 @@ class EditorLayout:
         elif not several and button.winfo_manager():
             button.pack_forget()
 
-    def lay_chips(self, event=None):
+    def lay_chips(self, event: Any = None) -> None:
         """Two or three chips per row, depending on the room available."""
         px = self.app.px
         width = event.width if event is not None else self.chips_frame.winfo_width()
@@ -545,7 +557,7 @@ class EditorLayout:
             for i, b in enumerate(buttons):
                 b.grid(row=i // columns, column=i % columns, sticky='ew', padx=(0, px(4)), pady=(0, px(4)))
 
-    def build_preview(self, parent):
+    def build_preview(self, parent: Any) -> None:
         px = self.app.px
         head = ttk.Frame(parent, style='Surface.TFrame')
         head.pack(fill='x')

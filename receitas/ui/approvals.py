@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 
 from receitas.domain.review import READY, card_state
+from receitas.domain.text import plural, word
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.state import AppBase, Row, window
@@ -51,13 +52,13 @@ class ApprovalsMixin(AppBase):
         )
         if waiting > 0:
             message += (
-                f'\n\n{waiting} outra{"s" if waiting != 1 else ""} continua{"m" if waiting != 1 else ""} '
+                f'\n\n{plural(waiting, "outra")} {word(waiting, "continua", "continuam")} '
                 'esperando a sua conferência.'
             )
         message += '\n\nOs documentos só são criados quando você clicar em Criar documentos.'
         if not feedback.ask(
             window(self),
-            f'Aprovar {n} receita{"s" if n != 1 else ""} pronta{"s" if n != 1 else ""}?',
+            f'Aprovar {plural(n, "receita")} {word(n, "pronta")}?',
             message,
             confirm=f'Aprovar {n}',
         ):
@@ -69,7 +70,7 @@ class ApprovalsMixin(AppBase):
         if not self.save_approvals(before):
             return
         self.toast(
-            f'{n} receita{"s" if n != 1 else ""} aprovada{"s" if n != 1 else ""} ✓ '
+            f'{plural(n, "receita")} {word(n, "aprovada")} ✓ '
             f'Clique em Criar documentos ({len(self.exportable())}).',
             'success',
             action=lambda: self.undo_approvals(before),

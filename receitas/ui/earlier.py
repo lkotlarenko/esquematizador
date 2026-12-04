@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any
 
+from receitas.domain.text import plural
 from receitas.storage.earlier import active, find_earlier, notice, open_target
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import open_path
@@ -73,7 +74,7 @@ class EarlierMixin(AppBase):
                 self.update_notebox(self.get())
             n = len(marked)
             self.toast(
-                f'{n} receita{"s" if n != 1 else ""} desta lista você já fez antes. '
+                f'{plural(n, "receita")} desta lista você já fez antes. '
                 f'{"Elas estão marcadas" if n != 1 else "Ela está marcada"} na lista.',
                 'info',
                 duration=8000,

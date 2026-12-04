@@ -32,8 +32,6 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
-import requests
-
 from receitas.errors import AppError
 from receitas.storage.files import atomic_json
 
@@ -294,6 +292,8 @@ class Components:
 
     # --- downloading -------------------------------------------------------------
     def _release(self, url: str) -> tuple[str, dict[str, Any]]:
+        import requests
+
         try:
             response = requests.get(
                 url,
@@ -342,6 +342,8 @@ class Components:
         cancel: Event | None = None,
         share: tuple[float, float] = (0.0, 1.0),
     ) -> Path:
+        import requests
+
         part = target.with_name(target.name + '.part')
         try:
             with requests.get(
@@ -376,6 +378,8 @@ class Components:
         return digest.hexdigest()
 
     def _checked_text(self, url: str) -> str:
+        import requests
+
         try:
             response = requests.get(url, timeout=(8, 20), headers={'User-Agent': 'esquematizador'})
         except requests.RequestException as exc:
@@ -510,3 +514,12 @@ class Components:
             return False
         finally:
             PIECES_LOCK.release()
+
+
+def __getattr__(name: str) -> Any:
+    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
+    if name == 'requests':
+        import requests
+
+        return requests
+    raise AttributeError(name)

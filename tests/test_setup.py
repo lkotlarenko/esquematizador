@@ -33,41 +33,37 @@ class SetupTests(unittest.TestCase):
         return response
 
     def test_youtube_probe(self):
-        with patch(
-            'receitas.services.keys.requests.get', return_value=self.response(200, {'items': []})
-        ) as call:
+        with patch('requests.get', return_value=self.response(200, {'items': []})) as call:
             self.assertTrue(probe_key(KEY_NAMES[0], 'abc')[0])
             self.assertNotIn('id', call.call_args.kwargs['params'])
             self.assertFalse(call.call_args.kwargs['allow_redirects'])
             self.assertEqual(call.call_args.kwargs['headers'], {'x-goog-api-key': 'abc'})
 
     def test_groq_probe_missing_model(self):
-        with patch(
-            'receitas.services.keys.requests.get', return_value=self.response(200, {'data': [{'id': 'good'}]})
-        ):
+        with patch('requests.get', return_value=self.response(200, {'data': [{'id': 'good'}]})):
             self.assertTrue(probe_key(KEY_NAMES[1], 'abc', ['good'])[0])
             self.assertFalse(probe_key(KEY_NAMES[1], 'abc', ['missing'])[0])
 
     def test_probe_failures_redacted(self):
         for code in (301, 400, 401, 403, 429, 500):
             with patch(
-                'receitas.services.keys.requests.get',
+                'requests.get',
                 return_value=self.response(code, {'error': 'private-secret'}),
             ):
                 ok, msg = probe_key(KEY_NAMES[0], 'private-secret')
                 self.assertFalse(ok)
                 self.assertNotIn('private-secret', msg)
-        with patch('receitas.services.keys.requests.get', side_effect=requests.Timeout('private-secret')):
+        with patch('requests.get', side_effect=requests.Timeout('private-secret')):
             ok, msg = probe_key(KEY_NAMES[1], 'private-secret')
             self.assertFalse(ok)
             self.assertNotIn('private-secret', msg)
 
     def test_malformed_success(self):
-        with patch('receitas.services.keys.requests.get', return_value=self.response(200, [])):
+        with patch('requests.get', return_value=self.response(200, [])):
             self.assertFalse(probe_key(KEY_NAMES[1], 'abc')[0])
 
     def test_empty_key_no_request(self):
-        with patch('receitas.services.keys.requests.get') as req:
+        with patch('requests.get') as req:
             self.assertFalse(probe_key(KEY_NAMES[0], '')[0])
             req.assert_not_called()
 

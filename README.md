@@ -284,7 +284,7 @@ Everything below is for people working on the code. The app's interface and mess
 
 ## Quick start
 
-Requires Python 3.10+ with Tk (`python3-tk` on Debian/Ubuntu, `tk` on Arch).
+Requires Python 3.11+ with Tk (`python3-tk` on Debian/Ubuntu, `tk` on Arch).
 
 ```bash
 python -m venv .venv
@@ -316,7 +316,7 @@ ruff check . && ruff format --check .
 - **Plain-language guard**: `tests/test_plain_language.py` fails if user-facing strings contain jargon (HTTP, JSON, API, traceback, exception, timeout, rate limit, raw codes…). Model prompts live in `receitas/domain/prompts.py`, which is exempt; labels copied verbatim from external websites are wrapped in `on_site()`.
 - **Privacy guard**: `tests/test_privacy.py` fails if personal names, specific sites or local machine paths appear anywhere in the repo. Forbidden words are stored only as SHA-256 hashes.
 
-CI (`.github/workflows/ci.yml`) runs ruff and mypy, then the full suite on Ubuntu (Python 3.10, 3.12 and 3.13, GUI under Xvfb), Windows and macOS (Python 3.12) with the exact dependency versions the installers ship.
+CI (`.github/workflows/ci.yml`) runs ruff and mypy, then the full suite on Ubuntu (Python 3.11, 3.12 and 3.14, GUI under Xvfb), Windows and macOS (Python 3.12) with the exact dependency versions the installers ship.
 
 ## Building the installers
 

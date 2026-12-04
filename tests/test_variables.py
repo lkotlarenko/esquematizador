@@ -117,6 +117,21 @@ class LibraryTests(unittest.TestCase):
         self.lib.save([{'name': 'intro', 'options': ['De volta'], 'mode': 'bag'}])
         self.assertNotIn('intro', self.lib.retired())
 
+    def test_the_file_is_read_again_only_when_it_changed(self):
+        from unittest.mock import patch
+
+        from receitas.documents import variables as module
+
+        self.lib.load()
+        with patch.object(module, 'read_json', wraps=module.read_json) as reads:
+            for _ in range(20):  # the editor asks on every keystroke
+                self.lib.load()
+                self.lib.retired()
+            self.assertEqual(reads.call_count, 0)
+            VariableLibrary(self.home).save([{'name': 'intro', 'options': ['Mudou'], 'mode': 'bag'}])
+            self.assertEqual(self.lib.load()[0]['options'], ['Mudou'])  # another window saved: read again
+            self.assertGreaterEqual(reads.call_count, 1)
+
     def test_unreadable_file_means_no_variables(self):
         self.lib.path.write_text('{quebrado', encoding='utf-8')
         self.assertEqual(self.lib.load(), [])

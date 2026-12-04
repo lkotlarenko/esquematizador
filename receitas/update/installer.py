@@ -30,8 +30,6 @@ from pathlib import Path
 from threading import Event
 from typing import Any
 
-import requests
-
 from receitas.errors import AppError
 from receitas.update import user_agent
 from receitas.update.release import NATIVE_ASSETS, Release
@@ -325,6 +323,8 @@ class Installer:
     # --- shared steps ---------------------------------------------------------
     def download(self) -> Path:
         """Download the update into the per-user update cache, with progress; returns the file."""
+        import requests
+
         self.work.mkdir(parents=True, exist_ok=True)
         target = self.work / self.asset_name
         prune_downloads(self.work, keep=None)
@@ -367,6 +367,8 @@ class Installer:
 
     def expected_checksum(self) -> str:
         """The SHA-256 the release publishes for this download."""
+        import requests
+
         try:
             response = requests.get(
                 self.release.checksums_url, timeout=(10, 20), headers={'User-Agent': user_agent()}
@@ -495,3 +497,12 @@ class Installer:
         finally:
             run(['hdiutil', 'detach', str(mount), '-quiet'], **quiet)
         PENDING_RELAUNCH[:] = ['open', '-n', str(app)]
+
+
+def __getattr__(name: str) -> Any:
+    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
+    if name == 'requests':
+        import requests
+
+        return requests
+    raise AttributeError(name)

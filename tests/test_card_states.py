@@ -51,7 +51,7 @@ class CardStateTests(unittest.TestCase):
 class ServiceKindTests(unittest.TestCase):
     def kind_for(self, url, status):
         response = SimpleNamespace(ok=False, status_code=status, headers={}, text='')
-        with patch('receitas.services.http.requests.request', return_value=response):
+        with patch('requests.request', return_value=response):
             with self.assertRaises(ServiceError) as caught:
                 request('GET', url)
         return caught.exception

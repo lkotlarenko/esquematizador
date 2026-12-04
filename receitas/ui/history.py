@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from receitas.domain.review import ATTENTION, card_state
+from receitas.domain.text import plural
 from receitas.storage import index
 from receitas.storage.files import atomic_json, atomic_text
 from receitas.storage.recovery import clean_cleared, clean_draft, diagnostic, load_recoverable, load_rows
@@ -61,7 +62,7 @@ class HistoryMixin(AppBase):
         # the empty list stayed until something else, such as resizing the window, did.)
         self.update_view()
         self.status.set('Lista limpa. Os documentos continuam salvos.')
-        what = f'{count} receita' + ('s' if count != 1 else '') if count else 'Os links'
+        what = plural(count, 'receita') if count else 'Os links'
         self.toast(f'{what} saíram da lista.', 'undo', action=self.restore_list)
 
     def restore_list(self) -> None:
@@ -166,11 +167,7 @@ class HistoryMixin(AppBase):
         if first and not self.compact_layout:
             self.recipes.selection_set(first)
         count = len(self.rows)
-        self.status.set(
-            f'{count} receita{"s" if count != 1 else ""} neste dia.'
-            if count
-            else 'Tudo pronto para começar ♡'
-        )
+        self.status.set(f'{plural(count, "receita")} neste dia.' if count else 'Tudo pronto para começar ♡')
         self.completed_count = 0
         self.progress['value'] = 0
         self.update_controls()

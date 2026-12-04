@@ -12,8 +12,6 @@ from email.utils import parsedate_to_datetime
 from threading import Event
 from typing import Any
 
-import requests
-
 from receitas.errors import AppError
 
 
@@ -272,6 +270,8 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
         check_cancel(cancel)
         if groq:
             waited += _wait_groq(model, cancel, patience)
+        import requests  # loaded at the first request, not when the window opens
+
         try:
             r = requests.request(method, url, timeout=(10, 65), **kwargs)
         except requests.RequestException as exc:
@@ -323,3 +323,12 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
             _kind_for_status(r.status_code, service, reasons),
             detail=f'status {r.status_code} {service} ' + ','.join(sorted(reasons))[:120],
         )
+
+
+def __getattr__(name: str) -> Any:
+    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
+    if name == 'requests':
+        import requests
+
+        return requests
+    raise AttributeError(name)

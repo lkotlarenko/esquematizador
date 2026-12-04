@@ -18,6 +18,7 @@ from receitas.documents.formatting import recipe_title
 from receitas.domain import seasons
 from receitas.domain.parsing import left_out, parse_email
 from receitas.domain.review import ATTENTION, CardState, card_state, eligible_for_export
+from receitas.domain.text import plural, word
 from receitas.errors import (
     OPEN_AI,
     OPEN_DATA,
@@ -231,7 +232,7 @@ class App(
         need = sum(card_state(r).kind == ATTENTION for r in self.rows)
         text = f'{total}'
         if need:
-            text += f' · {need} precisa{"m" if need != 1 else ""} de você'
+            text += f' · {need} {word(need, "precisa", "precisam")} de você'
         if self.counts.get() != text:
             self.counts.set(text)
 
@@ -281,7 +282,7 @@ class App(
             self.printbtn.pack(side='left', padx=(self.px(4), 0))
         if ready:
             n = len(ready)
-            self.exportbtn.configure(text=f'Criar documento{"s" if n != 1 else ""} ({n})')
+            self.exportbtn.configure(text=f'Criar {word(n, "documento")} ({n})')
             if not self.exportbtn.winfo_manager():
                 self.exportbtn.pack(side='right')
         else:
@@ -355,7 +356,7 @@ class App(
         self.update_placeholder()
         found = len(parse_email(text)[0])
         self.status.set(
-            f'Encontrei {found} link{"s" if found != 1 else ""} de vídeo. Agora é só clicar em {self.runbtn.cget("text")}.'
+            f'Encontrei {plural(found, "link")} de vídeo. Agora é só clicar em {self.runbtn.cget("text")}.'
             if found
             else 'Não encontrei links de vídeos do YouTube no texto colado.'
         )
@@ -389,12 +390,8 @@ class App(
         self.check_earlier(fresh)  # made on an earlier day? (in the background)
         repeated = dup + len(new) - len(fresh)
         self.status.set(
-            f'{len(fresh)} receita{"s" if len(fresh) != 1 else ""} nova{"s" if len(fresh) != 1 else ""} na lista'
-            + (
-                f' ({repeated} repetida{"s" if repeated != 1 else ""} ignorada{"s" if repeated != 1 else ""}).'
-                if repeated
-                else '.'
-            )
+            f'{plural(len(fresh), "receita")} {word(len(fresh), "nova")} na lista'
+            + (f' ({plural(repeated, "repetida")} {word(repeated, "ignorada")}).' if repeated else '.')
         )
         self.input.delete('1.0', 'end')
         if skipped:

@@ -7,7 +7,7 @@ name = "esquematizador"
 dynamic = ["version"]
 description = "Desktop helper that turns YouTube recipe links into reviewed Word documents."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
@@ -39,7 +39,7 @@ receitas = ["*.png", "*.ico"]
 
 [tool.ruff]
 line-length = 110
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["dist", "build"]
 
 [tool.ruff.format]
@@ -71,7 +71,7 @@ known-first-party = ["receitas", "tests"]
 
 [tool.mypy]
 # Everything outside the windows is fully typed; so are the shared UI building blocks below.
-python_version = "3.10"
+python_version = "3.11"
 files = ["receitas"]
 ignore_missing_imports = true   # the Google client and the captions library ship no types
 disallow_untyped_defs = true
@@ -106,11 +106,15 @@ module = [
     "receitas.ui.seasonal",
     "receitas.ui.state",
     "receitas.ui.summary",
+    "receitas.ui.templates",
+    "receitas.ui.templates.*",
     "receitas.ui.system_theme",
     "receitas.ui.textfit",
     "receitas.ui.theme.helpers",
     "receitas.ui.theme.palette",
     "receitas.ui.window_size",
+    "receitas.ui.workers",
+    "receitas.ui.workers.*",
 ]
 ignore_errors = false
 

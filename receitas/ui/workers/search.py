@@ -1,6 +1,9 @@
 """ "Buscar receitas": the YouTube details for the batch, then each recipe through the pipeline."""
 
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from __future__ import annotations
+
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from typing import Any
 
 from receitas.domain.review import eligible_for_export
 from receitas.errors import technical_details
@@ -10,12 +13,13 @@ from receitas.services.pipeline import ReadContext, read_recipe, search_settings
 from receitas.services.youtube import youtube
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
+from receitas.ui.state import AppBase, Row, window
 
 
-class SearchMixin:
+class SearchMixin(AppBase):
     """Fetching recipes."""
 
-    def process(self):
+    def process(self) -> None:
         if self.root.grab_current() is not None:
             return
         if self.busy or not self.check_edits():
@@ -26,7 +30,7 @@ class SearchMixin:
         if missing and any(r['status'] in ('pending', 'error') for r in self.rows):
             if self.settings['auto_generate']:
                 if not feedback.ask(
-                    self,
+                    window(self),
                     'Falta configurar as chaves',
                     'Sem as chaves do YouTube e da Groq eu não consigo ler os ingredientes. '
                     'Os documentos sairão sem a lista, com o aviso CONFERIR LISTA. Quer criar assim mesmo?',
@@ -37,7 +41,7 @@ class SearchMixin:
                     return
             else:
                 if feedback.ask(
-                    self,
+                    window(self),
                     'Falta configurar as chaves',
                     'Para buscar os ingredientes, o programa precisa das chaves do YouTube e da Groq. '
                     'Quer abrir o guia que ensina a criar as duas?',
@@ -59,7 +63,7 @@ class SearchMixin:
         self.start(rows, self.process_worker)
 
     # --- fetching recipes ---------------------------------------------------------
-    def process_worker(self, rows, s, k, iso):
+    def process_worker(self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str) -> None:
         """Fetch the YouTube details for the batch, then read each recipe in a small thread pool.
 
         The reading itself lives in ``services/pipeline.py`` (no Tk); here we only run it and turn
@@ -70,7 +74,7 @@ class SearchMixin:
         s.update(settings)
         components = Components(self.home) if s['listen_videos'] else None
         try:
-            snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY'), cancel=self.stop)
+            snippets = youtube([r['id'] for r in rows], k.get('YOUTUBE_API_KEY', ''), cancel=self.stop)
         except Cancelled:
             return
         except ServiceError as e:
@@ -91,7 +95,7 @@ class SearchMixin:
             return
         ctx = ReadContext(
             settings=s,
-            groq_key=k.get('GROQ_API_KEY'),
+            groq_key=k.get('GROQ_API_KEY', ''),
             home=self.home,
             cancel=self.stop,
             components=components,
@@ -101,12 +105,12 @@ class SearchMixin:
             report=lambda exc, where: diagnostic(self.home, exc, where),
         )
 
-        def one(r):
+        def one(r: Row) -> Row:
             return read_recipe(r, snippets.get(r['id']), ctx)
 
         workers = max(1, min(6, int(s.get('workers', 3))))
         remaining = iter(rows)
-        active = {}
+        active: dict[Future[Row], str] = {}
         with (
             ThreadPoolExecutor(max_workers=min(8, workers * 2), thread_name_prefix='leitura') as reading_pool,
             ThreadPoolExecutor(max_workers=workers, thread_name_prefix='receita') as pool,
@@ -115,7 +119,7 @@ class SearchMixin:
                 reading_pool if not s.get('cleanup_pass', False) and s.get('parallel_checks', True) else None
             )
 
-            def fill():
+            def fill() -> None:
                 while not self.stop.is_set() and len(active) < workers:
                     r = next(remaining, None)
                     if r is None:
@@ -131,13 +135,13 @@ class SearchMixin:
                     self.emit(future.result())
                 fill()
 
-    def retry(self, vid=None, confirm=True):
+    def retry(self, vid: str | None = None, confirm: bool = True) -> None:
         r = self.get(vid)
         if not r or self.busy:
             return
         if confirm and (r['approved'] or r['ingredients'] or r['file']):
             if not feedback.ask(
-                self,
+                window(self),
                 'Buscar esta receita de novo?',
                 'Se eu encontrar ingredientes, a lista no programa será trocada. Documentos já criados '
                 'só mudam se você clicar em Atualizar documento depois.',

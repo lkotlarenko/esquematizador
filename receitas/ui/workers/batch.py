@@ -2,14 +2,20 @@
 
 Workers never touch Tk: they put events on ``self.events``; ``events.py`` reads them."""
 
+from __future__ import annotations
+
 import copy
 import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from receitas.services.http import ServiceError
 from receitas.storage import index
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
+from receitas.ui.state import AppBase, Row
 
 STAGE_TITLES = {
     'process_worker': ('Buscando receitas', 'Buscando {done} de {total} receitas…'),
@@ -19,11 +25,20 @@ STAGE_TITLES = {
 }
 
 
-class BatchMixin:
+class BatchMixin(AppBase):
     """Shared machinery of every background job."""
 
+    active_ids: set[str]
+    steps: dict[str, Any]
+    progress_failed: bool
+    stage_total: int
+    batch_started: float
+    checkpoint_rows: list[Row]
+    checkpoint_index: dict[str, Row]
+    checkpoint_path: Path
+
     # --- running a batch in the background ----------------------------------------
-    def start(self, items, worker):
+    def start(self, items: list[Row], worker: Callable[..., object]) -> None:
         if self.busy or not items or not self.check_edits() or not self.ensure_history_saved():
             self.auto_after_process = False
             self.auto_after_export = False
@@ -36,7 +51,7 @@ class BatchMixin:
         self.kick_animation()
         self.summary = None
         self.progress_failed = False
-        self.stage = worker.__name__
+        self.stage = getattr(worker, '__name__', '')
         self.stage_total = len(items)
         self.stop.clear()
         self.completed_count = 0
@@ -63,7 +78,7 @@ class BatchMixin:
         self.checkpoint_index = {r['id']: r for r in self.checkpoint_rows}
         self.checkpoint_path = self.statefile()
 
-        def run():
+        def run() -> None:
             try:
                 worker(snapshots, settings, keys, iso)
             except Exception as e:
@@ -74,7 +89,7 @@ class BatchMixin:
 
         threading.Thread(target=run, daemon=True).start()
 
-    def emit(self, r):
+    def emit(self, r: Row) -> None:
         # Only the background coordinator calls this; fsync never blocks Tk's event loop.
         self.checkpoint_index[r['id']].update(r)
         try:
@@ -86,11 +101,11 @@ class BatchMixin:
             self.events.put(('history_failed', {'kind': 'disk', 'message': ''}))
         self.events.put(('row', r))
 
-    def pause(self):
+    def pause(self) -> None:
         self.stop.set()
         self.stopbtn.configure(state='disabled')
         self.activity.set('Pausando… as receitas que já começaram terminam em instantes.')
 
-    def notice(self, kind='', message=''):
+    def notice(self, kind: str = '', message: str = '') -> None:
         """Called from worker threads: remember a problem to explain when the batch ends."""
         self.events.put(('notice', {'kind': kind, 'message': message}))

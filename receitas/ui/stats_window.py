@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from receitas.domain import stats
+from receitas.domain.text import plural
 from receitas.storage.search import all_days
 from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
@@ -19,11 +20,6 @@ HOW_WE_COUNT = (
     'os ingredientes, digitá-los e montar o documento no Word. Depois descontamos o tempo que o programa '
     'levou e o tempo da sua conferência. É uma conta feita para menos, nunca para mais.'
 )
-
-
-def plural(n, one, many):
-    """ "1 receita" or "3 receitas"."""
-    return f'{n} {one if n == 1 else many}'
 
 
 def average(value):

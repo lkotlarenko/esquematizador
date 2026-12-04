@@ -148,18 +148,31 @@ class VariableLibrary:
         self.home = Path(home)
         self.path = self.home / FILE
         self.state_path = self.home / STATE_FILE
+        # The file read last time and its size/change time: the template editor asks on every
+        # keystroke, and the disk is read again only when the file really changed.
+        self._cache: tuple[tuple[int, int] | None, Any] = (None, None)
+
+    def _data(self) -> Any:
+        try:
+            stat = self.path.stat()
+        except OSError:
+            return {}
+        stamp = (stat.st_size, stat.st_mtime_ns)
+        if self._cache[0] != stamp:
+            self._cache = (stamp, read_json(self.path, {}))
+        return self._cache[1]
 
     def load(self) -> list[Variable]:
         """Her variables, oldest first (an unreadable file means none)."""
         try:
-            return clean_variables(read_json(self.path, {}))
+            return clean_variables(self._data())
         except (OSError, ValueError):
             return []
 
     def retired(self) -> list[str]:
         """Names she deleted or renamed: they print nothing (instead of the word in braces)."""
         try:
-            data = read_json(self.path, {})
+            data = self._data()
         except (OSError, ValueError):
             return []
         names = data.get('retired', []) if isinstance(data, dict) else []
@@ -172,6 +185,7 @@ class VariableLibrary:
         gone = [v['name'] for v in self.load() if v['name'] not in names]
         retired = [n for n in dict.fromkeys(self.retired() + gone) if n not in names]
         atomic_json(self.path, {'version': 1, 'variables': cleaned, 'retired': retired})
+        self._cache = (None, None)
 
     def names(self) -> list[str]:
         """The names, for the editor's chips."""

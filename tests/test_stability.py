@@ -128,7 +128,7 @@ class StabilityTests(unittest.TestCase):
 
     def test_error_specific_and_no_key_leak(self):
         with patch(
-            'receitas.services.http.requests.request',
+            'requests.request',
             return_value=SimpleNamespace(ok=False, status_code=401, headers={}, text='secret'),
         ):
             with self.assertRaises(ServiceError) as caught:

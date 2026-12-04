@@ -14,6 +14,7 @@ from typing import Any
 from receitas.config.defaults import DEFAULTS
 from receitas.config.validation import effective_keys
 from receitas.domain.earlier import short_date
+from receitas.domain.text import plural
 from receitas.errors import OPEN_SETTINGS, RETRY
 from receitas.storage.backup import (
     BackupError,
@@ -159,13 +160,13 @@ class BackupMixin(AppBase):
             self.reload_after_restore()
             parts = []
             if added['days']:
-                parts.append(f'{added["days"]} dia{"s" if added["days"] != 1 else ""} de receitas')
+                parts.append(f'{plural(added["days"], "dia")} de receitas')
             elif added['recipes']:
-                parts.append(f'{added["recipes"]} receita{"s" if added["recipes"] != 1 else ""}')
+                parts.append(plural(added['recipes'], 'receita'))
             if added['templates']:
-                parts.append(f'{added["templates"]} modelo{"s" if added["templates"] != 1 else ""}')
+                parts.append(f'{plural(added["templates"], "modelo")}')
             if added['variables']:
-                parts.append(f'{added["variables"]} variáve{"is" if added["variables"] != 1 else "l"}')
+                parts.append(plural(added['variables'], 'variável', 'variáveis'))
             if added['settings']:
                 parts.append('as suas configurações')
             keys_missing = not all(self.keys.get(k) for k in KEY_NAMES)
