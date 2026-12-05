@@ -23,7 +23,7 @@ Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
 |---|---|---|
 | Verificar uma vez por dia se existe versão nova | GitHub | **Configurações → Atualizações → Verificar atualizações automaticamente** |
 | Mostrar a miniatura dos vídeos nos cartões | YouTube | **Configurações → Aparência → Mostrar miniaturas dos vídeos** |
-| Atualizar as peças para ouvir os vídeos (no máximo a cada 3 dias, só se você as baixou) | GitHub | **Configurações → Inteligência artificial → Procurar só nas legendas** |
+| Atualizar as peças para ouvir os vídeos (no máximo a cada 3 dias, só durante uma busca que precise ouvir um vídeo, e só se você as baixou) | GitHub | **Configurações → Inteligência artificial → Procurar só nas legendas** |
 | Abrir a pasta das receitas quando os documentos ficam prontos (só se você ligou e usa o Google Drive): uma conferência rápida se o Google Drive responde, sem enviar nada | Google Drive | **Configurações → Rotina → Abrir a pasta das receitas quando os documentos ficarem prontos** |
 
 Nenhuma dessas conexões envia seu nome, suas receitas ou suas chaves para outro lugar
@@ -48,7 +48,7 @@ when the user asks for that feature. When a video description has no ingredient
 list and "listen to videos" is on, the video's audio is downloaded and sent to Groq
 for transcription, then deleted. The automatic connections — the daily update check
 (GitHub), video thumbnails (YouTube) and refreshing the optional listening components
-(GitHub), and, when the user turns on opening the recipes folder after documents are ready, a
+(GitHub, at most every three days and only during a search that needs them), and, when the user turns on opening the recipes folder after documents are ready, a
 quick reachability check of drive.google.com that sends nothing — can each be turned off in the settings. All settings, keys and history are stored locally on the user's computer (on Windows the
 keys are encrypted for the user's account with DPAPI). A weekly backup of templates,
 variables, settings and a light record of each day (recipe names, ingredients and where the

@@ -1,17 +1,22 @@
 # Architecture
 
 How the Esquematizador is put together, for people changing the code. The app is a Tk desktop
-program for one non-technical person: every screen, message and error is in warm, plain Brazilian
-Portuguese, and the window must never stutter. Those two rules shape most decisions below.
+program for one non-technical person. Two rules shape most decisions below:
+
+1. Every screen, message and error is in warm, plain Brazilian Portuguese.
+2. The window never stutters, on Windows above all.
 
 - [Folders](#folders)
-- [From pasted e-mail to Word document](#from-pasted-e-mail-to-word-document)
+- [From pasted e-mail to finished document](#from-pasted-e-mail-to-finished-document)
 - [Threads and the event pump](#threads-and-the-event-pump)
 - [The main window](#the-main-window)
+- [Templates and Minhas variáveis](#templates-and-minhas-variáveis)
 - [Files in the user-data folder](#files-in-the-user-data-folder)
+- [Keys and the weekly backup](#keys-and-the-weekly-backup)
+- [Updates](#updates)
 - [Errors in plain Portuguese](#errors-in-plain-portuguese)
-- [Looks: theme, motion and the redraw budget](#looks-theme-motion-and-the-redraw-budget)
-- [Types and docstrings](#types-and-docstrings)
+- [Looks: theme, motion and how Windows paints](#looks-theme-motion-and-how-windows-paints)
+- [Types, docstrings and lazy imports](#types-docstrings-and-lazy-imports)
 - [How to…](#how-to)
 
 ## Folders
@@ -20,39 +25,54 @@ Portuguese, and the window must never stutter. Those two rules shape most decisi
 __main__.py            startup wrapper: friendly message + startup.log if Python itself fails; --check
 receitas/
   errors.py            every problem kind → title / what happened / why / what to try / buttons
-  texts.py             shared user-facing sentences
+  texts.py             shared user-facing sentences (the credit line, the AI notice)
   config/              defaults, validation + migration, the one config.json store
   domain/              pure logic, no I/O (easy to test)
     parsing.py         YouTube links + names in pasted e-mail text → one row per video
     extraction.py      the model's answer checked against the description, quote by quote
-    audit.py language.py models.py prompts.py spoken.py arrange.py
+    names.py           {ingredientes_linha}: names without measures, the checks and the cache
+    prompts.py         every instruction sent to a model (exempt from the plain-language test)
     review.py          card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
-    stats.py seasons.py text.py clipboard.py
-  documents/           Word output: templates/ (schema, builtins, legacy, library), template.py
-                       (fill → paragraphs), writer.py, updater.py, casing.py, formatting.py, pdf.py
+    audit.py language.py models.py spoken.py arrange.py stats.py seasons.py text.py clipboard.py
+  documents/           Word output
+    templates/         schema, built-ins (Modelo Padrão + starters), legacy migration, library
+    template.py        a template + one recipe → paragraphs (fills the {words})
+    variables.py       Minhas variáveis: options, rotation modes, nesting limit
+    writer.py updater.py casing.py formatting.py pdf.py
   services/            the outside world (worker threads only)
-    pipeline.py        one recipe from metadata to a checked list — no Tk, fully unit-tested
-    http.py            retries, cooldowns, pause, error kinds
+    pipeline.py        one recipe from metadata to a checked list: no Tk, fully unit-tested
+    http.py            retries, polite waits, cooldowns, pause, error kinds
     youtube.py groq.py drive.py transcript.py keys.py
     listen.py          no written list: captions + audio → Whisper → dual-source reading
     components.py      yt-dlp/Deno: downloaded on first use, SHA-256 verified, self-repairing
-  storage/             atomic files, history that survives damage, search, single-instance lock
-  system/              open files/pages, Windows DPI awareness
+  storage/             atomic files, history that survives damage, search, backup, single-instance lock
+  system/              open files and pages, printing, Word, DPAPI keys, lazy imports
   update/              release lookup, version parsing, per-install-type updates
   ui/                  the Tk interface (next sections)
-installer/             PyInstaller spec, Windows manifest, Inno Setup script, AppImage files
-docs/                  the website (GitHub Pages) and the manual release checklist
-tests/                 unit tests and end-to-end GUI scripts — see tests/README.md
+installer/             PyInstaller spec, Windows manifest, Inno Setup script, AppImage files, SignPath
+docs/                  the website (GitHub Pages) and the manual release checklist (TESTING.md)
+scripts/               release.py (tag/changelog checks, release notes), eval_models.py
+tests/                 unit tests and end-to-end GUI scripts (see tests/README.md)
 ```
 
 Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domain`. Nothing outside
 `ui` imports Tk, so everything below the window can be tested without a display.
 
-## From pasted e-mail to Word document
+## From pasted e-mail to finished document
+
+```
+paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶ names for {ingredientes_linha}
+                                                                  │
+         Word .docx ◀─ approve ◀─ review in the panel ◀───────────┘
+            ├─▶ Google Drive (sync folder or Drive API)
+            ├─▶ Imprimir (Word's print window / the app's own window)
+            └─▶ PDF (Word on Windows, LibreOffice elsewhere)
+```
 
 1. **Paste.** `domain.parsing.parse_email` finds the links; each video becomes a row (a plain dict
    with `id`, `name`, `status`, `ingredients`, `evidence`…). Rows are saved at once to
-   `days/<date>.json`.
+   `days/<date>.json`. Links that lead to a playlist, channel or clip stay in the box with a note
+   (`domain.parsing.left_out`).
 2. **Search** (`ui/workers/search.py`). One background thread asks YouTube for titles,
    descriptions and lengths in batches of 50, then a small pool reads the recipes in parallel.
 3. **Read one recipe** (`services/pipeline.read_recipe`). The model picks ingredient lines and must
@@ -60,12 +80,27 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
    description. A second model can check the first. With no written list, `services/listen.py` uses
    captions and the audio. The result gets a status (`grounded`, `review`, `error`), a plain note and
    time-saved metrics.
-4. **Review.** Each finished row goes back to the window as an event (next section), its card
+4. **Names for `{ingredientes_linha}`** (only when the active template uses it and the switch
+   *Tirar medidas da lista de ingredientes em linha* is on, `domain.names.wants_names`). Right after a
+   successful read, `services.groq.fill_inline_names` sends the ingredient lines alone to a fast
+   model (`NAMES_MODELS`, with a fallback and a short polite wait). `domain.names.check_names` keeps
+   only answers that match their line, then a rule-based cleanup removes any measure that slipped
+   through. The names are saved on the row (`inline_names`, tied to a fingerprint of the list, so an
+   edited list gets new names). This step is optional: if it fails, the reading is kept as it is,
+   and the document uses the same rules locally. `{ingredientes}` itself is never changed.
+5. **Review.** Each finished row goes back to the window as an event (next section). Its card
    updates, and she checks or edits the list in the review panel and approves it.
-5. **Documents** (`ui/workers/documents.py`). Approved rows are written with the active template
-   (`documents.template.render` → `documents.writer`), never overwriting a file; the ingredient list
-   carries a bookmark so **Atualizar documento** can replace just that part later
-   (`documents/updater.py`). Optionally the file goes to Google Drive (`services/drive.py`).
+6. **Documents** (`ui/workers/documents.py`). Approved rows are written with the active template
+   (`documents.template.render` → `documents.writer`), never overwriting a file. The ingredient list
+   carries a bookmark so **Atualizar documento** can later replace just that part
+   (`documents/updater.py`, keeping the previous version in `document-backups/`).
+7. **Afterwards.**
+   - **Google Drive** (`services/drive.py`): either the local *Google Drive para computador* folder
+     (`sync_local`, retried while Drive holds a file) or the Drive API (`upload_drive`).
+   - **Imprimir** (`system/printing.py`): Word's own print window on Windows; the app's small
+     printer window on macOS and Linux.
+   - **PDF** (`documents/pdf.py`): Word on Windows, LibreOffice elsewhere, saved next to the
+     document.
 
 ## Threads and the event pump
 
@@ -75,136 +110,234 @@ Dependencies point inwards: `ui` → `services`/`documents`/`storage` → `domai
 - **Gathered redraws.** Card updates are collected and drawn at most every 150 ms while work runs
   (`CARD_REFRESH`), so a flood of progress lines (yt-dlp prints dozens per second) costs a handful
   of redraws. `tests/gui_responsive.py` counts them.
-- **One-off background jobs** (PDF, Drive test, key test, pieces download, statistics) use
-  `ui/background.run_in_background(app, job, done)`: `job` runs on a thread, `done(result, error)`
-  runs later on the Tk thread, and never after the app closed.
+- **One-off background jobs** (PDF, Drive test, key test, pieces download, statistics, search in
+  history) use `ui/background.run_in_background(app, job, done)`: `job` runs on a thread, and
+  `done(result, error)` runs later on the Tk thread, never after the app closed.
 - **Pause** sets a `threading.Event` that every network wait checks (`services.http.check_cancel`);
   a paused recipe goes back exactly as it was.
 - **Locks:** the listening pieces are installed or repaired by one thread at a time
   (`components.PIECES_LOCK`); a second copy of the app is refused by `storage.recovery.InstanceLock`.
+- **Closing** (`App.shutdown`) cancels every pending Tk timer before destroying the window, so no
+  callback runs on a dead widget. Worker threads are daemons and check `stop` between steps.
 
 ## The main window
 
-`ui/app.py` defines `App`, built from mixins that each own one area and share the window's state
-(`self.root`, `self.rows`, `self.settings`, `self.colors`…):
+`ui/app.py` defines `App`, built from mixins. Each mixin owns one area, and all of them share the
+window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), written down in
+`ui/state.AppState` (see [Types](#types-docstrings-and-lazy-imports)):
 
 | Mixin | Area |
 |---|---|
-| `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()` |
+| `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()`, the app icon |
 | `layout/` | header, paste card, progress and summary cards, list + review panel, compact layout (one module per area) |
 | `history.py` | days: load/save, drafts, **Limpar lista** and undo, following the date past midnight |
-| `earlier.py` | "Você já fez esta receita": the background lookup, **Abrir a de antes** / **Fazer de novo hoje**, one choice for all repeats, and **Trazer para hoje** for a recipe still waiting on another day |
+| `earlier.py` | "Você já fez esta receita": the background lookup, **Abrir a de antes** / **Fazer de novo hoje**, one choice for all repeats, **Trazer para hoje** |
 | `approvals.py` | **Aprovar todas as prontas** and undoing approvals |
 | `ready_folder.py` | opening the recipes folder once a wave of new documents is ready (asked once; Drive in the browser when online) |
-| `backup.py` | the weekly backup (light: templates, variables, settings, day summaries), its status line in Rotina, and **Trazer minhas coisas de volta** |
-| `review.py` | the review panel: edit, approve, previews (with the words the document got), the video, printing (`print_window.py`, `system/printing.py`) |
+| `backup.py` | the weekly backup, its status line in Rotina, and **Trazer minhas coisas de volta** |
+| `review.py` | the review panel: edit, approve, previews, the video, printing (`print_window.py`) and PDF |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
 | `summary.py` | after a batch: summary card, retry, daily-limit offer |
 | `stats_window.py` | **Estatísticas** (charts in `charts.py`) |
 | `settings/` | **Configurações** (`window.py`, one module per group of tabs, `form.py` builders) |
 | `wizard/` | the welcome guide (`window.py` + one module per step in `steps/`) |
 | `templates/` | the template editor (`editor.py` = layout + state + actions, sharing `base.EditorBase`), its tour and **Minhas variáveis** (`variables.py`) |
-| `listening.py` `clipboard.py` `updates.py` `dialogs.py` `guide.py` | listening consent and pieces, copied links, updates, smaller windows, the text of Como usar |
+| `listening.py` `clipboard.py` `updates.py` `dialogs.py` | listening consent and pieces, copied links, updates, smaller windows (calendar, search, Como usar, Sobre) |
 
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
-the three-part error window), `modal.py`, `motion.py`, `scrolling.py`, `rowlist.py`, `cards.py`,
-`charts.py`, `seasonal.py`, `doc_preview.py`, `assets.py`, `background.py`.
+the three-part error window), `modal.py`, `motion.py`, `present.py`, `redraw.py`, `scrolling.py`,
+`rowlist.py`, `cards.py`, `charts.py`, `seasonal.py`, `doc_preview.py`, `steady.py`, `assets.py`,
+`background.py`.
+
+## Templates and Minhas variáveis
+
+- **A template** is JSON (`documents/templates/schema.py`): a name, options and a list of sections,
+  each with a kind (`title`, `text`, `ingredients`…), its text and its style. `clean_template`
+  validates everything that is loaded or saved. The built-in **Modelo Padrão** lives in code
+  (`builtins.py`); her templates are files in `templates/` (`library.py`).
+- **Built-in words** (`{titulo}`, `{receita}`, `{canal}`, `{link}`, `{ingredientes}`,
+  `{ingredientes_linha}`, `{autor}`, `{perfil}`…) are filled by `documents/template.py`. A line
+  whose optional word is empty (no profile, say) is left out, so no half sentences.
+- **Minhas variáveis** (`documents/variables.py`): her own `{words}`, each with one or more options
+  and a mode: `bag` (every option once before any repeats, never the same twice in a row), `random`
+  or `order`. Which option comes next lives in `variaveis-estado.json`; previews never move it
+  forward, only real documents do.
+- **Nesting.** An option may use other variables and built-in words (`"Hoje tem {receita}!"`), up
+  to `MAX_NESTING` levels. A variable that comes back to itself is left blank there. `{ingredientes}`
+  and `{preparo}` stand on their own lines, so inside an option they stay as typed.
+- **Bundling** (`TemplateLibrary.bundle` / `adopt`). Every saved template carries the definitions of
+  the variables it uses, nested ones included, under `variaveis`. A template sent to someone else,
+  or brought back from a backup, works as it did. Opening one adds the variables she doesn't have
+  yet. Hers always win, and one she deleted on purpose never comes back. The Modelo Padrão ships
+  with its own starter variables this way.
 
 ## Files in the user-data folder
 
-`config.store.app_home()` — `%APPDATA%\EsquematizadorReceitas` on Windows,
-`~/.config/EsquematizadorReceitas` elsewhere; `ESQUEMATIZADOR_HOME` points it somewhere else for
+`config.store.app_home()`: `%APPDATA%\EsquematizadorReceitas` on Windows,
+`~/.config/EsquematizadorReceitas` elsewhere. `ESQUEMATIZADOR_HOME` points it somewhere else for
 development. Installs, updates and uninstalls never touch it.
 
 | Path | What |
 |---|---|
-| `config.json` | settings and keys (versioned; older files are migrated, damaged ones kept aside; on Windows the keys are encrypted for her account with DPAPI, `system/secrets.py`) |
+| `config.json` | settings and keys (versioned, `CONFIG_VERSION`; older files are migrated, damaged ones kept aside) |
 | `days/<YYYY-MM-DD>.json` | the recipes of each day; a damaged entry is set aside, the rest loads |
 | `indice/<YYYY-MM-DD>.json` | a small summary of each day (rebuilt whenever the day file changes) for search, statistics and "Você já fez esta receita" (`storage/index.py`) |
-| `variables.json`, `variaveis-estado.json` | Minhas variáveis and which option comes next (`documents/variables.py`) |
-| `copia.json` | when the weekly backup last ran, where it went and whether the last try failed (`storage/backup.py`) |
-| `Cópias de segurança/` | the weekly copies when there is no Google Drive folder (with one, they go to its `_Backup Esquematizador` subfolder; never loose in her recipes folder) |
+| `templates/` | her document templates (the built-in one lives in code) |
+| `variables.json`, `variaveis-estado.json` | Minhas variáveis and which option comes next |
+| `copia.json` | when the weekly backup last ran, where it went and whether the last try failed |
+| `Cópias de segurança/` | the weekly copies when there is no Google Drive folder and she chose none |
 | `drafts/`, `cleared/`, `cleared-archive/` | the paste box draft and the **Limpar lista** undo copies |
-| `templates/` | the user's document templates (the built-in one lives in code) |
-| `thumbs/` | video thumbnails |
-| `componentes/` | yt-dlp and Deno for listening to videos |
+| `thumbs/` | video thumbnails (old ones pruned) |
+| `componentes/` | yt-dlp and Deno for listening to videos (on Windows in `%LOCALAPPDATA%`) |
 | `audio-temp/` | audio being transcribed (removed afterwards and at start-up) |
 | `document-backups/` | the previous version of every document **Atualizar documento** changed |
-| (update cache) | downloaded updates and the installer log live in the per-user *cache* folder instead (`%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao`, `~/Library/Caches/…`, `~/.cache/…`), removed at the next start |
+| `area-de-transferencia.json` | a fingerprint of the last clipboard text seen (never the text) and the links she turned down |
 | `onboarding.json`, `update-state.json`, `limite-diario.json`, `lembrete.json` | small remembered states |
 | `drive-token.json` | Google Drive sign-in (API mode only) |
-| `runtime.log`, `startup.log` | technical details for someone helping her (never shown raw) |
+| `runtime.log`, `startup.log` | technical details for someone helping her (never shown raw; `runtime.log` is rotated at 500 KB) |
 | `app.lock` | the single-instance lock |
+| (update cache) | downloaded updates and the installer log, in the per-user *cache* folder (`%LOCALAPPDATA%\EsquematizadorReceitas\Atualizacao`, `~/Library/Caches/…`, `~/.cache/…`), removed at the next start |
 
 Every write is atomic (`storage.files.atomic_json` / `atomic_text`: temporary file, flush, replace,
 with a few retries when an antivirus or sync tool holds the file for a moment).
+`atomic_json_if_changed` skips the write when the file already holds exactly that text.
+
+## Keys and the weekly backup
+
+- **Keys** (`system/secrets.py`). On Windows the YouTube and Groq keys are encrypted with Windows'
+  own DPAPI (`CryptProtectData`, with an app-specific entropy) before they reach `config.json`. Only
+  the same Windows user on the same computer can read them back. Keys saved by older versions are
+  protected on the next start. On macOS and Linux the file is readable only by her user.
+  `YOUTUBE_API_KEY` / `GROQ_API_KEY` environment variables override saved keys for development
+  and are never written.
+- **Backup** (`storage/backup.py`, `ui/backup.py`). Once a week, a `.zip` with what exists only
+  inside the app: settings without the keys or the Drive sign-in, templates, Minhas variáveis and a
+  light summary of every day. The documents themselves are not copied. It goes to the folder she
+  chose; else, when the Google Drive folder is set up, to its separate `_Backup Esquematizador`
+  subfolder (never loose among her recipes); else to `Cópias de segurança/` here. The zip is built
+  in the app's folder first and then moved into place, so Drive never syncs half a file; the newest
+  copies are kept. **Trazer minhas coisas de volta** checks the whole copy first and then only
+  *adds*: nothing already on this computer is replaced.
+
+## Updates
+
+`ui/updates.py` checks GitHub quietly at start-up (at most every 20 hours) and shows
+**Atualização encontrada** with the changelog notes. `update/installer.py` downloads the file for
+how this copy was installed (`install_kind()`) into the per-user cache. Nothing changes until the
+download has the published size, starts like the right kind of file, matches `SHA256SUMS.txt` and,
+on Windows, carries no broken signature.
+
+- **Windows: the visible Inno Setup flow.** The installer is opened the normal Windows way (a
+  visible window, `os.startfile`) with `/SP- /UPDATE=1 /NORESTART /RELAUNCH=1 /LOG=…`. The script
+  (`installer/windows/esquematizador.iss`) skips the first-install pages, so she sees *Pronto para
+  atualizar* and clicks **Instalar** herself. Setup closes the app, upgrades in place (fixed
+  `AppId`) and reopens it. If it fails, Setup rolls back and reopens the old version with
+  `--update-failed`; if she cancels, with `--update-cancelled`. Either way the app explains it
+  calmly. No silent switches, no scripts, no hidden shells: those are what antivirus programs flag
+  (`tests/test_native_updates.py`).
+- **AppImage and macOS.** The file or `.app` is swapped in Python with a rollback copy; the
+  launcher starts the new version after this one has closed.
+- Copies run from source don't update themselves; the app points to the download page.
 
 ## Errors in plain Portuguese
 
-Code raises `AppError(kind)` or `ServiceError(kind)`; `errors.describe(kind)` returns the
+Code raises `AppError(kind)` or `ServiceError(kind)`. `errors.describe(kind)` returns the
 **O que aconteceu / Por que isso costuma acontecer / O que tentar agora** text and the buttons that
 make sense (`RETRY`, `OPEN_SETTINGS`…). `ui/feedback.show_error` shows it; technical details stay
-behind a "Mostrar detalhes técnicos" link and in `runtime.log`. `tests/test_plain_language.py` fails
-on jargon in user-facing strings.
+behind a "Mostrar detalhes técnicos" link and in `runtime.log`. `tests/test_plain_language.py`
+fails on jargon in user-facing strings.
 
-## Looks: theme, motion and the redraw budget
+## Looks: theme, motion and how Windows paints
 
-- **Theme.** `ui/theme/palette.py` has the light, dark and high-contrast palettes and the seasonal
-  accents (all contrast-checked). `style()` rebuilds every ttk style when the theme, text size or
-  season changes. Rounded cards, fields, buttons and switches are Pillow images used as 9-slice ttk
-  elements, drawn once per theme (`_box` caches them).
-- **Spacing.** One scale — `SPACE` in `ui/theme/widgets.py`: 4 / 8 / 12 / 16 / 24 / 32 — used
-  through `app.space('md')` for card padding, dialog margins and section gaps.
+- **Theme.** `ui/theme/palette.py` has the light, dark and high-contrast palettes and the special
+  accents (all contrast-checked). `style()` rebuilds every ttk style when the theme or text size
+  changes. Rounded cards, fields, buttons and switches are Pillow images used as 9-slice ttk
+  elements, drawn once per theme (`_box` caches them, and the drawings are reused when switching
+  back). Saving Configurações without a change to the look doesn't restyle anything.
+- **Spacing.** One scale, `SPACE` in `ui/theme/widgets.py` (4 / 8 / 12 / 16 / 24 / 32), used
+  through `app.space('md')`.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
-  canvas items, a window's opacity (fade-in), and the small toast. Most tweens last 120–240 ms (the
-  statistics bars grow in a little slower). With **Menos animação** everything happens at once.
-- **How Windows paints Tk** (measured on a real Windows desktop in 3.10). Every widget is a native
-  window that Windows paints separately, so anything that moves or resizes a container full of
-  controls repaints all of them on every frame — it looks like the screen drawing itself. Hence:
-  no height/slide animations of cards, pages or panels (they appear at once); rounded boxes use a
-  200 px middle tile, because ttk fills a box by copying that tile over and over (a 48 px tile made
-  every scroll step about a third slower); the mouse wheel moves three lines per notch and adds
-  quick bursts up into one scroll; the recipe list follows a window resize once it settles; the
-  welcome guide builds each step once. `tests/gui_render_budget.py` counts this work.
-- **The budget — never redraw images per frame.** The 3.7 lag came from a ttk progress bar redrawn
-  from stretched pictures on every step. Anything that animates is a canvas shape moved with
-  `move`/`coords`/`itemconfigure` (progress bar, spinner, seasonal band) or window opacity.
-  `tests/gui_responsive.py` runs a heavy batch with the seasonal band on and fails if the window's
-  heartbeat gets late or the cards are redrawn too often; `tests/gui_layout_settles.py` fails if a
-  window keeps resizing itself (wrap length ↔ size feedback loops).
-- **Seasons** use the computer's real date only (`domain.seasons.today()`), never the day being
-  viewed; **Desativar temas especiais** turns them off.
+  canvas items, a window's opacity (fade-in), and the small toast. Most tweens last 120–240 ms.
+  With **Menos animação** everything happens at once.
+- **How Windows paints Tk.** Every widget is a native window that Windows paints on its own, so
+  anything that moves or resizes a container full of controls repaints all of them, one by one.
+  The rules that follow from it:
+  - **No height or slide animations** of cards, pages or panels: they appear at once.
+  - **Atomic opening** (`ui/present.py`). Big windows (Modelos, Minhas variáveis, Configurações)
+    call `present.prepare(app, window)` right after creating the `Toplevel`: the window is fully
+    transparent where the system supports opacity (it already has its real size, so everything is
+    laid out at its final width), else withdrawn. A plain `withdraw()` is not enough on its own:
+    on some desktops a never-shown window lays its children out at 1×1. When everything is built,
+    `present.present(app, window)` lets the layout settle (a few passes, stopping once sizes stop
+    changing) and shows the finished window in one frame, with a short fade. A safety timer shows
+    it anyway after 2.5 s, so an error while building can never leave an invisible window.
+  - **Batched repaints** (`ui/redraw.py`). `with batched(widget):` around a burst of changes sends
+    `WM_SETREDRAW` off, lets Tk apply and lay out everything, then turns painting back on and calls
+    `RedrawWindow` once. It is used for switching parts in Modelos, opening a template, switching
+    Configurações pages and variables, and restyling. Nested blocks pause once. Painting always
+    comes back, even after an error or if the window closed inside the block. Everywhere but
+    Windows it simply runs the block.
+  - **Change in place, don't rebuild.** Lists reuse their rows (`RowList.set_items` / `set_item`,
+    `RecipeList.sync`) and only repaint rows whose colours changed; labels are reconfigured only
+    when their text differs (`layout/content._text`); a panel is gridded again only if its place
+    changed (`_grid`).
+  - **Cheap boxes.** Rounded boxes use a 200 px middle tile, because ttk fills a box by copying that
+    tile over and over (a 48 px tile made every scroll step about a third slower).
+  - **Scrolling.** The mouse wheel moves three lines per notch and adds quick bursts up into one
+    scroll; the recipe list follows a window resize once it settles.
+  - **Icons** (`ThemeMixin.install_icon`). The multi-size `.ico` is set as Tk's default and, through
+    `system.desktop.set_windows_icon`, given to each window's real frame at the sizes Windows
+    asks for (titlebar and taskbar), the moment each window is first mapped (`dress_window`).
+  - `tests/gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count this
+    work.
+- **The budget: never redraw images per frame.** Anything that animates is a canvas shape moved
+  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band) or window opacity.
+  `tests/gui_responsive.py` runs a heavy batch and fails if the window's heartbeat gets late or the
+  cards are redrawn too often; `tests/gui_layout_settles.py` fails if a window keeps resizing itself
+  (wrap length ↔ size feedback loops; `steady.py` breaks them).
+- **Special weeks** use the computer's real date only (`domain.seasons`), never the day being
+  viewed. They are a surprise: user-facing texts never describe them (`tests/test_no_spoilers.py`).
 
-## Types and docstrings
+## Types, docstrings and lazy imports
 
-Everything outside `ui/`, and the shared UI building blocks listed in `pyproject.toml`
-(`[tool.mypy]`), is fully typed and checked by mypy in CI. The window mixins are typed gradually:
-a typed mixin inherits from `ui/state.AppBase`, which is the `AppState` class (the window's shared
-attributes and methods, written down) while type checking and a plain `object` at run time, and
-passes `window(self)` to helpers that take the whole window. `cards`, `review`, `history`,
-`summary`, `earlier`, `approvals`, `backup`, `ready_folder`, the settings tabs, the welcome-guide steps
-and every background worker (`workers/`) are checked this way. The template editor does the same with its own `templates/base.EditorBase`. Python
-3.11 is the oldest supported; CI also runs 3.12 (shipped) and 3.14.
-
-Heavy libraries load when first needed, not at start-up: python-docx when a Word file is made or
-read (`documents/writer.py`, `documents/updater.py`), requests at the first network call (modules
-that tests reach as `module.requests` expose it through a module-level `__getattr__`).
-Public modules, classes and functions have docstrings (ruff `D1` rules; the mixins' event-handler
-methods are exempt).
+- **The whole package is checked by mypy** in CI with `disallow_untyped_defs` (`[tool.mypy]` in
+  `pyproject.toml`). Window parts are typed through `ui/state.py`. A mixin inherits from `AppBase`,
+  which is the `AppState` class while type checking and a plain `object` at run time, so it never
+  replaces the real methods. `AppState` declares the window's shared attributes and the methods
+  mixins call on each other. A helper that takes the whole window gets `window(self)`. The template
+  editor does the same with `templates/base.EditorBase`. When a mixin needs something new from
+  another one, declare it in `AppState`. Prefer real types for data; widgets that are only packed
+  or configured may be `Any`.
+- **Python** 3.11 is the oldest supported; CI also runs 3.12 (shipped) and 3.14.
+- **Docstrings.** Public modules, classes and functions have them (ruff `D1` rules; the mixins'
+  event handlers are exempt). Comments say *why*, not what.
+- **Lazy imports.** Heavy libraries load when first needed, not at start-up: python-docx when a Word
+  file is made or read, requests at the first network call. Modules that tests reach as
+  `module.requests` set `__getattr__ = requests_attribute` (`system/lazy.py`).
 
 ## How to…
 
 **Add a setting.** Add its default to `config/defaults.py` (the type of the default is the type it
 must have), bounds or choices to `config/schema.py` if any, a control in the right tab under
 `ui/settings/` with the `form.py` builders, and a test in `tests/test_config.py`. Unknown or invalid
-saved values fall back to the default with a calm notice.
+saved values fall back to the default with a calm notice. If changing it should restyle the
+window, add it to `LOOK_KEYS` in `ui/settings/window.py`.
 
-**Add a screen or dialog.** Create the `tk.Toplevel`, call `motion.fade_in(app, window)` right after,
-build it with `app.card()`, the named fonts and `app.space()`, and make it modal with
-`modal.run_modal` or `theme.safe_grab`. Long work goes through `run_in_background`. Extend a
-`tests/gui_*.py` script (or add one) that opens it at a small window size.
+**Add a screen or dialog.** Create the `tk.Toplevel` and call `motion.fade_in(app, window)` right
+after; for a big window use `present.prepare` / `present.present` instead. Build it with
+`app.card()`, the named fonts and `app.space()`, and make it modal with `modal.run_modal` or
+`theme.safe_grab`. Long work goes through `run_in_background`. Wrap bursts of changes in
+`redraw.batched`. Extend a `tests/gui_*.py` script (or add one) that opens it at a small window
+size.
 
 **Add a problem kind.** Add an entry to `errors.py` with the three parts and the actions, raise
 `AppError('your_kind')`, and add a case to `tests/test_plain_language.py` if it has new wording.
+
+**Add a built-in word.** Add it to `WILDCARDS` in `documents/templates/schema.py` (with the help
+text the editor shows), fill it in `documents/template.values_for`, and add it to
+`SAMPLE_RECIPE` so the editor's preview shows it.
+
+**Release.** See *Releasing a new version* in the [README](README.md#releasing-a-new-version) and
+the manual checklist in [`docs/TESTING.md`](docs/TESTING.md).
 
 **Add a test.** See [`tests/README.md`](tests/README.md).

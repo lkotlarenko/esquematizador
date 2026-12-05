@@ -40,6 +40,11 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `gui_layout_settles.py` | a window keeps resizing itself (wrap length ↔ size feedback loops) |
 | `gui_elevation.py` | an animation misbehaves, redraws the cards, keeps a timer running when idle, or ignores **Menos animação** |
 | `test_release_script.py` | the code version has no changelog section, or its notes wouldn't read well in the update window |
+| `test_no_spoilers.py` | the README, changelog, site or in-app guides describe the special-week looks |
+| `test_docs_consistency.py` | guides, README and site disagree on where things are |
+| `test_site.py` | the website is broken HTML, links to a missing anchor or file, loads anything from outside, or loses the credit, the AI note or the antivirus explanation |
+| `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target` |
+| `gui_atomic_windows.py` | Modelos, Minhas variáveis or Configurações changes after it appears, or switching parts rebuilds the list |
 
 ## Writing a new test
 

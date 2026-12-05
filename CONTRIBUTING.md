@@ -31,8 +31,8 @@ ESQUEMATIZADOR_HOME=/tmp/esq-dev python .
 ## How the code is organised
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) first: the folders, how a pasted e-mail becomes a Word
-document, the threading rules, the files in the user-data folder, and the "no images redrawn per
-frame" budget for anything that moves. [tests/README.md](tests/README.md) explains the two kinds of
+document, the threading rules, templates and Minhas variáveis, the files in the user-data folder,
+and how Windows paints the window (atomic opening, batched repaints, nothing redrawn per frame). [tests/README.md](tests/README.md) explains the two kinds of
 tests and how to write new ones.
 
 ## Tests and style
@@ -40,7 +40,7 @@ tests and how to write new ones.
 ```bash
 python -m pytest                     # unit + GUI tests (GUI is skipped without Tk/display)
 xvfb-run -a python -m pytest         # headless Linux, GUI tests included
-mypy                                 # types (everything outside the windows is fully typed)
+mypy                                 # types (the whole package is strictly typed)
 ruff check . && ruff format --check .
 ```
 
@@ -65,9 +65,14 @@ Project rules that reviewers check:
 - **No work on the UI thread.** Network and file work runs in background workers
   (`ui/background.run_in_background` for one-off jobs).
 - **Smooth on every computer.** Animations move canvas shapes or change one container; they never
-  redraw images per frame, and **Menos animação** turns them off. `tests/gui_responsive.py` guards this.
-- **Typed and documented.** New code outside the windows has type hints and docstrings (mypy and
-  ruff check both).
+  redraw images per frame, and **Menos animação** turns them off. Big windows open with
+  `ui/present.py` and bursts of changes go through `ui/redraw.batched`. `tests/gui_responsive.py`
+  and `tests/gui_atomic_windows.py` guard this.
+- **Typed and documented.** All code has type hints and public docstrings (mypy and ruff check
+  both). A window part declares what it needs from other parts in `receitas/ui/state.py`
+  (`AppState`) instead of using `# type: ignore`.
+- **The surprise stays a surprise.** User-facing docs, the site and release notes never describe
+  the special-week looks (`tests/test_no_spoilers.py`).
 - **Release artifacts are built only in CI.** Do not attach locally built binaries.
 
 By contributing you agree that your contributions are licensed under the

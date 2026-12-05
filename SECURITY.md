@@ -29,8 +29,9 @@ is published and the report is credited (unless you prefer to stay anonymous).
 
 ## Scope notes
 
-- API keys are stored only on the user's computer, in the user-data folder, and are
-  never sent anywhere except to the service they belong to (YouTube or Groq).
+- API keys are stored only on the user's computer, in the user-data folder (on Windows encrypted
+  for the user's account with DPAPI), and are never sent anywhere except to the service they
+  belong to (YouTube or Groq). The weekly backup never includes them.
 - Release artifacts are built exclusively by GitHub Actions from the tagged source.
   Each release includes `SHA256SUMS.txt`, and the in-app updater refuses any download
   that does not match it.

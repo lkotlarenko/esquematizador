@@ -324,7 +324,7 @@ ESQUEMATIZADOR_HOME=/tmp/esq-dev python .
 python -m pytest                      # unit tests + GUI tests (GUI is skipped without Tk/display)
 xvfb-run -a python -m pytest          # headless Linux, runs the GUI tests too
 python -m pytest -m "not gui"         # unit tests only
-mypy                                  # type check (config in pyproject.toml)
+mypy                                  # strict type check of the whole package (config in pyproject.toml)
 ruff check . && ruff format --check .
 ```
 
@@ -334,6 +334,7 @@ ruff check . && ruff format --check .
 - **GUI tests** (`tests/gui_*.py`) drive the real Tk window end to end with mocked services. `tests/test_gui.py` runs each one in its own process; each can also run alone (`python -m tests.gui_experience`).
 - **Plain-language guard**: `tests/test_plain_language.py` fails if user-facing strings contain jargon (HTTP, JSON, API, traceback, exception, timeout, rate limit, raw codes…). Model prompts live in `receitas/domain/prompts.py`, which is exempt; labels copied verbatim from external websites are wrapped in `on_site()`.
 - **Privacy guard**: `tests/test_privacy.py` fails if personal names, specific sites or local machine paths appear anywhere in the repo. Forbidden words are stored only as SHA-256 hashes.
+- **Site guard**: `tests/test_site.py` checks the website in `docs/` (valid HTML, working anchors and files, no outside scripts or trackers, the credit line, the AI note, the antivirus explanation, plain Portuguese).
 
 CI (`.github/workflows/ci.yml`) runs ruff and mypy, then the full suite on Ubuntu (Python 3.11, 3.12 and 3.14, GUI under Xvfb), Windows and macOS (Python 3.12) with the exact dependency versions the installers ship.
 
@@ -392,8 +393,9 @@ git push origin vX.Y.Z
 ## Architecture
 
 The folders, how a pasted e-mail becomes a Word document, the threading model (workers never touch
-Tk; an event pump gathers their updates), the files in the user-data folder, the theme and the
-animation budget are described in **[ARCHITECTURE.md](ARCHITECTURE.md)**. In short:
+Tk; an event pump gathers their updates), templates and Minhas variáveis, the files in the
+user-data folder, key storage and backups, updates, and how the window is painted on Windows are
+described in **[ARCHITECTURE.md](ARCHITECTURE.md)**. In short:
 
 ```
 receitas/
