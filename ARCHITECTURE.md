@@ -30,6 +30,7 @@ receitas/
   domain/              pure logic, no I/O (easy to test)
     parsing.py         YouTube links + names in pasted e-mail text → one row per video
     extraction.py      the model's answer checked against the description, quote by quote
+    sanitize.py        hidden characters out (zero-width, direction marks, odd spaces, NFC accents)
     names.py           {ingredientes_linha}: names without measures, the checks and the cache
     prompts.py         every instruction sent to a model (exempt from the plain-language test)
     review.py          card states (Pronta / Dê uma olhadinha / Precisa de você) and export rules
@@ -41,7 +42,7 @@ receitas/
     writer.py updater.py casing.py formatting.py pdf.py
   services/            the outside world (worker threads only)
     pipeline.py        one recipe from metadata to a checked list: no Tk, fully unit-tested
-    http.py            retries, polite waits, cooldowns, pause, error kinds
+    http.py            retries, per-model pacing and cooldowns, pause, error kinds
     youtube.py groq.py drive.py transcript.py keys.py
     listen.py          no written list: captions + audio → Whisper → dual-source reading
     components.py      yt-dlp/Deno: downloaded on first use, SHA-256 verified, self-repairing
@@ -75,11 +76,15 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
    (`domain.parsing.left_out`).
 2. **Search** (`ui/workers/search.py`). One background thread asks YouTube for titles,
    descriptions and lengths in batches of 50, then a small pool reads the recipes in parallel.
+   Text from YouTube (and captions, and Whisper) is cleaned on arrival by `domain.sanitize`, so
+   every later step sees the same characters the person sees.
 3. **Read one recipe** (`services/pipeline.read_recipe`). The model picks ingredient lines and must
    quote them; `domain.extraction.validate_selection` accepts only quotes that really are in the
-   description. A second model can check the first. With no written list, `services/listen.py` uses
+   description. The model reads `extraction.model_lines` (the numbered lines without link-only and
+   hashtag lines, about a third fewer tokens); quotes are still checked against every line. A second model can check the first. With no written list, `services/listen.py` uses
    captions and the audio. The result gets a status (`grounded`, `review`, `error`), a plain note and
-   time-saved metrics.
+   time-saved metrics, and `sanitize.clean_recipe` cleans its text (the AI likes to write a narrow
+   no-break space between a number and its unit).
 4. **Names for `{ingredientes_linha}`** (only when the active template uses it and the switch
    *Tirar medidas da lista de ingredientes em linha* is on, `domain.names.wants_names`). Right after a
    successful read, `services.groq.fill_inline_names` sends the ingredient lines alone to a fast
@@ -91,7 +96,9 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
 5. **Review.** Each finished row goes back to the window as an event (next section). Its card
    updates, and she checks or edits the list in the review panel and approves it.
 6. **Documents** (`ui/workers/documents.py`). Approved rows are written with the active template
-   (`documents.template.render` → `documents.writer`), never overwriting a file. The ingredient list
+   (`documents.template.render` → `documents.writer`), never overwriting a file. Every paragraph
+   goes through `sanitize.scrub` on the way in (spacing and emoji in her template are kept), and the
+   recipe is cleaned first, so a list saved by an older version still makes a clean file. The ingredient list
    carries a bookmark so **Atualizar documento** can later replace just that part
    (`documents/updater.py`, keeping the previous version in `document-backups/`).
 7. **Afterwards.**
@@ -115,6 +122,18 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
   `done(result, error)` runs later on the Tk thread, never after the app closed.
 - **Pause** sets a `threading.Event` that every network wait checks (`services.http.check_cancel`);
   a paused recipe goes back exactly as it was.
+- **Pacing the AI** (`services/http.py`). Groq's free plan gives each model about 8,000 tokens a
+  minute, and one reading uses about 2,000. Every chat request first waits its turn
+  (`_take_turn`): the model's allowance is learned from each reply (`x-ratelimit-remaining-tokens`
+  minus our requests still on their way), refills evenly, and turns are first come first served.
+  The first request for a model goes alone until its reply tells us the allowance. A 429 still
+  works as before (Retry-After, else the `x-ratelimit-reset-tokens` duration such as `"1m12s"`),
+  per model: one model's cooldown never holds up another, Whisper or YouTube. The card says
+  *Esperando a vez* for a turn or a short wait, and *O serviço pediu uma pausa* only for a long one
+  (`CALM_PAUSE`). Each model also has a daily allowance (200,000 tokens on the free plan): a 429
+  that says "per day" is never waited for; that model is set aside until Groq's Retry-After and
+  the reading goes to the other GPT-OSS model (`domain.models.DAILY_FALLBACK`, via
+  `services.groq._chat`). `tests/test_pacing.py` runs a batch against a fake Groq and expects no 429.
 - **Locks:** the listening pieces are installed or repaired by one thread at a time
   (`components.PIECES_LOCK`); a second copy of the app is refused by `storage.recovery.InstanceLock`.
 - **Closing** (`App.shutdown`) cancels every pending Tk timer before destroying the window, so no

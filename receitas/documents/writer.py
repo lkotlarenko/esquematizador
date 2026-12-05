@@ -20,7 +20,8 @@ from receitas.documents.formatting import hyperlink, recipe_title, validate_opti
 from receitas.documents.template import BOOKMARK, Paragraph, render
 from receitas.documents.templates import STYLE_DEFAULTS, clean_template, default_template
 from receitas.domain.review import eligible_for_export, needs_warning
-from receitas.storage.files import day_name, publish_file, safe_filename, xml_safe
+from receitas.domain.sanitize import clean_recipe, scrub
+from receitas.storage.files import day_name, publish_file, safe_filename
 
 if TYPE_CHECKING:
     from docx.document import Document as DocxDocument
@@ -79,7 +80,8 @@ def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
     """Write one template paragraph into the document, with its style and links."""
     paragraph = doc.add_paragraph()
     style = item.style
-    text, links = item.text, item.links
+    text = scrub(item.text)
+    links = {scrub(label): url for label, url in item.links.items()} if item.links else {}
     pattern = '|'.join(re.escape(x) for x in sorted(links, key=len, reverse=True)) if links else None
     end = 0
     for match in re.finditer(pattern, text) if pattern else ():
@@ -219,6 +221,8 @@ def save_document(
     made by this program for the same video takes the new one's place instead of a "(2)" name; the
     earlier copy is moved to ``backups`` first.
     """
+    # Saved recipes from older versions may still carry hidden characters: never into the document.
+    recipe = clean_recipe(dict(recipe))
     opts = validate_options(brand)
     template = clean_template(template) if template is not None else default_template()
     if not eligible_for_export(recipe, automatic):
@@ -228,10 +232,6 @@ def save_document(
     ):
         raise ValueError('Receita aprovada com campos incompletos.')
     warning = needs_warning(recipe)
-    if xml_safe(recipe['ingredients']) != recipe['ingredients']:
-        raise ValueError(
-            'Ingredientes contêm caracteres inválidos. Cole a lista como texto simples e revise.'
-        )
     folder = Path(root).expanduser() / day_name(iso)
     folder.mkdir(parents=True, exist_ok=True)
     base = safe_filename(

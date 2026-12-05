@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
+from receitas.domain.sanitize import clean
 from receitas.errors import AppError
-from receitas.storage.files import xml_safe
 
 if TYPE_CHECKING:
     from docx.document import Document as DocxDocument
@@ -316,6 +316,7 @@ def update_ingredient_section(
     had edited in Word; even then only the bookmarked list is replaced, with a backup.
     """
     path = Path(path)
+    row = dict(row, ingredients=clean(row.get('ingredients', '')))  # nothing invisible goes in
     if not path.is_file() or path.suffix.lower() != '.docx' or path.is_symlink():
         raise ValueError('Documento original não encontrado ou inválido. Abra a pasta e confira o arquivo.')
     if any((path.parent / name).exists() for name in ('~$' + path.name, '~$' + path.name[2:])):
@@ -335,7 +336,7 @@ def update_ingredient_section(
             raise ValueError(
                 'A lista contém formatação especial ou revisões do Word. Atualize manualmente para preservar o conteúdo.'
             )
-    if not row['ingredients'].strip() or xml_safe(row['ingredients']) != row['ingredients']:
+    if not row['ingredients'].strip():
         raise ValueError('Preencha uma lista válida antes de atualizar.')
     anchor = old[0]
     model = next((p for p in old if is_ingredient(p.text) and p.text.strip() != TRANSCRIPT_LABEL), None)

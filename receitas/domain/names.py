@@ -22,6 +22,7 @@ from typing import Any
 from receitas.documents.formatting import ingredient_text, is_ingredient
 from receitas.domain.parts import is_part, plain_heading
 from receitas.domain.prompts import NAMES_PROMPT
+from receitas.domain.sanitize import clean, clean_line
 
 # --- the measures, by rules (the fallback) --------------------------------------------------
 
@@ -98,8 +99,9 @@ def join_line(pairs: list[tuple[str, str]]) -> str:
 
 
 def fingerprint(ingredients: str) -> str:
-    """Ties saved names to the exact list they were made from."""
-    return hashlib.sha256(ingredients.strip().encode('utf-8')).hexdigest()[:16]
+    """Ties saved names to the exact list they were made from (hidden characters don't count, so a
+    list cleaned on its way into the document keeps its names; clean lists hash as before)."""
+    return hashlib.sha256(clean(ingredients).strip().encode('utf-8')).hexdigest()[:16]
 
 
 # --- checking the model's answer -----------------------------------------------------------------
@@ -131,7 +133,7 @@ def check_names(items: list[str], reply: Any) -> list[str] | None:
         return None
     checked = []
     for item, name in zip(items, names, strict=True):
-        name = ' '.join(str(name).split()).strip(' ,;.:').lower() if isinstance(name, str) else ''
+        name = clean_line(name).strip(' ,;.:').lower() if isinstance(name, str) else ''
         words = _plain(name)
         if (
             not name

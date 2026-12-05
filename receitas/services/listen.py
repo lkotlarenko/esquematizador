@@ -22,6 +22,7 @@ from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING, Any
 
+from receitas.domain.sanitize import clean_line
 from receitas.domain.spoken import budget_sources
 from receitas.errors import AppError
 from receitas.services.http import Cancelled, ServiceError, carry, request
@@ -199,7 +200,7 @@ def segment_lines(reply: dict[str, Any]) -> dict[int, str]:
     for seg in segments:
         if not isinstance(seg, dict):
             continue
-        text = ' '.join(str(seg.get('text', '')).split())
+        text = clean_line(seg.get('text', ''))
         if not text:
             continue
         if (

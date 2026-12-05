@@ -20,6 +20,7 @@ from typing import Any
 from receitas.documents.updater import snapshot
 from receitas.domain.audit import finish_list
 from receitas.domain.names import wants_names
+from receitas.domain.sanitize import clean_recipe
 from receitas.domain.stats import metrics_for
 from receitas.errors import technical_details
 from receitas.services import listen
@@ -29,6 +30,10 @@ from receitas.services.http import Cancelled, ServiceError, waiting_notice
 
 # Shown on the card while a service asked us to wait (the recipe is never skipped for that).
 WAITING = 'O serviço pediu uma pausa: aguardando para continuar esta receita…'
+# Shown while a recipe waits its turn (the AI reads only so much per minute on the free plan).
+QUEUED = 'Esperando a vez: o serviço lê algumas receitas por minuto…'
+# Back to work after any wait.
+READING = 'Lendo a descrição do vídeo…'
 
 Row = dict[str, Any]
 
@@ -74,6 +79,15 @@ def search_settings(settings: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     return settings, ask_later
 
 
+def _notices(row: Row, ctx: ReadContext) -> Any:
+    """What the card says while this recipe waits: a pause the service asked for, or its turn."""
+    vid = row['id']
+    return waiting_notice(
+        lambda seconds: ctx.step(vid, WAITING),
+        turn=lambda seconds: ctx.step(vid, QUEUED if seconds else READING),
+    )
+
+
 def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> Row:
     """Read one recipe and update ``row`` in place (also returned).
 
@@ -84,7 +98,7 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
     previous = copy.deepcopy(row)
     started = time.monotonic()
     try:
-        with waiting_notice(lambda seconds: ctx.step(row['id'], WAITING)):
+        with _notices(row, ctx):
             _read(row, snippet, ctx, previous, started)
     except Cancelled:
         row.clear()
@@ -124,7 +138,7 @@ def _names(row: Row, ctx: ReadContext) -> None:
     """The names for {ingredientes_linha} (a tiny extra request), so the preview shows them already.
     Optional: if anything goes wrong the reading stays exactly as it is."""
     try:
-        with waiting_notice(lambda seconds: ctx.step(row['id'], WAITING)):
+        with _notices(row, ctx):
             fill_inline_names(row, ctx.groq_key, ctx.cancel)
     except Cancelled:
         pass  # the list was read; the names come with the document
@@ -172,6 +186,7 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
             message='A nova busca não achou ingredientes, então mantive a lista anterior.',
         )
     row.update(result)
+    clean_recipe(row)  # nothing invisible from the video or the AI reaches the review or the document
     row['metrics'] = metrics_for(row, time.monotonic() - started)
     if not row['channel'] or not row['name']:
         row['status'] = 'review'

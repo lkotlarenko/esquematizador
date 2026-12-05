@@ -1,13 +1,26 @@
-"""Shared HTTP client with retries, per-model rate-limit cooldowns and friendly errors."""
+"""Shared HTTP client with retries, per-model pacing and rate-limit cooldowns, and friendly errors.
+
+Groq's free plan gives each model a small allowance of tokens per minute (8,000 at the time of
+writing), and one recipe reading uses about 2,000. Several recipes are read at once, so without
+pacing they used the minute's allowance up in seconds and every reader was told to pause, again and
+again. Each reply says how much of the allowance is left (``x-ratelimit-remaining-tokens``), so
+requests now wait their turn for their own model *before* asking (:func:`_take_turn`), and a
+"slow down" answer is rare. Cooldowns and allowances are per model: one busy model never holds up
+another, nor YouTube.
+"""
 
 from __future__ import annotations
 
+import json
 import math
 import random
+import re
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from threading import Event
 from typing import Any
@@ -44,6 +57,21 @@ _GROQ_CODES = {
     'model_decommissioned': 'model_unavailable',
     'invalid_api_key': 'groq_key_invalid',
 }
+
+
+def error_message(response: Any) -> str:
+    """The service's own explanation of a refusal (empty when there is none)."""
+    try:
+        error = response.json().get('error')
+    except (ValueError, AttributeError):
+        return ''
+    return str(error.get('message', '')) if isinstance(error, dict) else ''
+
+
+# Groq's free plan also limits each model per day ("tokens per day (TPD)", "requests per day (RPD)").
+# That is not a pause worth waiting for: the reading goes to another model (services.groq).
+_DAILY = re.compile(r'per day|\((?:TPD|RPD)\)', re.I)
+_daily_until: dict[str, float] = {}
 
 
 def error_reasons(response: Any) -> set[str]:
@@ -140,15 +168,21 @@ class Patience:
             self.left = max(0.0, self.left - seconds)
 
 
-Context = tuple[Callable[[float], object] | None, Patience]
+Notice = Callable[[float], object]
+#: (told when a service asks us to pause, the recipe's patience, told about waiting for a turn).
+Context = tuple[Notice | None, Patience, Notice | None]
 
 
 @contextmanager
-def waiting_notice(callback: Callable[[float], object], patience: Patience | None = None) -> Iterator[None]:
-    """While inside, ``callback(seconds)`` is told whenever a service makes us wait, and all
-    waiting shares one ``Patience``. Helper threads join in through ``carry``."""
+def waiting_notice(
+    callback: Notice, patience: Patience | None = None, turn: Notice | None = None
+) -> Iterator[None]:
+    """While inside, ``callback(seconds)`` is told whenever a service asks us to pause, and all
+    such waiting shares one ``Patience``. ``turn(seconds)`` is told when a request waits for its
+    turn in the per-minute allowance (a normal, short wait) and ``turn(0)`` when the reading goes
+    on after any wait. Helper threads join in through ``carry``."""
     previous = getattr(_local, 'context', None)
-    _local.context = (callback, patience or Patience())
+    _local.context = (callback, patience or Patience(), turn)
     try:
         yield
     finally:
@@ -185,6 +219,179 @@ def _notify_wait(seconds: float) -> None:
             pass
 
 
+def _notify_turn(seconds: float) -> None:
+    """Waiting for a turn (``seconds`` > 0), or going on after a wait (0)."""
+    context = current_context()
+    notice = context[2] if context and len(context) > 2 else None
+    if notice is not None:
+        try:
+            notice(seconds)
+        except Exception:
+            pass
+
+
+# --- Groq's per-minute token allowance, per model ------------------------------------------------
+
+MINUTE = 60.0
+QUIET_TURN = 2.0  # shorter waits for a turn aren't mentioned on the card
+CALM_PAUSE = 15.0  # a shorter "slow down" is shown as waiting for a turn, not as a pause
+CHARS_PER_TOKEN = 3.3  # Portuguese text and JSON: about 3.5 characters per token (kept a bit lower)
+EXPECTED_ANSWER = 600  # tokens a typical answer (and its short reasoning) uses
+
+
+@dataclass
+class Allowance:
+    """One model's tokens per minute as we count them, refilled as time passes."""
+
+    limit: float  # tokens per minute, as Groq said
+    left: float
+    at: float  # when ``left`` was counted
+    pending: float = 0.0  # set aside for requests sent and not answered yet
+
+    def available(self, now: float) -> float:
+        """Tokens free right now (the allowance refills evenly over the minute)."""
+        return min(self.limit, self.left + max(0.0, now - self.at) * self.limit / MINUTE)
+
+
+_allowance: dict[str, Allowance] = {}
+_first: set[str] = set()  # models whose first request (the one that tells us the allowance) is out
+_queues: dict[str, deque[object]] = {}  # requests waiting for a turn, first come first served
+
+
+def estimate_tokens(body: dict[str, Any]) -> float:
+    """About how many tokens a chat request will use from the allowance (question + answer)."""
+    try:
+        text = json.dumps(body.get('messages', ''), ensure_ascii=False)
+    except (TypeError, ValueError):
+        text = str(body.get('messages', ''))
+    answer = body.get('max_completion_tokens') or EXPECTED_ANSWER
+    try:
+        answer = min(float(answer), EXPECTED_ANSWER)
+    except (TypeError, ValueError):
+        answer = EXPECTED_ANSWER
+    return len(text) / CHARS_PER_TOKEN + answer
+
+
+def _take_turn(model: str, need: float, cancel: Event | None = None) -> float:
+    """Wait until ``model``'s allowance has room for ``need`` tokens, then set them aside.
+
+    Returns the tokens set aside (0 for the first request, whose reply tells us the allowance).
+    Until that reply, the other requests for the model wait for it, so the readers of a new search
+    don't all ask in the same instant (which used the allowance up and earned everyone a pause).
+    Every call must be followed by :func:`_note_allowance`, whatever happens to the request.
+    """
+    told = False
+    ticket = object()
+    started = time.monotonic()
+    with _gate_lock:
+        queue = _queues.setdefault(model, deque())
+        queue.append(ticket)
+    try:
+        while True:
+            check_cancel(cancel)
+            with _gate_lock:
+                allowance = _allowance.get(model)
+                if queue[0] is not ticket:
+                    wait = SLICE  # someone asked earlier: they go first, whatever their size
+                elif allowance is None:
+                    if model not in _first:
+                        _first.add(model)
+                        need = 0.0
+                        break
+                    wait = SLICE  # wait for the first reply
+                else:
+                    now = time.monotonic()
+                    free = allowance.available(now)
+                    need = min(need, allowance.limit * 0.9)  # a very long question still gets its turn
+                    if free >= need:
+                        allowance.left, allowance.at = free - need, now
+                        allowance.pending += need
+                        break
+                    wait = (need - free) * MINUTE / allowance.limit
+            if not told and max(wait, time.monotonic() - started) >= QUIET_TURN:
+                _notify_turn(max(wait, QUIET_TURN))
+                told = True
+            _sleep(min(max(wait, 0.05), 1.0), cancel)  # never a zero-length spin
+    finally:
+        with _gate_lock:
+            queue.remove(ticket)
+    if told:
+        _notify_turn(0)
+    return need
+
+
+def _duration(value: Any) -> float | None:
+    """Seconds in Groq's reset headers: ``"540ms"``, ``"2.81s"``, ``"1m12s"``, ``"1h2m3.5s"`` or ``"7"``."""
+    text = str(value or '').strip().lower()
+    if not text:
+        return None
+    try:
+        number = float(text)
+        return max(0.0, number) if math.isfinite(number) else None
+    except ValueError:
+        pass
+    parts = _DURATION.fullmatch(text)
+    if not parts or not any(parts.groups()):
+        return None
+    h, m, sec, ms = (float(x) if x else 0.0 for x in parts.groups())
+    return h * 3600 + m * 60 + sec + ms / 1000
+
+
+_DURATION = re.compile(
+    r'(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m(?!s))?(?:(\d+(?:\.\d+)?)s)?(?:(\d+(?:\.\d+)?)ms)?'
+)
+
+
+def _header_number(headers: Any, name: str) -> float | None:
+    try:
+        number = float(headers.get(name, ''))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def _used(data: Any) -> float | None:
+    """Tokens a reply says it used, if it says."""
+    try:
+        used = float(data['usage']['total_tokens'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return used if math.isfinite(used) and used >= 0 else None
+
+
+def _note_allowance(
+    model: str, headers: Any, reserved: float, used: float | None = None, limited: bool = False
+) -> None:
+    """Learn from a reply how much of ``model``'s allowance is left.
+
+    Groq counts a request when it is done, so its number (``x-ratelimit-remaining-tokens``) minus
+    what our requests still on their way have set aside is what is free now. Without a number,
+    what was set aside beyond what the reply says it used goes back. A "slow down" without a
+    number takes the minute as used up.
+    """
+    limit = _header_number(headers, 'x-ratelimit-limit-tokens')
+    left = _header_number(headers, 'x-ratelimit-remaining-tokens')
+    with _gate_lock:
+        now = time.monotonic()
+        allowance = _allowance.get(model)
+        if allowance is None:
+            _first.discard(model)  # answered (or failed): the next request may go first
+            if limit:
+                start = left if left is not None else limit
+                _allowance[model] = Allowance(limit=limit, left=min(start, limit), at=now)
+            return
+        if limit:
+            allowance.limit = limit
+        allowance.pending = max(0.0, allowance.pending - reserved)
+        if left is not None:
+            free = left - allowance.pending
+        elif limited:
+            free = -allowance.pending
+        else:
+            free = allowance.available(now) + reserved - (used or 0.0)
+        allowance.left, allowance.at = max(-allowance.limit, min(allowance.limit, free)), now
+
+
 def _sleep(seconds: float, cancel: Event | None = None) -> None:
     """Sleep in short slices, waking up at once (and stopping) when the user pauses or closes."""
     end = time.monotonic() + max(0.0, seconds)
@@ -209,16 +416,21 @@ def _wait_groq(
     """
     patience = patience or Patience()
     waited = 0.0
+    told = False
     while True:
         check_cancel(cancel)
         with _gate_lock:
+            if model and _daily_until.get(model, 0.0) > time.monotonic():
+                raise ServiceError('daily_limit', detail=f'{model} daily allowance used up')
             delay = (_model_until.get(model, 0.0) if model else _groq_until) - time.monotonic()
         if delay <= 0:
             break
         if delay > patience.remaining():
             raise ServiceError('busy', detail=f'cooldown {delay:.0f}s')
-        if not waited:
-            _notify_wait(delay)
+        if not waited and delay >= QUIET_TURN:
+            # A few seconds is just waiting for a turn; only a real pause is called one.
+            (_notify_turn if delay < CALM_PAUSE else _notify_wait)(delay)
+            told = True
         step = min(delay, 1.0)
         _sleep(step, cancel)
         patience.spend(step)
@@ -229,6 +441,8 @@ def _wait_groq(
             _sleep(extra, cancel)
             patience.spend(extra)
             waited += extra
+    if told:
+        _notify_turn(0)  # the card goes back to saying what is happening
     return waited
 
 
@@ -237,6 +451,9 @@ def _retry_seconds(value: str, default: float) -> float:
         number = float(value)
         return max(0.0, number) if math.isfinite(number) else default
     except (ValueError, TypeError):
+        written = _duration(value)  # "540ms", "1m12s": not standard, but cheap to understand
+        if written is not None:
+            return written
         try:
             return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
         except (ValueError, TypeError, OverflowError, AttributeError):
@@ -262,7 +479,11 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
     global _groq_until
     service = _service(url)
     groq = service == 'groq'
-    model = (kwargs.get('json') or {}).get('model') if groq else None
+    sent, filled = kwargs.get('json'), kwargs.get('data')
+    body: dict[str, Any] = sent if isinstance(sent, dict) else {}
+    form: dict[str, Any] = filled if isinstance(filled, dict) else {}
+    model = (body.get('model') or form.get('model')) if groq else None  # Whisper sends a form
+    need = estimate_tokens(body) if groq and model and body else 0.0
     attempt = slowed = 0
     waited = 0.0
     context = current_context()
@@ -271,25 +492,49 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
         check_cancel(cancel)
         if groq:
             waited += _wait_groq(model, cancel, patience)
+        paced = bool(need)  # a Groq chat request: it waits its turn in the model's allowance
+        reserved = _take_turn(str(model), need, cancel) if paced else 0.0
         import requests  # loaded at the first request, not when the window opens
 
         try:
             r = requests.request(method, url, timeout=(10, 65), **kwargs)
-        except requests.RequestException as exc:
+        except BaseException as exc:
+            if paced:  # whatever happened, the turn is given back (the next request must not wait forever)
+                _note_allowance(str(model), {}, reserved)
+            if not isinstance(exc, requests.RequestException):
+                raise
             attempt += 1
             if attempt >= 3:
                 kind = 'slow' if isinstance(exc, requests.Timeout) else 'offline'
                 raise ServiceError(kind, detail=f'{type(exc).__name__} {service}') from None
             _sleep(2 ** (attempt - 1) + random.uniform(0.1, 0.6), cancel)
             continue
+        headers = getattr(r, 'headers', {})
         if r.ok:
             try:
-                return r.json()
+                data = r.json()
             except ValueError:
-                raise ServiceError('bad_response', detail=f'invalid body {service}') from None
+                data = None
+            if paced:
+                _note_allowance(str(model), headers, reserved, _used(data))
+            if data is None:
+                raise ServiceError('bad_response', detail=f'invalid body {service}')
+            return data
+        if paced:
+            _note_allowance(str(model), headers, reserved, limited=r.status_code == 429)
         reasons = error_reasons(r)
+        if groq and model and r.status_code == 429 and _DAILY.search(error_message(r)):
+            # Today's allowance for this model is used up: no one waits minutes for it.
+            seconds = _retry_seconds(r.headers.get('Retry-After', ''), 3600.0)
+            with _gate_lock:
+                _daily_until[str(model)] = time.monotonic() + max(seconds, 60.0)
+            raise ServiceError('daily_limit', detail=f'{model} daily allowance used up ({seconds:.0f}s)')
         if _rate_limited(r.status_code, service, reasons):
             backoff = min(60.0, 2.0 ** (slowed + 1))
+            if groq and not r.headers.get('Retry-After'):
+                # No Retry-After: Groq's "tokens are back in…" header is the next best answer.
+                reset = _duration(r.headers.get('x-ratelimit-reset-tokens'))
+                backoff = reset if reset is not None else backoff
             delay = max(_retry_seconds(r.headers.get('Retry-After', ''), backoff), 1.0) + random.uniform(
                 0.1, 0.6
             )

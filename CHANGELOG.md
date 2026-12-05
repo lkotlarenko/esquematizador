@@ -3,6 +3,12 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.18.1] — 2026-12-05
+
+- **Buscas mais rápidas, sem pausas toda hora.** A inteligência artificial que lê as receitas atende só uma certa quantidade de texto por minuto no plano gratuito. Antes, as receitas eram lidas todas juntas, gastavam essa quantidade em poucos segundos, e o aviso *"O serviço pediu uma pausa"* aparecia de novo e de novo. Agora cada receita espera a sua vez com calma (o cartão mostra *"Esperando a vez"*), o programa manda menos texto que não importa (links e hashtags da descrição ficam de fora), e uma lista de 8 receitas fica pronta em cerca de 40 segundos a 1 minuto, sem as pausas repetidas.
+- **Quando acaba a leitura do dia, outra inteligência artificial continua.** O plano gratuito também tem um limite por dia para cada inteligência artificial. Quando uma delas chega ao limite, a outra continua a leitura na hora, em vez de deixar a receita esperando vários minutos.
+- **Documentos limpinhos no Google Docs.** Às vezes os ingredientes vinham com caracteres invisíveis (espaços diferentes, marcas escondidas, acentos guardados em dois pedaços), e no Google Docs o cursor pulava ou as palavras ficavam estranhas. Agora o programa tira tudo o que não aparece, tanto ao ler a receita quanto ao criar o documento, e até listas salvas antes desta versão saem certinhas. Letras, acentos, frações como ½, pontuação, quebras de linha e emojis dos seus modelos continuam exatamente como estão.
+
 ## [3.18.0] — 2026-12-04
 
 - **Site novo, mais bonito e mais fácil de ler.** A página do programa foi toda refeita: logo no começo, o botão certo para baixar no seu computador; depois, os três passos do dia a dia, os destaques do programa, os cartões de download para Windows, Mac e Linux e um resumo de como os seus dados ficam com você. Funciona bem no computador, no tablet e no celular, no modo claro e no escuro. Os avisos sobre o "O Windows protegeu o computador" e sobre o antivírus continuam lá, explicados com calma.

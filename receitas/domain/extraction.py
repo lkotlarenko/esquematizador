@@ -6,22 +6,49 @@ import re
 from typing import Any
 
 from receitas.domain.parts import is_part, plain_heading
-
-# Characters people can't see but models don't copy reliably (word joiners, zero-width spaces,
-# soft hyphens) and unusual spaces. Real descriptions are full of them.
-_INVISIBLE = re.compile('[\u200b\u200c\u200d\u2060\ufeff\u00ad]')
-_SPACES = re.compile('[\u00a0\u2000-\u200a\u202f\u205f\u3000\t ]+')
+from receitas.domain.sanitize import clean_line
 
 
 def clean_text(text: str) -> str:
-    """The same text without invisible characters and with ordinary single spaces."""
-    return _SPACES.sub(' ', _INVISIBLE.sub('', text)).strip()
+    """The same text without invisible characters and with ordinary single spaces.
+
+    Real descriptions are full of characters people can't see (word joiners, zero-width spaces,
+    soft hyphens, unusual spaces) that models don't copy reliably. Lines and quotes are both
+    cleaned this way, so a quote is compared with its line on equal terms.
+    """
+    return clean_line(text)
 
 
 def source_lines(description: str) -> dict[Any, Any]:
     """Numbered, cleaned lines: what the models read and what their quotes are checked against."""
     lines = (clean_text(line) for line in description.splitlines())
     return {i: line for i, line in enumerate(lines, 1) if line}
+
+
+_URL = re.compile(r'(?:https?://|www\.)\S+', re.I)
+_HASHTAGS = re.compile(r'(?:#[^\s#]+\s*)+')
+_LINK_LABEL = 24  # letters left beside a link for the line to be more than "Instagram: <link>"
+
+
+def model_lines(description: str) -> dict[Any, Any]:
+    """The numbered lines the AI reads: :func:`source_lines` without what is never an ingredient.
+
+    Real descriptions are about one third links and hashtags ("Instagram: https://…", shop links,
+    "#bolo #receita"). Each line costs tokens from Groq's small per-minute allowance, so lines
+    that are only a link (with at most a short label) or only hashtags are left out, and a long
+    link inside a sentence becomes "(link)". Numbers stay those of the full description, and quotes
+    are still checked against the full lines.
+    """
+    lines = {}
+    for n, line in source_lines(description).items():
+        if _HASHTAGS.fullmatch(line):
+            continue
+        if _URL.search(line):
+            if len(re.sub(r'[\W\d_]+', '', _URL.sub('', line))) <= _LINK_LABEL:
+                continue
+            line = _URL.sub('(link)', line)
+        lines[n] = line
+    return lines
 
 
 SCHEMA = {

@@ -6,9 +6,15 @@ import json
 from typing import Any
 
 from receitas.domain.audit import flagged, lowercase_result, reconcile
-from receitas.domain.extraction import SCHEMA, combine, source_lines, validate_selection
+from receitas.domain.extraction import SCHEMA, combine, model_lines, validate_selection
 from receitas.domain.language import localize_result
-from receitas.domain.models import DEFAULT_SECOND, SECOND_FALLBACK, SPEECH_SECOND, request_options
+from receitas.domain.models import (
+    DAILY_FALLBACK,
+    DEFAULT_SECOND,
+    SECOND_FALLBACK,
+    SPEECH_SECOND,
+    request_options,
+)
 from receitas.domain.prompts import (
     AUDIT_PROMPT,
     SECOND_READING,
@@ -19,6 +25,33 @@ from receitas.domain.prompts import (
 from receitas.domain.spoken import SCHEMA as SPOKEN_SCHEMA
 from receitas.domain.spoken import reconcile_spoken, validate_spoken
 from receitas.services.http import Cancelled, ServiceError, carry, request
+
+CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
+_REASONING_FIELDS = ('reasoning_effort', 'reasoning_format', 'include_reasoning')
+
+
+def _chat(body: dict[str, Any], settings: dict[str, Any], key: str, second: bool = False) -> Any:
+    """Send one chat request. If its model has used up today's allowance, another model reads
+    instead (``DAILY_FALLBACK``), so the recipe doesn't wait until tomorrow."""
+
+    def send(payload: dict[str, Any]) -> Any:
+        return request(
+            'POST',
+            CHAT_URL,
+            headers={'Authorization': 'Bearer ' + key},
+            json=payload,
+            cancel=settings.get('_cancel'),
+        )
+
+    try:
+        return send(body)
+    except ServiceError as exc:
+        other = DAILY_FALLBACK.get(body.get('model', ''))
+        if exc.kind != 'daily_limit' or not other:
+            raise
+        payload = {k: v for k, v in body.items() if k not in _REASONING_FIELDS}
+        payload.update(model=other, **request_options(other, settings.get('effort', 'balanced'), second))
+        return send(payload)
 
 
 def select(
@@ -37,7 +70,7 @@ def select(
     payload = {
         'receita_alvo': recipe['name'],
         'titulo_video': recipe['video_title'],
-        'linhas': source_lines(recipe['description']),
+        'linhas': model_lines(recipe['description']),
     }
     mandatory = SELECTION_RULES
     system = settings['prompt'] + mandatory
@@ -47,7 +80,7 @@ def select(
         'model': settings['model'],
         'messages': [
             {'role': 'system', 'content': system},
-            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
+            {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))},
         ],
         'response_format': {
             'type': 'json_schema',
@@ -56,13 +89,7 @@ def select(
         'max_completion_tokens': 8192,
     }
     body.update(request_options(settings['model'], settings.get('effort', 'balanced'), second))
-    data = request(
-        'POST',
-        'https://api.groq.com/openai/v1/chat/completions',
-        headers={'Authorization': 'Bearer ' + key},
-        json=body,
-        cancel=settings.get('_cancel'),
-    )
+    data = _chat(body, settings, key, second)
     try:
         choice = data['choices'][0]
         if choice.get('finish_reason') != 'stop':
@@ -82,7 +109,7 @@ def audit(
     payload = {
         'receita_alvo': recipe['name'],
         'titulo_video': recipe['video_title'],
-        'linhas': source_lines(recipe['description']),
+        'linhas': model_lines(recipe['description']),
         'selecao_preliminar': [{'line': e['line'], 'quote': e['quote']} for e in primary['evidence']],
         'estado_preliminar': primary['status'],
         'tipo_fonte': recipe.get('source_kind', 'description'),
@@ -121,13 +148,7 @@ def _second_reading(body: dict[str, Any], model: str, settings: dict[str, Any], 
     body = dict(body, model=model, **request_options(model, settings.get('effort', 'balanced'), False))
 
     def ask(payload: dict[str, Any]) -> Any:
-        return request(
-            'POST',
-            'https://api.groq.com/openai/v1/chat/completions',
-            headers={'Authorization': 'Bearer ' + key},
-            json=payload,
-            cancel=settings.get('_cancel'),
-        )
+        return _chat(payload, settings, key)
 
     try:
         return ask(body)
@@ -136,7 +157,7 @@ def _second_reading(body: dict[str, Any], model: str, settings: dict[str, Any], 
         if exc.kind != 'model_unavailable' or not fallback:
             raise
         _UNAVAILABLE.add(model)
-        payload = {k: v for k, v in body.items() if k not in ('reasoning_effort', 'reasoning_format')}
+        payload = {k: v for k, v in body.items() if k not in _REASONING_FIELDS}
         payload.update(model=fallback, **request_options(fallback, settings.get('effort', 'balanced'), False))
         return ask(payload)
 
@@ -237,13 +258,7 @@ def spoken_select(
         raise ServiceError('groq_key_missing')
     body = _spoken_body(settings['model'], SPOKEN_PRIMARY, _spoken_payload(recipe, sources))
     body.update(request_options(settings['model'], settings.get('effort', 'balanced'), False))
-    data = request(
-        'POST',
-        'https://api.groq.com/openai/v1/chat/completions',
-        headers={'Authorization': 'Bearer ' + key},
-        json=body,
-        cancel=settings.get('_cancel'),
-    )
+    data = _chat(body, settings, key)
     try:
         return validate_spoken(_content(data, 'spoken selection'), sources)
     except ValueError:
@@ -300,6 +315,7 @@ def ingredient_names(items: list[str], key: str, cancel: Any = None) -> list[str
         raise ServiceError('groq_key_missing')
     context = current_context()
     notice = context[0] if context and context[0] else (lambda _seconds: None)
+    turn = context[2] if context else None
     last: ServiceError = ServiceError('bad_response', detail='names: no model answered')
     for model in NAMES_MODELS:
         body = {
@@ -318,10 +334,10 @@ def ingredient_names(items: list[str], key: str, cancel: Any = None) -> list[str
             'temperature': 0,
         }
         try:
-            with waiting_notice(notice, Patience(NAMES_PATIENCE)):
+            with waiting_notice(notice, Patience(NAMES_PATIENCE), turn):
                 data = request(
                     'POST',
-                    'https://api.groq.com/openai/v1/chat/completions',
+                    CHAT_URL,
                     headers={'Authorization': 'Bearer ' + key},
                     json=body,
                     cancel=cancel,

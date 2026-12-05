@@ -17,7 +17,7 @@ from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WIL
 from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
 from receitas.documents.variables import MAX_NESTING, TOKEN, tokens_in
 from receitas.domain.names import fingerprint, inline_line
-from receitas.storage.files import xml_safe
+from receitas.domain.sanitize import scrub
 
 BOOKMARK = 'Ingredientes'
 
@@ -217,7 +217,7 @@ def render(
                 )
                 start = len(paragraphs)
                 for item in block:
-                    item = xml_safe(item)
+                    item = scrub(item)
                     if item == TRANSCRIPT_LABEL:
                         role = 'label'
                     elif item.strip() == 'CONFERIR LISTA:':
@@ -254,7 +254,7 @@ def render(
                         bullets=style['list'] != 'none',
                     )
                 )
-            text = xml_safe(cased_line(line, values, section_case, handle))
+            text = scrub(cased_line(line, values, section_case, handle))
             for part in text.split('\n'):
                 role = 'listed' if style['list'] != 'none' and not has_list and part.strip() else 'text'
                 paragraphs.append(Paragraph(part, style, role, dict(links), section=index))

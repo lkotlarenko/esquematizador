@@ -64,6 +64,17 @@ CATALOG = {
         short='O serviço pediu uma pausa. Tente de novo em alguns minutos.',
         actions=(RETRY, OPEN_AI),
     ),
+    'daily_limit': Friendly(
+        title='A leitura de hoje chegou ao limite',
+        what='O plano gratuito da Groq lê uma quantidade de texto por dia, e a de hoje acabou.',
+        why='Esse limite conta as últimas 24 horas e vai se renovando aos poucos.',
+        steps=(
+            'Tente de novo mais tarde, ou amanhã.',
+            'As receitas que já foram lidas continuam guardadas.',
+        ),
+        short='A leitura de hoje chegou ao limite do plano gratuito. Tente de novo mais tarde.',
+        actions=(RETRY,),
+    ),
     'service_down': Friendly(
         title='O serviço está fora do ar',
         what='O serviço não está respondendo como deveria.',

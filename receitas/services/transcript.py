@@ -5,6 +5,7 @@ from typing import Any
 import requests
 
 from receitas.domain.parsing import ID_RE
+from receitas.domain.sanitize import clean_line
 
 
 class TranscriptUnavailable(Exception):
@@ -50,7 +51,7 @@ def fetch_transcript(video_id: str) -> str:
             part: list[str] = []
             count = 0
             for caption in captions:
-                text = ' '.join(caption.text.split())
+                text = clean_line(caption.text)
                 if not text:
                     continue
                 # Only remove exact consecutive duplicates, not repeated ingredients elsewhere.

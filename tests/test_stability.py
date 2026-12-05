@@ -4,6 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from docx import Document
+
 from receitas.config.defaults import DEFAULTS
 from receitas.config.schema import clean_settings
 from receitas.documents.templates import default_template
@@ -156,9 +158,9 @@ class StabilityTests(unittest.TestCase):
             'review',
         )
 
-    def test_invalid_xml_ingredient_rejected(self):
+    def test_characters_word_cannot_hold_are_left_out_not_refused(self):
+        # 3.18.1: an old saved list with a control byte still becomes a clean document.
         r = parse_email('https://youtu.be/abcdefghijk (Bolo)')[0][0]
         r.update(channel='Canal', ingredients='2\x00 ovos', approved=True)
-        with self.assertRaisesRegex(ValueError, 'caracteres inválidos'):
-            save_document(r, default_template(), '2026-11-25', self.root)
-        self.assertEqual(list(self.root.rglob('*.docx')), [])
+        path = save_document(r, default_template(), '2026-11-25', self.root)
+        self.assertIn('2 ovos', [p.text for p in Document(path).paragraphs])

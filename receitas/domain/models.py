@@ -47,6 +47,16 @@ QWEN_DEFAULT_SECOND = 'qwen/qwen3.8-27b'  # the 3.4 default (moved back to 20B b
 SECOND_FALLBACK = {'qwen/qwen3.8-27b': 'openai/gpt-oss-20b'}
 
 
+# When a model has used up its daily allowance (Groq's free plan: 200,000 tokens a day per model),
+# the reading goes to another model at once instead of waiting until tomorrow.
+DAILY_FALLBACK = {
+    'openai/gpt-oss-20b': 'openai/gpt-oss-120b',
+    'openai/gpt-oss-120b': 'openai/gpt-oss-20b',
+    'qwen/qwen3.8-27b': 'openai/gpt-oss-20b',
+    'meta-models/muse-spark-open': 'openai/gpt-oss-20b',
+}
+
+
 def family(model: str) -> str:
     """The model family (gpt-oss, qwen…) that decides which request options apply."""
     if model.startswith('openai/gpt-oss'):

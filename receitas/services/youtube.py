@@ -5,6 +5,7 @@ from __future__ import annotations
 from threading import Event
 from typing import Any
 
+from receitas.domain.sanitize import clean, clean_line
 from receitas.services.http import ServiceError, request
 
 
@@ -37,6 +38,13 @@ def youtube(ids: list[str], key: str, cancel: Event | None = None) -> dict[Any, 
             snippet = x['snippet']
             if any(not isinstance(snippet.get(k, ''), str) for k in ('channelTitle', 'title', 'description')):
                 continue
+            # Hidden characters out at the door, so every later step (and the document) sees clean text.
+            snippet = dict(
+                snippet,
+                title=clean_line(snippet.get('title', '')),
+                channelTitle=clean_line(snippet.get('channelTitle', '')),
+                description=clean(snippet.get('description', '')),
+            )
             details = x.get('contentDetails')
             duration = details.get('duration', '') if isinstance(details, dict) else ''
             result[x['id']] = dict(snippet, duration=duration if isinstance(duration, str) else '')
