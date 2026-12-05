@@ -1,12 +1,14 @@
-// Esquematizador site: pick the right download, show the latest version, light/dark, gentle entrance.
+// Esquematizador site: the right download for this computer, the latest version number,
+// light/dark, and a gentle entrance. No trackers, no outside libraries.
 (function () {
   'use strict';
 
   var BASE = 'https://github.com/lkotlarenko/esquematizador/releases/latest/download/';
+  var PHONE_NOTE = 'o programa é para computador: abra esta página no computador para instalar';
   var SYSTEMS = {
     windows: { file: 'Esquematizador-Instalador-Windows.exe', label: 'Baixar para Windows', note: 'Windows 10 ou 11' },
     mac: { file: 'Esquematizador-Instalador-macOS.dmg', label: 'Baixar para Mac', note: 'Macs com chip Apple (M1 ou mais novo)' },
-    linux: { file: 'Esquematizador-Linux.AppImage', label: 'Baixar para Linux', note: 'Arquivo AppImage' }
+    linux: { file: 'Esquematizador-Linux.AppImage', label: 'Baixar para Linux', note: 'um arquivo só, que já abre' }
   };
 
   function detect() {
@@ -21,36 +23,52 @@
   }
 
   var system = detect();
+  var chosen = SYSTEMS[system] || SYSTEMS.windows;
   var main = document.getElementById('download-main');
   var label = document.getElementById('download-label');
   var note = document.getElementById('download-note');
   var version = '';
 
-  function showNote(text) {
+  function showNote() {
+    if (!note) return;
+    var text = system === 'phone' ? PHONE_NOTE : chosen.note;
     note.textContent = (version ? 'Versão ' + version + ' · ' : 'Versão mais recente · ') + text;
   }
 
-  if (system === 'phone') {
-    main.href = BASE + SYSTEMS.windows.file;
-    label.textContent = SYSTEMS.windows.label;
-    showNote('o programa é para computador: abra esta página no computador para instalar');
-    var others = document.querySelector('.others');
-    if (others) others.open = true;
-  } else {
-    main.href = BASE + SYSTEMS[system].file;
-    label.textContent = SYSTEMS[system].label;
-    showNote(SYSTEMS[system].note);
+  if (main && label) {
+    main.href = BASE + chosen.file;
+    label.textContent = chosen.label;
+  }
+  showNote();
+
+  // The visitor's own system: its card stands out, and the hero's "Também para" skips it.
+  if (system !== 'phone') {
+    document.querySelectorAll('[data-system="' + system + '"]').forEach(function (el) {
+      el.classList.add('current');
+    });
+    // Its card gets the filled button; the others keep the soft one.
+    document.querySelectorAll('.download-card').forEach(function (card) {
+      var button = card.querySelector('.btn');
+      if (!button) return;
+      var mine = card.classList.contains('current');
+      button.classList.toggle('btn-primary', mine);
+      button.classList.toggle('btn-soft', !mine);
+    });
   }
 
-  // The latest version number is a nice extra: the links above work without it.
+  // The latest version number is a nice extra: every link above works without it.
   if (window.fetch) {
-    fetch('https://api.github.com/repos/lkotlarenko/esquematizador/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+    fetch('https://api.github.com/repos/lkotlarenko/esquematizador/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' },
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer'
+    })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         var tag = data && typeof data.tag_name === 'string' ? data.tag_name.replace(/^v/, '') : '';
         if (/^\d+\.\d+\.\d+$/.test(tag)) {
           version = tag;
-          showNote(system === 'phone' ? 'o programa é para computador: abra esta página no computador para instalar' : SYSTEMS[system].note);
+          showNote();
         }
       })
       .catch(function () {});
@@ -58,17 +76,30 @@
 
   // Light / dark: follows the computer, and the button remembers a choice.
   var toggle = document.querySelector('.theme-toggle');
-  function currentDark() {
+  function isDark() {
     var forced = document.documentElement.dataset.theme;
     if (forced) return forced === 'dark';
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function syncToggle() {
+    if (toggle) toggle.setAttribute('aria-pressed', isDark() ? 'true' : 'false');
   }
   if (toggle) {
+    syncToggle();
     toggle.addEventListener('click', function () {
-      var next = currentDark() ? 'light' : 'dark';
+      var next = isDark() ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
       try { localStorage.setItem('tema', next); } catch (e) {}
+      syncToggle();
     });
+  }
+
+  // A thin line under the top bar once the page has scrolled.
+  var top = document.querySelector('.top');
+  if (top) {
+    var onScroll = function () { top.classList.toggle('scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   }
 
   // Gentle entrance as sections scroll in (skipped when the computer asks for less motion).

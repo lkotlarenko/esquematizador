@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Esquematizador de Receitas</title>
-  <meta name="description" content="Cole o e-mail com os links das receitas do YouTube e receba um documento do Word para cada uma, com os ingredientes conferidos. Gratuito e de código aberto.">
+  <meta name="description" content="Cole o e-mail com os links das receitas do YouTube e receba um documento do Word para cada uma, com os ingredientes conferidos por você. Gratuito e de código aberto.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#faf6f3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1f1a22" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbf9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16131b" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Esquematizador de Receitas">
   <meta property="og:description" content="Das receitas do e-mail ao documento pronto no Word, com a sua conferência em cada passo.">
   <meta property="og:image" content="icon.png">
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
   <script>
-    // Apply a saved light/dark choice before the page paints (no flash).
+    // A saved light/dark choice is applied before the page paints (no flash).
     try {
       var saved = localStorage.getItem('tema');
       if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
@@ -24,202 +24,360 @@
   <script src="site.js" defer></script>
 </head>
 <body>
+  <!-- Small line drawings used across the page (one colour, they follow light and dark). -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.7-5"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4.5 4.5v10.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14.5 4.5 19.5 9.5 11 18l-5 1 1-5z"/><path d="m12.5 6.5 5 5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5h9.5a4 4 0 0 0 .6-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7.5 18.5z"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.2h3.2M12 8v4.2l2.8 1.8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z"/><path d="m9 12 2.2 2.2 4-4.4"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.5s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.1c0 5.1-7 9.4-7 9.4z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16A2.5 2.5 0 0 1 5 13.5z"/><path d="M9 9h6M9 12h4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 9V4.5h10V9M7 16.5H5.5A1.5 1.5 0 0 1 4 15v-4.5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5H17"/><rect x="7" y="13.5" width="10" height="6" rx="1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m9 8-4 4 4 4M15 8l4 4-4 4"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2.5"/><path d="M9 20h6M12 16v4"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="2"/><path d="M3 18.5h18"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12.5 14.5h4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="3.5"/><path d="M12 12h8.5M17.5 12v3M20.5 12v2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A7.5 7.5 0 1 1 9.8 4.5a6 6 0 0 0 9.7 9.7z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 5.5h5v5M18.5 5.5 11 13M10 6.5H7A2 2 0 0 0 5 8.5v8.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V14"/></symbol>
+  </svg>
+
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 
   <header class="top">
     <div class="wrap top-row">
-      <a class="brand" href="#">
-        <img src="icon.png" alt="" width="36" height="36">
+      <a class="brand" href="#inicio" aria-label="Esquematizador de Receitas, início">
+        <img src="icon.png" alt="" width="34" height="34">
         <span>Esquematizador</span>
       </a>
-      <nav aria-label="Seções">
-        <a href="#como-usar">Como usar</a>
-        <a href="#mudar-o-dia">Mudar o dia</a>
-        <a href="#ia">Inteligência artificial</a>
-        <a href="#instalar">Instalar</a>
+      <nav class="nav" aria-label="Seções da página">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#destaques">Destaques</a>
+        <a href="#baixar">Baixar</a>
+        <a href="#privacidade">Privacidade</a>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Mudar entre modo claro e escuro" title="Modo claro ou escuro">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="icon show-light" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon show-dark" aria-hidden="true"><use href="#i-sun"/></svg>
       </button>
     </div>
   </header>
 
   <main id="conteudo">
-    <section class="hero">
+    <!-- Início -->
+    <section class="hero" id="inicio">
       <div class="wrap hero-grid">
         <div class="hero-text">
-          <p class="eyebrow">Gratuito · para Windows, Mac e Linux</p>
-          <h1>Das receitas do e-mail ao documento pronto no Word.</h1>
-          <p class="lead">Você cola o e-mail com os links das receitas do YouTube. O programa prepara um documento para cada uma, com o link do vídeo, o nome do canal e a lista de ingredientes. Você confere tudo antes, com calma.</p>
+          <p class="pill"><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg> Gratuito e de código aberto</p>
+          <h1>Das receitas do e&#8209;mail ao documento pronto no&nbsp;Word.</h1>
+          <p class="lead">Você cola o e-mail com os links das receitas do YouTube, confere cada lista com calma, e o programa prepara um documento para cada uma, com o link, o canal e os ingredientes.</p>
 
-          <div class="download" id="baixar">
-            <a class="btn primary" id="download-main" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+          <div class="cta">
+            <a class="btn btn-primary" id="download-main" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
               <span id="download-label">Baixar para Windows</span>
             </a>
-            <p class="download-note" id="download-note">Versão mais recente · Windows 10 ou 11</p>
-            <details class="others">
-              <summary>Baixar para outro sistema</summary>
-              <ul>
-                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">Windows <span>10 ou 11</span></a></li>
-                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg">Mac <span>com chip Apple (M1 ou mais novo)</span></a></li>
-                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage">Linux <span>arquivo AppImage</span></a></li>
-                <li><a href="https://github.com/lkotlarenko/esquematizador/releases/latest">Todas as versões e novidades</a></li>
-              </ul>
-            </details>
+            <a class="btn btn-quiet" href="#como-funciona">Ver como funciona</a>
           </div>
+          <p class="download-note" id="download-note">Versão mais recente · Windows 10 ou 11</p>
+          <p class="systems">
+            Também para
+            <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe" data-system="windows">Windows</a>
+            <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg" data-system="mac">Mac</a>
+            <a href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage" data-system="linux">Linux</a>
+          </p>
         </div>
 
-        <figure class="mock" aria-label="Exemplo da tela do programa">
-          <div class="mock-window">
-            <div class="mock-bar"><i></i><i></i><i></i></div>
-            <div class="mock-body">
-              <div class="mock-title">
+        <figure class="preview" aria-labelledby="preview-caption">
+          <figcaption id="preview-caption" class="sr-only">Exemplo da tela do programa: a lista de receitas do dia, com as etiquetas Pronta e Dê uma olhadinha, e um documento pronto ao lado.</figcaption>
+          <div class="app-window" aria-hidden="true">
+            <div class="app-bar"><i></i><i></i><i></i><span>Esquematizador</span></div>
+            <div class="app-body">
+              <div class="app-head">
                 <img src="icon.png" alt="" width="30" height="30">
                 <div><b>Receitas de hoje</b><small>segunda, 30 de novembro</small></div>
               </div>
-              <div class="mock-card summary">
-                <span class="tick" aria-hidden="true">✓</span>
+              <div class="app-summary">
+                <span class="tick"><svg class="icon"><use href="#i-check"/></svg></span>
                 <div>
                   <b>Pronto! 3 receitas buscadas</b>
                   <small>2 prontas · 1 para dar uma olhadinha</small>
                   <em>Você economizou cerca de 9 minutos nesta lista.</em>
                 </div>
               </div>
-              <div class="mock-card recipe">
-                <span class="thumb" aria-hidden="true"></span>
-                <div><b>Bolo de cenoura</b><small>Cozinha da Vovó</small><span class="badge ready">✓ Pronta</span></div>
+              <div class="app-card">
+                <span class="thumb t1"></span>
+                <div><b>Bolo de cenoura</b><small>Cozinha da Vovó</small></div>
+                <span class="badge ready">Pronta</span>
               </div>
-              <div class="mock-card recipe">
-                <span class="thumb" aria-hidden="true"></span>
-                <div><b>Torta de frango</b><small>Sabor de Casa</small><span class="badge look">Dê uma olhadinha</span></div>
+              <div class="app-card selected">
+                <span class="thumb t2"></span>
+                <div><b>Torta de frango</b><small>Sabor de Casa</small></div>
+                <span class="badge look">Dê uma olhadinha</span>
+              </div>
+              <div class="app-card">
+                <span class="thumb t3"></span>
+                <div><b>Pão de queijo</b><small>Receitas da Tia</small></div>
+                <span class="badge ready">Pronta</span>
               </div>
             </div>
+          </div>
+          <div class="doc-card" aria-hidden="true">
+            <span class="doc-label"><svg class="icon"><use href="#i-doc"/></svg> Bolo de cenoura.docx</span>
+            <b class="doc-title">Bolo de cenoura</b>
+            <span class="doc-line w70"></span>
+            <span class="doc-sub">Ingredientes</span>
+            <ul>
+              <li>3 cenouras médias</li>
+              <li>4 ovos</li>
+              <li>2 xícaras de farinha de trigo</li>
+            </ul>
+            <span class="doc-line w90"></span>
+            <span class="doc-line w60"></span>
+            <i class="doc-sign">Receita escrita por Ana</i>
           </div>
         </figure>
       </div>
     </section>
 
-    <section class="section" id="como-usar">
+    <!-- A inteligência artificial -->
+    <section class="ai" id="ia" aria-labelledby="ia-title">
       <div class="wrap">
-        <h2>Como usar</h2>
-        <p class="section-lead">Três passos, todos os dias do mesmo jeito.</p>
-        <ol class="steps">
-          <li class="step reveal">
-            <span class="step-num">1</span>
-            <h3>Copie os links</h3>
-            <p>No e-mail com as receitas, selecione tudo e copie. Pode vir com texto, assinatura e o que mais tiver: o programa encontra os links sozinho.</p>
-          </li>
-          <li class="step reveal">
-            <span class="step-num">2</span>
-            <h3>Cole ou deixe o app detectar sozinho</h3>
-            <p>Cole no quadro grande, ou só abra o programa: ele percebe que você copiou receitas e pergunta se quer colocá-las na lista. A busca só começa quando você clicar.</p>
-          </li>
-          <li class="step reveal">
-            <span class="step-num">3</span>
-            <h3>Receba o documento pronto no Word / Google Drive</h3>
-            <p>Confira cada lista lado a lado com a descrição do vídeo e clique em <b>Criar documentos</b>. Eles vão para a sua pasta e, se você quiser, para o Google Drive.</p>
-          </li>
-        </ol>
-        <div class="tip reveal">
-          <span class="tip-icon" aria-hidden="true">✎</span>
-          <div>
-            <h3>Documentos com a sua cara</h3>
-            <p>Os documentos saem no <b>Modelo Padrão</b>: letra Calibri, títulos em azul-escuro, ingredientes em lista com marcadores e, no final, “Receita escrita por” com o seu nome. Quer outro jeito? Duplique o modelo e escolha a letra, o tamanho, as cores e a ordem das partes. Dentro do programa, o passo a passo <b>"Como montar e editar seus modelos"</b> mostra tudo com calma, apontando para os botões certos.</p>
-            <p>Em <b>Minhas variáveis</b> você cria palavras suas, como <code>{intro}</code>: uma frase fixa (uma assinatura, por exemplo) ou várias opções, e o programa escolhe uma para cada receita, sem repetir em seguida. Dentro delas, as palavras mágicas também funcionam: <i>"Hoje tem {receita}!"</i> sai com o nome da receita. <b>Sortear outro exemplo</b> mostra na prévia como pode ficar, e um nome com errinho de digitação fica marcado, com a sugestão do nome certo. Cada opção tem a sua própria caixa, que cresce conforme você escreve, e as palavras ficam ali do lado, é só clicar. Ao enviar ou receber um modelo, as variáveis dele vão junto, e as suas nunca são trocadas. E <code>{ingredientes_linha}</code> põe os ingredientes numa frase só, só com os nomes (<i>ovos, farinha, açúcar</i>), enquanto a lista normal continua com todas as medidas; receitas em partes, como massa e recheio, ficam cada uma no seu lugar.</p>
+        <div class="ai-card">
+          <div class="ai-head">
+            <span class="ai-icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
+            <div>
+              <h2 id="ia-title">O que a inteligência artificial faz (e o que não faz)</h2>
+              <p class="ai-quote">O Esquematizador nunca inventa nem escreve receitas: isso não é o que ele faz. A inteligência artificial só lê os vídeos e links que você colou e organiza a lista de ingredientes exatamente como está neles.</p>
+            </div>
           </div>
-        </div>
-
-        <div class="day-guide reveal" id="mudar-o-dia">
-          <div>
-            <h3>Organizar as receitas de outro dia</h3>
-            <p>Cada dia tem a sua lista e a sua pasta de documentos. Quer adiantar hoje as receitas de amanhã, ou terminar as de ontem?</p>
-          </div>
-          <ol>
-            <li>Clique na <b>data</b>, embaixo do título <i>Receitas de hoje</i>.</li>
-            <li>Escolha o dia no calendário (os dias com receitas aparecem marcados).</li>
-            <li>Busque e crie os documentos normalmente: tudo fica guardado naquele dia.</li>
-            <li>Para voltar, clique em <b>Voltar para hoje</b>.</li>
-          </ol>
-        </div>
-
-        <div class="tip reveal">
-          <span class="tip-icon" aria-hidden="true">↺</span>
-          <div>
-            <h3>Nada se perde</h3>
-            <p>Colou um vídeo que já virou documento antes? O programa avisa <i>"Você já fez esta receita"</i> e deixa você abrir a de antes ou fazer de novo hoje, sem nunca trocar o documento antigo; com várias, uma pergunta só resolve todas. Se a receita está esperando na lista de outro dia, <b>Trazer para hoje</b> traz o que já foi encontrado, sem buscar de novo. Aprovou sem querer? <b>Desfazer</b>. E toda semana ele guarda uma cópia dos seus modelos, variáveis e ajustes (sem as chaves) numa pasta separada do Google Drive, longe das suas receitas; num computador novo, <b>Trazer minhas coisas de volta</b> traz tudo.</p>
-          </div>
-        </div>
-
-        <div class="tip soft reveal">
-          <span class="tip-icon" aria-hidden="true">♡</span>
-          <div>
-            <h3>Do seu jeito</h3>
-            <p>O programa cumprimenta você pelo nome (<i>"Boa noite, Ana!"</i>), o mesmo nome que assina cada receita. Você escreve o seu nome no guia de boas-vindas e pode mudá-lo quando quiser em <b>Configurações → Aparência</b> (ele não pode ficar em branco, porque vai em todos os documentos). Quando precisa ouvir um vídeo sem a lista, ele pergunta uma vez só. E o botão <b>Abrir pasta das receitas</b> leva direto aos seus documentos, no computador ou no Google Drive; se quiser, a pasta abre sozinha assim que os documentos ficam prontos. Pode deixar buscando e ir fazer outra coisa: o quadro mostra quanto falta, e o ícone pisca na barra de tarefas quando terminar. Na hora de imprimir, você escolhe a impressora e quantas cópias.</p>
-          </div>
+          <ul class="ai-facts">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><b>Mostra de onde veio cada ingrediente.</b> Cada item aparece marcado na descrição do vídeo, para você conferir num piscar de olhos.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><b>Avisa em vez de completar.</b> Quando algo não aparece no vídeo, o programa diz isso e deixa a receita esperando por você.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><b>A palavra final é sua.</b> Nenhum documento é criado ou enviado sem você aprovar.</span></li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <section class="section alt" id="ia">
-      <div class="wrap ai-grid">
-        <div>
-          <h2>O que a inteligência artificial faz (e o que não faz)</h2>
-          <p class="ai-quote">O Esquematizador nunca inventa nem escreve receitas: isso não é o que ele faz. A inteligência artificial só lê os vídeos e links que você colou e organiza a lista de ingredientes exatamente como está neles.</p>
+    <!-- Como funciona -->
+    <section class="section" id="como-funciona" aria-labelledby="como-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="kicker">Como funciona</p>
+          <h2 id="como-title">Três passos, todos os dias do mesmo jeito</h2>
+          <p class="section-lead">Sem complicação: o programa faz a parte chata, e você só confere.</p>
+        </header>
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></span>
+            <span class="step-num">Passo 1</span>
+            <h3>Cole os links</h3>
+            <p>Copie o e-mail inteiro, com texto, assinatura e tudo, e cole no quadro. O programa encontra os links sozinho. Se você copiar e abrir o programa, ele mesmo pergunta se quer colocar na lista.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+            <span class="step-num">Passo 2</span>
+            <h3>Confira e aprove</h3>
+            <p>Cada lista aparece lado a lado com a descrição do vídeo, com cada ingrediente marcado no lugar de onde veio. Mudou algo? É só escrever. Depois, um clique em <b>Conferi e aprovo</b>.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-icon"><svg class="icon" aria-hidden="true"><use href="#i-doc"/></svg></span>
+            <span class="step-num">Passo 3</span>
+            <h3>Abra pronto no Word ou no Google Drive</h3>
+            <p>Clique em <b>Criar documentos</b>: um para cada receita, na sua pasta e, se você quiser, direto no Google Drive. Agora é só escrever o modo de preparo.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Destaques -->
+    <section class="section tint" id="destaques" aria-labelledby="destaques-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="kicker">Destaques</p>
+          <h2 id="destaques-title">Pensado para o dia a dia de quem cozinha e escreve</h2>
+        </header>
+        <div class="features">
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg></span>
+            <h3>Modelos do seu jeito</h3>
+            <p>O <b>Modelo Padrão</b> já sai caprichado: letra Calibri, títulos em azul-escuro, ingredientes com marcadores e, no final, “Receita escrita por” com o seu nome. Quer outro visual? Duplique e escolha letra, cores e a ordem das partes, vendo a prévia na hora.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
+            <h3>Minhas variáveis</h3>
+            <p>Crie frases suas, como <code>{intro}</code>, com várias versões: o programa escolhe uma para cada receita, sem repetir em seguida. E <code>{ingredientes_linha}</code> escreve os ingredientes numa frase só, só com os nomes (<i>ovos, farinha de trigo, açúcar</i>).</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg></span>
+            <h3>Google Drive automático</h3>
+            <p>Os documentos vão sozinhos para a sua pasta do Google Drive, organizados por dia. O botão <b>Abrir pasta das receitas</b> leva direto até eles, no computador ou no navegador.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-memory"/></svg></span>
+            <h3>“Você já fez esta receita”</h3>
+            <p>Colou um vídeo que já virou documento antes? O programa avisa e deixa você abrir o de antes ou fazer de novo hoje, sem nunca mexer no documento antigo.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <h3>Cópia de segurança semanal</h3>
+            <p>Toda semana, seus modelos, variáveis e ajustes ganham uma cópia numa pasta separada do Google Drive, longe das suas receitas e sem as suas chaves. Num computador novo, <b>Trazer minhas coisas de volta</b> traz tudo.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg></span>
+            <h3>Mensagens calmas</h3>
+            <p>Se algo der errado, o programa explica em português simples: o que aconteceu, por que costuma acontecer e o que tentar agora. E aprovou ou apagou sem querer? É só clicar em <b>Desfazer</b>.</p>
+          </article>
         </div>
-        <ul class="facts">
-          <li class="reveal"><b>Mostra de onde veio cada ingrediente.</b> Cada item aparece pintado na descrição do vídeo, para você conferir num piscar de olhos.</li>
-          <li class="reveal"><b>Avisa em vez de completar.</b> Quando algo não aparece no vídeo, o programa diz isso e deixa a receita esperando por você.</li>
-          <li class="reveal"><b>A palavra final é sua.</b> Nenhum documento é criado ou enviado sem você aprovar.</li>
-          <li class="reveal"><b>Seus dados ficam com você.</b> Ajustes, chaves, histórico e estatísticas ficam só no seu computador.</li>
+
+        <ul class="extras" aria-label="E ainda">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-heart"/></svg><span>Cumprimenta você pelo nome, o mesmo que assina as receitas (em <b>Configurações → Aparência</b>)</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>Adiante as receitas de amanhã ou termine as de ontem: é só clicar na data</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Mostra quanto tempo você economizou em cada lista</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-printer"/></svg><span>Imprime escolhendo a impressora e as cópias, ou salva em PDF</span></li>
         </ul>
       </div>
     </section>
 
-    <section class="section" id="instalar">
+    <!-- Baixar -->
+    <section class="section" id="baixar" aria-labelledby="baixar-title">
       <div class="wrap">
-        <h2>Instalar no Windows</h2>
-        <p class="section-lead">Baixe o instalador, dê dois cliques e siga os passos. Não precisa de senha de administrador.</p>
-        <div class="smartscreen">
-          <div class="ss-text">
-            <h3>Apareceu “O Windows protegeu o computador”?</h3>
-            <p>Não se preocupe: isso acontece com programas novos, que o Windows ainda não conhece.</p>
-            <ol class="ss-steps">
-              <li>Clique em <b>Mais informações</b>.</li>
-              <li>Depois, clique em <b>Executar assim mesmo</b>.</li>
+        <header class="section-head">
+          <p class="kicker">Baixar e primeiros passos</p>
+          <h2 id="baixar-title">Escolha o seu computador</h2>
+          <p class="section-lead">Não precisa de senha de administrador. Depois de instalado, as próximas versões chegam por dentro do próprio programa.</p>
+        </header>
+
+        <div class="downloads">
+          <article class="download-card" data-system="windows">
+            <span class="os-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+            <h3>Windows</h3>
+            <p class="os-note">Windows 10 ou 11</p>
+            <ol>
+              <li>Baixe o instalador.</li>
+              <li>Dê dois cliques e siga os passos.</li>
             </ol>
-            <p class="ss-note">É só desta primeira vez. As próximas versões chegam por dentro do programa: em <b>Atualizar agora</b>, ele baixa e confere a versão nova e abre o instalador de sempre: é só clicar em <b>Instalar</b>, e o programa é atualizado e abre de novo. Seus ajustes, modelos e receitas continuam do mesmo jeito.</p>
-          </div>
-          <div class="ss-mock" aria-hidden="true">
-            <div class="ss-panel one">
-              <b>O Windows protegeu o computador</b>
-              <p>O Microsoft Defender SmartScreen impediu a inicialização de um aplicativo não reconhecido.</p>
-              <span class="ss-link">Mais informações</span>
-              <span class="ss-button ghost">Não executar</span>
-            </div>
-            <div class="ss-arrow">→</div>
-            <div class="ss-panel two">
-              <b>O Windows protegeu o computador</b>
-              <p>Aplicativo: Esquematizador-Instalador-Windows.exe</p>
-              <span class="ss-button">Executar assim mesmo</span>
-              <span class="ss-button ghost">Não executar</span>
-            </div>
-          </div>
+            <a class="btn btn-primary btn-block" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Baixar para Windows
+            </a>
+          </article>
+          <article class="download-card" data-system="mac">
+            <span class="os-icon"><svg class="icon" aria-hidden="true"><use href="#i-laptop"/></svg></span>
+            <h3>Mac</h3>
+            <p class="os-note">Com chip Apple (M1 ou mais novo)</p>
+            <ol>
+              <li>Abra o arquivo e arraste o programa para <b>Aplicativos</b>.</li>
+              <li>Na primeira vez, clique com o botão direito e escolha <b>Abrir</b>.</li>
+            </ol>
+            <a class="btn btn-soft btn-block" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-macOS.dmg">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Baixar para Mac
+            </a>
+          </article>
+          <article class="download-card" data-system="linux">
+            <span class="os-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg></span>
+            <h3>Linux</h3>
+            <p class="os-note">Um arquivo só, que já abre</p>
+            <ol>
+              <li>Clique com o botão direito, vá em <b>Propriedades</b> e marque <b>Permitir executar como programa</b>.</li>
+              <li>Dê dois cliques para abrir.</li>
+            </ol>
+            <a class="btn btn-soft btn-block" href="https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Linux.AppImage">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Baixar para Linux
+            </a>
+          </article>
         </div>
 
-        <div class="other-os">
-          <div class="reveal">
-            <h3>No Mac</h3>
-            <p>Abra o arquivo baixado e arraste o Esquematizador para a pasta <b>Aplicativos</b>. Na primeira vez, clique nele com o botão direito e escolha <b>Abrir</b>, porque ele não vem da App Store.</p>
+        <div class="help">
+          <details class="note" id="windows-protegeu">
+            <summary>
+              <span class="note-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+              <span>Apareceu “O Windows protegeu o computador”?</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="note-body smartscreen">
+              <div>
+                <p>Não se preocupe: isso acontece com programas novos, que o Windows ainda não conhece. O programa ainda não tem a assinatura digital paga que faz esse aviso sumir (ela está a caminho).</p>
+                <ol class="ss-steps">
+                  <li>Clique em <b>Mais informações</b>.</li>
+                  <li>Depois, clique em <b>Executar assim mesmo</b>.</li>
+                </ol>
+                <p class="quiet">É só desta primeira vez. Nas próximas, o programa avisa que tem versão nova, confere tudo e abre o instalador de sempre: é só clicar em <b>Instalar</b>.</p>
+              </div>
+              <div class="ss-mock" aria-hidden="true">
+                <div class="ss-panel">
+                  <b>O Windows protegeu o computador</b>
+                  <p>O Microsoft Defender SmartScreen impediu a inicialização de um aplicativo não reconhecido.</p>
+                  <span class="ss-link">Mais informações</span>
+                </div>
+                <svg class="icon ss-arrow"><use href="#i-arrow"/></svg>
+                <div class="ss-panel">
+                  <b>O Windows protegeu o computador</b>
+                  <p>Aplicativo: Esquematizador-Instalador-Windows.exe</p>
+                  <span class="ss-button">Executar assim mesmo</span>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="note" id="antivirus">
+            <summary>
+              <span class="note-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+              <span>O antivírus desconfiou do programa?</span>
+              <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div class="note-body">
+              <p>Às vezes um antivírus desconfia de programas novos, ainda sem aquela assinatura digital paga, mesmo quando não há nada de errado. É um <b>alarme falso</b> conhecido, e a gente pede a correção aos fabricantes do antivírus quando ele aparece.</p>
+              <ul class="checks">
+                <li>Cada versão é montada pelo próprio GitHub, direto do código aberto, sem passar pelo computador de ninguém.</li>
+                <li>O programa não faz nada escondido: até as atualizações abrem o instalador de sempre, na sua frente.</li>
+                <li>Baixe sempre por esta página ou pela <a href="https://github.com/lkotlarenko/esquematizador/releases/latest">página de versões</a>. Se baixou de outro lugar, apague e baixe de novo daqui.</li>
+              </ul>
+              <p class="quiet">Ficou com dúvida? <a href="https://github.com/lkotlarenko/esquematizador/issues/new/choose">Escreva pra gente</a>, com calma, que a gente ajuda.</p>
+            </div>
+          </details>
+
+          <div class="note static">
+            <div class="note-head">
+              <span class="note-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span>
+              <span>Do que você precisa</span>
+            </div>
+            <p>Duas chaves gratuitas, uma do YouTube e uma da Groq (o serviço que lê as descrições). O guia de boas-vindas mostra, passo a passo, onde pegar cada uma. Você só faz isso uma vez.</p>
           </div>
-          <div class="reveal">
-            <h3>No Linux</h3>
-            <p>Clique com o botão direito no arquivo, vá em <b>Propriedades</b> e marque <b>Permitir executar como programa</b>. Depois, dois cliques para abrir.</p>
-          </div>
-          <div class="reveal">
-            <h3>Do que você precisa</h3>
-            <p>Duas chaves gratuitas (do YouTube e da Groq). O guia de boas-vindas mostra, passo a passo, como pegar cada uma.</p>
-          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacidade e código aberto -->
+    <section class="section trust-section" id="privacidade" aria-labelledby="privacidade-title">
+      <div class="wrap">
+        <div class="trust">
+          <header class="trust-head">
+            <p class="kicker">Privacidade e código aberto</p>
+            <h2 id="privacidade-title">O que é seu fica com você</h2>
+          </header>
+          <ul class="trust-items">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span><b>Suas chaves e ajustes ficam no seu computador.</b> No Windows, guardados de um jeito que só a sua conta consegue ler.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg><span><b>Suas receitas ficam com você</b>, no computador e no seu Google Drive. Nada é enviado para quem fez o programa.</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span><b>Código aberto e gratuito</b>, para qualquer pessoa ver como funciona.</span></li>
+          </ul>
+          <p class="trust-links">
+            <a href="https://github.com/lkotlarenko/esquematizador/blob/main/PRIVACY.md">Privacidade</a>
+            <a href="https://github.com/lkotlarenko/esquematizador/blob/main/SECURITY.md">Segurança</a>
+            <a href="https://github.com/lkotlarenko/esquematizador">Código no GitHub</a>
+            <a href="https://github.com/lkotlarenko/esquematizador/releases/latest">Novidades da versão</a>
+          </p>
         </div>
       </div>
     </section>
@@ -227,8 +385,11 @@
 
   <footer class="foot">
     <div class="wrap foot-row">
-      <p class="credit">Criado com 💜 pela Elly</p>
-      <p class="links">
+      <div class="foot-brand">
+        <img src="icon.png" alt="" width="28" height="28">
+        <p class="credit">Criado com 💜 pela Elly</p>
+      </div>
+      <p class="foot-links">
         <a href="https://github.com/lkotlarenko/esquematizador">Código-fonte</a>
         <a href="https://github.com/lkotlarenko/esquematizador/blob/main/LICENSE">Licença MIT</a>
         <a href="https://github.com/lkotlarenko/esquematizador/blob/main/PRIVACY.md">Privacidade</a>
