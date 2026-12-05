@@ -3,6 +3,13 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.18.0] — 2026-12-04
+
+- **Site novo, mais bonito e mais fácil de ler.** A página do programa foi toda refeita: logo no começo, o botão certo para baixar no seu computador; depois, os três passos do dia a dia, os destaques do programa, os cartões de download para Windows, Mac e Linux e um resumo de como os seus dados ficam com você. Funciona bem no computador, no tablet e no celular, no modo claro e no escuro. Os avisos sobre o "O Windows protegeu o computador" e sobre o antivírus continuam lá, explicados com calma.
+- **Mais firme por dentro.** O programa passou por uma grande arrumação: partes que não eram mais usadas foram retiradas, partes repetidas viraram uma só, e todo o código das janelas agora é conferido automaticamente a cada mudança. Para você, nada muda no jeito de usar: é só menos chance de algo dar errado.
+- **Janelas ainda mais tranquilas.** Se uma janela for fechada bem no meio de uma mudança, o programa continua desenhando a tela normalmente, sem travar nada.
+- **Explicações mais certinhas.** A página de privacidade agora diz com mais precisão quando as peças para ouvir os vídeos são atualizadas: no máximo a cada 3 dias, e só durante uma busca que precise delas.
+
 ## [3.17.0] — 2026-12-04
 
 - **Ingredientes numa linha, só com os nomes.** A palavra mágica *{ingredientes_linha}* agora traz só o que vai na receita, sem as medidas: em vez de *"250 g de farinha de trigo, 150 ml de leite, 25 g de açúcar"*, fica *"farinha de trigo, leite, açúcar"*. Receitas em partes continuam separadas (*massa: farinha de trigo, leite; recheio: frango, requeijão*). A lista normal de ingredientes não muda e continua com todas as medidas. Quem escreve os nomes é uma inteligência artificial rápida, uma vez só por receita; se a internet falhar, o programa tira as medidas sozinho, e o documento sai do mesmo jeito. Dá para desligar em **Configurações → Inteligência artificial → Tirar medidas da lista de ingredientes em linha**, e a prévia dos modelos mostra na hora como fica.
