@@ -4,27 +4,38 @@ Every shape is an image made once per theme and display scale and used as a 9-sl
 so the classic Tk widgets keep working underneath. Nothing here is redrawn per animation frame.
 """
 
-from PIL import ImageTk
+from typing import Any
+
+from PIL import Image, ImageTk
 
 from receitas.ui import assets
+from receitas.ui.state import AppBase
 
 # ttk paints a rounded box by copying its flat middle tile over and over to fill the widget. On
 # Windows every card is repainted while the list scrolls, and each copy costs: a 200 px middle
 # made scrolling about a third faster than 48 px (3.10 measurements; 2 px was very slow).
 BOX_MIDDLE = 200
 DRAWN_MIDDLE = 16  # the part actually drawn; widening it afterwards is an exact pixel copy
-_DRAWN: dict[tuple[object, ...], object] = {}  # the shapes already drawn, by shape and colours
+_DRAWN: dict[tuple[object, ...], Image.Image] = {}  # the shapes already drawn, by shape and colours
 
 
-class ElementsMixin:
+class ElementsMixin(AppBase):
     """Builds the Pillow-drawn ttk elements (rounded boxes for each state)."""
 
-    def _image(self, pil):
+    def _image(self, pil: Image.Image) -> ImageTk.PhotoImage:
         photo = ImageTk.PhotoImage(pil, master=self.root)
         self._theme_images.append(photo)
         return photo
 
-    def _box(self, fill, parent, radius, outline=None, width=1, middle=None):
+    def _box(
+        self,
+        fill: str,
+        parent: str,
+        radius: float,
+        outline: str | None = None,
+        width: int = 1,
+        middle: int | None = None,
+    ) -> tuple[ImageTk.PhotoImage, int]:
         """A 9-slice rounded box image, with the parent colour baked into the corners.
 
         ttk *tiles* the middle of the image to fill the widget. A roomy middle keeps that
@@ -52,11 +63,21 @@ class ElementsMixin:
         self._box_cache[key] = result = (self._image(img), r + 2)
         return result
 
-    def _element(self, name, states, radius, parent, sticky='nsew', kind=None, middle=None):
+    def _element(
+        self,
+        name: str,
+        states: dict[str, tuple[str, str | None]],
+        radius: float,
+        parent: str,
+        sticky: str = 'nsew',
+        kind: str | None = None,
+        middle: int | None = None,
+    ) -> str:
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
         # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
         element = f'{name}.e{self._theme_generation}' + (f'.{kind}' if kind else '')
-        images = {}
+        images: dict[str, ImageTk.PhotoImage] = {}
+        border = 0
         for spec, (fill, outline) in states.items():
             images[spec], border = self._box(fill, parent, radius, outline, middle=middle)
         default = images.pop('')
@@ -77,8 +98,17 @@ class ElementsMixin:
         return element
 
     def _button_style(
-        self, style, parent, fill, ink, hover, pressed, radius=12, padding=(16, 9), outline=None
-    ):
+        self,
+        style: str,
+        parent: str,
+        fill: str,
+        ink: str,
+        hover: str,
+        pressed: str,
+        radius: float = 12,
+        padding: tuple[float, float] = (16, 9),
+        outline: str | None = None,
+    ) -> None:
         c = self.colors
         element = self._element(
             style,
@@ -123,12 +153,29 @@ class ElementsMixin:
             padding=[('pressed', (x, y + sink, x, y - sink))],
         )
 
-    def _frame_style(self, style, fill, parent, radius, outline=None, padding=16):
+    def _frame_style(
+        self,
+        style: str,
+        fill: str,
+        parent: str,
+        radius: float,
+        outline: str | None = None,
+        padding: float = 16,
+    ) -> None:
         element = self._element(style, {'': (fill, outline)}, radius, parent)
         self.ttk_style.layout(style, [(element, {'sticky': 'nsew'})])
         self.ttk_style.configure(style, padding=self.px(padding), background=fill)
 
-    def _label_box_style(self, style, fill, parent, ink, radius, padding=(10, 4), font=None):
+    def _label_box_style(
+        self,
+        style: str,
+        fill: str,
+        parent: str,
+        ink: str,
+        radius: float,
+        padding: tuple[float, float] = (10, 4),
+        font: Any = None,
+    ) -> None:
         element = self._element(style, {'': (fill, None)}, radius, parent)
         self.ttk_style.layout(
             style,
@@ -155,7 +202,7 @@ class ElementsMixin:
             font=font or self.smallboldfont,
         )
 
-    def _entry_style(self, style, parent):
+    def _entry_style(self, style: str, parent: str) -> None:
         c = self.colors
         element = self._element(
             style,
@@ -194,11 +241,11 @@ class ElementsMixin:
             selectforeground=c['ink'],
         )
 
-    def _switch_style(self, style, parent):
+    def _switch_style(self, style: str, parent: str) -> None:
         c = self.colors
         w, h = self.px(42), self.px(24)
 
-        def img(on, active=False):
+        def img(on: bool, active: bool = False) -> ImageTk.PhotoImage:
             base = assets.rounded(w, h, 0, parent)
             track = c['accent_hover'] if (on and active) else c['accent'] if on else c['switch_off']
             base.alpha_composite(assets.switch(w, h, on, track, track, '#ffffff'))
@@ -236,14 +283,14 @@ class ElementsMixin:
             style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
         )
 
-    def _choice_style(self, style, parent, radio=False):
+    def _choice_style(self, style: str, parent: str, radio: bool = False) -> None:
         """Rounded check boxes and round option buttons (Pillow-drawn once per theme and size)."""
         c = self.colors
         size = self.px(18)
 
         gap = self.px(8)  # room between the box and its text, part of the picture itself
 
-        def img(on, hover=False, disabled=False):
+        def img(on: bool, hover: bool = False, disabled: bool = False) -> ImageTk.PhotoImage:
             base = assets.rounded(size + gap, size, 0, parent)
             fill = c['disabled_bg'] if disabled else c['field']
             accent = c['disabled_ink'] if disabled else c['accent']
@@ -302,7 +349,7 @@ class ElementsMixin:
             style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
         )
 
-    def _combobox_style(self, style, parent):
+    def _combobox_style(self, style: str, parent: str) -> None:
         """A rounded selector with a soft chevron (no square arrow box)."""
         c = self.colors
         field = self._element(
@@ -366,7 +413,7 @@ class ElementsMixin:
             selectforeground=[('!focus', c['ink']), ('focus', c['ink'])],
         )
 
-    def _scrollbar_styles(self, troughs):
+    def _scrollbar_styles(self, troughs: dict[str, str]) -> None:
         """Pill-shaped thumbs; each style's trough takes the colour of what is behind it."""
         c = self.colors
         thick = self.px(8)
@@ -416,7 +463,7 @@ class ElementsMixin:
                     arrowsize=self.px(12),
                 )
 
-    def _progress_style(self, style, parent):
+    def _progress_style(self, style: str, parent: str) -> None:
         c = self.colors
         # Thin bars: a small middle, since the image must not be taller than the bar itself.
         trough = self._element(style + 'T', {'': (c['pale'], None)}, 5, parent, middle=2)

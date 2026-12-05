@@ -5,6 +5,8 @@ Everything is computed from the history on this computer; nothing is sent anywhe
 
 import copy
 import tkinter as tk
+from functools import partial
+from pathlib import Path
 from tkinter import ttk
 
 from receitas.domain import stats
@@ -14,6 +16,7 @@ from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
 from receitas.ui.motion import fade_in
 from receitas.ui.scrolling import ScrollFrame
+from receitas.ui.state import AppBase, Row, window
 
 HOW_WE_COUNT = (
     'Para cada receita, contamos o que levaria para abrir o vídeo, ler ou ouvir '
@@ -22,40 +25,42 @@ HOW_WE_COUNT = (
 )
 
 
-def average(value):
+def average(value: float) -> str:
     """ "2 receitas", "2,5 receitas", "1 receita"."""
     number = f'{value:.1f}'.replace('.', ',').removesuffix(',0')
     return f'{number} receita' + ('' if number == '1' else 's')
 
 
-class StatsMixin:
+class StatsMixin(AppBase):
     """The Estatísticas window (loaded in the background); mixed into ``App``."""
 
     stats_period = 'month'
     stats_by = 'recipe'
+    stats_dialog: tk.Toplevel  # exists once the window has been opened
+    stats_data: dict[str, list[Row]] | None
 
-    def stats_days(self):
+    def stats_days(self) -> dict[str, list[Row]]:
         """Every saved day, with the day on screen taken from memory (its newest version)."""
         today_rows = copy.deepcopy(list(getattr(self, 'rows', None) or []))
         iso = getattr(self, 'iso', None)
         return self.load_stats_days(self.home, iso, today_rows)
 
     @staticmethod
-    def load_stats_days(home, iso, rows):
+    def load_stats_days(home: Path, iso: str | None, rows: list[Row]) -> dict[str, list[Row]]:
         """Read all history files (runs in the background: years of history take a moment)."""
         days = all_days(home)
         if iso:
             days[iso] = rows
         return days
 
-    def stats_window(self):
+    def stats_window(self) -> None:
         if getattr(self, 'stats_dialog', None) and self.stats_dialog.winfo_exists():
             self.stats_dialog.lift()
             return
         px = self.px
         w = tk.Toplevel(self.root)
         self.stats_dialog = w
-        fade_in(self, w)
+        fade_in(window(self), w)
         w.title('Estatísticas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
@@ -73,23 +78,23 @@ class StatsMixin:
         ).pack(anchor='w', pady=(0, px(12)))
         periods = ttk.Frame(outer)
         periods.pack(fill='x', pady=(0, px(14)))
-        self.stats_period_buttons = {}
+        self.stats_period_buttons: dict[str, ttk.Button] = {}
         for key, label in stats.PERIODS:
-            b = ttk.Button(periods, text=label, command=lambda k=key: self.stats_choose(k))
+            b = ttk.Button(periods, text=label, command=partial(self.stats_choose, key))
             b.pack(side='left', padx=(0, px(6)))
             self.stats_period_buttons[key] = b
         by_row = ttk.Frame(outer)
         by_row.pack(fill='x', pady=(0, px(12)))
         ttk.Label(by_row, text='Contar pela:', style='Sub.TLabel').pack(side='left', padx=(0, px(8)))
-        self.stats_by_buttons = {}
+        self.stats_by_buttons: dict[str, ttk.Button] = {}
         for key, label in stats.BY_CHOICES:
-            b = ttk.Button(by_row, text=label, command=lambda k=key: self.stats_choose_by(k), width=0)
+            b = ttk.Button(by_row, text=label, command=partial(self.stats_choose_by, key), width=0)
             b.pack(side='left', padx=(0, px(6)))
             self.stats_by_buttons[key] = b
         bottom = ttk.Frame(outer)
         bottom.pack(side='bottom', fill='x', pady=(px(12), 0))
         ttk.Button(bottom, text='Fechar', style='Primary.TButton', command=w.destroy).pack(side='right')
-        self.stats_scroll = ScrollFrame(outer, self)
+        self.stats_scroll = ScrollFrame(outer, window(self))
         self.stats_scroll.pack(fill='both', expand=True)
         self.stats_body = self.stats_scroll.inner
         w.bind('<Escape>', lambda e: w.destroy())
@@ -98,28 +103,28 @@ class StatsMixin:
         self.stats_render()
         rows = copy.deepcopy(list(getattr(self, 'rows', None) or []))
         run_in_background(
-            self,
+            window(self),
             lambda: self.load_stats_days(self.home, getattr(self, 'iso', None), rows),
             self.stats_loaded,
         )
         w.focus_set()
 
-    def stats_loaded(self, days, error):
+    def stats_loaded(self, days: dict[str, list[Row]] | None, error: BaseException | None) -> None:
         if error is not None:
             days = {}
         self.stats_data = days
         self.stats_render()
 
-    def stats_choose_by(self, by):
+    def stats_choose_by(self, by: str) -> None:
         """Contar pela data da receita (o dia escolhido no programa) ou pela data em que criei."""
         StatsMixin.stats_by = by
         self.stats_render()
 
-    def stats_choose(self, period):
+    def stats_choose(self, period: str) -> None:
         StatsMixin.stats_period = period
         self.stats_render()
 
-    def stats_render(self, animate=True):
+    def stats_render(self, animate: bool = True) -> None:
         if not (getattr(self, 'stats_dialog', None) and self.stats_dialog.winfo_exists()):
             return
         px, c = self.px, self.colors
@@ -148,7 +153,7 @@ class StatsMixin:
             tiles.columnconfigure(col, weight=1, uniform='tile')
         n = summary['recipes']
         first = self._stats_tile(tiles, 0, 'Receitas organizadas', str(n))
-        split = SplitBar(self, first)
+        split = SplitBar(window(self), first)
         split.canvas.pack(fill='x', pady=(px(10), 0))
         split.set(
             [
@@ -204,7 +209,7 @@ class StatsMixin:
             charts, 1, 'Palavras mais comuns nas receitas', words, 'Nenhuma palavra ainda.', animate
         )
 
-    def _stats_tile(self, parent, col, title, value):
+    def _stats_tile(self, parent: tk.Misc, col: int, title: str, value: str) -> ttk.Frame:
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
@@ -212,7 +217,9 @@ class StatsMixin:
         ttk.Label(card, text=value, style='CardStat.TLabel').pack(anchor='w', pady=(px(2), 0))
         return card
 
-    def _stats_chart(self, parent, col, title, items, empty, animate):
+    def _stats_chart(
+        self, parent: tk.Misc, col: int, title: str, items: list[tuple[str, int]], empty: str, animate: bool
+    ) -> RankedBars | None:
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
@@ -222,21 +229,21 @@ class StatsMixin:
             return None
         hint = tk.StringVar(master=card, value='Clique numa barra para ver essas receitas.')
 
-        def hover(label, count):
+        def hover(label: str | None, count: int) -> None:
             hint.set(
                 f'{label}: {plural(count, "receita", "receitas")}. Clique para ver.'
                 if label
                 else 'Clique numa barra para ver essas receitas.'
             )
 
-        chart = RankedBars(self, card, on_click=self.stats_open_search, on_hover=hover)
+        chart = RankedBars(window(self), card, on_click=self.stats_open_search, on_hover=hover)
         chart.canvas.pack(fill='x')
         ttk.Label(card, textvariable=hint, style='CardSmall.TLabel').pack(anchor='w', pady=(px(8), 0))
         chart.set(items, animate=animate)
         chart.hint = hint
         return chart
 
-    def _stats_empty(self):
+    def _stats_empty(self) -> None:
         px = self.px
         box = self.card(self.stats_body, 'Card.TFrame')
         box.configure(height=px(320))
@@ -258,7 +265,7 @@ class StatsMixin:
             style='CardSub.TLabel',
             justify='center',
         ).pack()
-        if self.stats_period != 'all' and stats.summarize(self.stats_data, 'all')['recipes']:
+        if self.stats_period != 'all' and stats.summarize(self.stats_data or {}, 'all')['recipes']:
             ttk.Button(
                 inner,
                 text='Ver todo o período',
@@ -266,7 +273,7 @@ class StatsMixin:
                 command=lambda: self.stats_choose('all'),
             ).pack(pady=(px(14), 0))
 
-    def stats_open_search(self, text):
+    def stats_open_search(self, text: str) -> None:
         self.search_window()
         if getattr(self, 'search_dialog', None) and self.search_dialog.winfo_exists():
             self.search_query.set(text)

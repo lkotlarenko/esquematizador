@@ -1,9 +1,13 @@
 """The welcome guide: a calm, scrollable, step-by-step setup. No network on Tk's thread."""
 
+from __future__ import annotations
+
 import os
 import tkinter as tk
+from functools import partial
 from pathlib import Path
 from tkinter import filedialog, ttk
+from typing import TYPE_CHECKING
 
 from receitas.config.store import KEY_NAMES
 from receitas.config.validation import (
@@ -26,6 +30,9 @@ from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard.steps import BUILDERS
 
+if TYPE_CHECKING:
+    from receitas.ui.app import App
+
 TITLES = [
     'Boas-vindas',
     'Seu nome e sua divulgação',
@@ -37,7 +44,7 @@ TITLES = [
 ]
 
 
-def on_site(label):
+def on_site(label: str) -> str:
     """Text exactly as it appears on another website, kept word for word so it can be found there."""
     return label
 
@@ -45,11 +52,11 @@ def on_site(label):
 class SetupWizard:
     """The welcome guide: name, the two keys, the folder; nothing is saved until the end."""
 
-    def __init__(self, app, first=False, start=0):
+    def __init__(self, app: App, first: bool = False, start: int = 0) -> None:
         self.app = app
         self.first = first
         self.index = max(0, min(start, len(TITLES) - 1))
-        self.tested = {}
+        self.tested: dict[str, str] = {}
         self.pending = False
         self.closed = False
         px = app.px
@@ -92,7 +99,7 @@ class SetupWizard:
             for k in KEY_NAMES
         }
         for k, v in self.keys.items():
-            v.trace_add('write', lambda *_, k=k: self.changed(k))
+            v.trace_add('write', partial(self._key_edited, k))
         outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
         header = ttk.Frame(outer)
@@ -125,22 +132,22 @@ class SetupWizard:
         )
         # Each step is built once and kept (rebuilding every control on each step was slow on
         # Windows); ``self.body`` is the step being shown, where the building helpers add things.
-        self.pages = {}
-        self.key_buttons = {}
+        self.pages: dict[int, ttk.Frame] = {}
+        self.key_buttons: dict[int, ttk.Button] = {}
         self.body = self.content
         self.canvas.bind('<Configure>', self.resize)
-        self.labels = []
+        self.labels: list[ttk.Label] = []
         self.show()
         self.bind_wheel(self.canvas, recursive=False)
 
     # --- building blocks -----------------------------------------------------------
-    def resize(self, e):
+    def resize(self, e: tk.Event) -> None:
         self.canvas.itemconfigure(self.item, width=e.width)
         self.labels = [label for label in self.labels if label.winfo_exists()]
         for label in self.labels:
             label.configure(wraplength=max(200, e.width - 30))
 
-    def text(self, s, style='TLabel', pady=(2, 8)):
+    def text(self, s: str, style: str = 'TLabel', pady: tuple[int, int] = (2, 8)) -> ttk.Label:
         label = ttk.Label(
             self.body,
             text=s,
@@ -152,7 +159,7 @@ class SetupWizard:
         self.labels.append(label)
         return label
 
-    def step(self, number, s):
+    def step(self, number: int, s: str) -> None:
         row = ttk.Frame(self.body)
         row.pack(fill='x', pady=(self.app.px(6), self.app.px(4)))
         badge = ttk.Label(row, text=str(number), style='Badge.working.TLabel', width=2, anchor='center')
@@ -161,15 +168,15 @@ class SetupWizard:
         label.pack(side='left', fill='x')
         self.labels.append(label)
 
-    def link(self, label, key):
+    def link(self, label: str, key: str) -> None:
         ttk.Button(
             self.body, text=label + '  ↗', style='Link.TButton', command=lambda: self.browser(LINKS[key])
         ).pack(anchor='w', pady=(0, self.app.px(4)), padx=(self.app.px(30), 0))
 
-    def browser(self, url):
+    def browser(self, url: str) -> None:
         self.app.open_link(url)
 
-    def field(self, label, var, folder=False):
+    def field(self, label: str, var: tk.StringVar, folder: bool = False) -> None:
         self.text(label, 'Section.TLabel', pady=(self.app.px(10), self.app.px(4)))
         row = ttk.Frame(self.body)
         row.pack(fill='x', pady=(0, self.app.px(6)))
@@ -179,14 +186,14 @@ class SetupWizard:
                 side='right', padx=(self.app.px(8), 0)
             )
 
-    def choose(self, var):
+    def choose(self, var: tk.StringVar) -> None:
         p = filedialog.askdirectory(
             parent=self.w, initialdir=var.get() if Path(var.get()).is_dir() else str(Path.home())
         )
         if p:
             var.set(p)
 
-    def diagram(self, steps):
+    def diagram(self, steps: list[str]) -> None:
         # A simple drawn illustration of the steps (not a picture of a website that may change).
         app = self.app
         c = app.colors
@@ -195,7 +202,7 @@ class SetupWizard:
         cv = tk.Canvas(self.body, height=height, highlightthickness=0, bg=c['bg'], takefocus=0)
         cv.pack(fill='x', pady=(0, app.px(10)))
 
-        def draw(e):
+        def draw(e: tk.Event) -> None:
             cv.delete('all')
             n = len(steps)
             cell = (e.width - 12) / n
@@ -220,7 +227,7 @@ class SetupWizard:
 
         cv.bind('<Configure>', draw)
 
-    def refresh_social(self):
+    def refresh_social(self) -> None:
         handle = self.social['social_handle'].get().strip()
         self.social_preview.set(
             self.social['social_text'].get().replace('$SocialHandle$', handle).replace('{perfil}', handle)
@@ -228,7 +235,7 @@ class SetupWizard:
             else '(sem divulgação nos documentos)'
         )
 
-    def brand_settings(self):
+    def brand_settings(self) -> dict[str, str]:
         values = {k: v.get().strip() for k, v in self.social.items()}
         try:
             validate_options(values)
@@ -236,7 +243,10 @@ class SetupWizard:
             raise SetupError(str(exc)) from None
         return values
 
-    def changed(self, k):
+    def _key_edited(self, k: str, *_: object) -> None:
+        self.changed(k)
+
+    def changed(self, k: str) -> None:
         self.tested.pop(k, None)
         self.messages[k].set(
             'Chave mudou. Clique em Testar para conferir.'
@@ -245,7 +255,7 @@ class SetupWizard:
         )
 
     # --- key pages ---------------------------------------------------------------
-    def key_page(self, k):
+    def key_page(self, k: str) -> None:
         google = k == KEY_NAMES[0]
         if google:
             self.text(
@@ -314,7 +324,7 @@ class SetupWizard:
             'Small.TLabel',
         )
 
-    def test(self, k):
+    def test(self, k: str) -> None:
         if self.pending:
             return
         try:
@@ -333,18 +343,18 @@ class SetupWizard:
         self.testbtn.configure(state='disabled')
         self.messages[k].set('Testando… um instantinho.')
 
-        def done(result, error):
+        def done(result: tuple[bool, str] | None, error: BaseException | None) -> None:
             if error is not None:
                 result = (False, 'Não deu para testar agora. Tente de novo em instantes.')
             self.tested_answer(k, key, result)
 
         run_in_background(self.app, lambda: probe_key(k, key, models), done, poll_ms=100)
 
-    def tested_answer(self, k, key, result):
+    def tested_answer(self, k: str, key: str, result: tuple[bool, str] | None) -> None:
         """The key test came back (on the Tk thread)."""
         if self.closed:
             return
-        ok, msg = result
+        ok, msg = result or (False, 'Não deu para testar agora. Tente de novo em instantes.')
         self.pending = False
         if key == self.keys[k].get().strip():
             self.messages[k].set(msg)
@@ -356,11 +366,11 @@ class SetupWizard:
             self.testbtn.configure(state='normal')
 
     # --- pages ----------------------------------------------------------------------
-    def show(self):
+    def show(self) -> None:
         i = self.index
         last = len(TITLES) - 1
-        for page in self.pages.values():
-            page.pack_forget()
+        for shown in self.pages.values():
+            shown.pack_forget()
         if i == last and i in self.pages:  # the summary always shows the latest choices
             self.pages.pop(i).destroy()
         page = self.pages.get(i)
@@ -384,7 +394,7 @@ class SetupWizard:
         self.canvas.yview_moveto(0)
         self.bind_wheel(self.body)
 
-    def bind_wheel(self, widget, recursive=True):
+    def bind_wheel(self, widget: tk.Misc, recursive: bool = True) -> None:
         scrolling.register(self.canvas, self.app.px(24))  # the app-wide wheel scrolls this page
         if isinstance(widget, (ttk.Entry, ttk.Button, ttk.Checkbutton, ttk.Radiobutton)):
             widget.bind('<FocusIn>', lambda e: self.reveal(e.widget))
@@ -392,7 +402,7 @@ class SetupWizard:
             for child in widget.winfo_children():
                 self.bind_wheel(child)
 
-    def reveal(self, widget):
+    def reveal(self, widget: tk.Misc) -> None:
         self.canvas.update_idletasks()
         total = max(1, self.content.winfo_height())
         top = widget.winfo_rooty() - self.content.winfo_rooty()
@@ -403,10 +413,10 @@ class SetupWizard:
         elif bottom > end * total:
             self.canvas.yview_moveto(max(0, (bottom - self.canvas.winfo_height() + 8) / total))
 
-    def warn(self, title, message):
+    def warn(self, title: str, message: str) -> None:
         feedback.choose(self.app, title, message, [('Entendi', True, 'primary')], icon='alert')
 
-    def move(self, d):
+    def move(self, d: int) -> None:
         if self.index == len(TITLES) - 1 and d > 0:
             self.finish()
             return
@@ -420,7 +430,7 @@ class SetupWizard:
         self.index = max(0, self.index + d)
         self.show()
 
-    def finish(self, then_templates=False):
+    def finish(self, then_templates: bool = False) -> None:
         if self.pending:
             self.warn('Só um instantinho', 'Espere o teste da chave terminar.')
             return
@@ -485,7 +495,7 @@ class SetupWizard:
             # The editor opens on top of the main window, with the step-by-step tour.
             self.app.root.after(300, lambda: self.app.template_editor(tutorial=True))
 
-    def cancel(self):
+    def cancel(self) -> None:
         if feedback.ask(
             self.app,
             'Fazer isso depois?',
@@ -495,7 +505,7 @@ class SetupWizard:
         ):
             self.w.destroy()
 
-    def destroyed(self, e):
+    def destroyed(self, e: tk.Event) -> None:
         if e.widget is not self.w:
             return
         self.closed = True

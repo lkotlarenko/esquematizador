@@ -37,11 +37,6 @@ from receitas.ui.rowlist import RowList
 from receitas.ui.steady import SteadyText, on_width
 
 
-def options_from_text(text: str) -> list[str]:
-    """One option per line (empty lines ignored)."""
-    return [line.strip() for line in text.split('\n') if line.strip()][:MAX_OPTIONS]
-
-
 def rename_everywhere(library: TemplateLibrary, old: str, new: str) -> int:
     """Use the new name in all her templates (the built-in one has no variables). Returns how many."""
     changed = 0
@@ -300,12 +295,13 @@ class VariablesWindow:
 
     def show_form(self) -> None:
         """Fill the right side with the chosen variable (or explain how to start)."""
-        has = self.index is not None and self.index < len(self.variables)
+        index = self.index
+        var = self.variables[index] if index is not None and index < len(self.variables) else None
+        has = var is not None
         state = 'normal' if has else 'disabled'
         for button in (self.save_button, self.rename_button, self.delete_button, self.add_button):
             button.configure(state=state)
-        if has:
-            var = self.variables[self.index]  # type: ignore[index]
+        if var is not None:
             self.name_text.set('{' + var['name'] + '}')
             self.set_options(var['options'] or [''])
             self.mode.set(var['mode'])

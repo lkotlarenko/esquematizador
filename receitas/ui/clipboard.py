@@ -8,10 +8,12 @@ paste box, or turned down before are offered. Adding never starts a search by it
 
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 from receitas.domain.clipboard import MAX_CHARS, fingerprint, message, new_recipes
 from receitas.domain.parsing import parse_email
 from receitas.storage.files import atomic_json, read_json
+from receitas.ui.state import AppBase, Row
 
 STATE = 'area-de-transferencia.json'
 
@@ -19,11 +21,11 @@ STATE = 'area-de-transferencia.json'
 MAX_DISMISSED = 500
 
 
-class ClipboardMixin:
+class ClipboardMixin(AppBase):
     """Notices recipe links copied elsewhere and offers to add them; mixed into ``App``."""
 
     # --- state -----------------------------------------------------------------
-    def clip_state(self):
+    def clip_state(self) -> dict[str, Any]:
         if not hasattr(self, '_clip'):
             try:
                 data = read_json(self.home / STATE, {})
@@ -38,18 +40,18 @@ class ClipboardMixin:
             }
         return self._clip
 
-    def save_clip_state(self):
+    def save_clip_state(self) -> None:
         try:
             atomic_json(self.home / STATE, self.clip_state())
         except OSError:
             pass  # only a convenience
 
     # --- building ----------------------------------------------------------------
-    def build_clipboard_card(self, parent):
+    def build_clipboard_card(self, parent: tk.Misc) -> None:
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         self.clip_card = card
-        self.clip_offer = []
+        self.clip_offer: list[Row] = []
         self.clip_icon = ttk.Label(card, style='Card.TLabel')
         self.clip_icon.pack(side='left', padx=(0, px(14)))
         self.clip_text = tk.StringVar(master=self.root)
@@ -65,26 +67,26 @@ class ClipboardMixin:
         )
         self.clip_add.pack(side='right', padx=(px(8), 0))
 
-    def watch_clipboard(self):
+    def watch_clipboard(self) -> None:
         """Startup check, then one check each time the window becomes active again."""
         self._clip_away = False
-        self._clip_job = None
+        self._clip_job: str | None = None
         self.root.bind('<FocusOut>', self._clip_focus_out, add='+')
         self.root.bind('<FocusIn>', self._clip_focus_in, add='+')
         self.root.after(1200, self.check_clipboard)
 
-    def _clip_focus_out(self, _event=None):
+    def _clip_focus_out(self, _event: object = None) -> None:
         # Focus moving between our own widgets also sends FocusOut; only "nothing of ours has
         # focus" means the person went to another program.
         self.root.after_idle(lambda: setattr(self, '_clip_away', self._focus_owner() is None))
 
-    def _focus_owner(self):
+    def _focus_owner(self) -> tk.Misc | None:
         try:
             return self.root.focus_get()
         except (KeyError, tk.TclError):
             return None
 
-    def _clip_focus_in(self, _event=None):
+    def _clip_focus_in(self, _event: object = None) -> None:
         if not getattr(self, '_clip_away', False):
             return
         self._clip_away = False
@@ -93,13 +95,13 @@ class ClipboardMixin:
         self._clip_job = self.root.after(400, self.check_clipboard)
 
     # --- checking ----------------------------------------------------------------
-    def read_clipboard(self):
+    def read_clipboard(self) -> str:
         try:
             return self.root.clipboard_get()[:MAX_CHARS]
         except tk.TclError:
             return ''  # empty clipboard, an image, a file…
 
-    def known_ids(self):
+    def known_ids(self) -> set[str]:
         ids = {r['id'] for r in self.rows}
         try:
             pasted, _ = parse_email(self.input.get('1.0', 'end-1c'))
@@ -107,7 +109,7 @@ class ClipboardMixin:
             pasted = []
         return ids | {r['id'] for r in pasted}
 
-    def check_clipboard(self):
+    def check_clipboard(self) -> int:
         """Returns how many new recipes were offered (0 when nothing to do)."""
         self._clip_job = None
         if not self.settings.get('clipboard_check', True) or self.busy or getattr(self, 'closed', False):
@@ -135,7 +137,7 @@ class ClipboardMixin:
         self.update_view()
         return len(fresh)
 
-    def accept_clipboard(self):
+    def accept_clipboard(self) -> None:
         """Put the links in the paste box, like a paste. The search waits for her click."""
         fresh, self.clip_offer = self.clip_offer, []
         if fresh:
@@ -153,7 +155,7 @@ class ClipboardMixin:
             )
         self.update_view()
 
-    def dismiss_clipboard(self):
+    def dismiss_clipboard(self) -> None:
         state = self.clip_state()
         state['dismissed'] = (state['dismissed'] + [r['id'] for r in self.clip_offer])[-MAX_DISMISSED:]
         self.save_clip_state()

@@ -60,7 +60,10 @@ def batched(widget: tk.Misc, user32: Any = None) -> Iterator[None]:
         yield
         if outermost:
             # Tk lays out and draws on its idle passes: run them while painting is held.
-            widget.update_idletasks()
+            try:
+                widget.update_idletasks()
+            except tk.TclError:
+                pass  # the window closed inside the block: nothing left to lay out
     finally:
         _held[handle] -= 1
         if _held[handle] <= 0:

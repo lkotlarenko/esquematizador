@@ -5,16 +5,18 @@ The side navigation, the window itself and saving; each page is built by a ``tab
 import os
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 from receitas.config.validation import NAME_REQUIRED, SetupError, save_configuration
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback, present, scrolling
 from receitas.ui.redraw import batched
-from receitas.ui.settings.form import form_helpers
+from receitas.ui.settings.form import SettingsPage, form_helpers
 from receitas.ui.settings.tabs_about import tab_credits
 from receitas.ui.settings.tabs_ai import tab_advanced, tab_ai
 from receitas.ui.settings.tabs_connections import tab_drive, tab_keys, tab_updates
 from receitas.ui.settings.tabs_everyday import tab_appearance, tab_documents, tab_routine
+from receitas.ui.state import AppBase, window
 from receitas.ui.steady import on_width
 from receitas.ui.theme import safe_grab
 
@@ -38,17 +40,16 @@ LOOK_KEYS = ('theme', 'font_size', 'high_contrast', 'seasonal_themes_off')
 class SideNav(ttk.Frame):
     """A calm vertical list of sections (instead of crowded tabs)."""
 
-    def __init__(self, parent, app, on_change=None):
+    def __init__(self, parent: tk.Misc, app: Any) -> None:
         super().__init__(parent)
         self.app = app
-        self.buttons = []
-        self.pages = []
-        self.labels = []
+        self.buttons: list[ttk.Button] = []
+        self.pages: list[ttk.Frame] = []
+        self.labels: list[str] = []
         self.current = 0
-        self.on_change = on_change
         self.host = ttk.Frame(parent)
 
-    def add(self, page, text):
+    def add(self, page: ttk.Frame, text: str) -> None:
         index = len(self.pages)
         b = ttk.Button(self, text=text, style='Nav.TButton', command=lambda: self.select(index))
         b.pack(fill='x', pady=(0, self.app.px(2)))
@@ -58,14 +59,14 @@ class SideNav(ttk.Frame):
         if index == 0:
             self.select(0)
 
-    def select(self, index=None):
+    def select(self, index: int | None = None) -> int:
         """Show a section by index; without arguments, return the current section index."""
         if index is None:
             return self.current
         with batched(self.host.winfo_toplevel()):  # one repaint on Windows
             return self._select(index)
 
-    def _select(self, index):
+    def _select(self, index: int) -> int:
         self.current = index
         # Only what changes is touched (two buttons, two pages): restyling every button and
         # packing the page again made Windows repaint the whole window on each click.
@@ -82,7 +83,7 @@ class SideNav(ttk.Frame):
             self.pages[index].pack(fill='both', expand=True)
         return index
 
-    def tab(self, index, _option='text'):
+    def tab(self, index: int, _option: str = 'text') -> str:
         """ttk.Notebook-style access to a tab's label (only the text is kept)."""
         return self.labels[index]
 
@@ -101,10 +102,10 @@ TAB_BUILDERS = {
 assert list(TAB_BUILDERS) == [key for key, _ in TABS]
 
 
-class SettingsMixin:
+class SettingsMixin(AppBase):
     """Configurações; mixed into ``App``."""
 
-    def settings_window(self, tab=None):
+    def settings_window(self, tab: str | None = None) -> None:
         if self.busy:
             return
         if getattr(self, 'intro_dialog', None) and self.intro_dialog.winfo_exists():
@@ -138,10 +139,10 @@ class SettingsMixin:
         tabs.host.pack(side='left', fill='both', expand=True)
         self.settings_tabs = tabs
         wrap = px(560)
-        pages = {}
-        form = None
+        pages: dict[str, SettingsPage] = {}
+        form: Any = None
 
-        def page(key, label):
+        def page(key: str, label: str) -> SettingsPage:
             shell = self.card(tabs.host, 'Card.TFrame', padding=px(4))
             tabs.add(shell, label)
             canvas = tk.Canvas(shell, bg=c['surface'], highlightthickness=0)
@@ -151,12 +152,12 @@ class SettingsMixin:
             bar.pack(side='right', fill='y')
             canvas.pack(side='left', fill='both', expand=True)
             canvas.configure(yscrollcommand=bar.set)
-            content = ttk.Frame(canvas, style='Surface.TFrame', padding=(px(22), px(18), px(22), px(20)))
-            content.settings_page = True  # the texts inside wrap to this page's width (form.rewrap)
+            # The texts inside wrap to this page's width (form.rewrap).
+            content = SettingsPage(canvas, style='Surface.TFrame', padding=(px(22), px(18), px(22), px(20)))
             item = canvas.create_window((0, 0), window=content, anchor='nw')
             content.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
 
-            def fit(width, content=content, item=item, canvas=canvas):
+            def fit(width: int) -> None:
                 canvas.itemconfigure(item, width=width)
                 if form is not None:
                     form.rewrap(content, width)
@@ -170,17 +171,18 @@ class SettingsMixin:
         for key, label in TABS:
             page(key, label)
         if tab is not None:
-            index = next((i for i, (key, _) in enumerate(TABS) if key == tab), tab)
-            tabs.select(index)
-        vals = {}
+            index = next((i for i, (key, _) in enumerate(TABS) if key == tab), None)
+            if index is not None:
+                tabs.select(index)
+        vals: dict[str, Any] = {}
         self.settings_form_vals = vals  # the open window's fields (tests read them)
         form = form_helpers(self, w, wrap, vals)
-        extras = {}
+        extras: dict[str, Any] = {}
         for key, build in TAB_BUILDERS.items():
             extras.update(build(self, form, pages[key]) or {})
         prompt, modevar = extras['prompt'], extras['modevar']
 
-        def save():
+        def save() -> None:
             settings = dict(self.settings)
             settings.update({k: v.get() for k, v in vals.items() if k in settings})
             settings.update(
@@ -190,7 +192,7 @@ class SettingsMixin:
             )
             if not settings['output'].strip():
                 feedback.choose(
-                    self,
+                    window(self),
                     'Falta a pasta',
                     'Escolha a pasta onde os documentos vão ficar (aba Rotina).',
                     [('Entendi', True, 'primary')],
@@ -198,11 +200,13 @@ class SettingsMixin:
                 return
             if not settings['author'].strip():
                 tabs.select(next(i for i, (key, _) in enumerate(TABS) if key == 'appearance'))
-                feedback.choose(self, 'Falta o seu nome', NAME_REQUIRED, [('Entendi', True, 'primary')])
+                feedback.choose(
+                    window(self), 'Falta o seu nome', NAME_REQUIRED, [('Entendi', True, 'primary')]
+                )
                 return
             if not settings['prompt'].strip():
                 feedback.choose(
-                    self,
+                    window(self),
                     'Confira a aba Avançado',
                     'As instruções da leitura não podem ficar vazias. '
                     'Se tiver dúvida, clique em "Voltar instruções ao padrão".',
@@ -222,12 +226,12 @@ class SettingsMixin:
                 save_configuration(self, settings, keys)
             except SetupError as exc:
                 feedback.choose(
-                    self, 'Confira os dados', str(exc), [('Entendi', True, 'primary')], icon='alert'
+                    window(self), 'Confira os dados', str(exc), [('Entendi', True, 'primary')], icon='alert'
                 )
                 return
             except OSError as exc:
                 diagnostic(self.home, exc, 'configurações')
-                feedback.show_error(self, 'disk')
+                feedback.show_error(window(self), 'disk')
                 return
             w.destroy()
             self.thumbs.enabled = settings['show_thumbnails'] and not os.environ.get('ESQUEMATIZADOR_OFFLINE')

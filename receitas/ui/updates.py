@@ -5,7 +5,9 @@ import sys
 import threading
 import tkinter as tk
 from datetime import datetime, timedelta
+from pathlib import Path
 from tkinter import ttk
+from typing import TYPE_CHECKING, Any
 
 from receitas import __version__
 from receitas.errors import RETRY, AppError
@@ -13,29 +15,35 @@ from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
 from receitas.ui.motion import fade_in
+from receitas.ui.state import AppBase, window
 from receitas.update import RELEASES_PAGE, installer
-from receitas.update.release import latest_release
+from receitas.update.release import Release, latest_release
 from receitas.update.version import is_newer
+
+if TYPE_CHECKING:
+    from receitas.ui.app import App
 
 CHECK_EVERY = timedelta(hours=20)
 SNOOZE = timedelta(days=1)
 
 
-class UpdatesMixin:
+class UpdatesMixin(AppBase):
     """Checking for, offering and installing updates; mixed into ``App``."""
 
+    update_dialog: 'UpdateDialog | None' = None
+
     # --- state -------------------------------------------------------------
-    def update_state_path(self):
+    def update_state_path(self) -> Path:
         return self.home / 'update-state.json'
 
-    def update_state(self):
+    def update_state(self) -> dict[str, Any]:
         try:
             data = json.loads(self.update_state_path().read_text(encoding='utf-8'))
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
 
-    def save_update_state(self, **changes):
+    def save_update_state(self, **changes: Any) -> dict[str, Any]:
         state = dict(self.update_state(), **changes)
         try:
             atomic_json(self.update_state_path(), state)
@@ -43,7 +51,7 @@ class UpdatesMixin:
             diagnostic(self.home, exc, 'estado de atualização')
         return state
 
-    def update_check_due(self, now=None):
+    def update_check_due(self, now: datetime | None = None) -> bool:
         now = now or datetime.now()
         last = self.update_state().get('last_check')
         try:
@@ -51,7 +59,7 @@ class UpdatesMixin:
         except ValueError:
             return True
 
-    def snoozed(self, version, now=None):
+    def snoozed(self, version: str, now: datetime | None = None) -> bool:
         state = self.update_state()
         if state.get('snoozed_version') != version:
             return False
@@ -61,7 +69,7 @@ class UpdatesMixin:
             return False
 
     # --- checking ------------------------------------------------------------
-    def schedule_update_check(self, delay_ms=5000):
+    def schedule_update_check(self, delay_ms: int = 5000) -> bool:
         """Called once at startup: check quietly in the background, at most once a day."""
         installer.prune_downloads(installer.cache_dir())
         installer.prune_downloads(self.home / 'atualizacao')  # where versions before 3.11 downloaded
@@ -72,12 +80,12 @@ class UpdatesMixin:
         self.root.after(delay_ms, lambda: self.start_update_check(manual=False))
         return True
 
-    def start_update_check(self, manual=True):
+    def start_update_check(self, manual: bool = True) -> None:
         if getattr(self, 'update_checking', False):
             return
         self.update_checking = True
 
-        def run():
+        def run() -> None:
             try:
                 release = latest_release()
                 self.events.put(('update_checked', {'release': release, 'manual': manual}))
@@ -89,7 +97,7 @@ class UpdatesMixin:
 
         threading.Thread(target=run, daemon=True).start()
 
-    def check_updates_now(self):
+    def check_updates_now(self) -> None:
         if not installer.is_packaged():
             if installer.install_kind() == 'source':
                 message = (
@@ -107,7 +115,7 @@ class UpdatesMixin:
         self.toast('Procurando atualizações…', 'info')
         self.start_update_check(manual=True)
 
-    def on_update_event(self, kind, data):
+    def on_update_event(self, kind: str, data: Any) -> None:
         if kind == 'update_checked':
             self.update_checking = False
             self.save_update_state(last_check=datetime.now().isoformat(timespec='seconds'))
@@ -120,7 +128,7 @@ class UpdatesMixin:
         elif kind == 'update_check_failed':
             self.update_checking = False
             if data['manual']:
-                feedback.show_error(self, data['error'], actions={RETRY: self.check_updates_now})
+                feedback.show_error(window(self), data['error'], actions={RETRY: self.check_updates_now})
         elif kind == 'update_progress':
             dialog = getattr(self, 'update_dialog', None)
             if dialog:
@@ -134,9 +142,9 @@ class UpdatesMixin:
             if getattr(data, 'detail', '') == 'cancelled by user':
                 self.toast('Atualização cancelada. Nada foi alterado.', 'info')
             else:
-                feedback.show_error(self, data, actions={RETRY: self.check_updates_now})
+                feedback.show_error(window(self), data, actions={RETRY: self.check_updates_now})
 
-    def report_failed_update(self, argv=None):
+    def report_failed_update(self, argv: list[str] | None = None) -> bool:
         """Reopened by the Windows installer after an update could not be completed."""
         argv = sys.argv if argv is None else argv
         if installer.UPDATE_CANCELLED_FLAG in argv:
@@ -159,7 +167,7 @@ class UpdatesMixin:
         self.root.after(
             700,
             lambda: feedback.show_error(
-                self,
+                window(self),
                 AppError(
                     'update_failed', detail=f'instalador terminou com código {code}; registro: {log.name}'
                 ),
@@ -168,16 +176,16 @@ class UpdatesMixin:
         )
         return True
 
-    def show_update(self, release):
-        dialog = getattr(self, 'update_dialog', None)
+    def show_update(self, release: Release) -> 'UpdateDialog':
+        dialog = self.update_dialog
         if dialog and dialog.window.winfo_exists():
             dialog.window.lift()
             return dialog
-        self.update_dialog = UpdateDialog(self, release)
+        self.update_dialog = UpdateDialog(window(self), release)
         return self.update_dialog
 
     # --- installing --------------------------------------------------------------
-    def begin_update(self, release):
+    def begin_update(self, release: Release) -> bool:
         if self.busy:
             self.inform('Espere um pouquinho', 'Termine ou pause a busca de receitas antes de atualizar.')
             return False
@@ -193,7 +201,7 @@ class UpdatesMixin:
         )
         self.update_installer = work
 
-        def run():
+        def run() -> None:
             try:
                 staging = work.prepare()
                 self.events.put(('update_ready', staging))
@@ -206,7 +214,7 @@ class UpdatesMixin:
         threading.Thread(target=run, daemon=True).start()
         return True
 
-    def finish_update(self, staging):
+    def finish_update(self, staging: Path) -> None:
         """New version is ready: save everything, hand over to the installer, and close."""
         self.save_draft()
         try:
@@ -227,7 +235,7 @@ class UpdatesMixin:
 class UpdateDialog:
     """The "Atualização encontrada" window: what changed, then the download with progress."""
 
-    def __init__(self, app, release):
+    def __init__(self, app: 'App', release: Release) -> None:
         self.app = app
         self.release = release
         px = app.px
@@ -290,26 +298,26 @@ class UpdateDialog:
         feedback._show_centered(app, w)
         self.now_btn.focus_set()
 
-    def start(self):
+    def start(self) -> None:
         if not self.app.begin_update(self.release):
             return
         self.now_btn.configure(state='disabled')
         self.later_btn.configure(text='Cancelar', command=self.cancel)
         self.progress_box.pack(fill='x', pady=(self.app.px(16), 0))
 
-    def set_progress(self, fraction, text):
+    def set_progress(self, fraction: float, text: str) -> None:
         if self.window.winfo_exists():
             self.progress['value'] = fraction
             self.progress_text.set(text)
 
-    def cancel(self):
+    def cancel(self) -> None:
         cancel = getattr(self.app, 'update_cancel', None)
         if cancel is not None:
             cancel.set()
         self.later_btn.configure(state='disabled')
         self.progress_text.set('Cancelando…')
 
-    def later(self):
+    def later(self) -> None:
         if self.now_btn.instate(['disabled']):
             self.cancel()
             return
@@ -319,7 +327,7 @@ class UpdateDialog:
         )
         self.close()
 
-    def close(self):
+    def close(self) -> None:
         if self.window.winfo_exists():
             self.window.destroy()
         self.app.update_dialog = None

@@ -31,6 +31,8 @@ class RankedBars:
     clicking calls ``on_click(label)``.
     """
 
+    hint: tk.StringVar | None = None  # the line under the chart, when the window shows one
+
     ROW = 32
     BAR = 14
 
@@ -157,7 +159,7 @@ class SplitBar:
             return
         width = max(c.winfo_width(), px(120))
         bar, gap = px(10), px(2)
-        x = 0
+        x: float = 0
         fills = (colors['chart_a'], colors['chart_b'])
         shown = [(n, text, fill) for (n, text), fill in zip(self.parts, fills, strict=False) if n]
         for i, (n, _, fill) in enumerate(shown):

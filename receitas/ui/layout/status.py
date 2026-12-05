@@ -4,19 +4,20 @@ import tkinter as tk
 from tkinter import ttk
 
 from receitas.ui.charts import ProgressBar, Spinner
+from receitas.ui.state import AppBase, window
 
 
-class StatusMixin:
+class StatusMixin(AppBase):
     """The cards above the list: progress while recipes are fetched, the summary after, and the first-day welcome."""
 
     # --- progress and summary ---------------------------------------------
-    def _build_progress(self, parent):
+    def _build_progress(self, parent: tk.Misc) -> None:
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         self.progress_card = card
         top = ttk.Frame(card, style='Surface.TFrame')
         top.pack(fill='x')
-        self.progress_icon = Spinner(top, self)
+        self.progress_icon = Spinner(top, window(self))
         self.progress_icon.pack(side='left', padx=(0, px(12)))
         texts = ttk.Frame(top, style='Surface.TFrame')
         texts.pack(side='left', fill='x', expand=True)
@@ -28,10 +29,10 @@ class StatusMixin:
             top, text='Pausar', style='Card.TButton', compound='left', command=self.pause
         )
         self.stopbtn.pack(side='right')
-        self.progress = ProgressBar(card, self)
+        self.progress = ProgressBar(card, window(self))
         self.progress.pack(fill='x', pady=(px(14), 0))
 
-    def _build_summary(self, parent):
+    def _build_summary(self, parent: tk.Misc) -> None:
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         self.summary_card = card
@@ -56,7 +57,7 @@ class StatusMixin:
         self.summary_resend_btn = ttk.Button(card, style='CardPrimary.TButton', command=self.reupload)
 
     # --- list + review panel ---------------------------------------------
-    def _build_welcome(self, parent):
+    def _build_welcome(self, parent: tk.Misc) -> None:
         """Empty day: three calm steps instead of a blank screen."""
         px = self.px
         self.welcome = ttk.Frame(parent)
@@ -65,9 +66,9 @@ class StatusMixin:
             ('sparkle', '2. Cole aqui', 'Ou deixe que eu aviso quando você copiar links de receitas.'),
             ('doc', '3. Confira e crie', 'Revise cada lista e receba os documentos prontos no Word.'),
         )
-        self.welcome_icons = []
+        self.welcome_icons: list[tuple[ttk.Label, str]] = []
 
-        def rewrap(label, width):
+        def rewrap(label: ttk.Label, width: int) -> None:
             # Re-wrapping changes the label's own width a little, which resizes the cell again:
             # ignore changes of a few pixels so the two can't chase each other forever.
             wrap = max(px(120), width - px(12))
@@ -84,4 +85,8 @@ class StatusMixin:
             ttk.Label(cell, text=title, style='Section.TLabel').pack(anchor='w', pady=(px(8), px(2)))
             note = ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left')
             note.pack(anchor='w', fill='x')
-            cell.bind('<Configure>', lambda e, n=note: rewrap(n, e.width), add='+')
+
+            def follow(event: tk.Event, note: ttk.Label = note) -> None:
+                rewrap(note, event.width)
+
+            cell.bind('<Configure>', follow, add='+')

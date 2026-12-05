@@ -245,12 +245,12 @@ class BackupTests(unittest.TestCase):
         with zipfile.ZipFile(other, 'w') as z:
             z.writestr('foto.jpg', b'x')
         with self.assertRaises(backup.BackupError) as caught:
-            backup.read_backup(other)
+            backup.restore_backup(self.root / 'casa', other, {})
         self.assertEqual(caught.exception.kind, 'backup_not_ours')
         broken = self.root / 'quebrado.zip'
         broken.write_bytes(b'PK nada')
         with self.assertRaises(backup.BackupError) as caught:
-            backup.read_backup(broken)
+            backup.restore_backup(self.root / 'casa', broken, {})
         self.assertIn('cópia', str(caught.exception))
 
     def test_names_outside_the_data_folder_are_ignored(self):

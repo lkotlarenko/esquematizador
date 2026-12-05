@@ -112,14 +112,3 @@ def all_summaries(home: str | Path) -> dict[str, list[Row]]:
     """Every day that has recipes, with its summary: ``{iso: [rows]}`` (damaged days are left out)."""
     days = {iso: day_summary(home, iso) for iso in saved_days(home)}
     return {iso: rows for iso, rows in days.items() if rows}
-
-
-def find_video(home: str | Path, video_id: str, skip_day: str | None = None) -> tuple[str, Row] | None:
-    """The most recent other day that already has this video, with its summary (or None)."""
-    for iso in saved_days(home):
-        if iso == skip_day:
-            continue
-        for row in day_summary(home, iso):
-            if row.get('id') == video_id:
-                return iso, row
-    return None

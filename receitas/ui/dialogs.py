@@ -3,7 +3,9 @@
 import calendar
 import tkinter as tk
 from datetime import date, timedelta
+from functools import partial
 from tkinter import ttk
+from typing import Any
 
 from PIL import Image, ImageTk
 
@@ -17,16 +19,24 @@ from receitas.ui import assets
 from receitas.ui.background import run_in_background
 from receitas.ui.guide import GUIDE
 from receitas.ui.motion import fade_in
+from receitas.ui.state import AppBase, Row, window
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
 
 MONTHS = 'Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split()
 
 
-class Extras:
+class Extras(AppBase):
     """Smaller windows: first-run guide, calendar, search, Como usar, Sobre; mixed into ``App``."""
 
-    def offer_onboarding(self, first):
+    # Each window exists only once it has been opened.
+    calendar_dialog: tk.Toplevel
+    guide_dialog: tk.Toplevel
+    about_dialog: tk.Toplevel
+    animation_phase: int
+    anim_id: str | None
+
+    def offer_onboarding(self, first: bool) -> None:
         marker = self.home / 'onboarding.json'
         if marker.exists():
             return
@@ -38,7 +48,7 @@ class Extras:
         if first:
             self.root.after(250, lambda: self.onboarding(first=True))
 
-    def onboarding(self, first=False, start=0):
+    def onboarding(self, first: bool = False, start: int = 0) -> None:
         if self.busy:
             self.toast('Espere a busca terminar para abrir o guia.', 'info')
             return
@@ -48,9 +58,9 @@ class Extras:
         if getattr(self, 'settings_dialog', None) and self.settings_dialog.winfo_exists():
             self.settings_dialog.lift()
             return
-        SetupWizard(self, first=first, start=start)
+        SetupWizard(window(self), first=first, start=start)
 
-    def _forward_icon(self):
+    def _forward_icon(self) -> Any:
         key = ('forward', self.px(18), self.colors['ink'])
         if key not in self._icon_cache:
             img = assets.icon('back', self.px(18), self.colors['ink']).transpose(
@@ -59,7 +69,7 @@ class Extras:
             self._icon_cache[key] = ImageTk.PhotoImage(img, master=self.root)
         return self._icon_cache[key]
 
-    def calendar_window(self):
+    def calendar_window(self) -> None:
         if self.busy:
             return
         if getattr(self, 'calendar_dialog', None) and self.calendar_dialog.winfo_exists():
@@ -68,7 +78,7 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.calendar_dialog = w
-        fade_in(self, w)
+        fade_in(window(self), w)
         w.title('Escolher o dia')
         w.transient(self.root)
         w.resizable(False, False)
@@ -83,11 +93,11 @@ class Extras:
         grid.pack(fill='x')
         saved = {p.stem for p in (self.home / 'days').glob('*.json')}
 
-        def choose(d):
+        def choose(d: date) -> None:
             w.destroy()
             self.change_day(d.isoformat())
 
-        def move(offset):
+        def move(offset: int) -> None:
             d = month[0]
             month[0] = (
                 (d.replace(day=28) + timedelta(days=4)).replace(day=1)
@@ -106,13 +116,13 @@ class Extras:
         label = ttk.Label(header, style='Section.TLabel', anchor='center')
         label.pack(side='left', expand=True, fill='x')
 
-        def render():
+        def render() -> None:
             for child in grid.winfo_children():
                 child.destroy()
             d = month[0]
             label.configure(text=f'{MONTHS[d.month - 1]} de {d.year}')
-            for i, day in enumerate(('seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom')):
-                ttk.Label(grid, text=day, anchor='center', style='Small.TLabel').grid(
+            for i, weekday in enumerate(('seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom')):
+                ttk.Label(grid, text=weekday, anchor='center', style='Small.TLabel').grid(
                     row=0, column=i, sticky='ew', pady=px(4)
                 )
                 grid.columnconfigure(i, weight=1, uniform='day')
@@ -125,7 +135,7 @@ class Extras:
                         'Primary.TButton' if day == current else 'TButton' if has_history else 'Ghost.TButton'
                     )
                     ttk.Button(
-                        grid, text=str(day.day), width=3, style=style, command=lambda day=day: choose(day)
+                        grid, text=str(day.day), width=3, style=style, command=partial(choose, day)
                     ).grid(row=r, column=c, padx=px(2), pady=px(2), sticky='ew')
 
         render()
@@ -138,7 +148,7 @@ class Extras:
         w.bind('<Escape>', lambda e: w.destroy())
         safe_grab(w)
 
-    def search_window(self):
+    def search_window(self) -> None:
         """Procurar receitas: this week's recipes, or any day's by name, channel or ingredient."""
         if self.busy:
             return
@@ -148,7 +158,7 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.search_dialog = w
-        fade_in(self, w)
+        fade_in(window(self), w)
         w.title('Procurar receitas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
@@ -177,7 +187,7 @@ class Extras:
         )
         hint.bind('<Button-1>', lambda e: entry.focus_set())
 
-        def show_hint(*_):
+        def show_hint(*_: object) -> None:
             if query.get():
                 hint.place_forget()
             else:
@@ -185,7 +195,6 @@ class Extras:
 
         query.trace_add('write', show_hint)
         show_hint()
-        self.search_hint = hint
         info = tk.StringVar(master=w)
         ttk.Label(frame, textvariable=info, style='Small.TLabel').pack(anchor='w', pady=(px(8), px(4)))
         box = self.card(frame, 'Field.TFrame', padding=4)
@@ -206,11 +215,11 @@ class Extras:
         bar.pack(side='right', fill='y')
         results.configure(yscrollcommand=bar.set)
         results.pack(side='left', fill='both', expand=True)
-        found = []
-        job = [None]
+        found: list[tuple[str, Row]] = []
+        job: list[str | None] = [None]
         token = [0]
 
-        def refresh(initial=False):
+        def refresh(initial: bool = False) -> None:
             job[0] = None
             text = query.get()
             if initial:  # this week only: a few small summaries, shown at once
@@ -221,12 +230,12 @@ class Extras:
             info.set('Procurando…')
             # Searching years of history happens away from the window, so typing never stutters.
             run_in_background(
-                self,
+                window(self),
                 lambda: search_days(self.home, text),
                 lambda result, error: show(text, result or [], error) if mine == token[0] else None,
             )
 
-        def show(text, result, error):
+        def show(text: str, result: list[tuple[str, Row]], error: BaseException | None) -> None:
             if not w.winfo_exists():
                 return
             found[:] = result
@@ -245,12 +254,12 @@ class Extras:
             if found:
                 results.selection_set(0)
 
-        def changed(*_):
+        def changed(*_: object) -> None:
             if job[0] is not None:
                 w.after_cancel(job[0])
             job[0] = w.after(250, refresh)
 
-        def open_selected(_event=None):
+        def open_selected(_event: object = None) -> None:
             sel = results.curselection()
             if not sel:
                 return
@@ -265,7 +274,12 @@ class Extras:
         results.bind('<Double-Button-1>', open_selected)
         results.bind('<Return>', open_selected)
         entry.bind('<Return>', open_selected)
-        entry.bind('<Down>', lambda e: (results.focus_set(), 'break')[1])
+
+        def to_results(_event: object) -> str:
+            results.focus_set()
+            return 'break'
+
+        entry.bind('<Down>', to_results)
         buttons = ttk.Frame(frame)
         buttons.pack(fill='x', pady=(px(12), 0))
         ttk.Button(buttons, text='Abrir receita', style='Primary.TButton', command=open_selected).pack(
@@ -281,14 +295,14 @@ class Extras:
         refresh(initial=True)
         entry.focus_set()
 
-    def help(self):
+    def help(self) -> None:
         if getattr(self, 'guide_dialog', None) and self.guide_dialog.winfo_exists():
             self.guide_dialog.lift()
             return
         px = self.px
         w = tk.Toplevel(self.root)
         self.guide_dialog = w
-        fade_in(self, w)
+        fade_in(window(self), w)
         w.title('Como usar o Esquematizador')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
@@ -309,7 +323,7 @@ class Extras:
         body.pack(fill='both', expand=True)
         text = self.textbox(body, readonly=True)
 
-        def show():
+        def show() -> None:
             i = position[0]
             progress.set(f'Passo {i + 1} de {len(GUIDE)}')
             title.set(GUIDE[i][0])
@@ -321,7 +335,7 @@ class Extras:
             prev.configure(state='normal' if i else 'disabled')
             nxt.configure(text='Concluir' if i == len(GUIDE) - 1 else 'Próximo')
 
-        def move(d):
+        def move(d: int) -> None:
             if position[0] + d == len(GUIDE):
                 w.destroy()
                 return
@@ -341,7 +355,7 @@ class Extras:
         w.bind('<Right>', lambda e: move(1))
         w.bind('<Left>', lambda e: move(-1))
 
-    def about(self):
+    def about(self) -> None:
         """A calm credits window: what the app is, its version, and who made it."""
         if getattr(self, 'about_dialog', None) and self.about_dialog.winfo_exists():
             self.about_dialog.lift()
@@ -351,7 +365,7 @@ class Extras:
         px = self.px
         w = tk.Toplevel(self.root)
         self.about_dialog = w
-        fade_in(self, w)
+        fade_in(window(self), w)
         w.title('Sobre o Esquematizador')
         w.transient(self.root)
         w.resizable(False, False)
@@ -384,7 +398,7 @@ class Extras:
         w.bind('<Return>', lambda e: w.destroy())
         w.focus_set()
 
-    def animate(self):
+    def animate(self) -> None:
         # Smooth progress and a turning spinner while busy; cheap when idle.
         if getattr(self, 'closed', False):
             return
@@ -405,6 +419,6 @@ class Extras:
         # Nothing to animate while idle: stop the timer (start() wakes it up again).
         self.anim_id = self.root.after(70, self.animate) if self.busy else None
 
-    def kick_animation(self):
+    def kick_animation(self) -> None:
         if getattr(self, 'anim_id', None) is None and not getattr(self, 'closed', False):
             self.anim_id = self.root.after(70, self.animate)

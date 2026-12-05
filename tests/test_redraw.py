@@ -1,5 +1,6 @@
 """Windows repaint batching: painting held during the changes, one repaint after, never stuck."""
 
+import tkinter
 import unittest
 
 from receitas.ui import redraw
@@ -52,6 +53,17 @@ class Batched(unittest.TestCase):
         api, widget = FakeUser32(), FakeWidget()
         with self.assertRaises(ValueError), redraw.batched(widget, user32=api):
             raise ValueError
+        self.assertEqual(api.calls[-2:], [('redraw', 1), ('paint', redraw.REDRAW_FLAGS)])
+        self.assertEqual(redraw._held, {})
+
+    def test_a_window_closed_inside_the_block_is_fine(self):
+        class Closed(FakeWidget):
+            def update_idletasks(self):
+                raise tkinter.TclError('bad window path name')
+
+        api = FakeUser32()
+        with redraw.batched(Closed(), user32=api):
+            pass
         self.assertEqual(api.calls[-2:], [('redraw', 1), ('paint', redraw.REDRAW_FLAGS)])
         self.assertEqual(redraw._held, {})
 

@@ -9,8 +9,10 @@ pump), ``summary.py``, ``stats_window.py``, ``settings/``, ``templates/`` (the t
 import queue
 import threading
 import tkinter as tk
+from collections.abc import Callable, Iterable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from receitas.config.store import ConfigStore, app_home
 from receitas.config.validation import effective_keys
@@ -46,6 +48,7 @@ from receitas.ui.motion import Motion
 from receitas.ui.ready_folder import ReadyFolderMixin
 from receitas.ui.review import ReviewMixin
 from receitas.ui.settings import SettingsMixin
+from receitas.ui.state import Row, window
 from receitas.ui.stats_window import StatsMixin
 from receitas.ui.summary import SummaryMixin
 from receitas.ui.templates import TemplatesMixin
@@ -64,7 +67,7 @@ LEFT_OUT_KINDS = {
 }
 
 
-def left_out_note(skipped):
+def left_out_note(skipped: list[tuple[str, str]]) -> str:
     """The calm note for links left in the box (a playlist, a clip…) after the others were added."""
     if len(skipped) == 1:
         what = LEFT_OUT_KINDS.get(skipped[0][1], LEFT_OUT_KINDS['other'])
@@ -103,7 +106,7 @@ class App(
     See ARCHITECTURE.md for the list of mixins and the threading rules.
     """
 
-    def __init__(self, root, home=None):
+    def __init__(self, root: tk.Tk, home: Path | str | None = None) -> None:
         self.root = root
         self.home = Path(home or APP_HOME)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -173,18 +176,26 @@ class App(
         self.update_placeholder()
         self.show_recovery()
 
-    def toaster_ready(self):
-        self.toaster = feedback.Toaster(self)
+    def toaster_ready(self) -> None:
+        self.toaster = feedback.Toaster(window(self))
 
-    def toast(self, text, kind='success', action=None, action_label='Desfazer', duration=None):
+    def toast(
+        self,
+        text: str,
+        kind: str = 'success',
+        action: Callable[[], object] | None = None,
+        action_label: str = 'Desfazer',
+        duration: int | None = None,
+    ) -> dict[str, Any]:
+        """A short message at the bottom of the window; returns its record (tests read it)."""
         return self.toaster.show(text, kind, action=action, action_label=action_label, duration=duration)
 
-    def inform(self, title, message, icon='help'):
-        feedback.choose(self, title, message, [('Entendi', True, 'primary')], icon=icon, escape=True)
+    def inform(self, title: str, message: str, icon: str = 'help') -> None:
+        feedback.choose(window(self), title, message, [('Entendi', True, 'primary')], icon=icon, escape=True)
 
-    def error_actions(self, row=None):
+    def error_actions(self, row: Row | None = None) -> dict[str, Callable[[], object]]:
         """Buttons the friendly error window can offer, wired to the right places."""
-        actions = {
+        actions: dict[str, Callable[[], object]] = {
             OPEN_SETTINGS: lambda: self.settings_window('routine'),
             OPEN_KEYS: lambda: self.settings_window('keys'),
             OPEN_AI: lambda: self.settings_window('ai'),
@@ -201,7 +212,7 @@ class App(
             actions[OPEN_VIDEO] = lambda: self.video(row['id'])
         return actions
 
-    def open_selected_document(self, vid):
+    def open_selected_document(self, vid: str | None) -> None:
         if vid and vid == self.current:
             r = self.get(vid)
             if r and r.get('file'):
@@ -209,7 +220,7 @@ class App(
             elif r and card_state(r).kind == ATTENTION:
                 self.show_note()
 
-    def open_data_folder(self):
+    def open_data_folder(self) -> None:
         try:
             open_path(self.home)
         except OSError as exc:
@@ -217,7 +228,7 @@ class App(
             self.inform('Pasta de dados', 'Seus dados ficam nesta pasta:\n\n' + str(self.home))
 
     # --- cards -----------------------------------------------------------------
-    def card_view(self, r):
+    def card_view(self, r: Row) -> tuple[str, str, str, CardState, Any]:
         working = self.busy and r['id'] in self.active_ids
         state = card_state(r, working)
         if working and r['id'] in self.steps:
@@ -226,7 +237,7 @@ class App(
         channel = r['channel'] or 'Canal ainda não consultado'
         return r['id'], title, channel, state, thumbnail_photo(self, self.thumbs, r['id'])
 
-    def refresh(self, ids=None):
+    def refresh(self, ids: Iterable[str] | None = None) -> None:
         """Bring the cards up to date; with ``ids``, only those cards (the list itself is unchanged)."""
         self.refresh_count = getattr(self, 'refresh_count', 0) + 1
         if ids is not None and self.recipes.order == [r['id'] for r in self.rows]:
@@ -238,7 +249,7 @@ class App(
         self.update_counts()
         self.update_controls()
 
-    def update_counts(self):
+    def update_counts(self) -> None:
         total = len(self.rows)
         need = sum(card_state(r).kind == ATTENTION for r in self.rows)
         text = f'{total}'
@@ -247,7 +258,7 @@ class App(
         if self.counts.get() != text:
             self.counts.set(text)
 
-    def update_mode(self):
+    def update_mode(self) -> None:
         auto = self.settings['auto_generate']
         missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
         self.mode_text.set(
@@ -260,10 +271,10 @@ class App(
         self.runbtn.configure(text='Buscar e criar documentos' if auto else 'Buscar receitas')
         self.update_controls()
 
-    def exportable(self):
+    def exportable(self) -> list[Row]:
         return [r for r in self.rows if eligible_for_export(r, self.settings['auto_generate'])]
 
-    def update_controls(self):
+    def update_controls(self) -> None:
         if self.busy:
             return
         row = self.get()
@@ -334,7 +345,7 @@ class App(
             )
         self.ingredients.configure(state='normal' if row else 'disabled')
 
-    def update_notebox(self, r):
+    def update_notebox(self, r: Row | None) -> None:
         if not r:
             return
         state = card_state(r, self.busy and r['id'] in self.active_ids)
@@ -355,11 +366,11 @@ class App(
         self.update_resend(r)
         self.update_earlier(r)
 
-    def get(self, vid=None):
+    def get(self, vid: str | None = None) -> Row | None:
         return next((r for r in self.rows if r['id'] == (vid or self.current)), None)
 
     # --- adding and removing -------------------------------------------------------
-    def paste(self):
+    def paste(self) -> None:
         try:
             text = self.root.clipboard_get()
         except tk.TclError:
@@ -376,7 +387,7 @@ class App(
             else 'Não encontrei links de vídeos do YouTube no texto colado.'
         )
 
-    def add(self):
+    def add(self) -> bool:
         pasted = self.input.get('1.0', 'end')
         new, dup = parse_email(pasted)
         skipped = left_out(pasted)  # a playlist, a channel or a clip: never lost silently
@@ -384,7 +395,7 @@ class App(
         fresh = [r for r in new if r['id'] not in known]
         if not new:
             if skipped:
-                feedback.show_error(self, 'links_not_videos')
+                feedback.show_error(window(self), 'links_not_videos')
                 return False
             self.inform(
                 'Não encontrei links de vídeos',
@@ -398,7 +409,7 @@ class App(
         except OSError as exc:
             self.rows = previous
             diagnostic(self.home, exc, 'adicionar links')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return False
         self.summary = None
         self.refresh()
@@ -417,7 +428,7 @@ class App(
         self.update_view()
         return True
 
-    def remove(self):
+    def remove(self) -> None:
         r = self.get()
         if not r or self.busy or not self.check_edits():
             return
@@ -429,7 +440,7 @@ class App(
         except OSError as exc:
             self.rows = previous
             diagnostic(self.home, exc, 'remover receita')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.current = None
         self.recipes.selection_clear()
@@ -439,7 +450,7 @@ class App(
         name = recipe_title(r['name']) or 'A receita'
         self.toast(f'{name} saiu da lista.', 'undo', action=lambda: self.undo_remove(r, index))
 
-    def undo_remove(self, row, index):
+    def undo_remove(self, row: Row, index: int) -> None:
         if self.busy or self.get(row['id']):
             return
         self.rows.insert(min(index, len(self.rows)), row)
@@ -448,14 +459,14 @@ class App(
         except OSError as exc:
             self.rows.remove(row)
             diagnostic(self.home, exc, 'desfazer remoção')
-            feedback.show_error(self, 'disk', actions=self.error_actions())
+            feedback.show_error(window(self), 'disk', actions=self.error_actions())
             return
         self.refresh()
         self.recipes.selection_set(row['id'])
         self.recipes.see(row['id'])
         self.toast('A receita voltou para a lista.')
 
-    def open_recipes_folder(self):
+    def open_recipes_folder(self) -> str:
         """Where the documents are: Google Drive on the web when Drive is used, else this computer."""
         web, local = recipes_location(self.settings, self.home, self.iso)
         if web:
@@ -469,7 +480,7 @@ class App(
         self.open_local_folder(local)
         return 'local'
 
-    def open_link(self, url):
+    def open_link(self, url: str) -> bool:
         """Open a web page; if no browser opens, copy the address and say how to paste it."""
         if open_url(url):
             return True
@@ -484,7 +495,7 @@ class App(
         )
         return False
 
-    def open_local_folder(self, path):
+    def open_local_folder(self, path: Path | str) -> None:
         path = Path(path)
         try:
             path.mkdir(parents=True, exist_ok=True)
@@ -493,12 +504,12 @@ class App(
             diagnostic(self.home, exc, 'abrir pasta')
             self.inform('Não consegui abrir a pasta', 'Seus documentos ficam em:\n\n' + str(path))
 
-    def dismiss_summary(self):
+    def dismiss_summary(self) -> None:
         self.summary = None
         self.update_view()
 
     # --- closing ------------------------------------------------------------
-    def close(self):
+    def close(self) -> None:
         if self.busy:
             if getattr(self, 'close_when_idle', False):
                 return
@@ -517,7 +528,7 @@ class App(
             self.save_draft()
             self.shutdown()
 
-    def remember_window_size(self):
+    def remember_window_size(self) -> None:
         """Keep the window's size and place for next time (only that setting changes)."""
         geometry = window_size.current(self.root)
         if not geometry or geometry == self.settings.get('window_geometry'):
@@ -529,7 +540,7 @@ class App(
         except OSError as exc:
             diagnostic(self.home, exc, 'tamanho da janela')
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         # Cancel pending layout, draft, guide and dialog callbacks before destroying Tk.
         for callback in self.root.tk.splitlist(self.root.tk.call('after', 'info')):
             try:

@@ -301,7 +301,6 @@ class ErrorDialog:
                 state='disabled', bg=c['surface_alt'], fg=c['muted'], font=app.smallfont, padx=8, pady=6
             )
             text.pack(fill='x')
-            self.details_text = details
         self.buttons: dict[str, ttk.Button] = {}
         ttk.Button(buttons, text='Fechar', style='Ghost.TButton', command=self.close).pack(side='right')
         shown: set[str] = set()

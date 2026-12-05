@@ -3,8 +3,10 @@
 import tkinter as tk
 from tkinter import ttk
 
+from receitas.ui.state import AppBase
 
-class ComposeMixin:
+
+class ComposeMixin(AppBase):
     """The paste card: the text box for the e-mail, its placeholder and how it fits small windows."""
 
     # The big paste box shrinks on short screens so the three welcome steps stay visible. The two
@@ -14,7 +16,7 @@ class ComposeMixin:
     ROOMY_FROM = 840
 
     # --- paste card ------------------------------------------------------
-    def _build_compose(self, parent):
+    def _build_compose(self, parent: tk.Misc) -> None:
         card = self.card(parent, 'Hero.TFrame')
         self.compose = card
         card.pack(fill='x')
@@ -49,10 +51,10 @@ class ComposeMixin:
             compound='left',
             command=self.paste,
         )
-        self.compose_mode = None
+        self.compose_mode: bool | None = None
         self.arrange_compose(compact=False)
 
-    def roomy_input_lines(self, height=None):
+    def roomy_input_lines(self, height: int | None = None) -> int:
         height = self.root.winfo_height() if height is None else height
         current = int(self.input.cget('height')) if hasattr(self, 'input') else 6
         if height <= 1:
@@ -63,13 +65,13 @@ class ComposeMixin:
             return 6
         return current  # in between: keep whatever it is now
 
-    def fit_compose(self, event):
+    def fit_compose(self, event: tk.Event) -> None:
         if event.widget is self.root and self.compose_mode is False:
             lines = self.roomy_input_lines(event.height)
             if int(self.input.cget('height')) != lines:
                 self.input.configure(height=lines)
 
-    def arrange_compose(self, compact):
+    def arrange_compose(self, compact: bool) -> None:
         """Big welcoming card when the day is empty; a single slim row once recipes exist."""
         if compact == self.compose_mode:
             return
@@ -106,7 +108,7 @@ class ComposeMixin:
             self.pastebtn.pack(side='right', padx=(0, px(10)))
         self.root.after_idle(self.update_placeholder)
 
-    def update_placeholder(self):
+    def update_placeholder(self) -> None:
         try:
             empty = not self.input.get('1.0', 'end-1c').strip()
         except tk.TclError:

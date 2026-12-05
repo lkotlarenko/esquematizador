@@ -23,37 +23,37 @@ def clamp(text: str, screen_w: int, screen_h: int, min_w: int, min_h: int) -> st
     return f'{w}x{h}+{x}+{y}'
 
 
-def current(root: tk.Misc) -> str:
+def current(root: tk.Tk | tk.Toplevel) -> str:
     """What to remember: ``'zoomed'`` for a maximised window, else its size and place."""
     try:
-        if root.state() == 'zoomed':  # type: ignore[attr-defined]
+        if root.state() == 'zoomed':
             return ZOOMED
         try:
-            if root.attributes('-zoomed'):  # type: ignore[attr-defined]  # Linux
+            if root.attributes('-zoomed'):  # Linux
                 return ZOOMED
         except tk.TclError:
             pass
-        if root.state() != 'normal':  # type: ignore[attr-defined]
+        if root.state() != 'normal':
             return ''  # minimised: keep what was saved before
-        return str(root.wm_geometry())  # type: ignore[attr-defined]
+        return str(root.wm_geometry())
     except tk.TclError:
         return ''
 
 
-def apply(root: tk.Misc, saved: str, min_w: int, min_h: int) -> bool:
+def apply(root: tk.Tk | tk.Toplevel, saved: str, min_w: int, min_h: int) -> bool:
     """Put the window back; False when there was nothing usable to restore."""
     if saved == ZOOMED:
         try:
-            root.state('zoomed')  # type: ignore[attr-defined]  # Windows and macOS
+            root.state('zoomed')  # Windows and macOS
             return True
         except tk.TclError:
             try:
-                root.attributes('-zoomed', True)  # type: ignore[attr-defined]  # Linux
+                root.attributes('-zoomed', True)  # Linux
                 return True
             except tk.TclError:
                 return False
     fitted = clamp(saved, root.winfo_screenwidth(), root.winfo_screenheight(), min_w, min_h)
     if fitted is None:
         return False
-    root.geometry(fitted)  # type: ignore[attr-defined]
+    root.geometry(fitted)
     return True

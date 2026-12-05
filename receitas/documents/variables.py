@@ -42,6 +42,9 @@ MAX_VARIABLES = 50
 MAX_OPTIONS = 40
 MAX_TEXT = 2000
 MAX_NAME = 30
+# Her variables may use her other variables ("{intro}" = "Olá! {saudacao}"), up to this many levels.
+# A variable that comes back to itself ({a} → {b} → {a}), or one nested deeper, is left blank there.
+MAX_NESTING = 4
 # The built-in words can't be reused as names.
 RESERVED = (
     'titulo',

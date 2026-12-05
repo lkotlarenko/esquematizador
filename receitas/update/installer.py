@@ -31,6 +31,7 @@ from threading import Event
 from typing import Any
 
 from receitas.errors import AppError
+from receitas.system.lazy import requests_attribute
 from receitas.update import user_agent
 from receitas.update.release import NATIVE_ASSETS, Release
 
@@ -409,8 +410,6 @@ class Installer:
             Path(path).unlink(missing_ok=True)
             raise AppError('update_damaged', detail=problem)
 
-    verify_checksum = verify  # the name used before 3.11
-
     # --- entry points -----------------------------------------------------------
     def location_problem(self) -> str | None:
         """The error kind when this copy sits where it can't be replaced (checked before downloading).
@@ -499,10 +498,4 @@ class Installer:
         PENDING_RELAUNCH[:] = ['open', '-n', str(app)]
 
 
-def __getattr__(name: str) -> Any:
-    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
-    if name == 'requests':
-        import requests
-
-        return requests
-    raise AttributeError(name)
+__getattr__ = requests_attribute  # ``module.requests`` loads the library on first use

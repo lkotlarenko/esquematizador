@@ -11,8 +11,6 @@ as 9-slice ttk elements, so the classic Tk widgets keep working underneath.
 * ``helpers``  – keyboard shortcuts and safe modal grabs
 """
 
-from tkinter import font as tkfont
-
 from receitas.ui.theme.elements import ElementsMixin
 from receitas.ui.theme.helpers import SHORTCUT_MODIFIERS, bind_shortcut, safe_grab
 from receitas.ui.theme.palette import (
@@ -33,15 +31,7 @@ from receitas.ui.theme.widgets import WidgetsMixin
 
 
 class ThemeMixin(StylesMixin, ElementsMixin, WidgetsMixin):
-    """Everything about how the app looks; mixed into ``App``."""
-
-    # Named fonts made by ``style()`` (they follow the text size); declared for type checkers.
-    bodyfont: tkfont.Font
-    smallfont: tkfont.Font
-    smallboldfont: tkfont.Font
-    headingfont: tkfont.Font
-    titlefont: tkfont.Font
-    bigfont: tkfont.Font
+    """Everything about how the app looks; mixed into ``App`` (the fonts are declared in ``AppState``)."""
 
 
 __all__ = [

@@ -18,10 +18,15 @@ from __future__ import annotations
 import time
 import tkinter as tk
 from typing import Any
+from weakref import WeakKeyDictionary
 
 FADE_MS = 140
 MAX_PASSES = 6
 SAFETY_MS = 2500  # a window that was never presented (an error while building) still appears
+
+# Each prepared window: how it was kept invisible ('alpha' or 'hidden') and when it appeared.
+_MODE: WeakKeyDictionary[tk.Misc, str] = WeakKeyDictionary()
+_SHOWN: WeakKeyDictionary[tk.Misc, float] = WeakKeyDictionary()
 
 
 def _descendants(widget: tk.Misc) -> list[tk.Misc]:
@@ -56,8 +61,8 @@ def prepare(app: Any, window: tk.Toplevel) -> None:
         pass
     if mode == 'hidden':
         window.withdraw()
-    window._present_mode = mode  # type: ignore[attr-defined]
-    window._presented_at = None  # type: ignore[attr-defined]
+    _MODE[window] = mode
+    _SHOWN.pop(window, None)
     window.after(SAFETY_MS, lambda: _reveal(app, window, fade=False))
 
 
@@ -82,7 +87,7 @@ def present(app: Any, window: tk.Toplevel) -> None:
     try:
         if not window.winfo_exists():
             return
-        if getattr(window, '_present_mode', 'alpha') == 'hidden':
+        if _MODE.get(window, 'alpha') == 'hidden':
             window.deiconify()
         settle(window)
     except tk.TclError:
@@ -92,15 +97,20 @@ def present(app: Any, window: tk.Toplevel) -> None:
 
 def presented_at(window: tk.Misc) -> float | None:
     """When the window became visible (``time.monotonic``), for tests."""
-    return getattr(window, '_presented_at', None)
+    return _SHOWN.get(window)
+
+
+def mode(window: tk.Misc) -> str | None:
+    """How a prepared window was kept invisible: ``'alpha'`` (transparent) or ``'hidden'``."""
+    return _MODE.get(window)
 
 
 def _reveal(app: Any, window: tk.Toplevel, fade: bool) -> None:
     try:
-        if not window.winfo_exists() or getattr(window, '_presented_at', None) is not None:
+        if not window.winfo_exists() or window in _SHOWN:
             return
-        window._presented_at = time.monotonic()  # type: ignore[attr-defined]
-        if getattr(window, '_present_mode', 'alpha') == 'hidden':
+        _SHOWN[window] = time.monotonic()
+        if _MODE.get(window, 'alpha') == 'hidden':
             window.deiconify()
             return
         motion = getattr(app, 'motion', None)

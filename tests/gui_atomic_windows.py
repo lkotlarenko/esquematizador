@@ -11,6 +11,7 @@ import time
 import tkinter as tk
 from pathlib import Path
 
+from receitas.ui import present
 from receitas.ui.app import App
 from receitas.ui.present import presented_at
 from receitas.ui.templates.variables import VariablesWindow
@@ -53,7 +54,7 @@ def main():
         pump(root, 0.3)
 
         e = a.template_editor()
-        assert getattr(e.window, '_present_mode', None) in ('alpha', 'hidden')
+        assert present.mode(e.window) in ('alpha', 'hidden')
         moved = changes_after_showing(root, e.window)
         assert moved == [], f'Modelos changed after appearing: {moved[:8]}'
 

@@ -281,11 +281,6 @@ def _checked(path: str | Path, use: Any) -> Any:
         raise BackupError('Não consegui abrir este arquivo de cópia. Ele pode estar incompleto.') from None
 
 
-def read_backup(path: str | Path) -> dict[str, Any]:
-    """Everything in a copy, checked: ``{name: parsed JSON}``. Raises ``BackupError``."""
-    return _checked(path, lambda z: dict(_entries(z)))
-
-
 def restore_backup(home: str | Path, path: str | Path, defaults: dict[str, Any]) -> dict[str, int]:
     """Bring a copy's contents in without replacing anything. Returns what was added."""
     home = Path(home)

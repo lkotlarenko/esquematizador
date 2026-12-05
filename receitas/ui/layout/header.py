@@ -1,11 +1,13 @@
 """The header: the day, the greeting, Configurações, Como usar, the "⋯" menu, the seasonal band."""
 
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import ttk
 
 from receitas.domain import seasons
 from receitas.ui.layout.dates import friendly_date
 from receitas.ui.menu_panel import MenuPanel
+from receitas.ui.state import AppBase, window
 
 # The ⋯ Mais opções panel: one column per group, a small heading on each (see ui/menu_panel.py).
 MENU_GROUPS = [
@@ -73,11 +75,11 @@ MENU_COLUMNS = [
 MENU_ITEMS = [item for _, items in MENU_GROUPS for item in items]
 
 
-class HeaderMixin:
+class HeaderMixin(AppBase):
     """The header: the day, the greeting, Configurações, Como usar, the "⋯" menu, the seasonal band."""
 
-    def menu_command(self, key):
-        commands = {
+    def menu_command(self, key: str) -> Callable[[], object]:
+        commands: dict[str, Callable[[], object]] = {
             'next': self.next_review,
             'approveall': self.approve_ready,
             'repeats': self.choose_repeats,
@@ -109,7 +111,7 @@ class HeaderMixin:
         return commands[key]
 
     # --- header --------------------------------------------------------
-    def _build_header(self, main):
+    def _build_header(self, main: tk.Misc) -> None:
         px = self.px
         h = ttk.Frame(main)
         self.header = h
@@ -135,7 +137,7 @@ class HeaderMixin:
         self.todaybtn = ttk.Button(dates, text='Voltar para hoje', style='Link.TButton', command=self.today)
         self.more = ttk.Button(h, text='Mais opções', style='Ghost.TButton', compound='left')
         self.more.pack(side='right')
-        self.menu = MenuPanel(self, self.more)
+        self.menu = MenuPanel(window(self), self.more)
         self.more.configure(command=self.menu.toggle)
         self.settings_btn = ttk.Button(
             h, text='Configurações', style='Ghost.TButton', compound='left', command=self.settings_window
@@ -146,7 +148,7 @@ class HeaderMixin:
         )
         self.helpbtn.pack(side='right')
 
-    def show_season(self):
+    def show_season(self) -> None:
         """Show the special week's band (or hide it), following the real date."""
         band = getattr(self, 'season_band', None)
         if band is None:
@@ -159,7 +161,7 @@ class HeaderMixin:
             band.pack_forget()
         band.set_season(season)
 
-    def watch_season(self):
+    def watch_season(self) -> None:
         """The app may stay open across midnight into (or out of) a special week."""
         if getattr(self, 'closed', False):
             return

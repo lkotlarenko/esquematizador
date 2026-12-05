@@ -72,7 +72,8 @@ ignore = [
 known-first-party = ["receitas", "tests"]
 
 [tool.mypy]
-# Everything outside the windows is fully typed; so are the shared UI building blocks below.
+# The whole package is fully typed, windows included (each window part types ``self`` through
+# ``receitas.ui.state.AppState``).
 python_version = "3.11"
 files = ["receitas"]
 ignore_missing_imports = true   # the Google client and the captions library ship no types
@@ -80,59 +81,6 @@ disallow_untyped_defs = true
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
-
-# The windows themselves (App and its mixins) are typed gradually; mypy skips them for now.
-[[tool.mypy.overrides]]
-module = ["receitas.ui.*"]
-ignore_errors = true
-
-# Shared UI building blocks: typed public interfaces, checked like the rest.
-[[tool.mypy.overrides]]
-module = [
-    "receitas.ui.approvals",
-    "receitas.ui.assets",
-    "receitas.ui.background",
-    "receitas.ui.backup",
-    "receitas.ui.cards",
-    "receitas.ui.charts",
-    "receitas.ui.doc_preview",
-    "receitas.ui.drive_retry",
-    "receitas.ui.earlier",
-    "receitas.ui.feedback",
-    "receitas.ui.history",
-    "receitas.ui.launcher",
-    "receitas.ui.modal",
-    "receitas.ui.menu_panel",
-    "receitas.ui.motion",
-    "receitas.ui.print_window",
-    "receitas.ui.ready_folder",
-    "receitas.ui.review",
-    "receitas.ui.rowlist",
-    "receitas.ui.scrolling",
-    "receitas.ui.seasonal",
-    "receitas.ui.state",
-    "receitas.ui.summary",
-    "receitas.ui.templates",
-    "receitas.ui.templates.*",
-    "receitas.ui.system_theme",
-    "receitas.ui.textfit",
-    "receitas.ui.theme.helpers",
-    "receitas.ui.theme.palette",
-    "receitas.ui.window_size",
-    "receitas.ui.guide",
-    "receitas.ui.layout.dates",
-    "receitas.ui.settings.form",
-    "receitas.ui.settings.tabs_about",
-    "receitas.ui.settings.tabs_ai",
-    "receitas.ui.settings.tabs_connections",
-    "receitas.ui.settings.tabs_everyday",
-    "receitas.ui.tutorial",
-    "receitas.ui.wizard.steps",
-    "receitas.ui.wizard.steps.*",
-    "receitas.ui.workers",
-    "receitas.ui.workers.*",
-]
-ignore_errors = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

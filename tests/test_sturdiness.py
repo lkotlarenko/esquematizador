@@ -51,14 +51,6 @@ class DayIndexTests(unittest.TestCase):
         (self.home / 'days' / '2026-01-03.json').write_text('[quebrado', encoding='utf-8')
         self.assertEqual(list(index.all_summaries(self.home)), ['2026-01-02'])
 
-    def test_find_video_returns_the_most_recent_other_day(self):
-        write_day(self.home, '2026-01-02', [{'id': 'abcdefghijk', 'name': 'Bolo', 'file': 'a.docx'}])
-        write_day(self.home, '2026-02-02', [{'id': 'abcdefghijk', 'name': 'Bolo', 'file': 'b.docx'}])
-        write_day(self.home, '2026-03-02', [{'id': 'abcdefghijk', 'name': 'Bolo'}])
-        iso, row = index.find_video(self.home, 'abcdefghijk', skip_day='2026-03-02')
-        self.assertEqual((iso, row['file']), ('2026-02-02', 'b.docx'))
-        self.assertIsNone(index.find_video(self.home, 'zzzzzzzzzzz'))
-
     def test_saved_days_ignores_other_files(self):
         write_day(self.home, '2026-01-02', [])
         (self.home / 'days' / 'notas.json').write_text('[]', encoding='utf-8')

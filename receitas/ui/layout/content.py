@@ -3,17 +3,19 @@
 import tkinter as tk
 from datetime import date, datetime
 from tkinter import ttk
+from typing import Any
 
 from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
 from receitas.ui.layout.dates import friendly_date
+from receitas.ui.state import AppBase, window
 from receitas.ui.steady import on_width
 
 
-class ContentMixin:
+class ContentMixin(AppBase):
     """The recipe list and the review panel, and what is visible right now (wide or compact window)."""
 
-    def _build_content(self, parent):
+    def _build_content(self, parent: tk.Misc) -> None:
         px = self.px
         content = ttk.Frame(parent)
         self.content = content
@@ -34,7 +36,7 @@ class ContentMixin:
             head, text='Limpar lista', style='Ghost.TButton', compound='left', command=self.clear_list
         )
         self.clearbtn.pack(side='right')
-        self.recipes = RecipeList(left, self, self.select_row, self.open_selected_document)
+        self.recipes = RecipeList(left, window(self), self.select_row, self.open_selected_document)
         self.recipes.pack(fill='both', expand=True)
 
         panel = self.card(content, 'Card.TFrame')
@@ -109,7 +111,7 @@ class ContentMixin:
         self.ingredients.bind('<<Modified>>', self.on_edit)
 
     # --- what is visible right now -------------------------------------------
-    def update_view(self):
+    def update_view(self) -> None:
         px = self.px
         has_rows = bool(self.rows)
         now = datetime.now()
@@ -184,13 +186,13 @@ class ContentMixin:
         self.update_placeholder()
 
     @staticmethod
-    def _text(widget, text):
+    def _text(widget: Any, text: str) -> None:
         """Change a label's words only when they differ (an unchanged text costs no redraw)."""
         if str(widget.cget('text')) != text:
             widget.configure(text=text)
 
     @staticmethod
-    def _grid(widget, **options):
+    def _grid(widget: Any, **options: Any) -> None:
         """Place a panel in the grid unless it is already there exactly so.
 
         Placing it again, even in the same spot, makes Tk lay the whole window out once more; on
@@ -217,7 +219,7 @@ class ContentMixin:
                 return
         widget.grid(**options)
 
-    def _show(self, widget, visible, **pack):
+    def _show(self, widget: Any, visible: bool, **pack: Any) -> bool:
         if pack.get('before') is None:
             pack.pop('before', None)
         if visible and not widget.winfo_manager():
@@ -231,14 +233,14 @@ class ContentMixin:
             widget.pack_forget()
         return False
 
-    def back_to_list(self):
+    def back_to_list(self) -> None:
         if not self.check_edits():
             return
         self.recipes.selection_clear()
         self.load_editor(None)
         self.update_view()
 
-    def adapt_layout(self, event):
+    def adapt_layout(self, event: tk.Event) -> None:
         if event.widget is not self.root:
             return
         # The header keeps its words until the window is really narrow; then icons, tightly spaced.
@@ -258,7 +260,7 @@ class ContentMixin:
         self.update_view()
 
 
-def _pair(value):
+def _pair(value: object) -> tuple[int, int]:
     """Tk reports padding as ``5`` or ``(0, 18)``; always a pair of whole numbers."""
     if isinstance(value, (tuple, list)):
         items = [int(str(v)) for v in value]

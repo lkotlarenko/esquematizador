@@ -9,6 +9,10 @@ from typing import Any
 from receitas.ui.theme.widgets import SPACE
 
 
+class SettingsPage(ttk.Frame):
+    """One section's scrolling content; the texts inside wrap to its width (``rewrap``)."""
+
+
 def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
     """The small builders every tab uses (titles, notes, text fields, switches, choices).
 
@@ -19,7 +23,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
 
     def wraps(label: Any, parent: Any, indent: int = 0) -> Any:
         page = parent
-        while page is not None and not getattr(page, 'settings_page', False):
+        while page is not None and not isinstance(page, SettingsPage):
             page = page.master
         wrapping.append((label, page, indent))
         label.configure(wraplength=max(px(200), wrap - indent))

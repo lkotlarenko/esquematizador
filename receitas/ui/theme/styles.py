@@ -6,23 +6,25 @@
 import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
+from typing import Any, Literal
 
 from receitas.domain import seasons
 from receitas.ui.redraw import batched
+from receitas.ui.state import AppBase
 from receitas.ui.system_theme import resolve_dark
 from receitas.ui.theme.palette import BADGE_ICONS, mix_colour, palette_for, pick_font_family, seasonal_palette
 
 
-class StylesMixin:
+class StylesMixin(AppBase):
     """Builds every ttk style from the current palette (see ``style()``)."""
 
-    def style(self):
+    def style(self) -> None:
         # Every colour and font changes at once: on Windows the window is repainted once, not
         # piece by piece (see ui/redraw.py).
         with batched(self.root):
             self._apply_style()
 
-    def _apply_style(self):
+    def _apply_style(self) -> None:
         if not hasattr(self, '_icon_cache'):
             self._icon_cache = {}
         size = max(10, min(20, int(self.settings.get('font_size', 12))))
@@ -46,7 +48,7 @@ class StylesMixin:
         self.root.configure(bg=c['bg'])
         if not hasattr(self, 'font_family'):
             self.font_family = pick_font_family(self.root)
-        fonts = {
+        fonts: dict[str, tuple[int, Literal['normal', 'bold']]] = {
             'bodyfont': (size, 'normal'),
             'smallfont': (size - 1, 'normal'),
             'smallboldfont': (size - 1, 'bold'),
@@ -95,7 +97,7 @@ class StylesMixin:
         if hasattr(self, 'on_theme_changed'):
             self.on_theme_changed()
 
-    def _text_styles(self):
+    def _text_styles(self) -> None:
         """Plain containers and text on the window background."""
         c, st = self.colors, self.ttk_style
         bg, surface = c['bg'], c['surface']
@@ -110,13 +112,13 @@ class StylesMixin:
         st.configure('Credit.TLabel', font=self.headingfont, foreground=c['accent'])
         st.configure('CardCredit.TLabel', font=self.headingfont, foreground=c['accent'], background=surface)
 
-    def _card_styles(self):
+    def _card_styles(self) -> None:
         """Containers, text and tabs on cards."""
         c, st = self.colors, self.ttk_style
         bg, surface = c['bg'], c['surface']
         # Containers and text on cards.
         st.configure('Surface.TFrame', background=surface)
-        for name, opts in {
+        card_labels: dict[str, dict[str, Any]] = {
             'Card.TLabel': {},
             'CardTitle.TLabel': {'font': self.headingfont},
             'CardBig.TLabel': {'font': self.bigfont},
@@ -124,7 +126,8 @@ class StylesMixin:
             'CardSub.TLabel': {'foreground': c['muted']},
             'CardSmall.TLabel': {'foreground': c['muted'], 'font': self.smallfont},
             'CardAccent.TLabel': {'foreground': c['accent'], 'font': self.smallboldfont},
-        }.items():
+        }
+        for name, opts in card_labels.items():
             st.configure(
                 name,
                 background=surface,
@@ -189,7 +192,7 @@ class StylesMixin:
         )
         st.configure('Card.TNotebook', tabmargins=(0, 0, 0, self.px(6)), tabposition='nw')
 
-    def _tint_styles(self):
+    def _tint_styles(self) -> None:
         """Tinted explanation boxes and the status badges."""
         c, st = self.colors, self.ttk_style
         surface = c['surface']
@@ -219,7 +222,7 @@ class StylesMixin:
                 tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
             self._label_box_style(f'Badge.{kind}.TLabel', tint, surface, ink, 11)
 
-    def _toast_styles(self):
+    def _toast_styles(self) -> None:
         """Toasts."""
         c, st = self.colors, self.ttk_style
         bg = c['bg']
@@ -237,7 +240,7 @@ class StylesMixin:
             padding=(10, 4),
         )
 
-    def _button_styles(self):
+    def _button_styles(self) -> None:
         """Buttons (on the window and on cards), pill chips and progress bars."""
         c, st = self.colors, self.ttk_style
         bg, surface = c['bg'], c['surface']
@@ -311,7 +314,7 @@ class StylesMixin:
         self._progress_style('Horizontal.TProgressbar', bg)
         self._progress_style('Card.Horizontal.TProgressbar', surface)
 
-    def _control_styles(self):
+    def _control_styles(self) -> None:
         """Selectors, option buttons, check boxes, the ⋯ menu button, scrollbars."""
         c, st = self.colors, self.ttk_style
         bg, surface = c['bg'], c['surface']
@@ -370,7 +373,7 @@ class StylesMixin:
         st.configure('TPanedwindow', background=bg)
         st.configure('Sash', sashthickness=self.px(6), gripcount=0)
 
-    def _option_database(self):
+    def _option_database(self) -> None:
         """Colours for the classic Tk parts ttk does not style (combobox lists, menus)."""
         c = self.colors
         for key, value in [
@@ -392,7 +395,7 @@ class StylesMixin:
         ]:
             self.root.option_add('*Menu.' + key, value)
 
-    def watch_system_theme(self):
+    def watch_system_theme(self) -> None:
         """In "Automático", follow the computer when it switches between light and dark."""
         if self.settings.get('theme', 'auto') == 'auto' and not getattr(self, 'closed', False):
             if resolve_dark('auto') != getattr(self, 'dark_mode', False):

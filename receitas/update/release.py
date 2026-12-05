@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from receitas.errors import AppError
+from receitas.system.lazy import requests_attribute
 from receitas.update import CHECKSUMS_ASSET, LATEST_RELEASE_API, RELEASES_PAGE, user_agent
 from receitas.update.version import parse
 
@@ -108,10 +109,4 @@ def latest_release(timeout: tuple[int, int] = (5, 10)) -> Release | None:
         raise AppError('bad_response', detail='release check body') from None
 
 
-def __getattr__(name: str) -> Any:
-    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
-    if name == 'requests':
-        import requests
-
-        return requests
-    raise AttributeError(name)
+__getattr__ = requests_attribute  # ``module.requests`` loads the library on first use

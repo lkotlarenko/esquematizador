@@ -15,7 +15,7 @@ from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
 from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
 from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
-from receitas.documents.variables import TOKEN, tokens_in
+from receitas.documents.variables import MAX_NESTING, TOKEN, tokens_in
 from receitas.domain.names import fingerprint, inline_line
 from receitas.storage.files import xml_safe
 
@@ -87,18 +87,9 @@ _PATTERN = re.compile('|'.join(re.escape(w) for w in WILDCARD_NAMES) + '|' + TOK
 
 
 PROTECTED = ('{link}', '{perfil}')
-# Built-in words that also work inside the options of her own variables ("Hoje tem {receita}!").
-# The list and the step-by-step stand on their own lines, so inside an option they stay as typed.
-INSIDE_OPTIONS = tuple(w for w in WILDCARD_NAMES if w not in ('{ingredientes}', '{preparo}'))
+# Built-in words also work inside the options of her own variables ("Hoje tem {receita}!"), except
+# the list and the step-by-step: they stand on their own lines, so inside an option they stay as typed.
 STAND_ALONE = ('{ingredientes}', '{preparo}')
-# Her variables may use her other variables ("{intro}" = "Olá! {saudacao}"), up to this many levels.
-# A variable that comes back to itself ({a} → {b} → {a}), or one nested deeper, is left blank there.
-MAX_NESTING = 4
-
-
-def builtin_values(values: dict[str, Any]) -> dict[str, Any]:
-    """Only the built-in words, for filling in the text of her options."""
-    return {w: values[w] for w in INSIDE_OPTIONS if w in values}
 
 
 def _mine(name: str, values: dict[str, Any]) -> bool:

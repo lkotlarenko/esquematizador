@@ -21,10 +21,8 @@ from receitas.documents.templates.schema import (
     clean_template,
     is_builtin,
 )
-from receitas.documents.variables import VariableLibrary, tokens_in, usable
+from receitas.documents.variables import MAX_NESTING, VariableLibrary, tokens_in, usable
 from receitas.storage.files import atomic_json, read_json, safe_filename
-
-MAX_NESTING = 4  # same as documents/template.py
 
 
 class TemplateLibrary:

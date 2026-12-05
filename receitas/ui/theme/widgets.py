@@ -6,21 +6,30 @@ import pkgutil
 import sys
 import tkinter as tk
 from tkinter import ttk
+from typing import Any
 
 from PIL import ImageTk
 
 from receitas.storage.recovery import diagnostic
 from receitas.system.desktop import icon_file, set_windows_icon
 from receitas.ui import assets
+from receitas.ui.state import AppBase
 
 # One spacing scale for the whole app, in pixels at 100 % (``space()`` scales them for the screen).
 SPACE = {'xs': 4, 'sm': 8, 'md': 12, 'lg': 16, 'xl': 24, 'xxl': 32}
 
 
-class WidgetsMixin:
+class TextBox(tk.Text):
+    """A text area that knows its rounded field (``container``) and whether it is read-only."""
+
+    container: ttk.Frame
+    readonly: bool = False
+
+
+class WidgetsMixin(AppBase):
     """Small building blocks: icon, scaled sizes, spacing, cards, text boxes, text size."""
 
-    def install_icon(self):
+    def install_icon(self) -> None:
         """The app icon on every window: the main one now, each dialog as it first appears.
 
         On Windows the multi-size ``.ico`` is what the titlebar and taskbar use; it is applied on its
@@ -46,7 +55,7 @@ class WidgetsMixin:
             for window_class in ('Tk', 'Toplevel'):
                 self.root.bind_class(window_class, '<Map>', lambda e: self.dress_window(e.widget), add='+')
 
-    def dress_window(self, window):
+    def dress_window(self, window: tk.Misc) -> None:
         """Put the app icon on one window's titlebar (Windows); harmless to repeat."""
         if self.icon_path is None or not isinstance(window, (tk.Tk, tk.Toplevel)):
             return
@@ -55,20 +64,28 @@ class WidgetsMixin:
         try:
             window.iconbitmap(str(self.icon_path))
             # Windows creates the window's frame when it is first shown; until then only Tk's icon is set.
-            window._icon_done = set_windows_icon(int(window.wm_frame(), 16), self.icon_path)
+            done = set_windows_icon(int(window.wm_frame(), 16), self.icon_path)
+            setattr(window, '_icon_done', done)  # noqa: B010 - a mark on a Tk window, not a real attribute
         except (tk.TclError, ValueError, OSError):
             pass
 
     # --- drawing helpers -------------------------------------------------
-    def px(self, value):
+    def px(self, value: float) -> int:
         """Scale a size for high-resolution screens."""
         return max(1, round(value * getattr(self, 'ui_scale', 1.0)))
 
-    def space(self, size):
+    def space(self, size: str) -> int:
         """A step of the spacing scale (``'xs'`` 4 … ``'xxl'`` 32), scaled for the screen."""
         return self.px(SPACE[size])
 
-    def icon(self, name, size=18, color=None, key=None, background=None):
+    def icon(
+        self,
+        name: str,
+        size: int = 18,
+        color: str | None = None,
+        key: Any = None,
+        background: str | None = None,
+    ) -> ImageTk.PhotoImage:
         """A cached PhotoImage icon in the current theme colours.
 
         With ``background`` (the colour it always sits on) it is made opaque, which Windows paints
@@ -84,7 +101,7 @@ class WidgetsMixin:
             self._icon_cache[cache_key] = ImageTk.PhotoImage(img, master=self.root)
         return self._icon_cache[cache_key]
 
-    def button_icon(self, name, size=18, color=None):
+    def button_icon(self, name: str, size: int = 18, color: str | None = None) -> Any:
         """An icon for a button, with its own muted copy for when the button is disabled.
 
         Without that copy, Windows draws a disabled button's picture itself, grey and "etched"
@@ -94,7 +111,7 @@ class WidgetsMixin:
         return (self.icon(name, size, color), 'disabled', self.icon(name, size, self.colors['disabled_ink']))
 
     # Inner padding of every rounded container, all on the spacing scale (``SPACE``).
-    CARD_PADDING = {
+    CARD_PADDING: dict[str, int | tuple[int, int]] = {
         'Card.TFrame': SPACE['lg'],
         'CardSelected.TFrame': SPACE['lg'],
         'CardHover.TFrame': SPACE['lg'],
@@ -110,13 +127,13 @@ class WidgetsMixin:
         'Queued.TFrame': (SPACE['lg'], SPACE['sm']),
     }
 
-    def card(self, parent, style='Card.TFrame', padding=None):
+    def card(self, parent: tk.Misc, style: str = 'Card.TFrame', padding: Any = None) -> ttk.Frame:
         """A rounded container; ttk frames take padding per widget, so it is set here."""
         pad = self.CARD_PADDING.get(style, 12) if padding is None else padding
         pad = tuple(self.px(p) for p in pad) if isinstance(pad, tuple) else self.px(pad)
         return ttk.Frame(parent, style=style, padding=pad)
 
-    def apply_text_style(self, t):
+    def apply_text_style(self, t: tk.Text) -> None:
         c = self.colors
         readonly = getattr(t, 'readonly', False)
         t.configure(
@@ -130,14 +147,13 @@ class WidgetsMixin:
             borderwidth=0,
             relief='flat',
         )
-        if getattr(t, 'container', None) is not None and not readonly:
-            t.container.configure(style='Field.TFrame')
-        if readonly and getattr(t, 'container', None) is not None:
-            t.container.configure(style='ReadonlyField.TFrame')
+        container = getattr(t, 'container', None)
+        if container is not None:
+            container.configure(style='ReadonlyField.TFrame' if readonly else 'Field.TFrame')
         t.tag_configure('evidence', background=c['highlight'], foreground=c['ink'])
         t.tag_configure('placeholder', foreground=c['muted'])
 
-    def polish_text(self, t):
+    def polish_text(self, t: TextBox) -> TextBox:
         self.text_widgets.append(t)
         self.apply_text_style(t)
         t.bind(
@@ -147,10 +163,12 @@ class WidgetsMixin:
         )
         return t
 
-    def textbox(self, parent, height=4, readonly=False, scroll=True):
+    def textbox(
+        self, parent: tk.Misc, height: int = 4, readonly: bool = False, scroll: bool = True
+    ) -> TextBox:
         """A multi-line text area inside a rounded field (focus shows an accent border)."""
         container = self.card(parent, 'Field.TFrame')
-        t = tk.Text(
+        t = TextBox(
             container, wrap='word', height=height, width=1, padx=self.px(6), pady=self.px(4), undo=True
         )
         t.container = container
@@ -168,7 +186,7 @@ class WidgetsMixin:
 
     TEXT_SIZES = (11, 12, 14, 16, 18)
 
-    def change_text_size(self, step):
+    def change_text_size(self, step: int) -> None:
         """Ctrl+ and Ctrl− : bigger or smaller letters right away (saved like in Configurações)."""
         sizes = self.TEXT_SIZES
         current = self.settings.get('font_size', 12)
@@ -186,7 +204,7 @@ class WidgetsMixin:
         labels = {11: 'pequenas', 12: 'normais', 14: 'grandes', 16: 'muito grandes', 18: 'enormes'}
         self.toast(f'Letras {labels[new]}', 'info')
 
-    def adjust_access_size(self):
+    def adjust_access_size(self) -> None:
         size = self.settings.get('font_size', 12)
         if size >= 15:
             width = min(self.root.winfo_screenwidth() - 50, max(self.root.winfo_width(), 1180))

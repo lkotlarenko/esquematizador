@@ -34,6 +34,7 @@ from typing import Any
 
 from receitas.errors import AppError
 from receitas.storage.files import atomic_json
+from receitas.system.lazy import requests_attribute
 
 FOLDER = 'componentes'
 
@@ -596,10 +597,4 @@ class Components:
             PIECES_LOCK.release()
 
 
-def __getattr__(name: str) -> Any:
-    """``module.requests`` still works (tests reach it so); the library itself loads lazily."""
-    if name == 'requests':
-        import requests
-
-        return requests
-    raise AttributeError(name)
+__getattr__ = requests_attribute  # ``module.requests`` loads the library on first use

@@ -16,16 +16,17 @@ from receitas.ui.layout.content import ContentMixin
 from receitas.ui.layout.header import MENU_COLUMNS, MENU_GROUPS, HeaderMixin
 from receitas.ui.layout.status import StatusMixin
 from receitas.ui.seasonal import SeasonBand
+from receitas.ui.state import window
 from receitas.ui.theme import bind_shortcut
 
 
 class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
     """The main screen: header, paste card, progress and summary cards, list and review panel."""
 
-    def build(self):
+    def build(self) -> None:
         px = self.px
         # The special weeks' decorative band (hidden on ordinary days); it sits above everything.
-        self.season_band = SeasonBand(self.root, self)
+        self.season_band = SeasonBand(self.root, window(self))
         main = ttk.Frame(self.root, padding=(px(28), px(20), px(28), px(16)))
         self.mainframe = main
         main.pack(fill='both', expand=True)
@@ -56,8 +57,8 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self._build_summary(self.body)
         self._build_content(self.body)
         self.toaster_ready()
-        self.menu_actions = {}
-        self.extra_actions = {}
+        self.menu_actions: dict[str, int] = {}
+        self.extra_actions: dict[str, int] = {}
         groups = dict(MENU_GROUPS)
         for column, names in enumerate(MENU_COLUMNS):
             if column:
@@ -67,7 +68,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
                 for key, label in groups[name]:
                     if key in ('pdf', 'print'):
                         command = self.save_pdf if key == 'pdf' else self.print_document
-                        self.menu.add_command(label=label, command=lambda c=command: c())
+                        self.menu.add_command(label=label, command=command)
                         self.extra_actions[key] = self.menu.index('end')
                     else:
                         self.menu.add_command(label=label, command=self.menu_command(key))
@@ -97,7 +98,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.apply_icons()
 
     # --- icons follow the theme ----------------------------------------------
-    def apply_icons(self):
+    def apply_icons(self) -> None:
         c = self.colors
         ink, muted = c['ink'], c['muted']
         self.daylabel.configure(image=self.icon('calendar', 16, muted))
@@ -129,7 +130,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
             disabledforeground=c['disabled_ink'],
         )
 
-    def on_theme_changed(self):
+    def on_theme_changed(self) -> None:
         if hasattr(self, 'recipes'):
             self.apply_icons()
             self.refresh()
