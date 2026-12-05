@@ -50,7 +50,12 @@ WORKERS = int(os.environ.get('ESQ_GUI_WORKERS', min(4, os.cpu_count() or 1))) if
 
 
 def run_script(name, own_display):
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', ESQUEMATIZADOR_DEBUG='1')
+    env = dict(
+        os.environ,
+        PYTHONDONTWRITEBYTECODE='1',
+        ESQUEMATIZADOR_DEBUG='1',
+        ESQ_GUI_WATCHDOG=str(TIMEOUT - 20),  # a hang prints its stack before the time limit
+    )
     command = [sys.executable, '-m', f'tests.{name}']
     if own_display:
         command = [XVFB, '-a', '-s', '-screen 0 1600x1200x24', *command]

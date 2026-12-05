@@ -3,15 +3,22 @@
 * Thumbnail downloads are disabled so tests never touch the network.
 * Fresh test folders have a placeholder name (``TEST_NAME``), like a real installation.
 * The computer is treated as being in light mode, so the "Automático" theme is predictable.
+* GUI scripts started by ``test_gui.py`` print every thread's stack and stop if they hang.
 * Themed questions get a default answer (the "close/cancel" choice) unless a test
   patches ``receitas.ui.feedback.choose`` or ``ask`` itself, so a forgotten
   question can never block a GUI test waiting for a click. Asked titles are
   recorded in ``QUESTIONS`` for assertions.
 """
 
+import faulthandler
 import os
 
 os.environ.setdefault('ESQUEMATIZADOR_OFFLINE', '1')
+
+# test_gui.py sets this for every GUI script: a script still running after that many seconds
+# prints where each thread is and stops, so a hang on CI says where it happened.
+if os.environ.get('ESQ_GUI_WATCHDOG', '').isdigit():
+    faulthandler.dump_traceback_later(int(os.environ['ESQ_GUI_WATCHDOG']), exit=True)
 
 # A real installation always has her name (the welcome guide requires it). Fresh test folders get a
 # placeholder, so documents can be made; tests of the missing name clear it on purpose.
