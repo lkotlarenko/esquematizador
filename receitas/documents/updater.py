@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from receitas.documents.formatting import apply_ingredient_style, ingredient_text, is_ingredient
+from receitas.documents.lists import straighten
 from receitas.domain.sanitize import clean
 from receitas.errors import AppError
 
@@ -172,7 +173,8 @@ def bookmarked_block(
     block = paragraphs[elements.index(first) : elements.index(last) + 1]
     found = [p.text for p in block]
     if not replace_edits:
-        if found != before:
+        # 3.18.1 could note a list with double spaces or hidden characters that its document never had.
+        if found != before and found != clean('\n'.join(before)).split('\n'):
             raise ListEdited(found, before)
         if formatting_edited(block):
             raise ListEdited(found, before, formatting=True)
@@ -271,8 +273,9 @@ def snapshot(row: dict[str, Any], bullets: bool | None = None, case: str | None 
     bullets = bool(row.get('document_bullets', False) if bullets is None else bullets)
     case = case or row.get('document_case', 'original')
     return {
+        # The document gets the cleaned list (see writer.save_document), so that is what is noted.
         'document_block': block_lines(
-            row['ingredients'],
+            clean(row['ingredients']),
             bool(row.get('export_warning')),
             row.get('source_kind', 'description'),
             bullets,
@@ -381,6 +384,7 @@ def update_ingredient_section(
             p = anchor.insert_paragraph_before(line, style=plain_style)
             apply_ingredient_style(p, line, bullets)
         new.append(p)
+    straighten(doc, new)  # a document from an earlier version gets the same alignment
     for p in old:
         p._p.getparent().remove(p._p)
     if marked:

@@ -48,6 +48,7 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_pacing.py` | requests to the AI stop waiting their turn per model (a batch against a fake Groq gets a 429), turns stop being first come first served, one model's cooldown holds up another, or Groq's wait headers are misread |
 | `test_sanitize.py` | a hidden character (zero-width, direction mark, odd space, tag, control byte, split accent) survives cleaning, or real text, fractions, line breaks or emoji are changed |
 | `test_clean_documents.py` | the Word XML of a document made from an old, messy saved list contains a hidden character, or a template's own text and emoji change |
+| `test_list_alignment.py` | the Word XML of a bulleted or numbered list in parts leaves the level or the indentation of any item unsaid, or the style and the numbering definition disagree with it (Google Docs then moves the later parts to the right); or an unchanged list is reported as changed in Word |
 
 ## Writing a new test
 

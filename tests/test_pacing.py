@@ -30,6 +30,7 @@ def reset() -> None:
         http._model_until.clear()
         http._daily_until.clear()
         http._groq_until = 0.0
+        http._key_seen = None
 
 
 def reply(status=200, used=500, limit=8000, left=7000, retry=None):
@@ -281,6 +282,74 @@ class DailyAllowance(Clocked):
             groq._chat(dict(chat('openai/gpt-oss-120b')), dict(DEFAULTS), 'k')
         self.assertEqual(asked, ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'openai/gpt-oss-120b'])
 
+    def test_a_third_model_reads_when_two_have_used_up_their_day(self):
+        from receitas.config.defaults import DEFAULTS
+        from receitas.services import groq
+
+        asked = []
+
+        def fake(method, url, **kwargs):
+            asked.append(kwargs['json']['model'])
+            if len(asked) < 3:
+                raise http.ServiceError('daily_limit')
+            return {'ok': True}
+
+        with patch.object(groq, 'request', side_effect=fake):
+            groq._chat(dict(chat('qwen/qwen3.8-27b')), dict(DEFAULTS), 'k')
+        self.assertEqual(asked, ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'])
+
+    def test_every_model_is_tried_once_and_then_it_is_explained(self):
+        from receitas.config.defaults import DEFAULTS
+        from receitas.services import groq
+
+        with patch.object(groq, 'request', side_effect=http.ServiceError('daily_limit')) as sent:
+            with self.assertRaises(http.ServiceError) as caught:
+                groq._chat(dict(chat('openai/gpt-oss-20b')), dict(DEFAULTS), 'k')
+        self.assertEqual((caught.exception.kind, sent.call_count), ('daily_limit', 2))
+
+    def test_a_new_key_is_not_stopped_by_the_old_ones_day(self):
+        def ask(key):
+            return http.request('POST', GROQ, headers={'Authorization': key}, json=chat())
+
+        with patch.object(http.requests, 'request', side_effect=[daily(), reply(), reply()]) as sent:
+            for _ in range(2):
+                with self.assertRaises(http.ServiceError):
+                    ask('old')
+            ask('new')
+            ask('new')
+        self.assertEqual(sent.call_count, 3)
+
+    def test_a_request_waiting_for_its_turn_learns_the_day_is_over(self):
+        http._allowance['m'] = http.Allowance(limit=8000, left=0, at=self.clock.now)
+        http._daily_until['m'] = self.clock.now + 600
+        with self.assertRaises(http.ServiceError) as caught:
+            http._take_turn('m', 2000)
+        self.assertEqual(caught.exception.kind, 'daily_limit')
+        self.assertFalse(http._queues['m'], 'the turn is given up, so nobody waits behind it')
+        self.assertEqual(self.clock.sleeps, [])
+
+    def test_a_pause_asked_for_during_the_wait_for_a_turn_is_respected(self):
+        model = 'openai/gpt-oss-20b'
+        http._allowance[model] = http.Allowance(limit=8000, left=8000, at=self.clock.now)
+        real, calls = http._take_turn, []
+
+        def turn(*args):
+            got = real(*args)
+            calls.append(got)
+            if len(calls) == 1:
+                http._model_until[model] = self.clock.now + 5
+            return got
+
+        started = self.clock.now
+        with (
+            patch.object(http, '_take_turn', side_effect=turn),
+            patch.object(http.requests, 'request', return_value=reply()) as sent,
+        ):
+            http.request('POST', GROQ, json=chat(model))
+        self.assertEqual((sent.call_count, len(calls)), (1, 2))
+        self.assertGreaterEqual(self.clock.now - started, 5)
+        self.assertEqual(http._allowance[model].pending, 0, 'what the first turn set aside came back')
+
     def test_the_names_go_to_the_next_model_without_waiting(self):
         from receitas.services import groq
 
@@ -293,6 +362,44 @@ class DailyAllowance(Clocked):
             ]
             self.assertEqual(groq.ingredient_names(['2 ovos', '1 xícara de leite'], 'k'), ['ovos', 'leite'])
         self.assertEqual(self.clock.sleeps, [])
+
+
+class MoreRoom(Clocked):
+    """Small extra requests go to the model with more room in its allowance."""
+
+    MODELS = ('small', 'big')
+
+    def allow(self, model, left):
+        http._allowance[model] = http.Allowance(limit=8000, left=left, at=self.clock.now)
+
+    def test_the_first_choice_stays_first_while_it_has_room(self):
+        self.assertEqual(http.by_room(self.MODELS), ['small', 'big'])
+        self.allow('small', 5000)
+        self.allow('big', 8000)
+        self.assertEqual(http.by_room(self.MODELS), ['small', 'big'])
+
+    def test_a_full_model_or_a_long_line_goes_last(self):
+        self.allow('small', 100)
+        self.allow('big', 5000)
+        self.assertEqual(http.by_room(self.MODELS), ['big', 'small'])
+        self.allow('small', 5000)
+        http._queues['small'] = http.deque([object()] * 4)
+        self.assertEqual(http.by_room(self.MODELS), ['big', 'small'])
+
+    def test_a_model_without_allowance_for_today_goes_last(self):
+        http._daily_until['small'] = self.clock.now + 900
+        self.allow('big', 0)
+        self.assertEqual(http.by_room(self.MODELS), ['big', 'small'])
+
+    def test_a_refused_request_waits_for_the_room_groq_says_it_needs(self):
+        refused = reply(429, left=3000, retry=1)
+        refused.json = lambda: {'error': {'message': 'Limit 8000, Used 5000, Requested 4600. Try again'}}
+        started = self.clock.now
+        with patch.object(http.requests, 'request', side_effect=[reply(left=3500), refused, reply()]):
+            http.request('POST', GROQ, json=chat())
+            http.request('POST', GROQ, json=chat())
+        # From 3,000 free to 4,600 takes 12 seconds at 8,000 a minute.
+        self.assertGreaterEqual(self.clock.now - started, 11.5)
 
 
 class LighterQuestions(unittest.TestCase):
@@ -321,6 +428,24 @@ class LighterQuestions(unittest.TestCase):
         self.assertNotIn(6, light)
         self.assertEqual(light[7], 'Veja também a cobertura de chocolate aqui no canal: (link)')
         self.assertTrue(set(light) <= set(full))
+
+    def test_an_ingredient_with_a_shop_link_is_never_left_out(self):
+        from receitas.domain.extraction import model_lines, validate_selection
+
+        text = (
+            '2 xícaras de farinha https://loja.example/abc\n'
+            'Manteiga: https://loja.example/x\nsal (https://loja.example/sal)\n'
+            'Meu Instagram: https://exemplo.com/a\nSite 👉 www.exemplo.com\nTikTok - https://exemplo.com/t'
+        )
+        self.assertEqual(
+            model_lines(text), {1: '2 xícaras de farinha (link)', 2: 'Manteiga: (link)', 3: 'sal ((link))'}
+        )
+        raw = {
+            'status': 'encontrada',
+            'items': [{'line': 1, 'quote': '2 xícaras de farinha'}],
+            'reason': '',
+        }
+        self.assertEqual(validate_selection(raw, text)['ingredients'], '2 xícaras de farinha')
 
     def test_quotes_are_still_checked_against_the_full_description(self):
         from receitas.domain.extraction import validate_selection

@@ -25,9 +25,17 @@ def source_lines(description: str) -> dict[Any, Any]:
     return {i: line for i, line in enumerate(lines, 1) if line}
 
 
-_URL = re.compile(r'(?:https?://|www\.)\S+', re.I)
+_URL = re.compile(r'(?:https?://|www\.)\S+?(?=[).,;]*(?:\s|$))', re.I)
 _HASHTAGS = re.compile(r'(?:#[^\s#]+\s*)+')
-_LINK_LABEL = 24  # letters left beside a link for the line to be more than "Instagram: <link>"
+# What is left of a line without its link when it only says where the link goes ("Instagram:").
+# Anything else may be an ingredient with a shop link ("2 xícaras de farinha https://…"): it stays.
+_LINK_LABEL = re.compile(
+    r'(?:(?:meu|minha|nosso|nossa|siga|me|segue|no|na|o|a|e|canal|p[áa]gina|perfil|grupo|loja)\W+)*'
+    r'(?:instagram|insta|facebook|face|tik\s*tok|twitter|x|youtube|pinterest|kwai|threads|telegram|'
+    r'whats\s*app|site|blog|website|link|links|canal|p[áa]gina|perfil|grupo|loja|inscreva-se|'
+    r'se inscreva|contato)?',
+    re.I,
+)
 
 
 def model_lines(description: str) -> dict[Any, Any]:
@@ -36,7 +44,7 @@ def model_lines(description: str) -> dict[Any, Any]:
     Real descriptions are about one third links and hashtags ("Instagram: https://…", shop links,
     "#bolo #receita"). Each line costs tokens from Groq's small per-minute allowance, so lines
     that are only a link (with at most a short label) or only hashtags are left out, and a long
-    link inside a sentence becomes "(link)". Numbers stay those of the full description, and quotes
+    link inside any other line becomes "(link)". Numbers stay those of the full description, and quotes
     are still checked against the full lines.
     """
     lines = {}
@@ -44,7 +52,8 @@ def model_lines(description: str) -> dict[Any, Any]:
         if _HASHTAGS.fullmatch(line):
             continue
         if _URL.search(line):
-            if len(re.sub(r'[\W\d_]+', '', _URL.sub('', line))) <= _LINK_LABEL:
+            label = _URL.sub('', line)
+            if _LINK_LABEL.fullmatch(re.sub(r'^[\W_]+|[\W_]+$', '', label)):
                 continue
             line = _URL.sub('(link)', line)
         lines[n] = line

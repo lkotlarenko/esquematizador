@@ -72,6 +72,7 @@ def error_message(response: Any) -> str:
 # That is not a pause worth waiting for: the reading goes to another model (services.groq).
 _DAILY = re.compile(r'per day|\((?:TPD|RPD)\)', re.I)
 _daily_until: dict[str, float] = {}
+_key_seen: str | None = None  # the allowances belong to a key: another key starts afresh
 
 
 def error_reasons(response: Any) -> set[str]:
@@ -236,6 +237,7 @@ MINUTE = 60.0
 QUIET_TURN = 2.0  # shorter waits for a turn aren't mentioned on the card
 CALM_PAUSE = 15.0  # a shorter "slow down" is shown as waiting for a turn, not as a pause
 CHARS_PER_TOKEN = 3.3  # Portuguese text and JSON: about 3.5 characters per token (kept a bit lower)
+TYPICAL_REQUEST = 2000  # tokens one reading of a description uses
 EXPECTED_ANSWER = 600  # tokens a typical answer (and its short reasoning) uses
 
 
@@ -272,6 +274,26 @@ def estimate_tokens(body: dict[str, Any]) -> float:
     return len(text) / CHARS_PER_TOKEN + answer
 
 
+def _note_key(headers: Any) -> None:
+    """Forget what we know about the allowances when another key is used (a new key has its own:
+    a used-up day on the old one must not stop it)."""
+    global _key_seen, _groq_until
+    key = headers.get('Authorization') if isinstance(headers, dict) else None
+    if not key:
+        return
+    with _gate_lock:
+        if _key_seen is not None and key != _key_seen:
+            for known in (_daily_until, _model_until, _allowance, _first):
+                known.clear()
+            _groq_until = 0.0
+        _key_seen = key
+
+
+def _daily_limit(model: str | None) -> bool:
+    """Whether the model's allowance for today is known to be used up (call with the lock held)."""
+    return bool(model) and _daily_until.get(str(model), 0.0) > time.monotonic()
+
+
 def _take_turn(model: str, need: float, cancel: Event | None = None) -> float:
     """Wait until ``model``'s allowance has room for ``need`` tokens, then set them aside.
 
@@ -290,6 +312,8 @@ def _take_turn(model: str, need: float, cancel: Event | None = None) -> float:
         while True:
             check_cancel(cancel)
             with _gate_lock:
+                if _daily_limit(model):  # found out while this one waited: go to the other model now
+                    raise ServiceError('daily_limit', detail=f'{model} daily allowance used up')
                 allowance = _allowance.get(model)
                 if queue[0] is not ticket:
                     wait = SLICE  # someone asked earlier: they go first, whatever their size
@@ -318,6 +342,32 @@ def _take_turn(model: str, need: float, cancel: Event | None = None) -> float:
     if told:
         _notify_turn(0)
     return need
+
+
+def by_room(models: Iterable[str], need: float = EXPECTED_ANSWER) -> list[str]:
+    """The models that could answer, the one likely to answer soonest first (ties keep the order).
+
+    For small extra requests any model can do: they go where there is room instead of making the
+    busier model's line longer.
+    """
+
+    def wait(model: str) -> float:
+        if _daily_limit(model):
+            return math.inf
+        allowance = _allowance.get(model)
+        if allowance is None:
+            return 0.0
+        line = len(_queues.get(model, ())) * TYPICAL_REQUEST
+        return max(0.0, line + need - allowance.available(time.monotonic())) / max(allowance.limit, 1.0)
+
+    with _gate_lock:
+        return sorted(models, key=wait)
+
+
+def _requested(message: str) -> float | None:
+    """The size Groq gave a request it refused ("…Used 5522, Requested 2790."), if it says."""
+    found = re.search(r'\bRequested (\d+)', message)
+    return float(found.group(1)) if found else None
 
 
 def _duration(value: Any) -> float | None:
@@ -420,7 +470,7 @@ def _wait_groq(
     while True:
         check_cancel(cancel)
         with _gate_lock:
-            if model and _daily_until.get(model, 0.0) > time.monotonic():
+            if _daily_limit(model):
                 raise ServiceError('daily_limit', detail=f'{model} daily allowance used up')
             delay = (_model_until.get(model, 0.0) if model else _groq_until) - time.monotonic()
         if delay <= 0:
@@ -483,6 +533,8 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
     body: dict[str, Any] = sent if isinstance(sent, dict) else {}
     form: dict[str, Any] = filled if isinstance(filled, dict) else {}
     model = (body.get('model') or form.get('model')) if groq else None  # Whisper sends a form
+    if groq and model:
+        _note_key(kwargs.get('headers'))
     need = estimate_tokens(body) if groq and model and body else 0.0
     attempt = slowed = 0
     waited = 0.0
@@ -494,6 +546,12 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
             waited += _wait_groq(model, cancel, patience)
         paced = bool(need)  # a Groq chat request: it waits its turn in the model's allowance
         reserved = _take_turn(str(model), need, cancel) if paced else 0.0
+        if paced:
+            with _gate_lock:
+                paused = _model_until.get(str(model), 0.0) > time.monotonic()
+            if paused:  # the service asked for a pause while this one waited for its turn
+                _note_allowance(str(model), {}, reserved)
+                continue
         import requests  # loaded at the first request, not when the window opens
 
         try:
@@ -530,6 +588,8 @@ def request(method: str, url: str, cancel: Event | None = None, **kwargs: Any) -
                 _daily_until[str(model)] = time.monotonic() + max(seconds, 60.0)
             raise ServiceError('daily_limit', detail=f'{model} daily allowance used up ({seconds:.0f}s)')
         if _rate_limited(r.status_code, service, reasons):
+            if paced:  # Groq counted it bigger than we did: it waits for that much room next time
+                need = max(need, _requested(error_message(r)) or 0.0)
             backoff = min(60.0, 2.0 ** (slowed + 1))
             if groq and not r.headers.get('Retry-After'):
                 # No Retry-After: Groq's "tokens are back in…" header is the next best answer.

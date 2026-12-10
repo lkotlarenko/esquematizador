@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
 from receitas.domain.parts import is_heading
@@ -145,8 +145,13 @@ def apply_ingredient_style(paragraph: Paragraph, line: str, bullets: bool) -> No
     """Format an updated ingredient paragraph like the rest of the list (bullets or plain)."""
     from docx.shared import Pt, RGBColor
 
+    from receitas.documents.lists import place_item, prepare_lists
+
     if bullets and is_ingredient(line):
         paragraph.style = 'List Bullet'
+        doc = cast(Any, paragraph.part).document
+        prepare_lists(doc)
+        place_item(doc, paragraph, 'List Bullet')
         paragraph.paragraph_format.space_after = Pt(0)
         paragraph.paragraph_format.line_spacing = 1.15
     elif line.strip() == 'CONFERIR LISTA:':

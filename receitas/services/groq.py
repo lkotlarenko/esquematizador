@@ -43,15 +43,18 @@ def _chat(body: dict[str, Any], settings: dict[str, Any], key: str, second: bool
             cancel=settings.get('_cancel'),
         )
 
-    try:
-        return send(body)
-    except ServiceError as exc:
-        other = DAILY_FALLBACK.get(body.get('model', ''))
-        if exc.kind != 'daily_limit' or not other:
-            raise
-        payload = {k: v for k, v in body.items() if k not in _REASONING_FIELDS}
-        payload.update(model=other, **request_options(other, settings.get('effort', 'balanced'), second))
-        return send(payload)
+    tried: set[str] = set()
+    while True:
+        model = body.get('model', '')
+        tried.add(model)
+        try:
+            return send(body)
+        except ServiceError as exc:
+            other = DAILY_FALLBACK.get(model)
+            if exc.kind != 'daily_limit' or not other or other in tried:
+                raise
+        body = {k: v for k, v in body.items() if k not in _REASONING_FIELDS}
+        body.update(model=other, **request_options(other, settings.get('effort', 'balanced'), second))
 
 
 def select(
@@ -292,8 +295,9 @@ def spoken_audit(
 
 # --- names without measures, for {ingredientes_linha} (3.17) -----------------------------------
 
-#: Small, fast production models, the first that answers wins. Both are Groq production models;
-#: the 20B one answers a short list in well under a second.
+#: Both are Groq production models and write a short list in about a second. The one with more room
+#: in its per-minute allowance is asked first (the 20B one also does the second readings, so on a
+#: busy search it is often the fuller one); the other answers when that one can't.
 NAMES_MODELS = ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')
 NAMES_PATIENCE = 20.0  # seconds of "please wait" accepted before using the names made by rules
 
@@ -307,7 +311,7 @@ def ingredient_names(items: list[str], key: str, cancel: Any = None) -> list[str
     from receitas.domain.names import PROMPT as NAMES_PROMPT
     from receitas.domain.names import SCHEMA as NAMES_SCHEMA
     from receitas.domain.names import check_names
-    from receitas.services.http import Patience, current_context, waiting_notice
+    from receitas.services.http import Patience, by_room, current_context, waiting_notice
 
     if not items:
         return []
@@ -317,7 +321,7 @@ def ingredient_names(items: list[str], key: str, cancel: Any = None) -> list[str
     notice = context[0] if context and context[0] else (lambda _seconds: None)
     turn = context[2] if context else None
     last: ServiceError = ServiceError('bad_response', detail='names: no model answered')
-    for model in NAMES_MODELS:
+    for model in by_room(NAMES_MODELS):
         body = {
             'model': model,
             'messages': [

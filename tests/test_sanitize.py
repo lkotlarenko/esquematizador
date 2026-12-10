@@ -75,6 +75,19 @@ class Invisible(unittest.TestCase):
             with self.subTest(char=f'U+{ord(char):04X}'):
                 self.assertEqual(clean_line(f'fa{char}rinha'), 'farinha')
 
+    def test_blank_letters_used_as_spacing_become_spaces(self):
+        for char in ['\u2800', '\u3164', '\uffa0']:
+            with self.subTest(char=f'U+{ord(char):04X}'):
+                self.assertEqual(clean(f'2{char}ovos\n{char}{char}\nsal'), '2 ovos\n\nsal')
+
+    def test_other_marks_nobody_can_see_are_removed(self):
+        for char in ['\u034f', '\u115f', '\u1160', '\u17b4', '\ufffc']:
+            with self.subTest(char=f'U+{ord(char):04X}'):
+                self.assertEqual(scrub(f'fa{char}rinha'), 'farinha')
+
+    def test_a_selector_at_the_very_start_is_removed(self):
+        self.assertEqual(scrub('\ufe0f\u20e3'), '\u20e3')
+
     def test_direction_marks_are_removed(self):
         for char in [
             '\u200e',
@@ -110,6 +123,11 @@ class Accents(unittest.TestCase):
         self.assertNotEqual(decomposed, 'Pão de açúcar com maçã e limão')
         self.assertEqual(clean_line(decomposed), 'Pão de açúcar com maçã e limão')
         self.assertEqual(scrub(decomposed), 'Pão de açúcar com maçã e limão')
+
+    def test_an_accent_kept_apart_by_a_hidden_character_is_joined_too(self):
+        for hidden in ['\u200b', '\u034f', '\u00ad']:
+            with self.subTest(hidden=f'U+{ord(hidden):04X}'):
+                self.assertEqual(clean_line(f'ac{hidden}\u0327u\u0301car'), 'açúcar')
 
     def test_fractions_are_not_folded(self):
         self.assertEqual(clean_line('½ xícara'), '½ xícara')  # NFC, never NFKC

@@ -39,7 +39,7 @@ receitas/
     templates/         schema, built-ins (Modelo Padrão + starters), legacy migration, library
     template.py        a template + one recipe → paragraphs (fills the {words})
     variables.py       Minhas variáveis: options, rotation modes, nesting limit
-    writer.py updater.py casing.py formatting.py pdf.py
+    writer.py updater.py lists.py casing.py formatting.py pdf.py
   services/            the outside world (worker threads only)
     pipeline.py        one recipe from metadata to a checked list: no Tk, fully unit-tested
     http.py            retries, per-model pacing and cooldowns, pause, error kinds
@@ -98,7 +98,9 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
 6. **Documents** (`ui/workers/documents.py`). Approved rows are written with the active template
    (`documents.template.render` → `documents.writer`), never overwriting a file. Every paragraph
    goes through `sanitize.scrub` on the way in (spacing and emoji in her template are kept), and the
-   recipe is cleaned first, so a list saved by an older version still makes a clean file. The ingredient list
+   recipe is cleaned first, so a list saved by an older version still makes a clean file. List items
+   always state their list, level and indentation (`documents/lists.py`), because Google Docs moves
+   the later parts of a list when any of it is only implied. The ingredient list
    carries a bookmark so **Atualizar documento** can later replace just that part
    (`documents/updater.py`, keeping the previous version in `document-backups/`).
 7. **Afterwards.**
@@ -133,7 +135,9 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
   (`CALM_PAUSE`). Each model also has a daily allowance (200,000 tokens on the free plan): a 429
   that says "per day" is never waited for; that model is set aside until Groq's Retry-After and
   the reading goes to the other GPT-OSS model (`domain.models.DAILY_FALLBACK`, via
-  `services.groq._chat`). `tests/test_pacing.py` runs a batch against a fake Groq and expects no 429.
+  `services.groq._chat`). The names for `{ingredientes_linha}` go to whichever GPT-OSS model has
+  more room (`by_room`), since the 20B one also does the second readings. Another key starts with
+  fresh allowances. `tests/test_pacing.py` runs a batch against a fake Groq and expects no 429.
 - **Locks:** the listening pieces are installed or repaired by one thread at a time
   (`components.PIECES_LOCK`); a second copy of the app is refused by `storage.recovery.InstanceLock`.
 - **Closing** (`App.shutdown`) cancels every pending Tk timer before destroying the window, so no

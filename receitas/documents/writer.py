@@ -17,6 +17,7 @@ from docx.shared import Pt, RGBColor
 from docx.text.run import Run
 
 from receitas.documents.formatting import hyperlink, recipe_title, validate_options
+from receitas.documents.lists import LIST_STYLES, place_item, prepare_lists
 from receitas.documents.template import BOOKMARK, Paragraph, render
 from receitas.documents.templates import STYLE_DEFAULTS, clean_template, default_template
 from receitas.domain.review import eligible_for_export, needs_warning
@@ -37,9 +38,6 @@ ALIGN = {
 }
 
 
-LIST_STYLES = {'bullet': 'List Bullet', 'number': 'List Number'}
-
-
 def new_document() -> DocxDocument:
     """An empty Word document with the built-in look (font, size, line spacing)."""
     doc = Document()
@@ -48,6 +46,7 @@ def new_document() -> DocxDocument:
     style.font.size = Pt(STYLE_DEFAULTS['size'])
     style.paragraph_format.space_after = Pt(0)
     style.paragraph_format.line_spacing = 1.15
+    prepare_lists(doc)  # same alignment in every part of a list, in Word and in Google Docs
     return doc
 
 
@@ -96,6 +95,7 @@ def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
     fmt = paragraph.paragraph_format
     if item.role in ('item', 'listed') and style['list'] in LIST_STYLES:
         paragraph.style = LIST_STYLES[style['list']]
+        place_item(doc, paragraph, LIST_STYLES[style['list']])
         fmt.space_after = Pt(style['space_after'])
         fmt.line_spacing = 1.15
     elif not text:
@@ -138,9 +138,7 @@ def restart_numbering(
         num = numbering.add_num(abstract)
         num.add_lvlOverride(ilvl=0).add_startOverride(1)
         cache[section] = num.numId
-    props = paragraph._p.get_or_add_pPr().get_or_add_numPr()
-    props.get_or_add_ilvl().val = 0
-    props.get_or_add_numId().val = cache[section]
+    place_item(doc, paragraph, 'List Number', cache[section])
 
 
 def build_document(paragraphs: list[Paragraph]) -> DocxDocument:

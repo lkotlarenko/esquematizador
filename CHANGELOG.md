@@ -3,6 +3,15 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.18.2] — 2026-12-10
+
+- **Ingredientes alinhados em todas as partes.** Numa receita com partes, como *Massa* e *Recheio*, o Google Docs empurrava os marcadores da segunda parte para a direita. Agora cada ingrediente leva a sua própria marcação de alinhamento no documento, para todas as partes ficarem na mesma margem, tanto no Google Docs quanto no Word. Vale também para as listas numeradas. Um documento antigo ganha o alinhamento novo quando você clica em **Atualizar documento**.
+- **Nenhum ingrediente fica para trás por causa de um link.** Se a descrição do vídeo tivesse um ingrediente com um link de loja na mesma linha, como *"2 xícaras de farinha"* seguido do link, essa linha podia ser pulada. Agora ela sempre é lida.
+- **Sem aviso enganado sobre o Word.** Se a lista tivesse dois espaços seguidos ou um caractere invisível, o programa podia dizer *"Você mudou a lista no Word"* sem você ter mudado nada. Não diz mais.
+- **Listas grandes ficam prontas mais cedo.** As inteligências artificiais agora dividem melhor o trabalho: quando uma está com fila, a outra, que está livre, escreve os nomes dos ingredientes em linha. Num teste com 8 receitas de verdade, a espera caiu de cerca de 2 minutos e meio para menos de 1 minuto e meio.
+- **Chave nova, leitura nova.** Se a leitura do dia acabou e você colocou outra chave da Groq, o programa começa a usar a chave nova na hora. E, quando uma inteligência artificial chega ao limite do dia, as receitas que estavam esperando por ela passam logo para outra.
+- **Textos ainda mais limpos.** Mais alguns tipos de espaços e marcas invisíveis, comuns nas descrições dos vídeos, agora também são retirados.
+
 ## [3.18.1] — 2026-12-05
 
 - **Buscas mais rápidas, sem pausas toda hora.** A inteligência artificial que lê as receitas atende só uma certa quantidade de texto por minuto no plano gratuito. Antes, as receitas eram lidas todas juntas, gastavam essa quantidade em poucos segundos, e o aviso *"O serviço pediu uma pausa"* aparecia de novo e de novo. Agora cada receita espera a sua vez com calma (o cartão mostra *"Esperando a vez"*), o programa manda menos texto que não importa (links e hashtags da descrição ficam de fora), e uma lista de 8 receitas fica pronta em cerca de 40 segundos a 1 minuto, sem as pausas repetidas.

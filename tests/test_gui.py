@@ -65,7 +65,12 @@ def run_script(name, own_display):
         )
         return result.returncode, result.stdout + result.stderr
     except subprocess.TimeoutExpired as exc:
-        return -1, f'timed out after {TIMEOUT} s\n{exc.stdout or ""}{exc.stderr or ""}'
+        # What was printed comes back as bytes here, even in text mode.
+        printed = [
+            p.decode('utf-8', 'replace') if isinstance(p, bytes) else p or ''
+            for p in (exc.stdout, exc.stderr)
+        ]
+        return -1, f'timed out after {TIMEOUT} s\n' + ''.join(printed)
 
 
 @pytest.fixture(scope='session')

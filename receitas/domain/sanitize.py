@@ -27,8 +27,11 @@ from typing import Any
 
 # Every line break Unicode knows (CR LF, CR, vertical tab, form feed, NEL, line/paragraph separators).
 _BREAKS = re.compile('\r\n|[\r\x0b\x0c\x85\u2028\u2029]')
-# Spaces that look like a space but aren't the ordinary one (tab handled separately).
-_SPACES = re.compile('[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]')
+# Spaces that look like a space but aren't the ordinary one (tab handled separately). The last three
+# are blank letters (Braille blank, Hangul fillers) used in descriptions to space lines apart.
+_SPACES = re.compile('[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\u2800\u3164\uffa0]')
+# Invisible marks that Unicode doesn't list with the formatting ones.
+_OTHER_INVISIBLE = {0x180E, 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0xFFFC}
 _RUNS = re.compile('[ \t]{2,}')
 _ZWJ = '\u200d'
 _KEYCAP = '⃣'
@@ -54,7 +57,7 @@ def _invisible(char: str) -> bool:
         return True
     if 0xFDD0 <= code <= 0xFDEF or (code & 0xFFFE) == 0xFFFE:  # noncharacters (U+FFFE, U+FFFF…)
         return True
-    return code == 0x180E  # Mongolian vowel separator (an old invisible space)
+    return code in _OTHER_INVISIBLE
 
 
 def _keep(text: str, i: int) -> bool:
@@ -65,7 +68,7 @@ def _keep(text: str, i: int) -> bool:
     code = ord(char)
     if 0xFE00 <= code <= 0xFE0F:
         # ❤\ufe0f (symbol + VS16) or 1\ufe0f⃣ (digit/#/* + VS16 + keycap).
-        return _emoji_like(before) or (after == _KEYCAP and before in '0123456789#*')
+        return _emoji_like(before) or (after == _KEYCAP and before != '' and before in '0123456789#*')
     if char == _ZWJ:
         # 👩\u200d🍳: a joiner between two pictographs (a selector or skin tone may sit before it).
         left = before
@@ -102,7 +105,8 @@ def scrub(text: Any, single_line: bool = False) -> str:
     text = unicodedata.normalize('NFC', text)
     text = _BREAKS.sub('\n', text)
     text = _SPACES.sub(' ', text)
-    text = _strip_invisible(text)
+    # Once more: a letter and its accent may have been kept apart by what was just removed.
+    text = unicodedata.normalize('NFC', _strip_invisible(text))
     if single_line:
         text = text.replace('\n', ' ').replace('\t', ' ')
     return text
