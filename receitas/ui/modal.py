@@ -37,14 +37,24 @@ def _focused(app: App) -> tk.Misc | None:
         return None
 
 
+def belong_to(window: tk.Toplevel, master: tk.Tk | tk.Toplevel) -> None:
+    """Keep ``window`` above ``master``. Call it before the window is shown.
+
+    Windows builds a whole new frame when a window changes owner, so doing it to a visible window
+    makes it blink; asking again for the owner it already has does nothing.
+    """
+    try:
+        if str(window.transient()) != str(master):
+            window.transient(master)
+    except tk.TclError:
+        pass
+
+
 def run_modal(app: App, window: tk.Toplevel, focus: tk.Misc | None = None) -> None:
     """Show ``window`` as modal and wait until it closes; then give grab and focus back."""
     previous_grab = owner(app)
     previous_focus = _focused(app)
-    try:
-        window.transient(previous_grab)
-    except tk.TclError:
-        pass
+    belong_to(window, previous_grab)
     if focus is not None:
         focus.focus_set()
     try:

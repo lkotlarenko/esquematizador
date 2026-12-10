@@ -10,6 +10,7 @@ from unittest.mock import patch
 from receitas.storage.files import read_json
 from receitas.texts import CREDIT
 from receitas.ui.app import App
+from receitas.ui.credit import CreditLine
 from tests.helpers import descendants
 
 
@@ -36,7 +37,7 @@ def main():
         root.update()
         dialog = a.about_dialog
         texts = [str(x.cget('text')) for x in descendants(dialog) if isinstance(x, tk.ttk.Label)]
-        assert CREDIT in texts, texts
+        assert CREDIT in [x.text for x in descendants(dialog) if isinstance(x, CreditLine)], texts
         assert any(t.startswith('Versão ') for t in texts)
         a.about()
         assert a.about_dialog is dialog, 'a second click reuses the open window'

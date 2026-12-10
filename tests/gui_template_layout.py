@@ -152,7 +152,7 @@ def main():
         assert e.tutorial is None, 'offered again after finishing'
         e.tutorial_button.invoke()
         settle(root, 5)
-        assert e.tutorial is not None and not e.tutorial.never_box.winfo_ismapped()
+        assert e.tutorial is not None and e.tutorial.never_box is None
         # Switching to dark while the editor and the tour are open repaints them.
         a.settings['theme'] = 'dark'
         a.style()

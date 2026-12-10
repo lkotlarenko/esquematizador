@@ -112,6 +112,8 @@ class AppState:
     welcome: Any
     welcome_icons: list[tuple[Any, str]]
     body: Any
+    content: Any
+    review_panel: Any
     settings_dialog: Any
     search_dialog: Any
     intro_dialog: Any

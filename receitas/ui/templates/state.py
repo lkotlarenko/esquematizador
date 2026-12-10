@@ -127,15 +127,7 @@ class EditorState(EditorBase):
         self.highlight_text()
         t.edit_reset()
         t.edit_modified(False)
-        # Only controls whose value differs are touched: every change redraws a control.
-        for key, (var, _, to_label) in self.vars.items():
-            value = sec['style'][key]
-            shown = value if to_label is None else to_label.get(value, str(value))
-            if var.get() != shown:
-                var.set(shown)
-        for key, var in self.option_vars.items():
-            if var.get() != self.data['options'][key]:
-                var.set(self.data['options'][key])
+        self.fill_look(states=False)
         ro = self.readonly
         look = (ro, getattr(self.app, '_theme_generation', 0))
         if look != getattr(self, '_shown_look', None):
@@ -150,16 +142,31 @@ class EditorState(EditorBase):
                 t.configure(bg=self.app.colors['surface_alt'])
             else:
                 self.app.apply_text_style(t)
-            for widget in self.style_widgets:
-                if isinstance(widget, ttk.Combobox):
-                    set_state(widget, 'disabled' if ro else 'readonly')
-                else:
-                    set_state(widget, 'disabled' if ro else 'normal')
+            self.fill_look()
             for b in self.chips:
                 set_state(b, 'disabled' if ro else 'normal')
         else:
             t.configure(state='disabled' if ro else 'normal')
         self.loading = False
+
+    def fill_look(self, states: bool = True) -> None:
+        """Aparência's fields for the part chosen now (nothing to do before that tab is built)."""
+        style = self.data['sections'][self.selected]['style']
+        loading, self.loading = self.loading, True
+        # Only controls whose value differs are touched: every change redraws a control.
+        for key, (var, _, to_label) in self.look_vars.items():
+            value = style[key]
+            shown = value if to_label is None else to_label.get(value, str(value))
+            if var.get() != shown:
+                var.set(shown)
+        for key, var in self.look_options.items():
+            if var.get() != self.data['options'][key]:
+                var.set(self.data['options'][key])
+        if states:
+            for widget in self.style_widgets:
+                usable = 'readonly' if isinstance(widget, ttk.Combobox) else 'normal'
+                set_state(widget, 'disabled' if self.readonly else usable)
+        self.loading = loading
 
     def variable_renamed(self, old: str, new: str) -> None:
         """Minhas variáveis renamed ``{old}``: use ``{new}`` in the open template, its undo steps too."""

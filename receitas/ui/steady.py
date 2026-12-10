@@ -88,6 +88,72 @@ class SteadyText:
         self.frame.grid(**options)
 
 
+class _Width:
+    """One ``on_width`` watcher: the width it last handled and the one waiting."""
+
+    def __init__(self, widget: Any, callback: Any) -> None:
+        self.widget, self.callback = widget, callback
+        self.handled: int | None = None
+        self.waiting: int | None = None
+        self.job: str | None = None
+        widget.bind('<Configure>', self._changed, add='+')
+
+    def _changed(self, event: Any) -> None:
+        if event.widget is not self.widget or event.width == self.handled:
+            return
+        self.waiting = event.width
+        if self.handled is None:
+            # Just appeared: wrapped right away, so it is never painted once at the wrong width.
+            self.run()
+            return
+        if self.job is None:
+            try:
+                self.job = self.widget.after_idle(self.run)
+                _WAITING.add(self)
+            except tk.TclError:
+                pass
+
+    def run(self) -> None:
+        """Handle the width that is waiting, if it really is a new one."""
+        self.job = None
+        _WAITING.discard(self)
+        width, self.waiting = self.waiting, None
+        if width is None or width == self.handled:
+            return
+        self.handled = width
+        try:
+            self.callback(width)
+        except tk.TclError:
+            pass  # the window closed meanwhile
+
+    def now(self) -> None:
+        """Handle it at once instead of at Tk's next idle moment."""
+        if self.job is not None:
+            try:
+                self.widget.after_cancel(self.job)
+            except tk.TclError:
+                pass
+        self.run()
+
+
+_WAITING: set[_Width] = set()
+
+
+def waiting(window: Any) -> list[_Width]:
+    """The re-wraps of this window (or of anything inside it) still waiting for an idle moment."""
+    path = str(window)
+    inside = path if path.endswith('.') else path + '.'
+    return [w for w in _WAITING if str(w.widget) == path or str(w.widget).startswith(inside)]
+
+
+def flush(window: Any) -> int:
+    """Run them now (a window is about to be shown); returns how many there were."""
+    jobs = waiting(window)
+    for job in jobs:
+        job.now()
+    return len(jobs)
+
+
 def on_width(widget: Any, callback: Any) -> None:
     """Call ``callback(width)`` when ``widget`` really changes width (not height), once per pass.
 
@@ -95,28 +161,19 @@ def on_width(widget: Any, callback: Any) -> None:
     for a width already handled. Re-wrapping every label on each of them made resizing slow and
     left half-drawn frames behind; here only a new width counts, and a burst of them is handled
     once, when Tk is about to draw.
+
+    The callback must never change how wide ``widget`` itself ends up (text that asks for the width
+    it was just wrapped to, inside a column sized by its content): the two would chase each other
+    through a dozen layouts. Give such a column a fixed share instead (see ``steady.fixed_width``).
     """
-    state: dict[str, Any] = {'width': None, 'pending': None, 'job': None}
+    _Width(widget, callback)
 
-    def run() -> None:
-        state['job'] = None
-        width = state['pending']
-        if width is None or width == state['width']:
-            return
-        state['width'] = width
-        try:
-            callback(width)
-        except tk.TclError:
-            pass  # the window closed meanwhile
 
-    def changed(event: Any) -> None:
-        if event.widget is not widget or event.width == state['width']:
-            return
-        state['pending'] = event.width
-        if state['job'] is None:
-            try:
-                state['job'] = widget.after_idle(run)
-            except tk.TclError:
-                pass
+def fixed_width(container: Any, width: int) -> None:
+    """The container's width no longer depends on what is inside it (its content still fills it).
 
-    widget.bind('<Configure>', changed, add='+')
+    Use it on a column that shares the window with others and holds text that wraps to its width.
+    """
+    container.configure(width=width)
+    container.pack_propagate(False)
+    container.grid_propagate(False)

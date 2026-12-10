@@ -93,6 +93,9 @@ def icon_file(frozen_root: str | None = None, executable: str | None = None) -> 
     return next((p for p in candidates if p.is_file()), None)
 
 
+_ICONS: dict[tuple[str, int, int], int] = {}  # icons already loaded, by file and size
+
+
 def set_windows_icon(hwnd: int, ico: str | Path) -> bool:
     """Give one Windows window its titlebar and taskbar icons at the screen's real sizes.
 
@@ -108,14 +111,11 @@ def set_windows_icon(hwnd: int, ico: str | Path) -> bool:
     image_icon, load_from_file, wm_seticon = 1, 0x10, 0x80
     done = False
     for which, metric_x, metric_y in ((0, 49, 50), (1, 11, 12)):  # ICON_SMALL/SM_CXSMICON, ICON_BIG/SM_CXICON
-        handle = user32.LoadImageW(
-            None,
-            str(ico),
-            image_icon,
-            user32.GetSystemMetrics(metric_x),
-            user32.GetSystemMetrics(metric_y),
-            load_from_file,
-        )
+        size = (user32.GetSystemMetrics(metric_x), user32.GetSystemMetrics(metric_y))
+        key = (str(ico), *size)
+        handle = _ICONS.get(key)
+        if handle is None:  # read from the disk once, and shared by every window
+            handle = _ICONS[key] = user32.LoadImageW(None, str(ico), image_icon, *size, load_from_file)
         if handle:
             user32.SendMessageW(hwnd, wm_seticon, which, handle)
             done = True

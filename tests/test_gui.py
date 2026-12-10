@@ -30,7 +30,13 @@ tk = pytest.importorskip('tkinter', reason='Tk is not installed')
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = sorted(p.stem for p in Path(__file__).parent.glob('gui_*.py'))
 # Timing-sensitive: measured alone so other windows can't slow them down.
-SOLO = {'gui_responsive', 'gui_render_budget', 'gui_layout_settles', 'gui_batch_regression'}
+SOLO = {
+    'gui_window_opening',
+    'gui_responsive',
+    'gui_render_budget',
+    'gui_layout_settles',
+    'gui_batch_regression',
+}
 TIMEOUT = 150
 
 

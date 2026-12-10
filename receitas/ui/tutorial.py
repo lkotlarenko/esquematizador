@@ -6,8 +6,11 @@ The first time the editor opens, the tour is offered by itself, with "Não mostr
 """
 
 import tkinter as tk
+from contextlib import nullcontext
 from tkinter import ttk
 from typing import Any
+
+from receitas.ui.redraw import batched
 
 TITLE = 'Como montar e editar seus modelos'
 
@@ -60,32 +63,55 @@ class Tutorial:
         self.first = first
         self.index = 0
         self.closed = False
-        c, px = self.app.colors, self.app.px
-        self.ring = [tk.Frame(self.window, bg=c['accent']) for _ in range(4)]
-        self.card = self.app.card(self.window, 'Card.TFrame', padding=16)
-        self.card.configure(style='CardSelected.TFrame')
-        self.counter = ttk.Label(self.card, style='CardSmall.TLabel', justify='left')
-        self.counter.pack(anchor='w', fill='x')
-        self.title = ttk.Label(self.card, style='CardTitle.TLabel', justify='left')
-        self.title.pack(anchor='w', pady=(px(6), px(4)))
-        self.text = ttk.Label(self.card, style='Card.TLabel', justify='left')
-        self.text.pack(anchor='w', fill='x')
         self.never = tk.BooleanVar(master=self.window, value=False)
-        self.never_box = ttk.Checkbutton(
-            self.card, text='Não mostrar novamente', variable=self.never, style='Card.TCheckbutton'
+        self.ring = [tk.Frame(self.window, bg=self.app.colors['accent']) for _ in range(4)]
+        self.card: Any = None
+        self.never_box: Any = None  # "Não mostrar novamente", only when the tour offers itself
+        self._job: str | None = None  # a move waiting for an idle moment (the window is being resized)
+        self.window.bind('<Configure>', self._moved, add='+')
+        self.show()
+
+    def _build_card(self, width: int) -> Any:
+        """The card of the step being shown: complete, and measured, before it is put anywhere."""
+        px = self.app.px
+        _, title, text = STEPS[self.index]
+        last = self.index == len(STEPS) - 1
+        wrap = width - px(36)
+        card = self.app.card(self.window, 'CardSelected.TFrame', padding=16)
+        self.counter = ttk.Label(
+            card,
+            text=f'{TITLE} · passo {self.index + 1} de {len(STEPS)}',
+            style='CardSmall.TLabel',
+            justify='left',
+            wraplength=wrap,
         )
-        if first:
+        self.counter.pack(anchor='w', fill='x')
+        self.title = ttk.Label(card, text=title, style='CardTitle.TLabel', justify='left', wraplength=wrap)
+        self.title.pack(anchor='w', pady=(px(6), px(4)))
+        self.text = ttk.Label(card, text=text, style='Card.TLabel', justify='left', wraplength=wrap)
+        self.text.pack(anchor='w', fill='x')
+        if self.first:
+            self.never_box = ttk.Checkbutton(
+                card, text='Não mostrar novamente', variable=self.never, style='Card.TCheckbutton'
+            )
             self.never_box.pack(anchor='w', pady=(px(10), 0))
-        buttons = ttk.Frame(self.card, style='Surface.TFrame')
+        buttons = ttk.Frame(card, style='Surface.TFrame')
         buttons.pack(fill='x', pady=(px(12), 0))
-        self.next_button = ttk.Button(buttons, style='CardPrimary.TButton', command=self.next)
+        self.next_button = ttk.Button(
+            buttons, text='Concluir' if last else 'Próximo', style='CardPrimary.TButton', command=self.next
+        )
         self.next_button.pack(side='right')
-        self.back_button = ttk.Button(buttons, text='Voltar', style='CardGhost.TButton', command=self.back)
+        self.back_button = ttk.Button(
+            buttons,
+            text='Voltar',
+            style='CardGhost.TButton',
+            command=self.back,
+            state='normal' if self.index else 'disabled',
+        )
         self.back_button.pack(side='right', padx=(0, px(8)))
         self.close_button = ttk.Button(buttons, text='Fechar', style='CardChip.TButton', command=self.close)
         self.close_button.pack(side='left')
-        self.window.bind('<Configure>', self._moved, add='+')
-        self.show()
+        return card
 
     # --- steps ------------------------------------------------------------------------
     def target(self, key: Any) -> Any:
@@ -104,22 +130,33 @@ class Tutorial:
         return e.preview_side if e.wide else e.tabs_card
 
     def show(self) -> None:
+        """This step: its control outlined and its card beside it.
+
+        The card used to be put in the corner of the window first, to see how tall it was, and it
+        was really painted there. Now it is built and measured out of sight, and appears once, in
+        its place; the card of the step before goes away at that same moment.
+        """
         if self.closed:
             return
-        key, title, text = STEPS[self.index]
-        self.widget = self.target(key)
-        self.counter.configure(text=f'{TITLE} · passo {self.index + 1} de {len(STEPS)}')
-        self.title.configure(text=title)
-        self.text.configure(text=text)
-        last = self.index == len(STEPS) - 1
-        self.next_button.configure(text='Concluir' if last else 'Próximo')
-        self.back_button.configure(state='normal' if self.index else 'disabled')
-        self.window.update_idletasks()
-        self.place()
+        previous, self.card = self.card, self._build_card(self._card_width())
+        key = STEPS[self.index][0]
+        tab = {'text': self.editor.text_page, 'look': self.editor.look_page}.get(key)
+        # Another tab: it and the card change together, in one repaint on Windows.
+        with batched(self.window) if tab and self.editor.tabs.select() != str(tab) else nullcontext():
+            self.widget = self.target(key)
+            self.window.update_idletasks()  # the tab just chosen, and how tall the new card is
+            self.place()
+            if previous is not None:
+                previous.destroy()
         self.next_button.focus_set()
+
+    def _card_width(self) -> int:
+        px = self.app.px
+        return min(px(400), self.window.winfo_width() - px(32))
 
     def place(self) -> None:
         """Outline the control and put the card beside it, inside the window."""
+        self._job = None
         if self.closed or not self.widget.winfo_exists():
             return
         px = self.app.px
@@ -136,14 +173,7 @@ class Tutorial:
             frame.place(x=fx, y=fy, width=fw, height=fh)
             frame.lift()
         win_w, win_h = self.window.winfo_width(), self.window.winfo_height()
-        card_w = min(px(400), win_w - px(32))
-        self.text.configure(wraplength=card_w - px(36))
-        self.title.configure(wraplength=card_w - px(36))
-        self.counter.configure(wraplength=card_w - px(36))
-        self.card.place(x=0, y=0, width=card_w)
-        self.card.lift()
-        self.window.update_idletasks()
-        card_h = self.card.winfo_reqheight()
+        card_w, card_h = self._card_width(), self.card.winfo_reqheight()
         gap = px(14)
         # Right of the control, else left of it, else below/above; always inside the window.
         if x + w + gap + card_w <= win_w - px(8):
@@ -157,14 +187,24 @@ class Tutorial:
         cx = max(px(8), min(cx, win_w - card_w - px(8)))
         cy = max(px(8), min(cy, win_h - card_h - px(8)))
         self.card.place(x=cx, y=cy, width=card_w)
+        self.card.lift()
 
     def restyle(self) -> None:
         for frame in self.ring:
             frame.configure(bg=self.app.colors['accent'])
 
     def _moved(self, event: Any) -> None:
-        if event.widget is self.window and not self.closed:
-            self.window.after_idle(self.place)
+        # Once per layout, however many size events a resize brings.
+        if event.widget is self.window and not self.closed and self._job is None:
+            self._job = self.window.after_idle(self._resized)
+
+    def _resized(self) -> None:
+        wrap = self._card_width() - self.app.px(36)
+        if not self.closed and int(str(self.text.cget('wraplength'))) != wrap:  # a much narrower window
+            for label in (self.counter, self.title, self.text):
+                label.configure(wraplength=wrap)
+            self.window.update_idletasks()
+        self.place()
 
     def next(self) -> None:
         if self.index >= len(STEPS) - 1:

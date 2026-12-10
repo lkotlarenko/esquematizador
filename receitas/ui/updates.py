@@ -13,8 +13,7 @@ from receitas import __version__
 from receitas.errors import RETRY, AppError
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
-from receitas.ui import feedback
-from receitas.ui.motion import fade_in
+from receitas.ui import feedback, present
 from receitas.ui.state import AppBase, window
 from receitas.update import RELEASES_PAGE, installer
 from receitas.update.release import Release, latest_release
@@ -242,7 +241,7 @@ class UpdateDialog:
         c = app.colors
         w = tk.Toplevel(app.root)
         self.window = w
-        fade_in(app, w)
+        present.prepare(app, w)  # out of sight until ``_show_centered``
         title = 'Atualização encontrada'
         w.title(title)
         w.transient(app.root)

@@ -30,8 +30,8 @@ from receitas.documents.variables import (
 )
 from receitas.domain.text import plural
 from receitas.storage.recovery import diagnostic
-from receitas.ui import feedback, present, scrolling
-from receitas.ui.modal import run_modal
+from receitas.ui import feedback, present, scrolling, window_size
+from receitas.ui.modal import belong_to, run_modal
 from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
 from receitas.ui.steady import SteadyText, on_width
@@ -133,14 +133,15 @@ class VariablesWindow:
         px = app.px
         w = self.window = tk.Toplevel(parent)
         present.prepare(app, w)  # invisible until it is complete
+        belong_to(w, parent.winfo_toplevel())
         w.title('Minhas variáveis')
         w.configure(bg=app.colors['bg'])
         # Generous by default and resizable, always inside the screen (1366×768 at 150 % included).
         width = min(px(1120), w.winfo_screenwidth() - 40)
         height = min(px(840), w.winfo_screenheight() - 80)
-        w.geometry(f'{width}x{height}')
+        window_size.centre(w, parent.winfo_toplevel(), width, height)
         w.minsize(min(px(760), width), min(px(560), height))
-        w.resizable(True, True)
+        present.stage(w)  # at its real size already: everything below is laid out once
         outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Minhas variáveis', style='Title.TLabel').pack(anchor='w')

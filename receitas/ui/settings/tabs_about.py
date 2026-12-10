@@ -4,7 +4,8 @@ from tkinter import ttk
 from typing import Any
 
 from receitas import __version__
-from receitas.texts import AI_NOTICE, AI_TITLE, CREDIT
+from receitas.texts import AI_NOTICE, AI_TITLE
+from receitas.ui.credit import CreditLine
 from receitas.update import REPOSITORY
 
 
@@ -20,7 +21,7 @@ def tab_credits(app: Any, form: Any, page: Any) -> None:
     names.pack(side='left', fill='x', expand=True)
     ttk.Label(names, text='Esquematizador de Receitas', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(names, text=f'Versão {__version__}', style='CardSub.TLabel').pack(anchor='w')
-    app.credits_label = ttk.Label(page, text=CREDIT, style='CardCredit.TLabel')
+    app.credits_label = CreditLine(page, app, 'CardCredit.TLabel', 'Surface.TFrame')
     app.credits_label.pack(anchor='w', pady=(px(18), 0))
     heading(page, AI_TITLE, AI_NOTICE)
     heading(

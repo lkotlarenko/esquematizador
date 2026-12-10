@@ -170,7 +170,7 @@ window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), wr
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
 the three-part error window), `modal.py`, `motion.py`, `present.py`, `redraw.py`, `scrolling.py`,
 `rowlist.py`, `cards.py`, `charts.py`, `seasonal.py`, `doc_preview.py`, `steady.py`, `assets.py`,
-`background.py`.
+`credit.py`, `background.py`.
 
 ## Templates and Minhas variáveis
 
@@ -280,25 +280,53 @@ fails on jargon in user-facing strings.
 - **Spacing.** One scale, `SPACE` in `ui/theme/widgets.py` (4 / 8 / 12 / 16 / 24 / 32), used
   through `app.space('md')`.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
-  canvas items, a window's opacity (fade-in), and the small toast. Most tweens last 120–240 ms.
+  canvas items and the small toast (windows appear at once). Most tweens last 120–240 ms.
   With **Menos animação** everything happens at once.
 - **How Windows paints Tk.** Every widget is a native window that Windows paints on its own, so
   anything that moves or resizes a container full of controls repaints all of them, one by one.
   The rules that follow from it:
   - **No height or slide animations** of cards, pages or panels: they appear at once.
-  - **Atomic opening** (`ui/present.py`). Big windows (Modelos, Minhas variáveis, Configurações)
-    call `present.prepare(app, window)` right after creating the `Toplevel`: the window is fully
-    transparent where the system supports opacity (it already has its real size, so everything is
-    laid out at its final width), else withdrawn. A plain `withdraw()` is not enough on its own:
-    on some desktops a never-shown window lays its children out at 1×1. When everything is built,
-    `present.present(app, window)` lets the layout settle (a few passes, stopping once sizes stop
-    changing) and shows the finished window in one frame, with a short fade. A safety timer shows
-    it anyway after 2.5 s, so an error while building can never leave an invisible window.
+  - **Every window opens the same way** (`ui/present.py`, `system/compositor.py`), so that nothing
+    is ever seen moving into place. Measured on Windows before 3.19, a window was shown while it was
+    still being arranged, and Windows then built its frame *again* when its owner changed.
+    1. `present.prepare(app, w)` right after creating the `Toplevel`: out of sight, and nothing can
+       put it on the screen.
+    2. Everything that shapes its frame: title, `transient`, `resizable`, `minsize`, and its size and
+       place (`window_size.centre`, or `window_size.apply` for a remembered one, maximised or not).
+       **None of these may change later**: `transient()`, `resizable()` and `-toolwindow` make
+       Windows destroy and rebuild the frame, which blinks. `modal.belong_to` only sets an owner
+       that really is another one.
+    3. `present.stage(w)` (optional, for big windows): the window opens for real, at its final size,
+       maximised if it should be, but *cloaked* (`DwmSetWindowAttribute(DWMWA_CLOAK)`): laid out and
+       painted like any other, just not shown. What is built from here on wraps to the real width.
+       macOS and Linux use `-alpha 0` (or a plain withdrawn window) instead. Windows doesn't: a
+       window that was ever see-through stays "layered", which slows every later repaint.
+    4. `present.present(app, w)`: lays everything out until it stops changing, runs every re-wrap
+       still waiting (`steady.flush`), and uncloaks: one frame, finished, with nothing left to do.
+
+    Modal grabs come after `present`. A safety timer shows any window that was prepared but never
+    presented, so an error while building it can't leave it invisible. Windows that belong to a
+    cloaked window are cloaked with it, so `present` shows the owner first.
+  - **Build only what is looked at.** Configurações builds a section the first time it is chosen
+    (`SideNav.add(..., build=)`), and saving leaves the settings of unbuilt sections alone. Modelos
+    builds **Aparência** when it is chosen or 0.7 s after opening, out of sight (`ensure_look`).
+  - **Text never decides the width it wraps to.** A label wrapped to its column, in a column as wide
+    as its labels, chases itself: Modelos took some fifteen full layouts to open maximised. Columns
+    that share a window have a fixed share (`steady.fixed_width`, then grid weights), and
+    `steady.on_width` runs once per new width: at once the first time, else before the next paint.
+  - **Nothing is measured on the screen.** The tour's card is built and measured unplaced, then
+    placed once, in its spot (it used to be painted in the corner first). A toast is first placed
+    where its slide begins.
+  - **Letters Windows must look for.** Tk searches every installed font for a character Segoe UI
+    doesn't have: up to a second, frozen. The credit line's heart is drawn (`ui/credit.py`), and ✓
+    and the emojis of video titles are made ready in a quiet moment after start-up
+    (`system/fonts.py`, `launcher.ready_symbols`).
   - **Batched repaints** (`ui/redraw.py`). `with batched(widget):` around a burst of changes sends
     `WM_SETREDRAW` off, lets Tk apply and lay out everything, then turns painting back on and calls
     `RedrawWindow` once. It is used for switching parts in Modelos, opening a template, switching
-    Configurações pages and variables, and restyling. Nested blocks pause once. Painting always
-    comes back, even after an error or if the window closed inside the block. Everywhere but
+    Configurações pages and variables, opening or closing the review panel, restyling, and
+    maximising or restoring a window (`calm_resize`). Nested blocks pause once, and a window still
+    out of sight isn't held at all (it is painted once anyway). Painting always comes back, even after an error or if the window closed inside the block. Everywhere but
     Windows it simply runs the block.
   - **Change in place, don't rebuild.** Lists reuse their rows (`RowList.set_items` / `set_item`,
     `RecipeList.sync`) and only repaint rows whose colours changed; labels are reconfigured only
@@ -311,10 +339,11 @@ fails on jargon in user-facing strings.
   - **Icons** (`ThemeMixin.install_icon`). The multi-size `.ico` is set as Tk's default and, through
     `system.desktop.set_windows_icon`, given to each window's real frame at the sizes Windows
     asks for (titlebar and taskbar), the moment each window is first mapped (`dress_window`).
-  - `tests/gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count this
-    work.
+  - `tests/gui_window_opening.py` opens every window and fails if anything changes after it is
+    visible, if the tour or a toast is placed twice, or if Configurações goes over its budget;
+    `gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count the rest.
 - **The budget: never redraw images per frame.** Anything that animates is a canvas shape moved
-  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band) or window opacity.
+  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band).
   `tests/gui_responsive.py` runs a heavy batch and fails if the window's heartbeat gets late or the
   cards are redrawn too often; `tests/gui_layout_settles.py` fails if a window keeps resizing itself
   (wrap length ↔ size feedback loops; `steady.py` breaks them).
@@ -346,8 +375,10 @@ must have), bounds or choices to `config/schema.py` if any, a control in the rig
 saved values fall back to the default with a calm notice. If changing it should restyle the
 window, add it to `LOOK_KEYS` in `ui/settings/window.py`.
 
-**Add a screen or dialog.** Create the `tk.Toplevel` and call `motion.fade_in(app, window)` right
-after; for a big window use `present.prepare` / `present.present` instead. Build it with
+**Add a screen or dialog.** Follow *Every window opens the same way* above: create the
+`tk.Toplevel`, call `present.prepare(app, window)` on the next line, set its title, owner and size,
+build it, and finish with `present.present(app, window)` (`tests/test_window_opening.py` fails
+otherwise). Small questions start from `feedback._dialog` / `_show_centered`. Build it with
 `app.card()`, the named fonts and `app.space()`, and make it modal with `modal.run_modal` or
 `theme.safe_grab`. Long work goes through `run_in_background`. Wrap bursts of changes in
 `redraw.batched`. Extend a `tests/gui_*.py` script (or add one) that opens it at a small window

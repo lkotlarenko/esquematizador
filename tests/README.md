@@ -45,6 +45,7 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_site.py` | the website is broken HTML, links to a missing anchor or file, loads anything from outside, or loses the credit, the AI note or the antivirus explanation |
 | `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target` |
 | `gui_atomic_windows.py` | Modelos, Minhas variáveis or Configurações changes after it appears, or switching parts rebuilds the list |
+| `gui_window_opening.py` | a window moves, re-wraps or blinks after it appears (Modelos maximised included), the tour or a toast flashes elsewhere first, or Configurações builds more than the section being looked at |
 | `test_pacing.py` | requests to the AI stop waiting their turn per model (a batch against a fake Groq gets a 429), turns stop being first come first served, one model's cooldown holds up another, or Groq's wait headers are misread |
 | `test_sanitize.py` | a hidden character (zero-width, direction mark, odd space, tag, control byte, split accent) survives cleaning, or real text, fractions, line breaks or emoji are changed |
 | `test_clean_documents.py` | the Word XML of a document made from an old, messy saved list contains a hidden character, or a template's own text and emoji change |

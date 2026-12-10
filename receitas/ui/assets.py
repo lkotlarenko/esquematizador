@@ -121,6 +121,31 @@ def pill(w: int, h: int, fill: str) -> Image.Image:
 # Each painter draws on a 24×24 grid (scaled), with a stroke in ``c``.
 
 
+def long_pill(w: int, h: int, fill: str, background: str, middle: int) -> Image.Image:
+    """A scrollbar thumb on the colour it always sits on, with a long middle.
+
+    See-through and 16 px long, a tall thumb took Windows some fifty slow copies each time it was
+    painted; opaque and with a long middle it takes four.
+    """
+    r = min(w, h) // 2
+    drawn = flatten(pill(w, h, fill), background)
+    vertical = h >= w
+    ends = r + 1
+    size = (w, 2 * ends + middle) if vertical else (2 * ends + middle, h)
+    out = Image.new('RGB', size, fill)
+    if vertical:
+        strip = drawn.crop((0, h // 2, w, h // 2 + 1)).resize((w, middle), Image.Resampling.NEAREST)
+        out.paste(drawn.crop((0, 0, w, ends)), (0, 0))
+        out.paste(strip, (0, ends))
+        out.paste(drawn.crop((0, h - ends, w, h)), (0, ends + middle))
+    else:
+        strip = drawn.crop((w // 2, 0, w // 2 + 1, h)).resize((middle, h), Image.Resampling.NEAREST)
+        out.paste(drawn.crop((0, 0, ends, h)), (0, 0))
+        out.paste(strip, (ends, 0))
+        out.paste(drawn.crop((w - ends, 0, w, h)), (ends + middle, 0))
+    return out
+
+
 def _stroke(d: Draw, pts: list[tuple[float, float]], c: RGBA, s: float, w: float = 2.2) -> None:
     d.line([(x * s, y * s) for x, y in pts], fill=c, width=max(1, round(w * s)), joint='curve')
 

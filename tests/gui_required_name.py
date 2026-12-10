@@ -64,7 +64,9 @@ def main():
         assert not any(
             isinstance(x, ttk.Label) and 'nome' in str(x.cget('text')) for x in descendants(routine)
         )
+        tabs.select([k for k, _ in TABS].index('appearance'))  # built the first time it is shown
         entry = name_entry(w)
+        tabs.select([k for k, _ in TABS].index('routine'))
         entry.delete(0, 'end')
         del QUESTIONS[:]
         button(w, 'Salvar configurações').invoke()

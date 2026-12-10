@@ -21,6 +21,8 @@ from receitas.ui.templates.state import EditorState
 if TYPE_CHECKING:
     from receitas.ui.app import App
 
+LOOK_MS = 700  # the Aparência tab is built out of sight this long after the window appears
+
 
 class TemplateEditor(EditorLayout, EditorState, EditorActions):
     """One editor window (see layout/state/actions)."""
@@ -51,6 +53,7 @@ class TemplateEditor(EditorLayout, EditorState, EditorActions):
         active = app.settings.get('active_template', BUILTIN_NAME)
         self.open_template(active if active in names else BUILTIN_NAME)
         present.present(app, self.window)  # appears complete, in one frame
+        app.root.after(LOOK_MS, self.ensure_look)  # ready before she asks for it
         self.tutorial = None
         if not app.settings.get('template_tutorial_seen', False) and not tutorial:
             self.window.after(450, lambda: self.window.winfo_exists() and self.start_tutorial(first=True))

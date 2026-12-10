@@ -3,6 +3,14 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.19.0] — 2026-12-10
+
+- **Janelas que abrem na hora.** Clicar em **Configurações** e esperar quase um segundo sem nada acontecer? Não mais. O programa agora monta só a página que você está vendo, e as outras aparecem prontas quando você clica nelas. A janela de **Modelos** também abre bem mais rápido, principalmente quando ocupa a tela toda.
+- **Nada mais pula na tela.** Todas as janelas agora são montadas fora da sua vista e só aparecem prontas, de uma vez, no tamanho certo. Vale também para a janela principal quando o programa abre, para as perguntas e avisos e para **Modelos** aberto na tela inteira: você não vê mais as partes se ajeitando.
+- **"Como funciona" direto no lugar.** As explicações passo a passo do editor de modelos não piscam mais no canto da janela antes de ir para o lugar certo. Os avisos pequenos, na parte de baixo, também não.
+- **Aumentar e diminuir com calma.** Ao colocar uma janela na tela inteira ou voltar ao tamanho normal, e ao abrir ou fechar uma receita, tudo muda de uma vez só.
+- **Janelas no centro.** As janelas menores agora abrem sempre no meio da janela de onde vieram, sem sair da tela.
+
 ## [3.18.2] — 2026-12-10
 
 - **Ingredientes alinhados em todas as partes.** Numa receita com partes, como *Massa* e *Recheio*, o Google Docs empurrava os marcadores da segunda parte para a direita. Agora cada ingrediente leva a sua própria marcação de alinhamento no documento, para todas as partes ficarem na mesma margem, tanto no Google Docs quanto no Word. Vale também para as listas numeradas. Um documento antigo ganha o alinhamento novo quando você clica em **Atualizar documento**.

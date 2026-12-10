@@ -8,7 +8,7 @@ from types import TracebackType
 from receitas.errors import OPEN_DATA, RETRY, AppError
 from receitas.storage.recovery import AlreadyRunning, InstanceLock, diagnostic
 from receitas.system.desktop import enable_dpi_awareness
-from receitas.ui import feedback
+from receitas.ui import feedback, present
 from receitas.ui.app import APP_HOME, App
 from receitas.update import installer
 
@@ -34,6 +34,26 @@ def main() -> None:
             root.destroy()
 
 
+def ready_symbols(app: App, quiet_s: float = 1.5) -> None:
+    """Have ✓ and the emojis ready before the first one is shown (see ``system/fonts``)."""
+    from tkinter import font as tkfont
+
+    from receitas.system import fonts
+    from receitas.ui.background import run_in_background
+
+    waiting = list(fonts.SYMBOLS)
+
+    def search() -> None:
+        if getattr(app, 'closed', False) or not waiting:
+            return
+        if not app.busy and fonts.idle_seconds() >= quiet_s:  # never while she is typing or clicking
+            app.bodyfont.measure(waiting.pop(0))
+        app.root.after(700, search)
+
+    families = [f for f in tkfont.families(app.root) if not f.startswith('@')]
+    run_in_background(app, lambda: fonts.open_all(families), lambda *_: search(), poll_ms=250)
+
+
 def run_desktop() -> None:
     """Open the main window, schedule the start-up checks and run Tk until the window closes."""
     if sys.platform == 'win32':
@@ -51,7 +71,9 @@ def run_desktop() -> None:
             (APP_HOME / name).exists()
             for name in ('config.json', 'settings.json', 'days', 'drafts', 'keys.env', 'onboarding.json')
         )
+        present.prepare(None, root)  # out of sight until it is complete (and maximised, if she left it so)
         app = App(root)
+        present.present(app, root)
         app.offer_onboarding(first)
         if not first and (
             not app.settings['author'].strip() or (app.migrated and not app.settings['social_handle'].strip())
@@ -68,6 +90,8 @@ def run_desktop() -> None:
         except Exception as exc:  # only a comfort: the template still works with the words it carries
             diagnostic(app.home, exc, 'variáveis do modelo')
         root.after(1500, lambda: app.offer_quota_retry() or app.remind_waiting())
+        if sys.platform == 'win32':
+            root.after(1000, lambda: ready_symbols(app))
         if not app.report_failed_update():
             app.schedule_update_check()
     except Exception:

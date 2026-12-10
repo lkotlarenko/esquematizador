@@ -27,7 +27,7 @@ from receitas.ui.modal import run_modal
 from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
-from receitas.ui.steady import SteadyText, on_width
+from receitas.ui.steady import SteadyText, fixed_width, on_width
 from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.variables import VariablesWindow
 from receitas.ui.theme import bind_shortcut
@@ -51,7 +51,7 @@ class EditorLayout(EditorBase):
         # Always fits the screen (1366×768 with 150 % text included); every part scrolls.
         width = min(px(1180), w.winfo_screenwidth() - 40)
         height = min(px(760), w.winfo_screenheight() - 80)
-        w.geometry(f'{width}x{height}')
+        window_size.centre(w, self.parent.winfo_toplevel(), width, height)
         w.minsize(min(px(720), width), min(px(460), height))
         # Not "transient": on Windows that would take away the maximise button. It opens at the size
         # and place she left it (maximised too), always inside the screen.
@@ -62,6 +62,7 @@ class EditorLayout(EditorBase):
             min(px(720), width),
             min(px(460), height),
         )
+        present.stage(w)  # at its real size already (maximised or not): everything is laid out once
         outer = ttk.Frame(w, padding=(app.space('lg'), app.space('md')))
         outer.pack(fill='both', expand=True)
         head = ttk.Frame(outer)
@@ -116,6 +117,9 @@ class EditorLayout(EditorBase):
         self.build_sections(self.left.inner)
         # Right: tabs for the text, the look and the preview.
         self.tabs_card = app.card(body, 'Card.TFrame', padding=6)
+        # Its share of the window never depends on its texts, which wrap to whatever it gets:
+        # the two chased each other through some fifteen layouts each time the window opened maximised.
+        fixed_width(self.tabs_card, px(360))
         self.tabs_card.grid(row=1, column=1, sticky='nsew')
         self.tabs = ttk.Notebook(self.tabs_card, style='Card.TNotebook')
         self.tabs.pack(fill='both', expand=True)
@@ -127,8 +131,10 @@ class EditorLayout(EditorBase):
         self.tabs.add(self.look_page, text='  Aparência  ')
         self.tabs.add(self.preview_tab, text='  Prévia  ')
         self.build_editor(self.text_page.inner, self.look_page.inner)
+        self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed, add='+')
         # The preview sits beside the tabs on wide windows, or in its own tab on narrow ones.
         self.preview_side = app.card(body, 'Card.TFrame')
+        fixed_width(self.preview_side, px(320))  # its note wraps to its width too
         self.preview_box = ttk.Frame(body, style='Surface.TFrame')
         self.build_preview(self.preview_box)
         self.preview_box.lift()
@@ -158,8 +164,8 @@ class EditorLayout(EditorBase):
         self.wide = wide
         self.preview_box.pack_forget()
         if wide:
-            self.body.columnconfigure(1, weight=3, minsize=px(360))
-            self.body.columnconfigure(2, weight=2, minsize=px(320))
+            self.body.columnconfigure(1, weight=1, minsize=px(360))
+            self.body.columnconfigure(2, weight=1, minsize=px(320))
             self.preview_side.grid(row=1, column=2, sticky='nsew', padx=(px(14), 0))
             self.preview_box.pack(in_=self.preview_side, fill='both', expand=True)
             if self.tabs.select() == str(self.preview_tab):
@@ -307,19 +313,52 @@ class EditorLayout(EditorBase):
 
     def build_editor(self, page: Any, look: Any) -> None:
         """The Texto and Aparência tabs (labels re-wrap to the page width)."""
-        px = self.app.px
-        wrap = px(340)
+        wrap = self.app.px(340)
         self.wrapping = []
 
-        def rewrap(width: int) -> None:
-            for label, inset in self.wrapping:
-                if label.winfo_exists() and str(label.winfo_toplevel()) == str(self.window):
-                    label.configure(wraplength=max(px(120), width - inset))
-
-        on_width(page, rewrap)
-        on_width(look, rewrap)
+        for tab in (page, look):
+            on_width(tab, partial(self.rewrap, tab))
         self.build_text_tab(page, wrap)
-        self.build_look_tab(look)
+        # Aparência is built the first time it is needed (see ``ensure_look``).
+        self.look_vars, self.look_options, self.style_widgets = {}, {}, []
+        self.look_title = tk.StringVar(master=self.window)
+        self.look_built = False
+
+    def rewrap(self, page: Any, width: int) -> None:
+        """Wrap the texts of one tab to its page (the tab out of sight may have another width)."""
+        inside = f'{page}.'
+        for label, inset in self.wrapping:
+            if str(label).startswith(inside) and label.winfo_exists():
+                label.configure(wraplength=max(self.app.px(120), width - inset))
+
+    def tab_changed(self, _event: Any = None) -> None:
+        if self.tabs.select() == str(self.look_page):
+            self.ensure_look()
+
+    def ensure_look(self) -> None:
+        """Build the Aparência tab if it isn't yet: when it is chosen, or in a quiet moment."""
+        if self.look_built or not self.window.winfo_exists():
+            return
+        self.look_built = True
+        look = self.look_page.inner
+        with batched(self.look_page):
+            self.build_look_tab(look)
+            width = look.winfo_width()
+            if width > 1:  # already on the screen: the texts wrap to it from the start
+                self.rewrap(look, width)
+            self.fill_look()
+
+    @property
+    def vars(self) -> dict[str, tuple[Any, Any, Any]]:
+        """Aparência's fields: ``{key: (variable, label → value, value → label)}``."""
+        self.ensure_look()
+        return self.look_vars
+
+    @property
+    def option_vars(self) -> dict[str, tk.Variable]:
+        """The switches for the whole template."""
+        self.ensure_look()
+        return self.look_options
 
     def build_text_tab(self, page: Any, wrap: Any) -> None:
         """Texto: the part's text, the automatic-information chips and the letter-case chips."""
@@ -419,7 +458,6 @@ class EditorLayout(EditorBase):
     def build_look_tab(self, look: Any) -> None:
         """Aparência: font, size, colours, alignment, list style, emphasis; options of the whole template."""
         px = self.app.px
-        self.look_title = tk.StringVar(master=self.window)
         ttk.Label(look, textvariable=self.look_title, style='CardTitle.TLabel').pack(
             anchor='w', pady=(px(4), px(2))
         )
@@ -435,8 +473,6 @@ class EditorLayout(EditorBase):
         grid.pack(fill='x')
         grid.columnconfigure(0, weight=1, uniform='look')
         grid.columnconfigure(1, weight=1, uniform='look')
-        self.vars = {}
-        self.style_widgets = []
 
         def combo(row: int, col: int, key: str, label: str, choices: Any) -> None:
             cell = ttk.Frame(grid, style='Surface.TFrame')
@@ -448,7 +484,7 @@ class EditorLayout(EditorBase):
             box = ttk.Combobox(cell, textvariable=var, values=labels, state='readonly', height=12)
             box.pack(fill='x')
             box.bind('<<ComboboxSelected>>', lambda e: self.style_changed(), add='+')
-            self.vars[key] = (
+            self.look_vars[key] = (
                 var,
                 dict(zip(labels, values, strict=True)),
                 dict(zip(values, labels, strict=True)),
@@ -471,7 +507,7 @@ class EditorLayout(EditorBase):
                 marks, text=label, variable=var, style='Card.TCheckbutton', command=self.style_changed
             )
             b.pack(side='left', padx=(0, px(14)))
-            self.vars[key] = (var, None, None)
+            self.look_vars[key] = (var, None, None)
             self.style_widgets.append(b)
         var = tk.BooleanVar(master=self.window)
         b = ttk.Checkbutton(
@@ -482,13 +518,12 @@ class EditorLayout(EditorBase):
             command=self.style_changed,
         )
         b.pack(anchor='w', pady=(px(8), 0))
-        self.vars['blank_after'] = (var, None, None)
+        self.look_vars['blank_after'] = (var, None, None)
         self.style_widgets.append(b)
 
         ttk.Label(look, text='No modelo inteiro', style='CardTitle.TLabel').pack(
             anchor='w', pady=(px(16), px(2))
         )
-        self.option_vars = {}
         for key, label in (('video_links', 'Link do vídeo clicável'), ('profile_links', 'Perfil clicável')):
             var = tk.BooleanVar(master=self.window)
             b = ttk.Checkbutton(
@@ -499,7 +534,7 @@ class EditorLayout(EditorBase):
                 command=self.options_changed,
             )
             b.pack(anchor='w', pady=(px(4), 0))
-            self.option_vars[key] = var
+            self.look_options[key] = var
             self.style_widgets.append(b)
 
     def build_variable_chips(self) -> None:
@@ -601,9 +636,7 @@ class EditorLayout(EditorBase):
             justify='left',
         )
         note.pack(anchor='w', pady=(px(4), px(8)))
-        parent.bind(
-            '<Configure>', lambda e: note.configure(wraplength=max(px(120), e.width - px(36))), add='+'
-        )
+        on_width(parent, lambda width: note.configure(wraplength=max(px(120), width - px(36))))
         holder = ttk.Frame(parent, style='Surface.TFrame')  # empty (no height) without variables
         holder.pack(fill='x')
         self.shuffle_button = ttk.Button(

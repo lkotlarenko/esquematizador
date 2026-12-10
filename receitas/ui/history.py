@@ -97,7 +97,7 @@ class HistoryMixin(AppBase):
         if self.recovery_notices:
             notices = '\n\n'.join(self.recovery_notices)
             self.recovery_notices.clear()
-            self.root.after_idle(lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
+            self.root.after(400, lambda: self.inform('Recuperei seus dados', notices, icon='alert'))
 
     # --- drafts and history ------------------------------------------------
     def draft_path(self) -> Path:

@@ -12,7 +12,8 @@ from receitas import __version__
 from receitas.domain.parsing import parse_email
 from receitas.texts import AI_NOTICE, CREDIT
 from receitas.ui.app import App
-from tests.helpers import button, labels
+from receitas.ui.credit import CreditLine
+from tests.helpers import button, descendants, labels
 
 
 def recipe(i, name, channel, speech=False):
@@ -171,7 +172,8 @@ def main():
         a.settings_window('credits')
         root.update()
         texts = labels(a.settings_dialog)
-        assert CREDIT in texts and f'Versão {__version__}' in texts and AI_NOTICE in texts, texts
+        assert CREDIT in [x.text for x in descendants(a.settings_dialog) if isinstance(x, CreditLine)]
+        assert f'Versão {__version__}' in texts and AI_NOTICE in texts, texts
         assert any('licença MIT' in t for t in texts)
         with patch('webbrowser.open', return_value=True) as browser:
             button(a.settings_dialog, 'Ver o código e a licença').invoke()

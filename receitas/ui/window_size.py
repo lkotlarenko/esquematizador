@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import tkinter as tk
 
+from receitas.ui import present
+
 GEOMETRY = re.compile(r'^(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$')
 ZOOMED = 'zoomed'
 
@@ -40,9 +42,47 @@ def current(root: tk.Tk | tk.Toplevel) -> str:
         return ''
 
 
+def centre(
+    window: tk.Tk | tk.Toplevel,
+    over: tk.Tk | tk.Toplevel,
+    width: int | None = None,
+    height: int | None = None,
+) -> None:
+    """Put a window over the one it was opened from, whole on the screen; its size too when given."""
+    try:
+        if width is None or height is None:
+            window.update_idletasks()  # its content decides how big it is
+        w = width if width is not None else window.winfo_reqwidth()
+        h = height if height is not None else window.winfo_reqheight()
+        screen_w, screen_h = window.winfo_screenwidth(), window.winfo_screenheight()
+        if over.winfo_viewable():
+            left, top, room_w, room_h = (
+                over.winfo_rootx(),
+                over.winfo_rooty(),
+                over.winfo_width(),
+                over.winfo_height(),
+            )
+        else:
+            left, top, room_w, room_h = 0, 0, screen_w, screen_h
+        x = left + (room_w - w) // 2
+        y = top + max(0, (room_h - h) // 3)
+        # On the main screen it never sticks out; on a second one, the other window shows the way.
+        if 0 <= left + room_w // 2 <= screen_w:
+            x = max(0, min(x, screen_w - w))
+        if 0 <= top + room_h // 2 <= screen_h:
+            y = max(0, min(y, screen_h - h - 80))  # its title bar and the taskbar
+        size = f'{w}x{h}' if width is not None and height is not None else ''
+        window.geometry(f'{size}+{x}+{y}')
+    except tk.TclError:
+        pass
+
+
 def apply(root: tk.Tk | tk.Toplevel, saved: str, min_w: int, min_h: int) -> bool:
     """Put the window back; False when there was nothing usable to restore."""
     if saved == ZOOMED:
+        if present.pending(root):  # still out of sight: it opens maximised, with no step in between
+            present.maximise(root)
+            return True
         try:
             root.state('zoomed')  # Windows and macOS
             return True

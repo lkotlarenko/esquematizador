@@ -24,9 +24,8 @@ from receitas.services.keys import LINKS, probe_key
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE
-from receitas.ui import feedback, scrolling
+from receitas.ui import feedback, present, scrolling, window_size
 from receitas.ui.background import run_in_background
-from receitas.ui.motion import fade_in
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard.steps import BUILDERS
 
@@ -61,16 +60,17 @@ class SetupWizard:
         self.closed = False
         px = app.px
         self.w = tk.Toplevel(app.root)
-        fade_in(app, self.w)
+        present.prepare(app, self.w)  # out of sight until its first step is built
         app.intro_dialog = self.w
         app.setup_wizard = self
         w = self.w
         w.title('Boas-vindas ao Esquematizador')
         w.configure(bg=app.colors['bg'])
         w.transient(app.root)
-        w.geometry(f'{min(px(800), w.winfo_screenwidth() - 50)}x{min(px(680), w.winfo_screenheight() - 65)}')
+        window_size.centre(
+            w, app.root, min(px(800), w.winfo_screenwidth() - 50), min(px(680), w.winfo_screenheight() - 65)
+        )
         w.minsize(min(px(460), w.winfo_screenwidth() - 20), min(px(380), w.winfo_screenheight() - 50))
-        safe_grab(w)
         w.protocol('WM_DELETE_WINDOW', self.cancel)
         w.bind('<Escape>', lambda e: self.cancel())
         w.bind('<Destroy>', self.destroyed, add='+')
@@ -137,7 +137,10 @@ class SetupWizard:
         self.body = self.content
         self.canvas.bind('<Configure>', self.resize)
         self.labels: list[ttk.Label] = []
+        present.stage(w)  # at its real size already, so the steps wrap to it the first time
         self.show()
+        present.present(app, w)
+        safe_grab(w)
         self.bind_wheel(self.canvas, recursive=False)
 
     # --- building blocks -----------------------------------------------------------

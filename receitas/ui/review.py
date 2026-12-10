@@ -20,11 +20,11 @@ from receitas.errors import (
 from receitas.storage.recovery import diagnostic
 from receitas.system import printing
 from receitas.system.desktop import open_path, print_file
-from receitas.ui import feedback
+from receitas.ui import feedback, present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.doc_preview import DocPreview
-from receitas.ui.motion import fade_in
 from receitas.ui.print_window import ask_print
+from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, Row, window
 
 
@@ -88,8 +88,8 @@ class ReviewMixin(AppBase):
             return
         w = tk.Toplevel(self.root)
         w.title('Descrição completa do vídeo')
-        fade_in(self, w)
-        w.geometry(f'{self.px(700)}x{self.px(520)}')
+        present.prepare(self, w)  # out of sight until it is complete
+        window_size.centre(w, self.root, self.px(700), self.px(520))
         w.configure(bg=self.colors['bg'])
         frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
         frame.pack(fill='both', expand=True)
@@ -98,6 +98,7 @@ class ReviewMixin(AppBase):
         t = self.textbox(holder, readonly=True)
         t.insert('1.0', r['description'])
         t.configure(state='disabled')
+        present.present(self, w)
 
     def next_review(self) -> None:
         if self.busy:
@@ -228,8 +229,11 @@ class ReviewMixin(AppBase):
             if self.current:
                 self.recipes._mark(self.current)
             return
-        self.load_editor(vid)
-        self.update_view()
+        # The panel's texts, notice and buttons change together, in one repaint on Windows.
+        opens = self.current is None or vid is None
+        with batched(self.content if opens else self.review_panel):
+            self.load_editor(vid)
+            self.update_view()
 
     def load_editor(self, vid: str | None) -> None:
         self.loading_editor = True
@@ -426,8 +430,8 @@ class ReviewMixin(AppBase):
             draft.update(approved=False, extraction_status='review')
         w = tk.Toplevel(self.root)
         w.title('Prévia do documento')
-        fade_in(self, w)
-        w.geometry(f'{self.px(700)}x{self.px(680)}')
+        present.prepare(self, w)  # out of sight until it is complete
+        window_size.centre(w, self.root, self.px(700), self.px(680))
         w.configure(bg=self.colors['bg'])
         frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
         frame.pack(fill='both', expand=True)
@@ -468,6 +472,7 @@ class ReviewMixin(AppBase):
             )
         )
         self.preview_page = page
+        present.present(self, w)
 
     def save_pdf(self, vid: str | None = None, convert: Callable[[Path], Path] | None = None) -> None:
         """⋯ → "Salvar esta receita em PDF": made next to the document, by Word or LibreOffice."""

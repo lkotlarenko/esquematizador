@@ -26,7 +26,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
         while page is not None and not isinstance(page, SettingsPage):
             page = page.master
         wrapping.append((label, page, indent))
-        label.configure(wraplength=max(px(200), wrap - indent))
+        label.configure(wraplength=max(px(200), helpers.wrap - indent))
         return label
 
     def rewrap(page: Any, width: int) -> None:
@@ -147,7 +147,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
             button.label = text  # type: ignore[attr-defined]  # tests find the words here
         return v
 
-    return SimpleNamespace(
+    helpers = SimpleNamespace(
         heading=heading,
         note=note,
         field=field,
@@ -159,3 +159,4 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
         wraps=wraps,
         rewrap=rewrap,
     )
+    return helpers

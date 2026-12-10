@@ -12,9 +12,10 @@ from tkinter import ttk
 from receitas.domain import stats
 from receitas.domain.text import plural, word
 from receitas.storage.search import all_days
+from receitas.ui import present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
-from receitas.ui.motion import fade_in
+from receitas.ui.redraw import batched
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.state import AppBase, Row, window
 
@@ -60,13 +61,13 @@ class StatsMixin(AppBase):
         px = self.px
         w = tk.Toplevel(self.root)
         self.stats_dialog = w
-        fade_in(window(self), w)
+        present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Estatísticas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
         width = min(px(840), w.winfo_screenwidth() - 40)
         height = min(px(700), w.winfo_screenheight() - 80)
-        w.geometry(f'{width}x{height}')
+        window_size.centre(w, self.root, width, height)
         w.minsize(min(px(520), width), min(px(400), height))
         outer = ttk.Frame(w, padding=self.space('xl'))
         outer.pack(fill='both', expand=True)
@@ -107,22 +108,30 @@ class StatsMixin(AppBase):
             lambda: self.load_stats_days(self.home, getattr(self, 'iso', None), rows),
             self.stats_loaded,
         )
+        present.present(window(self), w)
         w.focus_set()
 
     def stats_loaded(self, days: dict[str, list[Row]] | None, error: BaseException | None) -> None:
         if error is not None:
             days = {}
         self.stats_data = days
-        self.stats_render()
+        self._stats_redraw()
+
+    def _stats_redraw(self) -> None:
+        """Other numbers: every chart changes in one repaint on Windows."""
+        dialog = getattr(self, 'stats_dialog', None)
+        if dialog is not None and dialog.winfo_exists():
+            with batched(dialog):
+                self.stats_render()
 
     def stats_choose_by(self, by: str) -> None:
         """Contar pela data da receita (o dia escolhido no programa) ou pela data em que criei."""
         StatsMixin.stats_by = by
-        self.stats_render()
+        self._stats_redraw()
 
     def stats_choose(self, period: str) -> None:
         StatsMixin.stats_period = period
-        self.stats_render()
+        self._stats_redraw()
 
     def stats_render(self, animate: bool = True) -> None:
         if not (getattr(self, 'stats_dialog', None) and self.stats_dialog.winfo_exists()):

@@ -15,6 +15,9 @@ import tkinter as tk
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
+from weakref import WeakSet
+
+from receitas.ui import steady
 
 WM_SETREDRAW = 0x000B
 RDW_INVALIDATE = 0x0001
@@ -24,6 +27,9 @@ RDW_UPDATENOW = 0x0100
 RDW_FRAME = 0x0400
 REDRAW_FLAGS = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME | RDW_UPDATENOW
 
+JUMP = 100  # a window that changes this many pixels at once was maximised or restored, not dragged
+
+HIDDEN: WeakSet[tk.Misc] = WeakSet()  # windows not shown yet (kept by ui/present)
 _held: dict[int, int] = {}  # window handle -> how many ``batched`` blocks hold it
 
 
@@ -38,6 +44,35 @@ def _user32() -> Any:
         return None
 
 
+def _hidden(widget: tk.Misc) -> bool:
+    try:
+        return widget.winfo_toplevel() in HIDDEN
+    except (AttributeError, tk.TclError):
+        return False
+
+
+def calm_resize(window: tk.Tk | tk.Toplevel) -> None:
+    """Maximising or restoring an open window shows its new layout in one repaint (Windows).
+
+    A layout settles from the outside in, one level at a time, and each level used to be seen.
+    """
+    if sys.platform != 'win32':
+        return
+    last = [window.winfo_width(), window.winfo_height()]
+
+    def changed(event: tk.Event) -> None:
+        if event.widget is not window:
+            return
+        jump = max(abs(event.width - last[0]), abs(event.height - last[1]))
+        last[:] = event.width, event.height
+        if jump >= JUMP:
+            with batched(window):
+                window.update_idletasks()
+                steady.flush(window)
+
+    window.bind('<Configure>', changed, add='+')
+
+
 @contextmanager
 def batched(widget: tk.Misc, user32: Any = None) -> Iterator[None]:
     """Apply the changes made inside the block and show them in a single repaint (Windows)."""
@@ -45,7 +80,8 @@ def batched(widget: tk.Misc, user32: Any = None) -> Iterator[None]:
     handle = 0
     if api is not None:
         try:
-            if widget.winfo_viewable():
+            # (A window on its way to the screen is painted once anyway, when it is complete.)
+            if widget.winfo_viewable() and not _hidden(widget):
                 handle = int(widget.winfo_id())
         except (tk.TclError, ValueError):
             handle = 0

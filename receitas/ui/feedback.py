@@ -28,8 +28,9 @@ from receitas.errors import (
     describe,
     technical_details,
 )
-from receitas.ui.modal import owner, run_modal
-from receitas.ui.motion import ease_in_cubic, fade_in
+from receitas.ui import present, window_size
+from receitas.ui.modal import belong_to, owner, run_modal
+from receitas.ui.motion import ease_in_cubic
 
 if TYPE_CHECKING:
     from receitas.ui.app import App
@@ -48,10 +49,9 @@ ACTION_LABELS = {
 def _dialog(app: App, title: str) -> tuple[tk.Toplevel, ttk.Frame, ttk.Frame]:
     """A themed, centred dialog window with a body and a button row."""
     w = tk.Toplevel(app.root)
-    w.withdraw()
-    fade_in(app, w)
+    present.prepare(app, w)  # out of sight until ``_show_centered``
     w.title(title)
-    w.transient(app.root)
+    belong_to(w, owner(app))
     w.resizable(False, False)
     w.configure(bg=app.colors['bg'])
     outer = ttk.Frame(w, padding=app.space('xl'))
@@ -62,16 +62,9 @@ def _dialog(app: App, title: str) -> tuple[tk.Toplevel, ttk.Frame, ttk.Frame]:
 
 
 def _show_centered(app: App, w: tk.Toplevel) -> None:
-    """Centre ``w`` over the window it belongs to (the open dialog, if any) and show it."""
-    w.update_idletasks()
-    base = owner(app)
-    try:
-        x = base.winfo_rootx() + (base.winfo_width() - w.winfo_reqwidth()) // 2
-        y = base.winfo_rooty() + max(40, (base.winfo_height() - w.winfo_reqheight()) // 3)
-        w.geometry(f'+{max(0, x)}+{max(0, y)}')
-    except tk.TclError:
-        pass
-    w.deiconify()
+    """Centre ``w`` over the window it belongs to (the open dialog, if any) and show it, finished."""
+    window_size.centre(w, owner(app))
+    present.present(app, w)
     w.lift()
 
 
@@ -399,13 +392,15 @@ class Toaster:
             if leaving.winfo_exists():
                 leaving.destroy()
         first = not self.holder.winfo_manager()
-        # Bottom centre, over the status line: never on top of the buttons in the corners.
-        self.holder.place(relx=0.5, rely=1.0, x=0, y=-lift, anchor='s')
+        slides = first and motion is not None and not motion.reduced()
+        rise = app.px(28)
+        # Bottom centre, over the status line: never on top of the buttons in the corners. It is
+        # placed where its slide begins, not where it ends (it flashed there for one frame).
+        self.holder.place(relx=0.5, rely=1.0, x=0, y=rise - lift if slides else -lift, anchor='s')
         self.holder.lift()
         self.lift_y = -lift
-        if first and motion is not None:
+        if slides and motion is not None:
             # Slide up into place (one container moves; nothing is redrawn).
-            rise = app.px(28)
             motion.tween(rise, 0, 200, lambda v: self.holder.place_configure(y=self.lift_y + v), key='toast')
         delay = duration or (10000 if action else 3500)
         record['timer'] = app.root.after(delay, lambda: self._dismiss(record))

@@ -422,20 +422,26 @@ class ElementsMixin(AppBase):
         for axis in ('Vertical', 'Horizontal'):
             vertical = axis == 'Vertical'
             w, h = (thick, length) if vertical else (length, thick)
-            images = [
-                self._image(assets.pill(w, h, colour)) for colour in (c['border'], c['muted'], c['accent'])
-            ]
-            thumb = f'{axis}.Scrollbar.e{self._theme_generation}.thumb'
-            self.ttk_style.element_create(
-                thumb,
-                'image',
-                images[0],
-                ('pressed', images[2]),
-                ('active', images[1]),
-                border=(0, r, 0, r) if vertical else (r, 0, r, 0),
-                sticky='ns' if vertical else 'we',
-            )
+            made: dict[str, str] = {}  # one thumb for each colour behind it
             for prefix, trough in troughs.items():
+                thumb = made.get(trough)
+                if thumb is None:
+                    thumb = made[trough] = f'{axis}{len(made)}.Scrollbar.e{self._theme_generation}.thumb'
+                    images = [
+                        self._image(assets.long_pill(w, h, colour, trough, BOX_MIDDLE))
+                        for colour in (c['border'], c['muted'], c['accent'])
+                    ]
+                    self.ttk_style.element_create(
+                        thumb,
+                        'image',
+                        images[0],
+                        ('pressed', images[2]),
+                        ('active', images[1]),
+                        border=(0, r, 0, r) if vertical else (r, 0, r, 0),
+                        sticky='ns' if vertical else 'we',
+                        width=w,  # the picture is longer than the shortest thumb
+                        height=h,
+                    )
                 style = f'{prefix}{axis}.TScrollbar'
                 self.ttk_style.layout(
                     style,

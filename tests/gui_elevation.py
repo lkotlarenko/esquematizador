@@ -1,6 +1,6 @@
 """Polish in the real window (3.9, made Windows-friendly in 3.10).
 
-New windows fade in and always end fully opaque; a card's border warms on hover without hiding
+New windows appear complete and fully opaque; a card's border warms on hover without hiding
 the selection; the spinner turns and the empty progress bar shimmers only while busy; the
 special-week band draws and moves. Things that would move or resize whole containers (the summary
 card, Settings sections, wizard steps) appear at once instead, because Windows repaints every
@@ -18,8 +18,8 @@ from unittest.mock import patch
 
 from receitas.domain import seasons
 from receitas.domain.parsing import parse_email
+from receitas.ui import present
 from receitas.ui.app import App
-from receitas.ui.motion import fade_in
 
 SUMMARY = {
     'icon': 'check',
@@ -53,20 +53,14 @@ def main():
         refreshes = a.refresh_count
         vid = a.rows[0]['id']
 
-        # 1. A new window starts see-through, fades in on the shared timer and ends fully opaque.
-        #    (Where the system has no window opacity, e.g. a bare X server, it simply appears.)
-        probe = tk.Toplevel(root)
-        probe.attributes('-alpha', 0.5)
-        see_through = alpha(probe) < 0.9
-        probe.destroy()
+        # 1. A new window stays out of sight until it is complete, then appears fully opaque.
         w = tk.Toplevel(root)
-        fade_in(a, w)
-        assert alpha(w) == (0.0 if see_through else 1.0)
+        present.prepare(a, w)
         ttk.Label(w, text='Olá').pack()
-        pump(root, 0.05)
-        assert a.motion.running == see_through, 'the fade runs on the motion timer, only when it can show'
-        pump(root, 0.5)
-        assert alpha(w) == 1.0 and not a.motion.running
+        root.update()
+        assert not w.winfo_viewable(), 'nothing is seen while it is being built'
+        present.present(a, w)
+        assert w.winfo_viewable() and alpha(w) == 1.0 and not a.motion.running
         w.destroy()
         a.about()
         pump(root, 0.5)
@@ -164,14 +158,10 @@ def main():
         band.set_season(None)
         assert not band.items and not band.animating
 
-        # 8. "Menos animação": everything happens at once.
-        a.settings['reduce_motion'] = True
-        w = tk.Toplevel(root)
-        fade_in(a, w)
-        assert alpha(w) == 1.0
-        w.destroy()
         a.close()
-    print('Polish: fade-in, card hover, instant summary and pages, spinner and shimmer, seasonal motifs OK')
+    print(
+        'Polish: windows shown complete, card hover, instant summary and pages, spinner and shimmer, seasonal motifs OK'
+    )
 
 
 if __name__ == '__main__':

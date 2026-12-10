@@ -107,7 +107,8 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
             test_btn.pack(side='right')
         if mode == 'api':
             # Direct mode never uses the Google Drive folder of this computer, even when it is installed.
-            local = documents_root({**app.settings, 'output': vals['output'].get(), 'drive_mode': 'api'})
+            output = vals['output'].get() if 'output' in vals else app.settings['output']  # section Rotina
+            local = documents_root({**app.settings, 'output': output, 'drive_mode': 'api'})
             name = vals['drive_folder_name'].get().strip() if 'drive_folder_name' in vals else ''
             status.set(
                 'Envio direto: os documentos vão pela internet direto para a sua conta do Google Drive'

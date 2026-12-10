@@ -14,11 +14,12 @@ from receitas.domain.text import plural, word
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
-from receitas.texts import AI_NOTICE, CREDIT
-from receitas.ui import assets
+from receitas.texts import AI_NOTICE
+from receitas.ui import assets, present, window_size
 from receitas.ui.background import run_in_background
+from receitas.ui.credit import CreditLine
 from receitas.ui.guide import GUIDE
-from receitas.ui.motion import fade_in
+from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, Row, window
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
@@ -78,7 +79,7 @@ class Extras(AppBase):
         px = self.px
         w = tk.Toplevel(self.root)
         self.calendar_dialog = w
-        fade_in(window(self), w)
+        present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Escolher o dia')
         w.transient(self.root)
         w.resizable(False, False)
@@ -104,7 +105,8 @@ class Extras(AppBase):
                 if offset > 0
                 else (d - timedelta(days=1)).replace(day=1)
             )
-            render()
+            with batched(w):  # another month: every day changes in one repaint on Windows
+                render()
 
         ink = self.colors['ink']
         ttk.Button(
@@ -146,6 +148,8 @@ class Extras(AppBase):
             fill='x'
         )
         w.bind('<Escape>', lambda e: w.destroy())
+        window_size.centre(w, self.root)
+        present.present(window(self), w)
         safe_grab(w)
 
     def search_window(self) -> None:
@@ -158,11 +162,11 @@ class Extras(AppBase):
         px = self.px
         w = tk.Toplevel(self.root)
         self.search_dialog = w
-        fade_in(window(self), w)
+        present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Procurar receitas')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
-        w.geometry(f'{px(620)}x{px(520)}')
+        window_size.centre(w, self.root, px(620), px(520))
         frame = ttk.Frame(w, padding=self.space('xl'))
         frame.pack(fill='both', expand=True)
         ttk.Label(frame, text='Procurar receitas', style='Title.TLabel').pack(anchor='w')
@@ -293,6 +297,7 @@ class Extras(AppBase):
         self.search_query = query
         self.search_open = open_selected
         refresh(initial=True)
+        present.present(window(self), w)
         entry.focus_set()
 
     def help(self) -> None:
@@ -302,12 +307,15 @@ class Extras(AppBase):
         px = self.px
         w = tk.Toplevel(self.root)
         self.guide_dialog = w
-        fade_in(window(self), w)
+        present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Como usar o Esquematizador')
         w.transient(self.root)
         w.configure(bg=self.colors['bg'])
-        w.geometry(
-            f'{min(px(720), self.root.winfo_screenwidth() - 60)}x{min(px(560), self.root.winfo_screenheight() - 80)}'
+        window_size.centre(
+            w,
+            self.root,
+            min(px(720), self.root.winfo_screenwidth() - 60),
+            min(px(560), self.root.winfo_screenheight() - 80),
         )
         w.minsize(px(460), px(360))
         frame = ttk.Frame(w, padding=self.space('xl'))
@@ -354,6 +362,8 @@ class Extras(AppBase):
         w.bind('<Escape>', lambda e: w.destroy())
         w.bind('<Right>', lambda e: move(1))
         w.bind('<Left>', lambda e: move(-1))
+        present.present(window(self), w)
+        w.focus_set()
 
     def about(self) -> None:
         """A calm credits window: what the app is, its version, and who made it."""
@@ -365,7 +375,7 @@ class Extras(AppBase):
         px = self.px
         w = tk.Toplevel(self.root)
         self.about_dialog = w
-        fade_in(window(self), w)
+        present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Sobre o Esquematizador')
         w.transient(self.root)
         w.resizable(False, False)
@@ -392,10 +402,12 @@ class Extras(AppBase):
             pady=(0, px(20))
         )
         ttk.Separator(frame).pack(fill='x', pady=(0, px(16)))
-        ttk.Label(frame, text=CREDIT, style='Credit.TLabel').pack()
+        CreditLine(frame, window(self), 'Credit.TLabel').pack()
         ttk.Button(frame, text='Fechar', style='Primary.TButton', command=w.destroy).pack(pady=(px(22), 0))
         w.bind('<Escape>', lambda e: w.destroy())
         w.bind('<Return>', lambda e: w.destroy())
+        window_size.centre(w, self.root)
+        present.present(window(self), w)
         w.focus_set()
 
     def animate(self) -> None:

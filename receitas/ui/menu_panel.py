@@ -16,6 +16,7 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from receitas.ui import present
 from receitas.ui.theme.palette import mix_colour
 
 if TYPE_CHECKING:
@@ -157,7 +158,7 @@ class MenuPanel:
         self.close()
         app, px, c = self.app, self.app.px, self.colors()
         w = self.window = tk.Toplevel(app.root)
-        w.withdraw()
+        present.prepare(app, w)  # out of sight until it is in its place
         w.overrideredirect(True)
         w.configure(bg=c['border'])
         try:
@@ -187,7 +188,7 @@ class MenuPanel:
         x = max(0, min(x, w.winfo_screenwidth() - w.winfo_reqwidth() - 8))
         y = max(0, min(y, w.winfo_screenheight() - w.winfo_reqheight() - 48))
         w.geometry(f'+{x}+{y}')
-        w.deiconify()
+        present.present(app, w)
         w.lift()
         w.focus_force()
 

@@ -15,6 +15,7 @@ from typing import Any
 from PIL import Image, ImageTk
 
 from receitas.ui import assets, scrolling
+from receitas.ui.redraw import JUMP
 from receitas.ui.state import AppState
 from receitas.ui.theme import BADGE_ICONS
 
@@ -243,6 +244,7 @@ class RecipeList(ttk.Frame):
         self.order: list[str] = []
         self.selected: str | None = None
         self.width_job: str | None = None
+        self.last_width = 0
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, takefocus=1)
         self.scroll = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._scrollbar)
@@ -259,12 +261,19 @@ class RecipeList(ttk.Frame):
         self.recolor()
 
     def _resized(self, event: Any) -> None:
-        # While the window is being resized, Windows sends a size change for every pixel; each one
-        # re-wraps the text of every card. Follow the size once it settles for a moment instead.
+        # While the window is being dragged to another size, Windows sends a size change for every
+        # pixel; each one re-wraps the text of every card, so the cards follow once it settles for a
+        # moment. A big change (maximising, or opening the review panel) is one single step: they
+        # follow at once, together with everything else.
         if self.width_job is not None:
             self.after_cancel(self.width_job)
+            self.width_job = None
         width = int(event.width)
-        self.width_job = self.after(120, lambda: self._apply_width(width))
+        jump, self.last_width = abs(width - self.last_width), width
+        if jump >= JUMP:
+            self._apply_width(width)
+        else:
+            self.width_job = self.after(120, lambda: self._apply_width(width))
 
     def _apply_width(self, width: int) -> None:
         self.width_job = None

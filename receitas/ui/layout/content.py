@@ -8,6 +8,7 @@ from typing import Any
 from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
 from receitas.ui.layout.dates import friendly_date
+from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, window
 from receitas.ui.steady import on_width
 
@@ -237,8 +238,9 @@ class ContentMixin(AppBase):
         if not self.check_edits():
             return
         self.recipes.selection_clear()
-        self.load_editor(None)
-        self.update_view()
+        with batched(self.content):  # one repaint on Windows
+            self.load_editor(None)
+            self.update_view()
 
     def adapt_layout(self, event: tk.Event) -> None:
         if event.widget is not self.root:
