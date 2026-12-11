@@ -330,6 +330,8 @@ class EditorLayout(EditorBase):
         for label, inset in self.wrapping:
             if str(label).startswith(inside) and label.winfo_exists():
                 label.configure(wraplength=max(self.app.px(120), width - inset))
+        if page is self.text_page.inner:
+            self.hint_box.room_for(max(self.hints, key=len, default=''))
 
     def tab_changed(self, _event: Any = None) -> None:
         if self.tabs.select() == str(self.look_page):
@@ -403,6 +405,7 @@ class EditorLayout(EditorBase):
         self.wildcard_hint = tk.StringVar(master=self.window, value='')
         self.chips = []
         self.wildcard_chips = []
+        self.hints: set[str] = set()
         for wildcard, label, hint in WILDCARDS:
             b = ttk.Button(
                 chips,
@@ -567,6 +570,7 @@ class EditorLayout(EditorBase):
 
     def hint_on(self, widget: Any, text: str) -> None:
         """Show ``text`` under the chips while the pointer (or the keyboard) is on ``widget``."""
+        self.hints.add(text)
         for sequence in ('<Enter>', '<FocusIn>'):
             widget.bind(sequence, lambda _event: self.hint_box.show(text), add='+')
 

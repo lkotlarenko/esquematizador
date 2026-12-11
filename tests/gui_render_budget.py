@@ -146,10 +146,11 @@ def main():
             root.geometry('980x700')
             settle(root, 30)
             applied.clear()
-            height = canvas.winfo_height()
             # 20 size changes in a row, as Windows sends them while the window edge is dragged.
+            height = canvas.winfo_height()
             for width in range(900, 860, -2):
-                canvas.event_generate('<Configure>', width=width, height=height)
+                with patch.object(root, 'winfo_width', return_value=width + 78):
+                    canvas.event_generate('<Configure>', width=width, height=height)
             settle(root, 30)
             assert applied == [862], applied
             # And a real resize still ends with the cards at the new width.

@@ -123,9 +123,17 @@ def check_opening(root, name, open_it, get, wait=0.5):
 
 def check_resize(root, window):
     """Another size: every piece gets its new one in a few passes, not in a long chase."""
-    sizes = Counter()
+    sizes, last = Counter(), {}
+
+    def changed(event):
+        # (macOS repeats the same event for everything inside a scrolling area: only real changes count.)
+        path, spot = str(event.widget), (event.width, event.height, event.x, event.y)
+        if last.get(path) != spot:
+            last[path] = spot
+            sizes[path] += 1
+
     for w in descendants(window):
-        w.bind('<Configure>', lambda e: sizes.update([str(e.widget)]), add='+')
+        w.bind('<Configure>', changed, add='+')
     if WINDOWS:
         window.state('normal')
     else:

@@ -3,7 +3,7 @@
 A hint that appears under the pointer (or an example that changes as she types) used to grow and
 shrink its label, so every button below it jumped up and down. ``SteadyText`` keeps a reserved
 height: it starts with room for a few lines and only ever grows (a longer text gets its room once
-and keeps it), so moving the pointer across the chips never moves anything else. Changes made in
+and keeps it; ``room_for`` reserves the longest one from the start), so moving the pointer across the chips never moves anything else. Changes made in
 quick succession are shown once, after a short pause, so a fast sweep of the pointer doesn't
 repaint the window for every chip it crosses.
 """
@@ -38,6 +38,8 @@ class SteadyText:
         self.frame.pack_propagate(False)
         self.label = ttk.Label(self.frame, textvariable=variable, style=style, **label_options)
         self.label.pack(anchor='nw', fill='x')
+        # Never placed: only measures how much room the longest text takes (see ``room_for``).
+        self._probe = ttk.Label(self.frame, style=style, **label_options)
         self.reserved = self._line_height() * lines + 6  # the label's own padding included
         self.frame.configure(height=self.reserved)
         self.label.bind('<Configure>', lambda _event: self._grow(), add='+')
@@ -49,6 +51,17 @@ class SteadyText:
             return int(tkfont.nametofont(str(name)).metrics('linespace'))
         except (tk.TclError, ValueError):
             return 18
+
+    def room_for(self, text: str) -> None:
+        """Reserve exactly what ``text`` (the longest one it will show) takes at the current width."""
+        try:
+            self._probe.configure(text=text, wraplength=self.label.cget('wraplength'))
+            needed = max(int(self._probe.winfo_reqheight()), int(self.label.winfo_reqheight()))
+        except tk.TclError:
+            return
+        if needed != self.reserved:
+            self.reserved = needed
+            self.frame.configure(height=needed)
 
     def _grow(self) -> None:
         try:

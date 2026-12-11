@@ -244,7 +244,7 @@ class RecipeList(ttk.Frame):
         self.order: list[str] = []
         self.selected: str | None = None
         self.width_job: str | None = None
-        self.last_width = 0
+        self.window_width = 0
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, takefocus=1)
         self.scroll = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self._scrollbar)
@@ -263,14 +263,16 @@ class RecipeList(ttk.Frame):
     def _resized(self, event: Any) -> None:
         # While the window is being dragged to another size, Windows sends a size change for every
         # pixel; each one re-wraps the text of every card, so the cards follow once it settles for a
-        # moment. A big change (maximising, or opening the review panel) is one single step: they
-        # follow at once, together with everything else.
+        # moment. Maximising, or opening the review panel (the window itself keeps its size), is one
+        # single step: they follow at once, together with everything else.
+        window = self.winfo_toplevel().winfo_width()
+        moved, self.window_width = abs(window - self.window_width), window
+        at_once = moved >= JUMP or (moved == 0 and self.width_job is None)
         if self.width_job is not None:
             self.after_cancel(self.width_job)
             self.width_job = None
         width = int(event.width)
-        jump, self.last_width = abs(width - self.last_width), width
-        if jump >= JUMP:
+        if at_once:
             self._apply_width(width)
         else:
             self.width_job = self.after(120, lambda: self._apply_width(width))

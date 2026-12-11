@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import threading
 import time
 import tkinter as tk
 from datetime import date, timedelta
@@ -100,10 +101,14 @@ def main():
         )
 
         # Estatísticas: from the menu, this month by default.
-        a.menu.invoke(a.menu_actions['stats'])
         # History is read in the background: first a calm "Carregando…", then the numbers.
-        # Checked before any event runs, so a fast load can't finish first.
-        assert a.stats_data is None and 'Carregando os números…' in labels(a.stats_dialog)
+        # (The load waits for the check: a fast one finishes while the window is still opening.)
+        read, load = threading.Event(), a.load_stats_days
+        with patch.object(a, 'load_stats_days', lambda *args: read.wait(20) and load(*args)):
+            a.menu.invoke(a.menu_actions['stats'])
+            assert a.stats_data is None and 'Carregando os números…' in labels(a.stats_dialog)
+            read.set()
+            wait_loaded(root, a)
         root.update()
         wait_loaded(root, a)
         w = a.stats_dialog

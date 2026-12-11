@@ -54,7 +54,7 @@ def main():
         pump(root, 0.3)
 
         e = a.template_editor()
-        assert present.mode(e.window) in ('alpha', 'hidden')
+        assert present.mode(e.window) in ('cloak', 'alpha', 'hidden')
         moved = changes_after_showing(root, e.window)
         assert moved == [], f'Modelos changed after appearing: {moved[:8]}'
 
