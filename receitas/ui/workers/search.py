@@ -10,6 +10,7 @@ from receitas.domain.review import eligible_for_export
 from receitas.errors import technical_details
 from receitas.services.components import Components
 from receitas.services.http import Cancelled, ServiceError
+from receitas.services.pace import YOUTUBE
 from receitas.services.pipeline import ReadContext, read_recipe, search_settings
 from receitas.services.youtube import youtube
 from receitas.storage.recovery import diagnostic
@@ -77,6 +78,7 @@ class SearchMixin(AppBase):
         the results into events for the window.
         """
         s['_cancel'] = self.stop
+        YOUTUBE.reset()  # a pause YouTube asked for in an earlier search gets a fresh chance
         settings, ask_later = search_settings(s)
         s.update(settings)
         components = Components(self.home) if s['listen_videos'] else None
@@ -103,6 +105,7 @@ class SearchMixin(AppBase):
         ctx = ReadContext(
             settings=s,
             groq_key=k.get('GROQ_API_KEY', ''),
+            youtube_key=k.get('YOUTUBE_API_KEY', ''),
             home=self.home,
             cancel=self.stop,
             components=components,

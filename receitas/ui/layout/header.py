@@ -75,6 +75,9 @@ MENU_COLUMNS = [
 MENU_ITEMS = [item for _, items in MENU_GROUPS for item in items]
 
 
+BAND_ROOM = 620  # below this window height (at 100 %), the special weeks' band steps aside
+
+
 class HeaderMixin(AppBase):
     """The header: the day, the greeting, Configurações, Como usar, the "⋯" menu, the seasonal band."""
 
@@ -154,12 +157,28 @@ class HeaderMixin(AppBase):
         if band is None:
             return
         season = getattr(self, 'active_season', None)
-        if season:
+        if season and not self.too_short_for_band():
             if not band.winfo_manager():
                 band.pack(side='top', fill='x', before=self.mainframe)
         elif band.winfo_manager():
             band.pack_forget()
         band.set_season(season)
+
+    def too_short_for_band(self, height: int | None = None) -> bool:
+        """On a short window the recipes need every line: the decorative band steps aside."""
+        try:
+            height = height if height is not None else self.root.winfo_height()
+        except tk.TclError:
+            return False
+        return 1 < height < self.px(BAND_ROOM)
+
+    def fit_band(self, event: tk.Event) -> None:
+        """Follow the window's height (the band comes back when there is room again)."""
+        band = getattr(self, 'season_band', None)
+        if event.widget is not self.root or band is None or not getattr(self, 'active_season', None):
+            return
+        if self.too_short_for_band(event.height) == bool(band.winfo_manager()):
+            self.show_season()
 
     def watch_season(self) -> None:
         """The app may stay open across midnight into (or out of) a special week."""

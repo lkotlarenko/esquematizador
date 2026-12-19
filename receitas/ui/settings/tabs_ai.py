@@ -43,6 +43,13 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
         '{ingredientes_linha}. A lista normal de ingredientes continua com todas as medidas.',
     )
     heading(ai, 'Quando a descrição não tiver a lista', top=12)
+    switch(
+        ai,
+        'author_comment',
+        'Olhar primeiro o comentário do próprio canal',
+        hint='Muitos canais deixam a lista fixada num comentário. Só os comentários do dono do vídeo '
+        'são lidos, nunca os de outras pessoas.',
+    )
     captions = tk.BooleanVar(value=app.settings.get('transcript_fallback', True))
     hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))
     vals['transcript_fallback'], vals['listen_videos'] = captions, hearing

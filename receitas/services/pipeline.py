@@ -1,6 +1,7 @@
 """Reading one recipe, start to finish, without any window.
 
-    YouTube details ─► first reading of the description ─► (no list?) captions / audio
+    YouTube details ─► first reading of the description ─► (no list?) the channel's own comment
+                    ─► (still no list?) captions / audio
                     ─► final checks (glossary, casing, order) ─► the row, ready for review
 
 The window's worker (``ui/workers/search.py``) only runs this in a thread pool and turns the results into
@@ -27,6 +28,7 @@ from receitas.services import listen
 from receitas.services.components import Components
 from receitas.services.groq import extract, fill_inline_names
 from receitas.services.http import Cancelled, ServiceError, waiting_notice
+from receitas.services.youtube import author_comments
 
 # Shown on the card while a service asked us to wait (the recipe is never skipped for that).
 WAITING = 'O serviço pediu uma pausa: aguardando para continuar esta receita…'
@@ -34,6 +36,8 @@ WAITING = 'O serviço pediu uma pausa: aguardando para continuar esta receita…
 QUEUED = 'Esperando a vez: o serviço lê algumas receitas por minuto…'
 # Back to work after any wait.
 READING = 'Lendo a descrição do vídeo…'
+# Where the channel's own comment starts, inside the text the review panel shows.
+COMMENT_HEADING = '— Comentário do próprio canal —'
 
 Row = dict[str, Any]
 
@@ -49,6 +53,8 @@ class ReadContext:
     settings: dict[str, Any]
     groq_key: str
     home: Path
+    #: Her YouTube key, for the channel's own comment (the official API, never blocked).
+    youtube_key: str = ''
     cancel: threading.Event = field(default_factory=threading.Event)
     components: Components | None = None
     #: The audio question hasn't been answered yet: mark recipes that would need listening.
@@ -134,6 +140,40 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
     return row
 
 
+def _from_comment(row: Row, snippet: dict[str, Any], first: Row, ctx: ReadContext) -> Row:
+    """No list in the description: many channels pin it in a comment of their own.
+
+    The channel's comment goes under the description (with a heading) and is read the usual
+    way, so the review panel shows exactly which lines the list came from. Comments by anyone
+    else are never read. Anything that goes wrong just leaves the first reading as it was.
+    """
+    if not ctx.youtube_key:
+        return first
+    ctx.step(row['id'], 'A descrição não tem a lista. Olhando o comentário do canal…')
+    details: list[str] = []
+    text = author_comments(row['id'], snippet.get('channelId', ''), ctx.youtube_key, ctx.cancel, details)
+    if not text:
+        return dict(first, listen_detail='; '.join(details)) if details else first
+    description = row['description'].rstrip()
+    combined = (description + '\n\n' if description else '') + COMMENT_HEADING + '\n' + text
+    try:
+        found = extract(dict(row, description=combined), ctx.settings, ctx.groq_key)
+    except Cancelled:
+        raise
+    except ServiceError as exc:
+        ctx.report(exc, 'comentário do canal')
+        return first
+    if not found.get('ingredients', '').strip():
+        return first
+    row['description'] = combined
+    note = 'A lista veio de um comentário do próprio canal. Confira os ingredientes.'
+    return dict(
+        found,
+        issues=sorted(set(found.get('issues', []) + ['author_comment'])),
+        note=' | '.join(filter(None, [note, found.get('note', '')])),
+    )
+
+
 def _names(row: Row, ctx: ReadContext) -> None:
     """The names for {ingredientes_linha} (a tiny extra request), so the preview shows them already.
     Optional: if anything goes wrong the reading stays exactly as it is."""
@@ -158,11 +198,14 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
         issues=[],
         error_kind='',
         error_detail='',
+        listen_detail='',
     )
     if not row['name']:
         row['name'] = row['video_title']
     settings = ctx.settings
     result = extract(row, settings, ctx.groq_key)
+    if not result.get('ingredients', '').strip() and settings.get('author_comment', True):
+        result = _from_comment(row, snippet, result, ctx)
     row['audio_offer'] = bool(ctx.ask_later and not result.get('ingredients', '').strip())
     video_id = row['id']
     result = listen.fallback(

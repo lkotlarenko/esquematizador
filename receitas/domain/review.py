@@ -33,6 +33,13 @@ def eligible_for_export(recipe: dict[str, Any], automatic: bool = False) -> bool
     )
 
 
+# A recipe with no list because YouTube asked for a pause (the review panel offers what to do).
+BLOCKED_CARD = (
+    'A descrição não tem a lista, e o YouTube não deixou ouvir o vídeo agora. '
+    'Tente de novo mais tarde, ou escreva os ingredientes.'
+)
+NO_LIST = 'Ainda falta a lista de ingredientes.'
+
 # Card badges: three calm, plain-language states plus two "in progress" ones.
 READY, LOOK, ATTENTION, QUEUED, WORKING = 'ready', 'look', 'attention', 'queued', 'working'
 BADGE_LABELS = {
@@ -97,6 +104,8 @@ def card_state(row: dict[str, Any], working: bool = False) -> CardState:
             return CardState(READY, 'Documento criado. Dê dois cliques para abrir.')
         return CardState(READY, 'Conferida por você. Já pode criar o documento.')
     if not row.get('ingredients', '').strip():
+        if 'youtube_blocked' in issues:
+            return CardState(ATTENTION, BLOCKED_CARD)
         if 'transcript_unavailable' in issues:
             return CardState(
                 ATTENTION,
@@ -107,6 +116,8 @@ def card_state(row: dict[str, Any], working: bool = False) -> CardState:
         )
     if row.get('source_kind') == 'transcript':
         return CardState(LOOK, 'A lista veio do que foi falado no vídeo. Confira nomes e quantidades.')
+    if 'author_comment' in issues and not row.get('file'):
+        return CardState(LOOK, 'A lista veio de um comentário do próprio canal. Confira e aprove.')
     if row.get('export_warning') or row.get('extraction_status') == 'review':
         if 'audit_corrected' in issues:
             return CardState(LOOK, 'A segunda leitura ajustou a lista. Compare com a descrição.')

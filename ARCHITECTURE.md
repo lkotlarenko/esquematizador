@@ -45,6 +45,7 @@ receitas/
     http.py            retries, per-model pacing and cooldowns, pause, error kinds
     youtube.py groq.py drive.py transcript.py keys.py
     listen.py          no written list: captions + audio → Whisper → dual-source reading
+    pace.py            one polite queue for YouTube's pages (captions, yt-dlp): spaced, stops on a pause
     components.py      yt-dlp/Deno: downloaded on first use, SHA-256 verified, self-repairing
   storage/             atomic files, history that survives damage, search, backup, single-instance lock
   system/              open files and pages, printing, Word, DPAPI keys, lazy imports
@@ -81,8 +82,14 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
 3. **Read one recipe** (`services/pipeline.read_recipe`). The model picks ingredient lines and must
    quote them; `domain.extraction.validate_selection` accepts only quotes that really are in the
    description. The model reads `extraction.model_lines` (the numbered lines without link-only and
-   hashtag lines, about a third fewer tokens); quotes are still checked against every line. A second model can check the first. With no written list, `services/listen.py` uses
-   captions and the audio. The result gets a status (`grounded`, `review`, `error`), a plain note and
+   hashtag lines, about a third fewer tokens); quotes are still checked against every line. A second model can check the first.
+   With no written list, the channel's own comment comes first (`pipeline._from_comment`, switch
+   `author_comment`): one read-only `commentThreads.list` request with her YouTube key (1 unit of
+   quota, `services.youtube.author_comments`), keeping only top-level comments whose
+   `authorChannelId` is the video's channel. They are appended to the description under
+   `COMMENT_HEADING` and read again with the same quote check; turned-off comments or any error
+   just mean "no comment". Still nothing: `services/listen.py` uses captions and the audio.
+   The result gets a status (`grounded`, `review`, `error`), a plain note and
    time-saved metrics, and `sanitize.clean_recipe` cleans its text (the AI likes to write a narrow
    no-break space between a number and its unit).
 4. **Names for `{ingredientes_linha}`** (only when the active template uses it and the switch
@@ -138,6 +145,17 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
   `services.groq._chat`). The names for `{ingredientes_linha}` go to whichever GPT-OSS model has
   more room (`by_room`), since the 20B one also does the second readings. Another key starts with
   fresh allowances. `tests/test_pacing.py` runs a batch against a fake Groq and expects no 429.
+- **YouTube's pages** (captions and yt-dlp, not the official API) go through one polite queue,
+  `services/pace.YOUTUBE`: one visit at a time, 1.5 s apart, cancel-aware, whatever the number of
+  workers; yt-dlp also gets `--sleep-requests 0.5` and skips the streaming playlists
+  (`youtube:skip=hls`). Only a robot check or "too many requests" is a pause for the whole
+  connection (`listen.ytdlp_problem`, `transcript.explain`, tested with real messages): the lane
+  then stays blocked for the rest of the search, so later recipes don't insist, and the next
+  search starts fresh. Age limits, private videos and a 403 are about one video: a 403 gets one
+  more try after 4 s; an outdated yt-dlp looks for a newer release at once (`components.refresh`,
+  at most every 6 h). `youtube_blocked` is reported only when no list came out at all, and the
+  batch shows it as one line in the summary card (**O que aconteceu?**) and on each card, never
+  as a window popping up. Every step's reason is kept in the row's `listen_detail`.
 - **Locks:** the listening pieces are installed or repaired by one thread at a time
   (`components.PIECES_LOCK`); a second copy of the app is refused by `storage.recovery.InstanceLock`.
 - **Closing** (`App.shutdown`) cancels every pending Tk timer before destroying the window, so no
@@ -267,7 +285,10 @@ on Windows, carries no broken signature.
 Code raises `AppError(kind)` or `ServiceError(kind)`. `errors.describe(kind)` returns the
 **O que aconteceu / Por que isso costuma acontecer / O que tentar agora** text and the buttons that
 make sense (`RETRY`, `OPEN_SETTINGS`…). `ui/feedback.show_error` shows it; technical details stay
-behind a "Mostrar detalhes técnicos" link and in `runtime.log`. `tests/test_plain_language.py`
+behind a "Mostrar detalhes técnicos" link and in `runtime.log`. **Copiar detalhes** (always on the
+listening problems) copies `errors.support_report`: the version, the system, the yt-dlp version
+and the reason, passed through `errors.private_free`, which removes links (they carry the IP),
+user folders, e-mail addresses and anything shaped like a key. `tests/test_plain_language.py`
 fails on jargon in user-facing strings.
 
 ## Looks: theme, motion and how Windows paints
@@ -277,6 +298,10 @@ fails on jargon in user-facing strings.
   changes. Rounded cards, fields, buttons and switches are Pillow images used as 9-slice ttk
   elements, drawn once per theme (`_box` caches them, and the drawings are reused when switching
   back). Saving Configurações without a change to the look doesn't restyle anything.
+- **Title bar.** On Windows 10/11 the dark theme also darkens the title bar Windows draws
+  (`compositor.dark_frame`: `DWMWA_USE_IMMERSIVE_DARK_MODE`, 20, or 19 on 1809–1909). It is set
+  on `<Map>` while a window is still cloaked, and for every open window after `style()`, with a
+  `SetWindowPos(SWP_FRAMECHANGED)` so a visible bar is redrawn at once.
 - **Spacing.** One scale, `SPACE` in `ui/theme/widgets.py` (4 / 8 / 12 / 16 / 24 / 32), used
   through `app.space('md')`.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:

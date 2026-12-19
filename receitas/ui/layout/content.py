@@ -90,6 +90,21 @@ class ContentMixin(AppBase):
             self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
         )
         self.build_resend_button(self.notebox)  # "Tentar enviar novamente" after a failed upload
+        # No list found: what she can do right here (shown under the note only then).
+        self.recovery = ttk.Frame(panel, style='Surface.TFrame')
+        self.listen_again_btn = ttk.Button(
+            self.recovery, text='Tentar ouvir de novo', style='Card.TButton', command=self.listen_again
+        )
+        self.listen_again_btn.pack(side='left')
+        ttk.Button(
+            self.recovery, text='Abrir vídeo no YouTube', style='Card.TButton', command=lambda: self.video()
+        ).pack(side='left', padx=(px(8), 0))
+        ttk.Button(
+            self.recovery,
+            text='Digitar ou colar ingredientes',
+            style='CardPrimary.TButton',
+            command=self.type_ingredients,
+        ).pack(side='left', padx=(px(8), 0))
         self.build_earlier_box(panel)  # "Você já fez esta receita", shown under the note when needed
         compare = ttk.Frame(panel, style='Surface.TFrame')
         compare.pack(fill='both', expand=True)

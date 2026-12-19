@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 import subprocess
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +27,7 @@ from receitas.domain.sanitize import clean_line
 from receitas.domain.spoken import budget_sources
 from receitas.errors import AppError
 from receitas.services.http import Cancelled, ServiceError, carry, request
+from receitas.services.pace import YOUTUBE
 
 if TYPE_CHECKING:
     from receitas.services.components import Components
@@ -57,6 +59,60 @@ WHISPER_PROMPT = (
 
 
 AUDIO_LANE = threading.Lock()
+
+# yt-dlp's options beyond the basics: no streaming playlists (only the plain audio file is used,
+# so asking for them is one visit to YouTube less), and a short pause between its own visits.
+POLITE = ('--extractor-args', 'youtube:skip=hls', '--sleep-requests', '0.5')
+
+REFUSED_WAIT_S = 4.0  # a one-off "forbidden" from YouTube's video servers: wait, then try once more
+
+# What yt-dlp's ERROR lines say, by meaning. Only checked when the download really failed: a
+# successful download may print warnings about other ways it tried first.
+_BOT = re.compile(r"not\sa\sbot|confirm\syou(?:’|')re\snot|confirm\sthat\syou\sare\snot")
+_TOO_MANY = re.compile(r'http\serror\s429|too\smany\srequests')
+_AGE = re.compile(r'confirm\syour\sage|age[-\s]restricted|inappropriate\sfor\ssome\susers')
+_UNAVAILABLE = re.compile(
+    r'private\svideo|video\sunavailable|this\svideo\sis\sunavailable|members-only|join\sthis\schannel'
+    r'|has\sbeen\sremoved|not\savailable\sin\syour\scountry|premieres\sin|live\sevent\swill\sbegin'
+)
+_REFUSED = re.compile(r'http\serror\s403|forbidden')
+_OUTDATED = re.compile(
+    r'unable\sto\sextract|nsig|signature|requested\sformat\sis\snot\savailable|no\svideo\sformats\sfound'
+    r'|precondition\scheck\sfailed|please\sreport\sthis\sissue|unsupported\surl'
+)
+_ERROR_URL = re.compile(r'https?://\S+')
+
+
+def ytdlp_problem(lines: list[str], code: int) -> AppError:
+    """What a failed yt-dlp run means (pure: tested with real messages).
+
+    Only a robot check or "too many requests" is a pause for the whole connection
+    (``youtube_blocked``); everything else is about this one video or about yt-dlp itself.
+    """
+    errors = [line for line in lines if line.lstrip().upper().startswith('ERROR')]
+    said = '\n'.join(errors or lines[-5:]).lower()
+    # The reason kept for "Copiar detalhes": the error itself, without addresses (they carry the
+    # connection's IP) or folders.
+    reason = _ERROR_URL.sub('<link>', (errors or ['(sem mensagem)'])[-1].strip())[:200]
+    detail = f'yt-dlp exit {code}: {reason}'
+    if _BOT.search(said):
+        return AppError('youtube_blocked', detail=detail)
+    if _TOO_MANY.search(said):
+        return AppError('youtube_blocked', detail=detail)
+    if re.search(r'max-filesize|larger\sthan\smax', said):
+        return AppError('audio_too_long', detail=detail)
+    if _AGE.search(said):
+        return AppError('audio_unavailable', detail=detail, message=AGE_MESSAGE)
+    if _UNAVAILABLE.search(said):
+        return AppError('audio_unavailable', detail=detail)
+    if _REFUSED.search(said):
+        return AppError('audio_refused', detail=detail)
+    if _OUTDATED.search(said):
+        return AppError('audio_failed', detail=detail + ' [outdated?]')
+    return AppError('audio_failed', detail=detail)
+
+
+AGE_MESSAGE = 'Este vídeo tem restrição de idade, e o YouTube não deixa programas ouvirem ele.'
 
 
 def duration_minutes(iso: str) -> float | None:
@@ -97,6 +153,7 @@ def download_audio(
         '--no-playlist',
         '--no-part',
         '--newline',
+        *POLITE,
         '--js-runtimes',
         f'deno:{components.deno}',
         '-f',
@@ -141,15 +198,8 @@ def download_audio(
     finally:
         if process.poll() is None:
             process.kill()
-    text = '\n'.join(output[-30:]).lower()
-    if 'not a bot' in text or 'confirm you' in text:
-        raise AppError('youtube_blocked', detail='yt-dlp: bot check')
-    if 'max-filesize' in text or 'larger than max' in text:
-        raise AppError('audio_too_long', detail='audio larger than the limit')
     if code != 0 or path is None or not path.is_file():
-        if any(w in text for w in ('private video', 'video unavailable', 'sign in', 'age', 'members-only')):
-            raise AppError('audio_unavailable', detail=f'yt-dlp exit {code}')
-        raise AppError('audio_failed', detail=f'yt-dlp exit {code}')
+        raise ytdlp_problem(output, code)
     if path.stat().st_size > MAX_AUDIO_BYTES:
         path.unlink(missing_ok=True)
         raise AppError('audio_too_long', detail='audio larger than the limit')
@@ -215,11 +265,11 @@ def segment_lines(reply: dict[str, Any]) -> dict[int, str]:
     return lines
 
 
-def caption_lines(video_id: str) -> dict[int, str]:
+def caption_lines(video_id: str, cancel: Event | None = None) -> dict[int, str]:
     """Captions as numbered lines, or raises TranscriptUnavailable with a plain reason."""
     from receitas.services.transcript import fetch_transcript
 
-    text = fetch_transcript(video_id)
+    text = fetch_transcript(video_id, cancel)
     return {i: line for i, line in enumerate((x for x in text.splitlines() if x.strip()), 1)}
 
 
@@ -251,6 +301,18 @@ def flagged(initial: dict[str, Any], *notes: str, issue: str = 'transcript_unava
     )
 
 
+def _blocked_or_not(result: dict[str, Any], problems: list[str], details: list[str]) -> dict[str, Any]:
+    """No list in the end: say whether YouTube's pause is why (the card then offers a new try)."""
+    blocked = 'youtube_blocked' in problems
+    issues = result.get('issues', []) + (['youtube_blocked'] if blocked else [])
+    return dict(
+        result,
+        issues=sorted(set(issues)),
+        listen_problems=sorted(set(problems)),
+        listen_detail='; '.join(details),
+    )
+
+
 def progress_steps(step: Callable[..., Any], every: int = 5) -> Callable[..., Any]:
     """Download percentages for the card, only in whole steps of ``every`` % (no flood of updates)."""
     shown = [-every]
@@ -271,18 +333,50 @@ def download_with_repair(
     cancel: Event | None = None,
     progress: Callable[..., Any] | None = None,
     step: Callable[..., Any] | None = None,
+    sleep: Callable[[float], object] | None = None,
 ) -> Path:
-    """Download the audio; if a piece turns out to be broken, repair it once and try again.
+    """Download the audio, politely, with at most one more try for a problem that a try can fix.
+
+    * a piece that turns out to be broken is repaired once;
+    * signs that yt-dlp is out of date (YouTube changed) look for a newer yt-dlp right away;
+    * a one-off "forbidden" from YouTube's video servers is tried again after a short pause;
+    * a robot check or "too many requests" is never insisted on: the rest of the search leaves
+      YouTube's pages alone (``pace.YOUTUBE``).
 
     The pieces are refreshed here, at most every few days, while the search she started needs
     them (never in the background on their own)."""
+    if YOUTUBE.blocked():
+        raise AppError('youtube_blocked', detail='audio: skipped, ' + YOUTUBE.blocked())
     if hasattr(components, 'update'):
         if step and components.update_due():
             step('Conferindo as peças para ouvir os vídeos…')
         components.update()  # never raises; does nothing when not due
+
+    def attempt() -> Path:
+        with YOUTUBE.turn(cancel):
+            return download_audio(video_id, components, folder, cancel, progress)
+
     try:
-        return download_audio(video_id, components, folder, cancel, progress)
+        return attempt()
     except AppError as exc:
+        if exc.kind == 'youtube_blocked':
+            YOUTUBE.block(exc.detail)
+            raise
+        if exc.kind == 'audio_refused':
+            if step:
+                step('O YouTube demorou a entregar o áudio. Tentando mais uma vez…')
+            if cancel is not None:
+                if cancel.wait(REFUSED_WAIT_S):
+                    raise Cancelled() from None
+            else:
+                (sleep or time.sleep)(REFUSED_WAIT_S)
+            return _last_try(attempt, exc)
+        if exc.kind == 'audio_failed' and '[outdated?]' in exc.detail and hasattr(components, 'refresh'):
+            if step:
+                step('Atualizando a peça que ouve os vídeos…')
+            if components.refresh():
+                return _last_try(attempt, exc)
+            raise
         if exc.kind not in ('components_failed', 'audio_failed') or not hasattr(components, 'heal'):
             raise
         original = exc
@@ -290,7 +384,19 @@ def download_with_repair(
         step('Arrumando as peças para ouvir os vídeos…')
     if not components.heal(cancel=cancel, recheck=True):
         raise original
-    return download_audio(video_id, components, folder, cancel, progress)
+    return _last_try(attempt, original)
+
+
+def _last_try(attempt: Callable[[], Path], first: AppError) -> Path:
+    """The one extra try: a block still stops the search's visits; another refusal is explained."""
+    try:
+        return attempt()
+    except AppError as exc:
+        if exc.kind == 'youtube_blocked':
+            YOUTUBE.block(exc.detail)
+        if exc.kind == 'audio_refused':
+            raise AppError('audio_failed', detail=f'{first.detail} | {exc.detail}') from None
+        raise
 
 
 def fallback(
@@ -316,6 +422,7 @@ def fallback(
     step = step or (lambda text: None)
     notes: list[str] = []
     problems: list[str] = []
+    details: list[str] = []  # short technical reasons, for "Copiar detalhes"
     listen = settings.get('listen_videos', True) and (
         audio is not None or (components and components.ready())
     )
@@ -328,9 +435,11 @@ def fallback(
 
     def get_captions() -> dict[int, str]:
         try:
-            return caption_lines(recipe['id'])
+            return caption_lines(recipe['id'], cancel)
         except TranscriptUnavailable as exc:
             notes.append(str(exc))
+            if getattr(exc, 'detail', ''):
+                details.append(exc.detail)
             if getattr(exc, 'blocked', False):
                 problems.append('youtube_blocked')
             return {}
@@ -376,6 +485,7 @@ def fallback(
             except (AppError, OSError) as exc:
                 said = str(exc) if isinstance(exc, AppError) else 'Não consegui ouvir o vídeo.'
                 notes.append(said + (' Usei só as legendas.' if legenda else ''))
+                details.append(exc.detail if isinstance(exc, AppError) else f'audio: {type(exc).__name__}')
                 if isinstance(exc, AppError) and (
                     exc.kind.startswith('components_') or exc.kind == 'youtube_blocked'
                 ):
@@ -384,7 +494,7 @@ def fallback(
         raise Cancelled()
     sources = {name: lines for name, lines in (('fala', fala), ('legenda', legenda)) if lines}
     if not sources:
-        return dict(flagged(initial, *notes), listen_problems=sorted(set(problems)))
+        return _blocked_or_not(flagged(initial, *notes), problems, details)
     sources, trimmed, fits = budget_sources(sources)
     if not fits:
         return flagged(
@@ -426,13 +536,18 @@ def fallback(
     if trimmed:
         notes.append('O vídeo é longo: li só os trechos que falam de ingredientes.')
     result.pop('errors', None)
+    if result['evidence']:
+        # The recipe has its list: a pause YouTube asked for on the other source is only a note.
+        problems = [p for p in problems if p != 'youtube_blocked']
+    blocked = ['youtube_blocked'] if 'youtube_blocked' in problems else []
     return dict(
         result,
         listen_problems=sorted(set(problems)),
+        listen_detail='; '.join(details),
         evidence=evidence,
         status='review',
         source_kind='transcript',
         transcript=text,
-        issues=sorted(set(result.get('issues', []) + ['transcript'])),
+        issues=sorted(set(result.get('issues', []) + ['transcript'] + blocked)),
         note=' | '.join(filter(None, notes + [result.get('note', '')])),
     )

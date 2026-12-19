@@ -57,6 +57,9 @@ DENO_API = 'https://api.github.com/repos/denoland/deno/releases/latest'
 UPDATE_EVERY = timedelta(days=3)
 
 
+REFRESH_EVERY = timedelta(hours=6)  # the early look for a newer yt-dlp after a sign it is out of date
+
+
 CHUNK = 64 * 1024
 
 
@@ -576,6 +579,33 @@ class Components:
             self.save_state(checked=datetime.now().isoformat(timespec='seconds'))
         if progress:
             progress(1.0)
+
+    def refresh(self, now: datetime | None = None) -> bool:
+        """YouTube changed and yt-dlp seems out of date: look for a newer one now, not in 3 days.
+
+        At most once every ``REFRESH_EVERY`` (a video that fails for another reason never makes it
+        ask GitHub over and over). True when a newer yt-dlp was installed. Never raises.
+        """
+        now = now or datetime.now()
+        last = self.state().get('refreshed', '')
+        try:
+            if last and now - datetime.fromisoformat(last) < REFRESH_EVERY:
+                return False
+        except ValueError:
+            pass
+        if not self.ready() or not PIECES_LOCK.acquire(blocking=False):
+            return False
+        try:
+            self.save_state(refreshed=now.isoformat(timespec='seconds'))
+            tag, _ = self._release(YTDLP_API)
+            if not tag or tag == self.state().get('ytdlp'):
+                return False
+            self.install_ytdlp()
+            return True
+        except (AppError, OSError):
+            return False
+        finally:
+            PIECES_LOCK.release()
 
     def update(self) -> bool:
         """Quiet background refresh: newer yt-dlp, and repair of a broken piece. Never raises."""

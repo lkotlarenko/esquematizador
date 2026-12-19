@@ -3,6 +3,17 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.20.0] — 2026-12-19
+
+- **Menos vezes o aviso "O YouTube bloqueou".** Investigamos a fundo e o aviso aparecia mais do que devia: um vídeo com restrição de idade, um vídeo que não entregou o áudio numa tentativa ou até um aviso sem importância eram confundidos com um bloqueio. Agora o programa só fala em pausa do YouTube quando o YouTube realmente pediu uma, e só quando a receita ficou mesmo sem lista. Se as legendas já trouxeram os ingredientes, não há aviso nenhum.
+- **Com calma, um vídeo de cada vez.** As legendas e o áudio dos vídeos agora são pedidos ao YouTube um de cada vez, com uma pausa curtinha entre eles, mesmo numa lista grande. Assim o YouTube tem bem menos motivo para pedir uma pausa. Se ele pedir mesmo assim, o programa não insiste nos outros vídeos daquela busca.
+- **Uma segunda chance quando faz sentido.** Quando o YouTube não entrega o áudio de primeira, o programa espera uns segundos e tenta mais uma vez. E, quando o YouTube muda alguma coisa por dentro, a peça que ouve os vídeos procura uma versão nova na hora, em vez de esperar dias.
+- **A lista no comentário do canal.** Muita gente que grava receitas, principalmente vídeos curtos, escreve os ingredientes num comentário fixado em vez de na descrição. Agora, quando a descrição não tem a lista, o programa olha primeiro os comentários do próprio canal, antes das legendas e de ouvir o vídeo. Os comentários das outras pessoas são deixados de lado. O cartão avisa quando a lista veio de lá, para você conferir. Dá para desligar em **Configurações → Inteligência artificial**.
+- **Sem janelas pulando no meio da busca.** Se o YouTube pedir uma pausa, o resumo mostra uma linha só, com o botão **O que aconteceu?**, mesmo que várias receitas tenham sido afetadas.
+- **O que fazer, direto na receita.** Uma receita que ficou sem lista agora mostra três botões embaixo do aviso: **Tentar ouvir de novo**, **Abrir vídeo no YouTube** e **Digitar ou colar ingredientes**. Escreva ou cole a lista, clique em **Conferi e aprovo**, e o documento sai normalmente, no computador e no Google Drive.
+- **Explicação mais clara e "Copiar detalhes".** A janela que explica a pausa do YouTube agora sugere esperar uns 30 minutos, desligar a VPN ou reiniciar o roteador do Wi-Fi. O botão **Copiar detalhes** copia o motivo exato para você mandar a quem ajuda, sem chaves, sem nomes de pastas e sem nada pessoal.
+- **Barra de título escura no Windows.** Com o tema escuro, a barra de cima das janelas agora também fica escura, em vez de branca.
+
 ## [3.19.0] — 2026-12-10
 
 - **Janelas que abrem na hora.** Clicar em **Configurações** e esperar quase um segundo sem nada acontecer? Não mais. O programa agora monta só a página que você está vendo, e as outras aparecem prontas quando você clica nelas. A janela de **Modelos** também abre bem mais rápido, principalmente quando ocupa a tela toda.

@@ -36,6 +36,7 @@ DEFAULTS: dict[str, Any] = {
     # Her name: signs every recipe and greets her (first name). Required; asked by the welcome guide.
     'author': '',
     'transcript_fallback': True,
+    'author_comment': True,  # 3.20: the channel's own comment, before captions and audio
     # Also listen to the video (Groq Whisper) when there is no list; needs the downloaded pieces.
     'listen_videos': True,
     # Offer recipe links found in the clipboard when the app opens or comes back to the front.

@@ -3,13 +3,14 @@
 import json
 import sys
 import tkinter as tk
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.domain.text import plural, word
-from receitas.errors import RETRY
+from receitas.errors import OPEN_VIDEO, RETRY, AppError
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.system.desktop import flash_taskbar
@@ -78,6 +79,14 @@ class SummaryMixin(AppBase):
             title = f'Pronto! {plural(total, "receita")} {word(total, "buscada")}'
             saved = time_saved(touched)
             self.remember_quota(touched)
+            blocked = self.blocked_rows(touched)
+            if blocked:
+                icon = 'alert'
+                n = len(blocked)
+                text += (
+                    f'\nO YouTube pediu uma pausa, e {plural(n, "receita")} {word(n, "ficou", "ficaram")} '
+                    'sem lista por enquanto. Você pode tentar de novo mais tarde ou escrever os ingredientes.'
+                )
         elif stage == 'export_worker':
             created = sum(bool(r.get('file')) and r['status'] in ('saved', 'uploaded') for r in touched)
             failed = len(touched) - created
@@ -119,6 +128,7 @@ class SummaryMixin(AppBase):
                 'retry': len(self.failed_rows()) if not paused else 0,
                 'resend': len(self.failed_uploads()) if not paused else 0,
                 'saved': saved,
+                'blocked': [r['id'] for r in self.blocked_rows(touched)] if stage == 'process_worker' else [],
             }
             self.show_summary()
         if stage in ('process_worker', 'export_worker', 'upload_worker') and not paused and touched:
@@ -127,8 +137,10 @@ class SummaryMixin(AppBase):
             needing = [r for r in touched if r.get('audio_offer')]
             if needing and self.consent_pending():
                 self.root.after_idle(lambda: self.offer_transcription(needing))
-        # Problems that affect the whole batch get the full explanation once.
-        kinds = [n['kind'] for n in notices if n.get('kind')]
+        # Problems that affect the whole batch get the full explanation once. YouTube's pause is
+        # told on the summary card and on each recipe instead (with what to do), never in a
+        # window that pops up: the recipes with their list are fine, and she can go on.
+        kinds = [n['kind'] for n in notices if n.get('kind') and n['kind'] != 'youtube_blocked']
         messages = [n['message'] for n in notices if n.get('message') and not n.get('kind')]
         if kinds:
             row = touched[0] if len(touched) == 1 else None
@@ -183,12 +195,44 @@ class SummaryMixin(AppBase):
             n = s['retry']
             self.summary_retry_btn.configure(text=f'Tentar de novo as que deram erro ({n})')
             self.summary_retry_btn.pack(side='right', padx=(self.px(8), 0))
+        self.summary_explain_btn.pack_forget()
+        if s.get('blocked'):
+            self.summary_explain_btn.pack(side='right', padx=(self.px(8), 0))
         self.summary_resend_btn.pack_forget()
         if s.get('resend'):
             n = s['resend']
             self.summary_resend_btn.configure(text=f'Tentar enviar novamente ({n})')
             self.summary_resend_btn.pack(side='right', padx=(self.px(8), 0))
         self.update_view()
+
+    # --- YouTube's pause -----------------------------------------------------------------
+    @staticmethod
+    def blocked_rows(rows: list[Row]) -> list[Row]:
+        """Recipes left without a list because YouTube asked for a pause."""
+        return [
+            r
+            for r in rows
+            if 'youtube_blocked' in r.get('issues', []) and not str(r.get('ingredients', '')).strip()
+        ]
+
+    def explain_blocked(self, vids: list[str] | None = None) -> None:
+        """The full explanation (with "Copiar detalhes"), for the recipes of the last search."""
+        ids = vids if vids is not None else list((self.summary or {}).get('blocked') or [])
+        rows = [r for r in (self.get(i) for i in ids) if r is not None] or self.blocked_rows(self.rows)
+        details = '; '.join(
+            dict.fromkeys(f'{r["id"]}: {r.get("listen_detail") or "sem detalhes"}' for r in rows)
+        )
+
+        def again() -> None:
+            waiting = [r for r in self.blocked_rows(rows) if not r.get('file')]
+            if waiting and not self.busy:
+                self.dismiss_summary()
+                self.start(waiting, self.process_worker)
+
+        actions: dict[str, Callable[[], object]] = {RETRY: again}
+        if rows:
+            actions[OPEN_VIDEO] = lambda: self.video(rows[0]['id'])
+        feedback.show_error(window(self), AppError('youtube_blocked', detail=details), actions=actions)
 
     # --- daily limit -------------------------------------------------------------------
     def quota_state_path(self) -> Path:

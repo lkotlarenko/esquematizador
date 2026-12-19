@@ -175,6 +175,10 @@ Quando a descrição não tem os ingredientes, o programa procura nas **legendas
 
 A primeira vez que um vídeo vier sem a lista, o programa pergunta **uma vez só** se pode usar a transcrição automática (recomendado para melhor qualidade). Se você disser que sim, ele baixa duas peças extras (cerca de 60 MB, uma vez só), ouve na hora os vídeos que ficaram sem lista e, daí em diante, faz isso sozinho, sem perguntar de novo. As peças são conferidas antes de usar e, se alguma estragar (um download interrompido, por exemplo), o programa baixa de novo sozinho. Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
 
+Antes das legendas, o programa dá uma olhada nos **comentários do próprio canal**: muita gente que grava receitas escreve a lista num comentário fixado, em vez de na descrição. Só os comentários de quem publicou o vídeo são lidos; os das outras pessoas são deixados de lado. Quando a lista vem de lá, o cartão avisa, para você conferir.
+
+Às vezes o YouTube **pede uma pausa** e não deixa ouvir os vídeos por um tempo (acontece mais com VPN, com internet compartilhada ou depois de muitos vídeos seguidos). O programa não insiste: espera a vez de cada vídeo com calma e, se a pausa vier, mostra um aviso só no resumo e no cartão da receita, sem janelas pulando na tela. No cartão aparecem três botões: **Tentar ouvir de novo** (depois de uns 30 minutos, ou depois de reiniciar o roteador do Wi-Fi ou desligar a VPN), **Abrir vídeo no YouTube** e **Digitar ou colar ingredientes**, para você escrever a lista e aprovar normalmente. Na janela que explica o aviso, **Copiar detalhes** copia o motivo exato, sem chaves nem nada pessoal, para mandar a quem ajuda você.
+
 ### Achar uma receita de outro dia
 
 Aperte **Ctrl+F** (ou **Mais opções → Procurar receitas…**). Sem escrever nada, aparecem as receitas desta semana. A caixa de busca dá uma dica: *Ex.: frango, chocolate*. Escreva parte do nome, do canal ou de um ingrediente (acentos não importam) e dê dois cliques no resultado: o programa abre aquele dia já com a receita escolhida.

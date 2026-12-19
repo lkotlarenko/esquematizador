@@ -67,9 +67,33 @@ class ReviewMixin(AppBase):
         self.root.clipboard_append(value)
         self.toast('Ingredientes copiados ♡')
 
+    def listen_again(self) -> None:
+        """Tentar ouvir de novo: only this recipe, right now (YouTube gets a fresh chance)."""
+        r = self.get()
+        if r is None:
+            return
+        if self.busy:
+            self.toast('Espere a busca que está rodando terminar e tente de novo.', 'info')
+            return
+        self.retry(r['id'], confirm=False)
+
+    def type_ingredients(self) -> None:
+        """Digitar ou colar ingredientes: straight into the list box, then Aprovar as usual."""
+        if self.get() is None:
+            return
+        self.ingredients.focus_set()
+        self.ingredients.mark_set('insert', 'end-1c')
+        self.ingredients.see('insert')
+        self.toast(
+            'Escreva ou cole (Ctrl+V) os ingredientes, um por linha. Depois clique em Aprovar.', 'info'
+        )
+
     def show_note(self) -> None:
         r = self.get()
         if not r:
+            return
+        if 'youtube_blocked' in r.get('issues', []) and not str(r.get('ingredients', '')).strip():
+            self.explain_blocked([r['id']])
             return
         if r.get('error_kind') and r['status'] in ('error', 'save_error', 'upload_error'):
             error = AppError(r['error_kind'], detail=r.get('error_detail', ''))

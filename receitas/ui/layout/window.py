@@ -51,6 +51,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.body.pack(fill='both', expand=True)
         self._build_compose(self.body)
         self.root.bind('<Configure>', self.fit_compose, add='+')
+        self.root.bind('<Configure>', self.fit_band, add='+')
         self.build_clipboard_card(self.body)
         self._build_welcome(self.body)
         self._build_progress(self.body)

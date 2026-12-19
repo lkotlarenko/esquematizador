@@ -9,6 +9,7 @@ They travel separately as ``detail`` and are only shown behind
 "Mostrar detalhes técnicos".
 """
 
+import re
 from dataclasses import dataclass, field
 
 # Actions the error screen can offer as buttons.
@@ -441,16 +442,28 @@ CATALOG = {
         actions=(OPEN_VIDEO,),
     ),
     'youtube_blocked': Friendly(
-        title='O YouTube bloqueou a leitura dos vídeos por um tempo',
-        what='O YouTube não deixou o programa ler as legendas nem ouvir os vídeos neste computador.',
-        why='Isso costuma acontecer com VPN, internet compartilhada (como a de empresas) ou depois de muitos vídeos seguidos.',
+        title='O YouTube pediu uma pausa na leitura dos vídeos',
+        what='O YouTube não deixou o programa ler as legendas nem ouvir alguns vídeos agora.',
+        why='Isso costuma acontecer com VPN, com internet que muita gente divide (como a de empresas '
+        'e de alguns provedores de casa) ou depois de muitos vídeos seguidos. A pausa passa sozinha.',
         steps=(
-            'Se estiver usando VPN, desligue e busque de novo.',
-            'Ou tente mais tarde: o bloqueio costuma passar sozinho.',
-            'As receitas com a lista na descrição continuam funcionando normalmente.',
+            'Espere uns 30 minutos e clique em Tentar ouvir de novo, na própria receita.',
+            'Se estiver usando VPN, desligue. Desligar o roteador do Wi-Fi por um minuto e ligar de novo também costuma ajudar.',
+            'Enquanto isso, abra o vídeo e escreva os ingredientes na receita: o documento sai normalmente.',
         ),
-        short='O YouTube bloqueou a leitura dos vídeos por um tempo. Tente mais tarde.',
-        actions=(RETRY,),
+        short='O YouTube pediu uma pausa e não deixou ouvir o vídeo agora. Tente mais tarde.',
+        actions=(RETRY, OPEN_VIDEO),
+    ),
+    'audio_refused': Friendly(
+        title='O YouTube não entregou o áudio agora',
+        what='O YouTube recusou a entrega do áudio deste vídeo, mesmo depois de uma segunda tentativa.',
+        why='Às vezes ele recusa por alguns minutos, sem motivo aparente.',
+        steps=(
+            'Tente ouvir este vídeo de novo daqui a pouco.',
+            'Enquanto isso, confira os ingredientes no vídeo.',
+        ),
+        short='O YouTube não entregou o áudio agora. Tente de novo daqui a pouco.',
+        actions=(RETRY, OPEN_VIDEO),
     ),
     'audio_failed': Friendly(
         title='Não consegui ouvir o vídeo',
@@ -516,6 +529,33 @@ class AppError(Exception):
     def friendly(self) -> Friendly:
         """The plain explanation for this error's kind."""
         return describe(self.kind)
+
+
+_LINK = re.compile(r'(?:https?|file)://\S+', re.I)
+_FOLDER = re.compile(
+    r'(?:[A-Za-z]:[\\/]+(?:Users|Documents and Settings)|/(?:home|Users))[\\/]+[^\\/:;,)\n]+', re.I
+)
+_EMAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
+_SECRET = re.compile(r'\b(?:gsk_|AIza|ya29\.|gh[pousr]_|GOCSPX[-])[\w-]{8,}|\b[A-Za-z0-9_-]{32,}\b')
+
+
+def private_free(text: str) -> str:
+    """Technical text safe to copy and send: no links (they carry the connection's address), no
+    personal folders, e-mails or anything that looks like a key."""
+    text = _LINK.sub('<link>', str(text))
+    text = _FOLDER.sub('<pasta>', text)
+    text = _EMAIL.sub('<e-mail>', text)
+    return _SECRET.sub('<código>', text)
+
+
+def support_report(kind: str, details: str, version: str, system: str, extra: str = '') -> str:
+    """The text "Copiar detalhes" puts on the clipboard, for whoever helps her."""
+    lines = [f'Esquematizador {version} · {system}', f'Problema: {kind}']
+    if extra:
+        lines.append(extra)
+    if details:
+        lines.append('Detalhes: ' + details)
+    return private_free('\n'.join(lines))
 
 
 def technical_details(exc: Exception) -> str:

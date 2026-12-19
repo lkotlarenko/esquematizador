@@ -55,6 +55,10 @@ class StatusMixin(AppBase):
         )
         self.summary_retry_btn = ttk.Button(card, style='Card.TButton', command=self.retry_failed)
         self.summary_resend_btn = ttk.Button(card, style='CardPrimary.TButton', command=self.reupload)
+        # YouTube asked for a pause: the explanation is one click away, never a window that pops up.
+        self.summary_explain_btn = ttk.Button(
+            card, text='O que aconteceu?', style='Card.TButton', command=self.explain_blocked
+        )
 
     # --- list + review panel ---------------------------------------------
     def _build_welcome(self, parent: tk.Misc) -> None:

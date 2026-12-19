@@ -41,7 +41,10 @@ GUIDE = [
         'O documento de antes nunca é trocado. Com várias, o aviso pergunta uma vez só: tirar da lista ou fazer '
         'todas de novo (também em Mais opções → "Receitas que você já fez…").\n\n'
         'Se a receita está esperando na lista de outro dia, ainda sem documento, "Trazer para hoje" traz o que já '
-        'foi encontrado, sem buscar de novo.',
+        'foi encontrado, sem buscar de novo.\n\n'
+        'Ficou sem lista? Embaixo do aviso aparecem três botões: "Tentar ouvir de novo", "Abrir vídeo no YouTube" e '
+        '"Digitar ou colar ingredientes". Escreva ou cole a lista, um ingrediente por linha, e clique em "Conferi e '
+        'aprovo": o documento sai do mesmo jeito.',
     ),
     (
         'Crie os documentos',

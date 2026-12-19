@@ -23,6 +23,7 @@ class StylesMixin(AppBase):
         # piece by piece (see ui/redraw.py).
         with batched(self.root):
             self._apply_style()
+        self.frame_theme_all()  # Windows' title bars too (white over a dark window otherwise)
 
     def _apply_style(self) -> None:
         if not hasattr(self, '_icon_cache'):

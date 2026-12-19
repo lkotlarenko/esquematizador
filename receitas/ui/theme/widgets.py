@@ -11,6 +11,7 @@ from typing import Any
 from PIL import ImageTk
 
 from receitas.storage.recovery import diagnostic
+from receitas.system import compositor
 from receitas.system.desktop import icon_file, set_windows_icon
 from receitas.ui import assets
 from receitas.ui.state import AppBase
@@ -54,6 +55,45 @@ class WidgetsMixin(AppBase):
             # The main window and every dialog, guide and editor window get it the moment they appear.
             for window_class in ('Tk', 'Toplevel'):
                 self.root.bind_class(window_class, '<Map>', lambda e: self.dress_window(e.widget), add='+')
+        if sys.platform == 'win32':
+            # Title bars match the theme: set while each window is still out of sight (ui/present),
+            # so a dark window never shows a white bar on top, not even for one frame.
+            for window_class in ('Tk', 'Toplevel'):
+                self.root.bind_class(window_class, '<Map>', lambda e: self.frame_theme(e.widget), add='+')
+
+    def frame_theme(self, window: tk.Misc, repaint: bool = False) -> bool:
+        """Draw this window's title bar dark in the dark theme, light otherwise (Windows)."""
+        if not isinstance(window, (tk.Tk, tk.Toplevel)):
+            return False
+        dark = bool(getattr(self, 'dark_mode', False))
+        if getattr(window, '_dark_frame', None) == dark:
+            return True
+        try:
+            if not window.winfo_ismapped():
+                return False  # Windows makes its frame when it is shown: <Map> comes back here
+            handle = int(window.wm_frame(), 16)
+        except (tk.TclError, ValueError):
+            return False
+        if not compositor.dark_frame(handle, dark):
+            return False
+        setattr(window, '_dark_frame', dark)  # noqa: B010 - a mark on a Tk window, not a real attribute
+        if repaint:
+            compositor.repaint_frame(handle)
+        return True
+
+    def frame_theme_all(self) -> None:
+        """After switching between light and dark: every open window's title bar follows."""
+        if sys.platform != 'win32':
+            return
+        stack = [self.root]
+        while stack:
+            window = stack.pop()
+            try:
+                stack.extend(window.winfo_children())
+            except tk.TclError:
+                continue
+            if isinstance(window, (tk.Tk, tk.Toplevel)):
+                self.frame_theme(window, repaint=True)
 
     def dress_window(self, window: tk.Misc) -> None:
         """Put the app icon on one window's titlebar (Windows); harmless to repeat."""

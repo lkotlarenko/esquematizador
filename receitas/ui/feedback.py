@@ -26,6 +26,8 @@ from receitas.errors import (
     AppError,
     Friendly,
     describe,
+    private_free,
+    support_report,
     technical_details,
 )
 from receitas.ui import present, window_size
@@ -233,8 +235,30 @@ def show_error(
     details = technical_details(error) if isinstance(error, BaseException) else ''
     message = str(error) if isinstance(error, AppError) else ''
     app.last_error = {'kind': kind, 'details': details}
-    dialog = ErrorDialog(app, friendly, details, actions or {}, title=title, message=message)
+    dialog = ErrorDialog(app, friendly, details, actions or {}, title=title, message=message, kind=kind)
     return dialog
+
+
+# Problems where "Copiar detalhes" is always offered (someone helping her needs the exact reason).
+ALWAYS_COPY = {'youtube_blocked', 'audio_failed', 'audio_refused', 'audio_unavailable', 'unexpected'}
+
+
+def report_for(app: Any, kind: str, details: str) -> str:
+    """What "Copiar detalhes" puts on the clipboard: versions and the reason, nothing personal."""
+    import platform
+
+    from receitas import __version__
+
+    extra = ''
+    if kind.startswith(('youtube', 'audio', 'components')):
+        try:
+            from receitas.services.components import Components
+
+            extra = 'Peça de ouvir: ' + str(Components(app.home).state().get('ytdlp') or 'não baixada')
+        except Exception:  # only a courtesy line
+            extra = ''
+    system = f'{platform.system()} {platform.release()}'.strip()
+    return support_report(kind, details, __version__, system, extra)
 
 
 class ErrorDialog:
@@ -248,8 +272,11 @@ class ErrorDialog:
         actions: dict[str, Callable[[], object]],
         title: str | None = None,
         message: str = '',
+        kind: str = '',
     ) -> None:
         self.app = app
+        self.kind = kind
+        self.details = details
         w, outer, buttons = _dialog(app, title or friendly.title)
         self.window = w
         c = app.colors
@@ -282,14 +309,22 @@ class ErrorDialog:
                 side='left', anchor='w'
             )
         self.details_frame: ttk.Frame | None = None
+        self.copy_button: ttk.Button | None = None
+        if details or kind in ALWAYS_COPY:
+            links = ttk.Frame(outer)
+            links.pack(fill='x', pady=(app.px(14), 0))
+            self.copy_button = ttk.Button(
+                links, text='Copiar detalhes', style='Link.TButton', command=self.copy_details
+            )
+            self.copy_button.pack(side='left')
         if details:
             self.toggle = ttk.Button(
-                outer, text='Mostrar detalhes técnicos', style='Link.TButton', command=self.toggle_details
+                links, text='Mostrar detalhes técnicos', style='Link.TButton', command=self.toggle_details
             )
-            self.toggle.pack(anchor='w', pady=(app.px(14), 0))
+            self.toggle.pack(side='left', padx=(app.px(16), 0))
             self.details_frame = ttk.Frame(outer)
             text = tk.Text(self.details_frame, height=3, width=1, wrap='word', relief='flat', borderwidth=0)
-            text.insert('1.0', details)
+            text.insert('1.0', private_free(details))
             text.configure(
                 state='disabled', bg=c['surface_alt'], fg=c['muted'], font=app.smallfont, padx=8, pady=6
             )
@@ -316,6 +351,18 @@ class ErrorDialog:
         _show_centered(app, w)
         (next(iter(self.buttons.values())) if self.buttons else w).focus_set()
 
+    def copy_details(self) -> str:
+        """Put the versions and the exact reason on the clipboard (for whoever helps her)."""
+        text = report_for(self.app, self.kind or 'unexpected', self.details)
+        try:
+            self.window.clipboard_clear()
+            self.window.clipboard_append(text)
+            if self.copy_button is not None:
+                self.copy_button.configure(text='Detalhes copiados ✓')
+        except tk.TclError:
+            pass
+        return text
+
     def toggle_details(self) -> None:
         """Show or hide the technical details (for someone helping her)."""
         if self.details_frame is None:
@@ -324,7 +371,7 @@ class ErrorDialog:
             self.details_frame.pack_forget()
             self.toggle.configure(text='Mostrar detalhes técnicos')
         else:
-            self.details_frame.pack(fill='x', pady=(self.app.px(6), 0), after=self.toggle)
+            self.details_frame.pack(fill='x', pady=(self.app.px(6), 0), after=self.toggle.master)
             self.toggle.configure(text='Ocultar detalhes técnicos')
 
     def run(self, callback: Callable[[], object]) -> None:

@@ -364,7 +364,26 @@ class App(
         elif not explain:
             self.detailsbtn.pack_forget()
         self.update_resend(r)
+        self.update_recovery(r, state.kind)
         self.update_earlier(r)
+
+    def update_recovery(self, r: Row, kind: str) -> None:
+        """A recipe left without a list: try again, open the video, or write the list here."""
+        missing = (
+            kind == 'attention'
+            and r.get('status') not in ('pending', 'processing', 'error')
+            and not r.get('file')
+            and not str(r.get('ingredients', '')).strip()
+        )
+        if missing:
+            heard = bool({'youtube_blocked', 'transcript_unavailable'} & set(r.get('issues', [])))
+            label = 'Tentar ouvir de novo' if heard else 'Buscar de novo'
+            if self.listen_again_btn.cget('text') != label:
+                self.listen_again_btn.configure(text=label)
+            if not self.recovery.winfo_manager():
+                self.recovery.pack(fill='x', pady=(0, self.px(12)), after=self.notebox)
+        elif self.recovery.winfo_manager():
+            self.recovery.pack_forget()
 
     def get(self, vid: str | None = None) -> Row | None:
         return next((r for r in self.rows if r['id'] == (vid or self.current)), None)
