@@ -186,7 +186,13 @@ class ContentMixin(AppBase):
         # Cards always stack above the recipe area, which takes whatever space is left.
         gap = px(6) if getattr(self, 'tight_review', False) else px(18)
         self._show(self.content, has_rows, fill='both', expand=True, pady=(gap, 0))
-        welcome = not has_rows and not self.busy and not getattr(self, 'clip_offer', None)
+        # The three welcome steps only when they fit whole (never a sliver of icons at the bottom).
+        welcome = (
+            not has_rows
+            and not self.busy
+            and not getattr(self, 'clip_offer', None)
+            and not getattr(self, 'short_window', False)
+        )
         if welcome:
             for mark, icon in self.welcome_icons:
                 image = self.icon(icon, 26, self.colors['accent'])
@@ -204,10 +210,15 @@ class ContentMixin(AppBase):
             if self.summary_card.winfo_manager()
             else below,
         )
+        # On a short, small window, while a recipe is open: the summary steps aside (like the paste
+        # card; it comes back with "Lista") and the progress card keeps one slim line with "Pausar",
+        # so the recipe keeps room for its buttons and its list.
+        crowded = reviewing_small and bool(getattr(self, 'tight_review', False))
+        self.slim_progress(crowded)
         self._show(self.progress_card, self.busy, pady=(px(14), 0), before=below)
         self._show(
             self.summary_card,
-            bool(getattr(self, 'summary', None)) and not self.busy,
+            bool(getattr(self, 'summary', None)) and not self.busy and not crowded,
             pady=(px(14), 0),
             before=below,
         )
@@ -233,6 +244,18 @@ class ContentMixin(AppBase):
             else:
                 self.review_panel.grid_remove()
         self.update_placeholder()
+
+    def slim_progress(self, slim: bool) -> None:
+        """The progress card with or without its bar and roomy padding."""
+        if slim == getattr(self, 'progress_slim', False):
+            return
+        self.progress_slim = slim
+        px = self.px
+        self.progress_card.configure(padding=(px(16), px(8)) if slim else self.progress_padding)
+        if slim:
+            self.progress.pack_forget()
+        else:
+            self.progress.pack(fill='x', pady=(px(14), 0))
 
     @staticmethod
     def _text(widget: Any, text: str) -> None:
@@ -371,10 +394,15 @@ class ContentMixin(AppBase):
         if short != getattr(self, 'short_window', None):
             self.short_window = short
             self.update_controls()
+            if hasattr(self, 'welcome'):
+                self.update_view()
         roomy = event.height >= self.px(TIGHT_ROOM) * self.text_room()
         if getattr(self, 'tight_review', None) is None or self.tight_review == roomy:
+            first = getattr(self, 'tight_review', None) is None
             self.tight_review = not roomy
             self.tighten_review(not roomy)
+            if not first:
+                self.update_view()  # the summary may step aside or come back
         tall = event.height >= self.px(FULL_WIDTH_ROOM) * self.text_room()
         compact = event.width < self.px(1040) or not tall
         if compact == self.compact_layout:

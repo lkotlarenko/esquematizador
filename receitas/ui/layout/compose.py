@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from receitas.ui.state import AppBase
+from receitas.ui.textfit import wrap_with
 
 
 class ComposeMixin(AppBase):
@@ -37,6 +38,8 @@ class ComposeMixin(AppBase):
         self.compose_bar = ttk.Frame(card, style='Surface.TFrame')
         self.mode_text = tk.StringVar()
         self.mode_label = ttk.Label(self.compose_bar, textvariable=self.mode_text, style='CardSmall.TLabel')
+        # The hint wraps into whatever the two buttons leave (large text, a small screen).
+        wrap_with(self.mode_label, self.mode_label, minimum=self.px(120))
         self.runbtn = ttk.Button(
             self.compose_bar,
             text='Buscar receitas',
@@ -103,9 +106,10 @@ class ComposeMixin(AppBase):
             self.compose_bar.pack(fill='x', pady=(px(14), 0))
             self.input.configure(height=self.roomy_input_lines())
             self.runbtn.configure(style='Hero.TButton')
-            self.mode_label.pack(side='left')
+            # Buttons first, so the packer gives them their room before the hint's words.
             self.runbtn.pack(side='right')
             self.pastebtn.pack(side='right', padx=(0, px(10)))
+            self.mode_label.pack(side='left', fill='x', expand=True, padx=(0, px(12)))
         self.root.after_idle(self.update_placeholder)
 
     def update_placeholder(self) -> None:

@@ -5,6 +5,7 @@ from tkinter import ttk
 
 from receitas.ui.charts import ProgressBar, Spinner
 from receitas.ui.state import AppBase, window
+from receitas.ui.textfit import wrap_with
 
 
 class StatusMixin(AppBase):
@@ -15,6 +16,7 @@ class StatusMixin(AppBase):
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         self.progress_card = card
+        self.progress_padding = card.cget('padding')
         top = ttk.Frame(card, style='Surface.TFrame')
         top.pack(fill='x')
         self.progress_icon = Spinner(top, window(self))
@@ -40,12 +42,14 @@ class StatusMixin(AppBase):
         self.summary_icon.pack(side='left', padx=(0, px(14)))
         texts = ttk.Frame(card, style='Surface.TFrame')
         texts.pack(side='left', fill='x', expand=True)
+        self.summary_texts = texts
         self.summary_title = tk.StringVar()
         self.summary_text = tk.StringVar()
-        ttk.Label(texts, textvariable=self.summary_title, style='CardTitle.TLabel').pack(anchor='w')
-        ttk.Label(texts, textvariable=self.summary_text, style='CardSub.TLabel', wraplength=px(560)).pack(
-            anchor='w'
-        )
+        # Both lines wrap into what the buttons leave, so no button is ever cut at large text sizes.
+        title = ttk.Label(texts, textvariable=self.summary_title, style='CardTitle.TLabel')
+        wrap_with(title, texts, minimum=px(120)).pack(anchor='w')
+        text = ttk.Label(texts, textvariable=self.summary_text, style='CardSub.TLabel', wraplength=px(560))
+        wrap_with(text, texts, minimum=px(120)).pack(anchor='w')
         self.summary_saved = ttk.Label(texts, style='CardAccent.TLabel', compound='left')
         self.summary_close = ttk.Button(card, style='CardIcon.TButton', command=self.dismiss_summary)
         self.summary_close.pack(side='right', padx=(px(8), 0))
@@ -72,13 +76,6 @@ class StatusMixin(AppBase):
         )
         self.welcome_icons: list[tuple[ttk.Label, str]] = []
 
-        def rewrap(label: ttk.Label, width: int) -> None:
-            # Re-wrapping changes the label's own width a little, which resizes the cell again:
-            # ignore changes of a few pixels so the two can't chase each other forever.
-            wrap = max(px(120), width - px(12))
-            if abs(wrap - int(label.cget('wraplength') or 0)) > px(6):
-                label.configure(wraplength=wrap)
-
         for col, (icon, title, text) in enumerate(steps):
             cell = ttk.Frame(self.welcome)
             cell.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(14), 0))
@@ -88,9 +85,5 @@ class StatusMixin(AppBase):
             self.welcome_icons.append((mark, icon))
             ttk.Label(cell, text=title, style='Section.TLabel').pack(anchor='w', pady=(px(8), px(2)))
             note = ttk.Label(cell, text=text, style='Sub.TLabel', wraplength=px(300), justify='left')
-            note.pack(anchor='w', fill='x')
-
-            def follow(event: tk.Event, note: ttk.Label = note) -> None:
-                rewrap(note, event.width)
-
-            cell.bind('<Configure>', follow, add='+')
+            # The cell is sized by its text, so a few pixels of change are ignored (no endless loop).
+            wrap_with(note, cell, inset=px(12), minimum=px(120), slack=px(6)).pack(anchor='w', fill='x')

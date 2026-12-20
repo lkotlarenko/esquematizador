@@ -217,6 +217,9 @@ class SummaryMixin(AppBase):
             )
             self.summary_resend_btn.configure(text=f'{label} ({n})')
             self.summary_resend_btn.pack(side='right', padx=(self.px(8), 0))
+        # The words go last: the packer gives the buttons their room first, the words wrap.
+        self.summary_texts.pack_forget()
+        self.summary_texts.pack(side='left', fill='x', expand=True)
         self.update_view()
 
     # --- YouTube's pause -----------------------------------------------------------------

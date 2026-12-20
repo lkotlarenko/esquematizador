@@ -59,6 +59,7 @@ class AppState:
     auto_after_export: bool
     compact_layout: bool | None  # None until the window has its first size
     tight_review: bool | None  # short window for the text size: tighter review panel (3.23)
+    short_window: bool  # the window is shorter than the welcome steps need
     last_pdf: Path | None
     preview_page: Any
     _theme_generation: int  # bumped whenever the theme or text size changes
@@ -113,8 +114,11 @@ class AppState:
     placeholder: Any
     clip_card: Any
     progress_card: Any
+    progress_padding: Any
+    progress_slim: bool
     progress_icon: Any
     summary_card: Any
+    summary_texts: Any
     welcome: Any
     welcome_icons: list[tuple[Any, str]]
     body: Any
@@ -243,6 +247,7 @@ class AppState:
     def refit_layout(self) -> None: ...
     def fit_note(self, width: int | None = None) -> None: ...
     def tighten_review(self, tight: bool) -> None: ...
+    def text_room(self) -> float: ...
     def note_room(self, event: Any) -> None: ...
     def show_season(self) -> None: ...
     def update_notebox(self, r: Row | None) -> None: ...

@@ -30,6 +30,7 @@ from receitas.ui.steady import SteadyText, fixed_width, on_width
 from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.swatches import ColorSwatches
 from receitas.ui.templates.variables import VariablesWindow
+from receitas.ui.textfit import wrap_with
 from receitas.ui.theme import bind_shortcut
 
 
@@ -105,7 +106,9 @@ class EditorLayout(EditorBase):
         body.pack(fill='both', expand=True)
         self.body = body
         body.rowconfigure(1, weight=1)
-        body.columnconfigure(0, weight=0, minsize=px(300))
+        # The parts column grows a little with larger text, so its buttons keep their words whole.
+        parts_width = int(px(300) * min(1.08, app.text_room()))
+        body.columnconfigure(0, weight=0, minsize=parts_width)
         body.columnconfigure(1, weight=1)
         body.columnconfigure(2, weight=0)
         # Top: which template (one calm row).
@@ -113,7 +116,7 @@ class EditorLayout(EditorBase):
         # Left: the parts of the document (the column scrolls only if the screen is very short).
         self.left = ScrollFrame(body, app)
         self.left.grid(row=1, column=0, sticky='nsew', padx=(0, px(14)))
-        self.left.canvas.configure(width=px(300))
+        self.left.canvas.configure(width=parts_width)
         self.build_sections(self.left.inner)
         # Right: tabs for the text, the look and the preview.
         self.tabs_card = app.card(body, 'Card.TFrame', padding=6)
@@ -491,7 +494,9 @@ class EditorLayout(EditorBase):
         def combo(row: int, col: int, key: str, label: str, choices: Any) -> None:
             cell = ttk.Frame(grid, style='Surface.TFrame')
             cell.grid(row=row, column=col, sticky='ew', padx=(0, px(10)), pady=(0, px(8)))
-            ttk.Label(cell, text=label, style='CardSmall.TLabel').pack(anchor='w')
+            # Wraps (never cut) when large text leaves the half-width cell narrow.
+            name = ttk.Label(cell, text=label, style='CardSmall.TLabel', justify='left')
+            wrap_with(name, cell, minimum=px(60)).pack(anchor='w')
             labels = [str(v) if not isinstance(v, tuple) else v[1] for v in choices]
             values = [v if not isinstance(v, tuple) else v[0] for v in choices]
             var = tk.StringVar(master=self.window)
@@ -634,10 +639,15 @@ class EditorLayout(EditorBase):
             button.pack_forget()
 
     def lay_chips(self, event: Any = None) -> None:
-        """Two or three chips per row, depending on the room available."""
+        """One to three chips per row: as many as fit their widest words whole (measured, since
+        letters differ from computer to computer and the text size can be large)."""
         px = self.app.px
         width = event.width if event is not None else self.chips_frame.winfo_width()
+        everyone = [*self.wildcard_chips, *self.case_chips]
+        widest = max((b.winfo_reqwidth() for b in everyone), default=0) + px(4)
         columns = 3 if width >= px(560) else 2
+        while columns > 1 and widest * columns > width:
+            columns -= 1
         if columns == self.chip_columns:
             return
         self.chip_columns = columns

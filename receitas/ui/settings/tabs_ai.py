@@ -8,6 +8,8 @@ from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
 from receitas.services.components import Components
 from receitas.texts import AI_NOTICE, AI_TITLE
+from receitas.ui.settings.form import ChoiceVar
+from receitas.ui.textfit import wrap_with
 
 
 def tab_ai(app: Any, form: Any, page: Any) -> Any:
@@ -53,14 +55,14 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
     captions = tk.BooleanVar(value=app.settings.get('transcript_fallback', True))
     hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))
     vals['transcript_fallback'], vals['listen_videos'] = captions, hearing
-    mode = tk.StringVar(
+    mode = ChoiceVar(
         value='listen'
         if captions.get() and hearing.get() and app.settings.get('auto_transcribe_audio', False)
         else 'captions'
         if captions.get()
         else 'off'
     )
-    mode.initial = mode.get()  # type: ignore[attr-defined]  # read back by settings/window.save
+    mode.initial = mode.get()  # read back by settings/window.save
     vals['_listen_mode'] = mode
 
     def mode_set(*_: Any) -> None:
@@ -78,7 +80,7 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
     pieces_status = tk.StringVar(master=page, value=Components(app.home).summary())
     pieces = ttk.Frame(ai, style='Surface.TFrame')
     pieces.pack(fill='x', pady=(px(6), 0))
-    ttk.Label(pieces, textvariable=pieces_status, style='CardSmall.TLabel').pack(side='left')
+    status_label = ttk.Label(pieces, textvariable=pieces_status, style='CardSmall.TLabel')
 
     def download() -> None:
         pieces_status.set('Baixando… pode continuar usando o programa.')
@@ -88,8 +90,12 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
             )
         )
 
+    # The button first, so the packer gives it its room; the status wraps into what is left.
     ttk.Button(pieces, text='Baixar as peças agora', style='CardChip.TButton', command=download).pack(
         side='right'
+    )
+    wrap_with(status_label, status_label, minimum=px(120)).pack(
+        side='left', fill='x', expand=True, padx=(0, px(12))
     )
     note(
         ai,

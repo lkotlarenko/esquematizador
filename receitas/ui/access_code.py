@@ -23,6 +23,7 @@ from receitas.services.keys import probe_key
 from receitas.ui import feedback, present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.modal import belong_to, owner, run_modal
+from receitas.ui.textfit import wrap_with
 
 if TYPE_CHECKING:
     from receitas.ui.app import App
@@ -106,7 +107,6 @@ class AccessCodeBox:
         row = ttk.Frame(self.frame, style='Surface.TFrame')
         row.pack(fill='x', pady=(px(8), 0))
         self.entry = ttk.Entry(row, textvariable=var, show='•', style='Card.TEntry')
-        self.entry.pack(side='left', fill='x', expand=True)
         self.test_button = ttk.Button(row, text='Testar', style='Card.TButton', command=self.check)
         self.test_button.pack(side='right', padx=(px(8), 0))
         self.shown = tk.BooleanVar(self.frame, value=False)
@@ -119,6 +119,8 @@ class AccessCodeBox:
         ).pack(side='right', padx=(px(8), 0))
         self.paste_button = ttk.Button(row, text='Colar', style='CardPrimary.TButton', command=self.paste)
         self.paste_button.pack(side='right', padx=(px(8), 0))
+        # The box goes last, so at large text sizes it is the one that narrows (never a button).
+        self.entry.pack(side='left', fill='x', expand=True)
         # The answer: always there (no jump when it changes), tinted by how it went.
         self.answer = ttk.Frame(self.frame, style='Inset.TFrame', padding=(px(10), px(8)))
         self.answer.pack(fill='x', pady=(px(10), 0))
@@ -141,11 +143,7 @@ class AccessCodeBox:
         )
         self.answer_text.grid(row=0, column=1, sticky='nwe')
         # The answer wraps to the box's own width (it changes with the window).
-        self.answer.bind(
-            '<Configure>',
-            lambda e: self.answer_text.configure(wraplength=max(120, e.width - px(54))),
-            add='+',
-        )
+        wrap_with(self.answer_text, self.answer, inset=px(54), minimum=120)
         self.tone('neutral')
         self.locked = bool(os.environ.get(kind))
         if self.locked:
