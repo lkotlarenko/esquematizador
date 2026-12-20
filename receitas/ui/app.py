@@ -144,6 +144,7 @@ class App(
         scrolling.install(root)
         self.text_widgets = []
         self.compact_layout = None
+        self.tight_review = None
         self.completed_count = 0
         self.summary = None
         self.active_ids = set()

@@ -212,7 +212,11 @@ class HeaderMixin(AppBase):
             height = height if height is not None else self.root.winfo_height()
         except tk.TclError:
             return False
-        return 1 < height < self.px(BAND_ROOM)
+        try:
+            taller = max(1.0, int(self.settings.get('font_size', 12)) / 12)  # larger text needs more room
+        except (TypeError, ValueError):
+            taller = 1.0
+        return 1 < height < self.px(BAND_ROOM) * taller
 
     def fit_band(self, event: tk.Event) -> None:
         """Follow the window's height (the band comes back when there is room again)."""

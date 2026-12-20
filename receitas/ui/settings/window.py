@@ -251,6 +251,8 @@ class SettingsMixin(AppBase):
                 self.thumbs.failed.clear()
             if any(self.settings.get(k) != looks_before[k] for k in LOOK_KEYS):
                 self.style()  # colours or letter size changed: the whole window is restyled
+                self.refit_layout()  # a larger text may need the roomier review layout
+                self.show_season()
             else:
                 self.refresh()  # same look: only what other settings show (name, thumbnails)
                 self.update_view()

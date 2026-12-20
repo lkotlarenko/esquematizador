@@ -1,0 +1,73 @@
+"""3.23: on a 1024×768 or 1366×768 screen, at any text size, the review panel's ingredients box keeps
+comfortable room, even for a recipe with no list (the note and the three ways forward shown)."""
+
+import tempfile
+import time
+import tkinter as tk
+from pathlib import Path
+
+from receitas.domain.parsing import parse_email
+from receitas.ui.app import App
+
+# Each screen's usable window (taskbar and title bar taken off), at the text sizes she can choose.
+SIZES = ((1024, 708), (1366, 728))
+FONTS = (12, 14, 16)
+ROOM = 100  # at least five lines of ingredients, at 100 %
+
+
+def settle(root, seconds=0.4):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        root.update()
+        time.sleep(0.02)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        root = tk.Tk()
+        a = App(root, Path(d))
+        r = parse_email('https://youtu.be/abcdefghijk')[0][0]
+        r.update(
+            status='review',
+            extraction_status='review',
+            channel='Canal de Exemplo',
+            name='Bolo de cenoura com cobertura de chocolate',
+            description='Uma linha da descrição\n' * 30,
+            issues=['youtube_blocked'],
+            note='A descrição não tem a lista.',
+        )
+        a.rows.append(r)
+        a.refresh()
+        for width, height in SIZES:
+            for size in FONTS:
+                a.settings['font_size'] = size
+                a.style()
+                a.refit_layout()
+                root.geometry(f'{width}x{height}+0+0')
+                settle(root)
+                a.select_row(r['id'])
+                settle(root, 0.6)
+                room = a.ingredients.winfo_height()
+                where = f'{width}x{height} at {size} pt'
+                assert a.ingredients.winfo_ismapped(), where
+                assert room >= a.px(ROOM), (where, room, a.compact_layout, a.tight_review)
+                # The ways forward and the main button stay visible too.
+                assert a.recovery.winfo_ismapped(), where
+                assert a.reviewbtn.winfo_ismapped(), where
+                bottom = a.reviewbtn.winfo_rooty() + a.reviewbtn.winfo_height()
+                assert bottom <= root.winfo_rooty() + root.winfo_height(), (
+                    where,
+                    'the main button is cut off',
+                )
+        # Back to the usual size on a roomy window: the usual layout, list beside the review.
+        a.settings['font_size'] = 12
+        a.style()
+        root.geometry('1366x860+0+0')
+        settle(root, 0.6)
+        assert not a.tight_review and not a.compact_layout
+        a.close()
+    print('gui_review_room ok')
+
+
+if __name__ == '__main__':
+    main()

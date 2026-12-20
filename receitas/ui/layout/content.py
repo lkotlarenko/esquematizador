@@ -3,6 +3,7 @@
 import tkinter as tk
 from datetime import date, datetime
 from tkinter import ttk
+from types import SimpleNamespace
 from typing import Any
 
 from receitas.domain import seasons
@@ -13,6 +14,10 @@ from receitas.ui.layout.dates import friendly_date
 from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, window
 from receitas.ui.steady import on_width
+
+#: Below this window height (at 100 % and the usual text size; taller for larger text), the recipe
+#: being reviewed takes the whole width and its spacing tightens: the ingredients box keeps its room.
+TIGHT_ROOM = 690
 
 
 class ContentMixin(AppBase):
@@ -53,7 +58,7 @@ class ContentMixin(AppBase):
         panel = self.card(content, 'Card.TFrame')
         self.review_panel = panel
         # Packed first so the main action stays visible even when the window is short.
-        bar = ttk.Frame(panel, style='Surface.TFrame')
+        bar = self.review_bar = ttk.Frame(panel, style='Surface.TFrame')
         bar.pack(side='bottom', fill='x', pady=(px(14), 0))
         self.reviewbtn = ttk.Button(
             bar, text='Conferi e aprovo', style='CardPrimary.TButton', compound='left', command=self.approve
@@ -278,9 +283,32 @@ class ContentMixin(AppBase):
             self.load_editor(None)
             self.update_view()
 
+    def text_room(self) -> float:
+        """How much taller than usual the text is (1.0 at the usual size, 1.33 at 16)."""
+        try:
+            return max(1.0, int(self.settings.get('font_size', 12)) / 12)
+        except (TypeError, ValueError):
+            return 1.0
+
+    def refit_layout(self) -> None:
+        """The text size changed: decide the layout again for the window as it is."""
+        try:
+            width, height = self.root.winfo_width(), self.root.winfo_height()
+        except tk.TclError:
+            return
+        if width > 1 and height > 1:
+            self.fit_size(width, height)
+
     def adapt_layout(self, event: tk.Event) -> None:
         if event.widget is not self.root:
             return
+        self.fit_size(event.width, event.height)
+
+    def fit_size(self, width: int, height: int) -> None:
+        """The layout for a window this size. On a short window with larger text, the recipe being
+        reviewed takes the whole width and the spacing around it tightens, so the ingredients box
+        always keeps comfortable room (1024×768 and 1366×768 at any text size)."""
+        event = SimpleNamespace(width=width, height=height)
         # The header keeps its words until the window is really narrow; then icons, tightly spaced.
         narrow = event.width < self.px(880)
         if narrow != getattr(self, 'header_narrow', None):
@@ -291,7 +319,13 @@ class ContentMixin(AppBase):
         if short != getattr(self, 'short_window', None):
             self.short_window = short
             self.update_controls()
-        compact = event.width < self.px(1040)
+        roomy = event.height >= self.px(TIGHT_ROOM) * self.text_room()
+        if getattr(self, 'tight_review', None) is None or self.tight_review == roomy:
+            self.tight_review = not roomy
+            px = self.px
+            self.notebox.pack_configure(pady=(px(10), px(12)) if roomy else (px(4), px(6)))
+            self.review_bar.pack_configure(pady=(px(14), 0) if roomy else (px(6), 0))
+        compact = event.width < self.px(1040) or not roomy
         if compact == self.compact_layout:
             return
         self.compact_layout = compact
