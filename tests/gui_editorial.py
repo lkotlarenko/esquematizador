@@ -110,7 +110,9 @@ def main():
         assert a.recipes.card(r['id']).title_text.endswith('Bolo de limão')
         a.recipes.selection_set(r['id'])
         root.update()
-        assert r['list_source'] == 'captions' and a.source_title.get() == 'Legendas do vídeo', a.source_title.get()
+        assert r['list_source'] == 'captions' and a.source_title.get() == 'Legendas do vídeo', (
+            a.source_title.get()
+        )
         assert a.videobtn.winfo_ismapped()
         assert a.clearbtn.winfo_ismapped() or a.compact_layout, 'small screens show one pane at a time'
         assert a.reviewbtn.cget('text') == 'Atualizar documento'
