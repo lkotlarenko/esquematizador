@@ -20,7 +20,7 @@ from receitas.ui.state import AppBase, Row
 STAGE_TITLES = {
     'process_worker': ('Buscando receitas', 'Buscando {done} de {total} receitas…'),
     'export_worker': ('Criando documentos', 'Criando {done} de {total} documentos…'),
-    'upload_worker': ('Enviando ao Google Drive', 'Enviando {done} de {total} documentos…'),
+    'upload_worker': ('Enviando ao Google Drive', 'Enviando para o Google Drive ({done} de {total})…'),
     'update_worker': ('Atualizando o documento', 'Atualizando o documento…'),
 }
 

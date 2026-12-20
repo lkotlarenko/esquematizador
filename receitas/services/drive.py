@@ -15,6 +15,7 @@ import shutil
 import string
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path, PurePath
@@ -290,7 +291,7 @@ def quote(s: str) -> str:
     return s.replace('\\', '\\\\').replace("'", "\\'")
 
 
-def lookup(drive: Any, q: str) -> list[Any]:
+def lookup(drive: Any, q: str, fields: str = 'id,name,mimeType,webViewLink') -> list[Any]:
     """Every Drive file matching a search query (all result pages)."""
     out = []
     page = None
@@ -299,7 +300,7 @@ def lookup(drive: Any, q: str) -> list[Any]:
             drive.files()
             .list(
                 q=q + ' and trashed = false',
-                fields='nextPageToken, files(id,name,mimeType,webViewLink)',
+                fields=f'nextPageToken, files({fields})',
                 pageToken=page,
                 pageSize=100,
             )
@@ -379,44 +380,139 @@ def test_api(settings: dict[str, Any], token_path: str | Path, drive: Any = None
 def upload_drive(
     path: Path, settings: dict[str, Any], iso: str, token_path: str | Path, recipe_id: str, drive: Any = None
 ) -> str:
-    """Upload a document to the day's folder on Google Drive; returns its web link."""
-    try:
-        from googleapiclient.http import MediaFileUpload
+    """Upload one document to the day's folder on Google Drive; returns its web link.
 
+    A wave of several documents uses :class:`DirectWave` instead (folders found once, sent in parallel)."""
+    try:
         drive = drive if drive is not None else connect_drive(settings, token_path)
-        parent = target_folder(drive, settings)
-        daily = folder(drive, parent, day_name(iso), iso)
-        remember_folders(Path(token_path).parent, parent, iso, daily)
-        src = Path(path)
-        marker = hashlib.sha256(
-            (
-                recipe_id + '|' + iso + '|' + src.name + '|' + hashlib.sha256(src.read_bytes()).hexdigest()
-            ).encode()
-        ).hexdigest()
-        existing = lookup(
-            drive,
-            f"'{quote(daily)}' in parents and appProperties has {{ key='receitaExport' and value='{marker}' }}",
-        )
-        if existing:
-            return existing[0].get('webViewLink') or 'https://drive.google.com/open?id=' + existing[0]['id']
-        name = src.stem if settings['drive_convert'] else src.name
-        if lookup(drive, f"'{quote(daily)}' in parents and name = '{quote(name)}'"):
-            raise ServiceError('drive_conflict', detail='same name in Drive folder')
-        body = {'name': name, 'parents': [daily], 'appProperties': {'receitaExport': marker}}
-        if settings['drive_convert']:
-            body['mimeType'] = 'application/vnd.google-apps.document'
-        res = (
-            drive.files()
-            .create(
-                body=body,
-                media_body=MediaFileUpload(str(src), mimetype=DOCX, resumable=False),
-                fields='id,webViewLink',
-            )
-            .execute(num_retries=RETRIES)
-        )
-        return res.get('webViewLink') or 'https://drive.google.com/open?id=' + res['id']
+        wave = DirectWave(settings, iso, Path(token_path).parent, lambda: drive)
+        wave.prepare(drive)
+        return wave.send(path, recipe_id, drive)
     except Exception as exc:
         raise api_error(exc) from None
+
+
+def _link(found: dict[str, Any]) -> str:
+    return found.get('webViewLink') or 'https://drive.google.com/open?id=' + found['id']
+
+
+#: Documents sent at the same time in Direct mode: quick, and still polite to Google.
+PARALLEL_UPLOADS = 3
+
+
+class DirectWave:
+    """One Direct-mode wave of documents (3.23): what used to be asked again for every file is
+    asked once, and the files go up a few at a time.
+
+    * the main folder and the day's folder are found (or created) once per wave;
+    * the day's folder is listed once, so a document already sent, or a name already used, is
+      known without a search per file;
+    * each sending thread has its own Drive connection (``connect``): Google's client can't be
+      shared between threads;
+    * ``(2)`` never happens: an identical document already there is simply reused; an older copy
+      of the *same video* sent by this program (``receitaVideo``) is put in Drive's trash (it can
+      be restored for 30 days) once the new one is up; a file with that name that is anything
+      else is never touched, and that document is reported instead.
+    """
+
+    def __init__(self, settings: dict[str, Any], iso: str, home: Path, connect: Callable[[], Any]) -> None:
+        self.settings = settings
+        self.iso = iso
+        self.home = Path(home)
+        self.connect = connect
+        self.daily = ''
+        self.lock = threading.Lock()
+        self.by_marker: dict[str, dict[str, Any]] = {}
+        self.by_name: dict[str, dict[str, Any]] = {}
+        self.taken: set[str] = set()  # names being sent right now by another thread
+        self.local = threading.local()
+        self.opened: list[Any] = []  # the helpers' own connections, closed with ``close``
+
+    def client(self) -> Any:
+        """This thread's own Drive connection."""
+        drive = getattr(self.local, 'drive', None)
+        if drive is None:
+            drive = self.local.drive = self.connect()
+            with self.lock:
+                self.opened.append(drive)
+        return drive
+
+    def close(self) -> None:
+        """Close the connections the helpers opened (never the one given to ``prepare``)."""
+        for drive in self.opened:
+            try:
+                drive.close()
+            except Exception:
+                pass  # closing is tidying up only
+        self.opened.clear()
+
+    def prepare(self, drive: Any) -> None:
+        """Find the folders and list what the day's folder already holds (once per wave)."""
+        self.local.drive = drive
+        parent = target_folder(drive, self.settings)
+        self.daily = folder(drive, parent, day_name(self.iso), self.iso)
+        remember_folders(self.home, parent, self.iso, self.daily)
+        for found in lookup(drive, f"'{quote(self.daily)}' in parents", 'id,name,webViewLink,appProperties'):
+            props = found.get('appProperties') or {}
+            if props.get('receitaExport'):
+                self.by_marker[props['receitaExport']] = found
+            self.by_name.setdefault(found.get('name', ''), found)
+
+    def name_for(self, src: Path) -> str:
+        """The document's name in Drive (without ".docx" when Drive turns it into a Google Doc)."""
+        return src.stem if self.settings['drive_convert'] else src.name
+
+    def send(self, path: Path | str, recipe_id: str, drive: Any = None) -> str:
+        """Send one document; returns its web link. Raises ServiceError."""
+        try:
+            return self._send(Path(path), recipe_id, drive if drive is not None else self.client())
+        except Exception as exc:
+            raise api_error(exc) from None
+
+    def _send(self, src: Path, recipe_id: str, drive: Any) -> str:
+        from googleapiclient.http import MediaFileUpload
+
+        data = src.read_bytes()
+        marker = hashlib.sha256(
+            (recipe_id + '|' + self.iso + '|' + src.name + '|' + hashlib.sha256(data).hexdigest()).encode()
+        ).hexdigest()
+        name = self.name_for(src)
+        with self.lock:
+            if marker in self.by_marker:
+                return _link(self.by_marker[marker])  # this very document is already there
+            same = self.by_name.get(name)
+            mine = same is not None and (same.get('appProperties') or {}).get('receitaVideo') == recipe_id
+            if (same is not None and not mine) or name in self.taken:
+                raise ServiceError('drive_conflict', detail='same name in Drive folder')
+            self.taken.add(name)
+        try:
+            body: dict[str, Any] = {
+                'name': name,
+                'parents': [self.daily],
+                'appProperties': {'receitaExport': marker, 'receitaVideo': recipe_id},
+            }
+            if self.settings['drive_convert']:
+                body['mimeType'] = 'application/vnd.google-apps.document'
+            made = (
+                drive.files()
+                .create(
+                    body=body,
+                    media_body=MediaFileUpload(str(src), mimetype=DOCX, resumable=False),
+                    fields='id,webViewLink',
+                )
+                .execute(num_retries=RETRIES)
+            )
+            if mine and same is not None:
+                # The older copy of this same video goes to Drive's trash, never deleted for good.
+                drive.files().update(fileId=same['id'], body={'trashed': True}).execute(num_retries=RETRIES)
+            made = dict(made, name=name, appProperties=body['appProperties'])
+            with self.lock:
+                self.by_marker[marker] = made
+                self.by_name[name] = made
+            return _link(made)
+        finally:
+            with self.lock:
+                self.taken.discard(name)
 
 
 FOLDERS_FILE = 'drive-pastas.json'

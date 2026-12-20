@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 from receitas.errors import technical_details
-from receitas.services.drive import connect_drive, sync_local, upload_drive
+from receitas.services.drive import PARALLEL_UPLOADS, DirectWave, api_error, connect_drive, sync_local
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
@@ -55,7 +56,10 @@ class UploadsMixin(AppBase):
                 self.notice(exc.kind)
                 return
         try:
-            self.upload_rows(rows, s, k, iso, drive)
+            if drive is None:
+                self.upload_rows(rows, s, k, iso, drive)
+            else:
+                self.upload_direct(rows, s, iso, drive)
         finally:
             if drive is not None:
                 try:
@@ -66,6 +70,7 @@ class UploadsMixin(AppBase):
     def upload_rows(
         self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str, drive: Any
     ) -> None:
+        """The Google Drive for desktop folder: a quick local copy each, one after the other."""
         for r in rows:
             if self.stop.is_set():
                 break
@@ -73,31 +78,81 @@ class UploadsMixin(AppBase):
             try:
                 if not Path(r['file']).is_file():
                     raise ServiceError('file_missing')
-                old_note = r.get('note', '')
-                r['uploaded'] = (
-                    sync_local(r['file'], s['sync_path'], iso)
-                    if s['drive_mode'] == 'sync'
-                    else upload_drive(r['file'], s, iso, self.token, r['id'], drive=drive)
-                )
-                r['status'] = 'uploaded'
-                r['error_kind'] = ''
-                r['error_detail'] = ''
-                r['note'] = (
-                    'Copiado para a pasta do Google Drive (o Drive envia para a internet sozinho).'
-                    if s['drive_mode'] == 'sync'
-                    else 'Enviado ao Google Drive.'
-                )
-                if r.get('export_warning'):
-                    r['note'] = old_note + ' | ' + r['note']
+                sent = sync_local(r['file'], s['sync_path'], iso)
             except (ServiceError, OSError) as e:
-                r['status'] = 'upload_error'
-                r['error_kind'] = e.kind if isinstance(e, ServiceError) else 'drive_failed'
-                r['error_detail'] = technical_details(e)
-                detail = (
-                    str(e)
-                    if isinstance(e, ServiceError)
-                    else 'O envio falhou. O documento continua no computador.'
-                )
-                old = r.get('note', '') if r.get('export_warning') else ''
-                r['note'] = old if detail in old else ' | '.join(filter(None, [old, detail]))
+                self.upload_failed(r, e)
+            else:
+                self.upload_done(r, sent, s)
             self.emit(r)
+
+    def upload_direct(self, rows: list[Row], s: dict[str, Any], iso: str, drive: Any) -> None:
+        """Envio direto: the folders found once, then a few documents sent at the same time.
+
+        Only this coordinating thread saves the progress and tells the window (``emit``); the
+        helpers just send. Pausar lets the documents already on their way finish."""
+        wave = DirectWave(s, iso, Path(self.token).parent, lambda: connect_drive(s, self.token))
+        total = len(rows)
+        self.events.put(('working', f'Enviando para o Google Drive (1 de {total})…'))
+        try:
+            wave.prepare(drive)
+        except Exception as exc:
+            error = api_error(exc)
+            for r in rows:
+                self.upload_failed(r, error)
+                self.emit(r)
+            self.notice(error.kind)
+            return
+
+        def send(r: Row) -> str:
+            if self.stop.is_set():
+                return ''
+            if not Path(r['file']).is_file():
+                raise ServiceError('file_missing')
+            return wave.send(r['file'], r['id'])
+
+        done = 0
+        try:
+            with ThreadPoolExecutor(
+                max_workers=min(PARALLEL_UPLOADS, total), thread_name_prefix='drive'
+            ) as pool:
+                jobs = {pool.submit(send, r): r for r in rows}
+                for job in as_completed(jobs):
+                    r = jobs[job]
+                    try:
+                        sent = job.result()
+                    except (ServiceError, OSError) as e:
+                        self.upload_failed(r, e)
+                    else:
+                        if not sent:
+                            continue  # paused before it started: it stays ready to send
+                        self.upload_done(r, sent, s)
+                    done += 1
+                    if done < total:
+                        self.events.put(('working', f'Enviando para o Google Drive ({done + 1} de {total})…'))
+                    self.emit(r)
+        finally:
+            wave.close()
+
+    def upload_done(self, r: Row, sent: str, s: dict[str, Any]) -> None:
+        old_note = r.get('note', '')
+        r['uploaded'] = sent
+        r['status'] = 'uploaded'
+        r['error_kind'] = ''
+        r['error_detail'] = ''
+        r['note'] = (
+            'Copiado para a pasta do Google Drive (o Drive envia para a internet sozinho).'
+            if s['drive_mode'] == 'sync'
+            else 'Enviado ao Google Drive.'
+        )
+        if r.get('export_warning'):
+            r['note'] = old_note + ' | ' + r['note']
+
+    def upload_failed(self, r: Row, e: Exception) -> None:
+        r['status'] = 'upload_error'
+        r['error_kind'] = e.kind if isinstance(e, ServiceError) else 'drive_failed'
+        r['error_detail'] = technical_details(e)
+        detail = (
+            str(e) if isinstance(e, ServiceError) else 'O envio falhou. O documento continua no computador.'
+        )
+        old = r.get('note', '') if r.get('export_warning') else ''
+        r['note'] = old if detail in old else ' | '.join(filter(None, [old, detail]))
