@@ -444,10 +444,12 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
   viewed. They are a surprise: user-facing texts, `docs/` and release notes never describe them
   (`tests/test_no_spoilers.py`). The band steps aside on a short window (`BAND_ROOM`, scaled with
   the screen and the text size), so the recipe cards keep their room.
-- **A short window for the text size** (`layout/content.TIGHT_ROOM`, scaled with the screen and the
-  text size): the recipe being reviewed takes the whole width (the compact layout, with **Voltar**)
-  and the spacing around its note tightens, so the ingredients box keeps at least five lines at
-  1024×768 and 1366×768 at any text size (`tests/gui_review_room.py`).
+- **A short window for the text size** (scaled with the screen and the text size): below
+  `layout/content.TIGHT_ROOM` the review panel's spacing tightens and **Abrir vídeo** moves beside
+  the recipe's name (the channel's row steps aside); below `FULL_WIDTH_ROOM` the recipe being
+  reviewed also takes the whole width (the compact layout, with **‹ Lista**). The ingredients box
+  keeps at least five lines, measured in its own letters, at 1024×768 and 1366×768 at any text size
+  (`tests/gui_review_room.py`).
 - **Manual checks** (with the release checklist in `docs/TESTING.md`):
   - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows
     its own band and accents; shapes fade in and out at the edges and stop during a search;

@@ -15,9 +15,12 @@ from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, window
 from receitas.ui.steady import on_width
 
-#: Below this window height (at 100 % and the usual text size; taller for larger text), the recipe
-#: being reviewed takes the whole width and its spacing tightens: the ingredients box keeps its room.
-TIGHT_ROOM = 690
+#: Below this window height (at 100 % and the usual text size; taller for larger text), the review
+#: panel's spacing tightens and "Abrir vídeo" moves beside the recipe's name (a 1366×768 laptop).
+TIGHT_ROOM = 780
+#: Below this one, the recipe being reviewed also takes the whole width: the ingredients box keeps
+#: its room at 1024×768 and with larger text.
+FULL_WIDTH_ROOM = 690
 
 
 class ContentMixin(AppBase):
@@ -361,7 +364,8 @@ class ContentMixin(AppBase):
         if getattr(self, 'tight_review', None) is None or self.tight_review == roomy:
             self.tight_review = not roomy
             self.tighten_review(not roomy)
-        compact = event.width < self.px(1040) or not roomy
+        tall = event.height >= self.px(FULL_WIDTH_ROOM) * self.text_room()
+        compact = event.width < self.px(1040) or not tall
         if compact == self.compact_layout:
             return
         self.compact_layout = compact

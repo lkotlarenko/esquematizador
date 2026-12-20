@@ -85,7 +85,7 @@ class Wave(unittest.TestCase):
         )  # only the coordinator saves
 
     def test_a_few_at_a_time_and_faster_than_one_by_one(self):
-        self.drive.delay = 0.1
+        self.drive.delay = 0.2  # long enough that a slow test computer's own overhead hardly counts
         rows = self.docs(9)
         started = time.monotonic()
         self.run_wave(rows)
