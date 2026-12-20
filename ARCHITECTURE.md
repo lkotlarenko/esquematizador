@@ -44,7 +44,7 @@ receitas/
     pipeline.py        one recipe from metadata to a checked list: no Tk, fully unit-tested
     http.py            retries, per-model pacing and cooldowns, pause, error kinds
     youtube.py groq.py drive.py transcript.py keys.py
-    listen.py          no written list: captions + audio → Whisper → dual-source reading
+    listen.py          no written list: Portuguese captions, then (only if they have none) audio → Whisper
     pace.py            one polite queue for YouTube's pages (captions, yt-dlp): spaced, stops on a pause
     components.py      yt-dlp/Deno: downloaded on first use, SHA-256 verified, self-repairing
   storage/             atomic files, history that survives damage, search, backup, single-instance lock
@@ -83,15 +83,28 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
    quote them; `domain.extraction.validate_selection` accepts only quotes that really are in the
    description. The model reads `extraction.model_lines` (the numbered lines without link-only and
    hashtag lines, about a third fewer tokens); quotes are still checked against every line. A second model can check the first.
-   With no written list, the channel's own comment comes first (`pipeline._from_comment`, switch
-   `author_comment`): one read-only `commentThreads.list` request with her YouTube key (1 unit of
-   quota, `services.youtube.author_comments`), keeping only top-level comments whose
-   `authorChannelId` is the video's channel. They are appended to the description under
-   `COMMENT_HEADING` and read again with the same quote check; turned-off comments or any error
-   just mean "no comment". Still nothing: `services/listen.py` uses captions and the audio.
-   The result gets a status (`grounded`, `review`, `error`), a plain note and
-   time-saved metrics, and `sanitize.clean_recipe` cleans its text (the AI likes to write a narrow
-   no-break space between a number and its unit).
+   **Four stages, strictly in order; the first that yields a list wins** (`pipeline.SOURCES`, saved
+   on the row as `list_source` and shown in the review panel as *Descrição do vídeo*, *Descrição e
+   comentário do canal*, *Legendas do vídeo* or *O que foi falado no vídeo*, `domain.review.source_title`):
+   1. **Description** — the quoted selection above.
+   2. **The channel's own comment** (`pipeline._from_comment`, switch `author_comment`): one
+      read-only `commentThreads.list` request with her YouTube key (1 unit of quota,
+      `services.youtube.author_comments`), keeping only top-level comments whose
+      `authorChannelId` is the video's channel. Only the comment text goes to Groq (no second copy
+      of the description); the quotes are then shifted by `with_comment`'s line offset so the
+      evidence points at the comment under `COMMENT_HEADING`. Turned-off comments or any error just
+      mean "no comment" (the reason is kept in `listen_detail`).
+   3. **Captions** (`listen.fallback`): only genuine Portuguese tracks (`transcript.pick_track`:
+      `pt-BR` or `pt`, written before auto-generated, never a `tlang=` translation and never another
+      language); none means a clean skip to stage 4.
+   4. **Audio** (only if the captions had no list, and listening is on): the serialized `AUDIO_LANE`
+      downloads the audio, Groq's Whisper writes it down, and the file is deleted.
+   Stages 3 and 4 share `listen._read_spoken` (budget → `spoken_select` → optional
+   `spoken_audit`). Whatever won, `pipeline._finish` runs the same downstream for every source:
+   `audit.finish_list` (sub-lists such as *Massa:*), then `sanitize.clean_recipe`, and step 4's
+   names. The result gets a status (`grounded`, `review`, `error`), a plain note and time-saved
+   metrics (the AI likes to write a narrow no-break space between a number and its unit, which the
+   cleanup removes).
 4. **Names for `{ingredientes_linha}`** (only when the active template uses it and the switch
    *Tirar medidas da lista de ingredientes em linha* is on, `domain.names.wants_names`). Right after a
    successful read, `services.groq.fill_inline_names` sends the ingredient lines alone to a fast
@@ -112,7 +125,17 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
    (`documents/updater.py`, keeping the previous version in `document-backups/`).
 7. **Afterwards.**
    - **Google Drive** (`services/drive.py`): either the local *Google Drive para computador* folder
-     (`sync_local`, retried while Drive holds a file) or the Drive API (`upload_drive`).
+     (`sync_local`, retried while Drive holds a file) or the Drive API. A wave of API uploads is a
+     `drive.DirectWave`: it finds (or makes) the day folder once, lists that folder once
+     (`appProperties` included) and then sends up to `PARALLEL_UPLOADS` (3) documents at a time from
+     a small pool in `ui/workers/uploads.upload_direct`, each thread with its own Drive client (the
+     Google client isn't thread-safe). Every request uses `execute(num_retries=…)`, which waits and
+     retries on 429 and 5xx. A document carries `receitaExport` (same content → reused, never
+     "(2)") and `receitaVideo` (a new version of the same video replaces the old one, which goes to
+     Drive's trash); a file with the same name that isn't this video's raises the *drive_conflict*
+     error instead of being touched. Only the coordinating thread emits progress events
+     (*"Enviando para o Google Drive (3 de 8)…"*), and failed documents stay for **Tentar enviar
+     novamente**.
    - **Imprimir** (`system/printing.py`): Word's own print window on Windows; the app's small
      printer window on macOS and Linux.
    - **PDF** (`documents/pdf.py`): Word on Windows, LibreOffice elsewhere, saved next to the
@@ -211,11 +234,24 @@ what was pasted, gives a gentle hint for a code of the other service, and checks
   (`builtins.py`); her templates are files in `templates/` (`library.py`).
 - **Built-in words** (`{titulo}`, `{receita}`, `{canal}`, `{link}`, `{ingredientes}`,
   `{ingredientes_linha}`, `{autor}`, `{perfil}`…) are filled by `documents/template.py`. A line
-  whose optional word is empty (no profile, say) is left out, so no half sentences.
+  whose optional word is empty (no profile, say) is left out, so no half sentences. 3.23 added
+  `{dia_semana}`, `{mes}`, `{ano}` and `{total_ingredientes}` (`template.newer_values`); they are
+  `NEW_WORDS`, so a variable she made earlier with one of those names keeps winning
+  (`variables.NEWER_WORDS`), and new variables can't take them.
+- **Colors and the thin line.** `COLORS` is a curated list of Portuguese-named colors, each at
+  least 5.6:1 on white paper; any other 6-digit color is kept too (`HEX_COLOR`, shown as *Sua cor*,
+  with a gentle warning below 4.5:1, `contrast_on_white`). The editor shows them as squares
+  (`ui/templates/swatches.ColorSwatches`, with **Outra cor…** using the system color picker). A
+  section's `divider: true` adds a `divider` paragraph after it: a paragraph bottom border in Word
+  (`writer.add_divider`, which Word and Google Docs both draw) and a thin line in the preview. Off,
+  the key is not saved, so older templates and the Modelo Padrão stay byte-for-byte the same.
 - **Minhas variáveis** (`documents/variables.py`): her own `{words}`, each with one or more options
   and a mode: `bag` (every option once before any repeats, never the same twice in a row), `random`
   or `order`. Which option comes next lives in `variaveis-estado.json`; previews never move it
-  forward, only real documents do.
+  forward, only real documents do. An optional `fallback` (*Se ficar em branco, escrever*) is used
+  when the chosen option comes out empty, instead of leaving the line out; **Testar** shows the
+  next three without moving anything (`VariableLibrary.upcoming`), and **Duplicar** makes
+  `name_copia` (`copy_name`).
 - **Nesting.** An option may use other variables and built-in words (`"Hoje tem {receita}!"`), up
   to `MAX_NESTING` levels. A variable that comes back to itself is left blank there. `{ingredientes}`
   and `{preparo}` stand on their own lines, so inside an option they stay as typed.
@@ -407,7 +443,11 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
 - **Special weeks** use the computer's real date only (`domain.seasons`), never the day being
   viewed. They are a surprise: user-facing texts, `docs/` and release notes never describe them
   (`tests/test_no_spoilers.py`). The band steps aside on a short window (`BAND_ROOM`, scaled with
-  the screen), so the recipe cards keep their room.
+  the screen and the text size), so the recipe cards keep their room.
+- **A short window for the text size** (`layout/content.TIGHT_ROOM`, scaled with the screen and the
+  text size): the recipe being reviewed takes the whole width (the compact layout, with **Voltar**)
+  and the spacing around its note tightens, so the ingredients box keeps at least five lines at
+  1024×768 and 1366×768 at any text size (`tests/gui_review_room.py`).
 - **Manual checks** (with the release checklist in `docs/TESTING.md`):
   - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows
     its own band and accents; shapes fade in and out at the edges and stop during a search;

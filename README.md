@@ -172,11 +172,18 @@ Se quiser, o programa pode lembrar você de receitas da última semana que ainda
 
 ### Vídeos sem a lista na descrição
 
-Quando a descrição não tem os ingredientes, o programa procura nas **legendas** e, se você deixar, **ouve o vídeo** (a *transcrição automática*): ele baixa só o áudio, manda para a Groq escrever o que foi falado, compara com as legendas e confere a lista com uma segunda leitura. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). Essas listas sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
+O programa procura a lista em quatro lugares, sempre nesta ordem, e para no primeiro em que ela aparece:
+
+1. na **descrição** do vídeo;
+2. no **comentário do próprio canal** (muita gente escreve a lista num comentário fixado);
+3. nas **legendas** do vídeo, só quando elas são em português (nunca as traduzidas automaticamente);
+4. por último, se você deixar, ele **ouve o vídeo** (a *transcrição automática*): baixa só o áudio, manda para a Groq escrever o que foi falado e confere a lista com uma segunda leitura.
+
+Seja de onde vier, a lista passa pelos mesmos cuidados (partes como *Massa:* e *Recheio:*, nomes sem medidas para `{ingredientes_linha}`), e a revisão mostra de onde ela veio: *Descrição do vídeo*, *Descrição e comentário do canal*, *Legendas do vídeo* ou *O que foi falado no vídeo*. O cartão mostra o andamento ("Ouvindo o vídeo…", "Conferindo a lista…"). As listas das legendas e do áudio sempre ficam para você conferir, porque a fala é menos confiável que uma lista escrita.
 
 A primeira vez que um vídeo vier sem a lista, o programa pergunta **uma vez só** se pode usar a transcrição automática (recomendado para melhor qualidade). Se você disser que sim, ele baixa duas peças extras (cerca de 60 MB, uma vez só), ouve na hora os vídeos que ficaram sem lista e, daí em diante, faz isso sozinho, sem perguntar de novo. As peças são conferidas antes de usar e, se alguma estragar (um download interrompido, por exemplo), o programa baixa de novo sozinho. Dá para mudar em **Configurações → Inteligência artificial → Quando a descrição não tiver a lista**.
 
-Antes das legendas, o programa dá uma olhada nos **comentários do próprio canal**: muita gente que grava receitas escreve a lista num comentário fixado, em vez de na descrição. Só os comentários de quem publicou o vídeo são lidos; os das outras pessoas são deixados de lado. Quando a lista vem de lá, o cartão avisa, para você conferir.
+Nos comentários, só os de quem publicou o vídeo são lidos; os das outras pessoas são deixados de lado. Quando a lista vem de lá, o cartão avisa, para você conferir.
 
 Às vezes o YouTube **pede uma pausa** e não deixa ouvir os vídeos por um tempo (acontece mais com VPN, com internet compartilhada ou depois de muitos vídeos seguidos). O programa não insiste: espera a vez de cada vídeo com calma e, se a pausa vier, mostra um aviso só no resumo e no cartão da receita, sem janelas pulando na tela. No cartão aparecem três botões: **Tentar ouvir de novo** (depois de uns 30 minutos, ou depois de reiniciar o roteador do Wi-Fi ou desligar a VPN), **Abrir vídeo no YouTube** e **Digitar ou colar ingredientes**, para você escrever a lista e aprovar normalmente. Na janela que explica o aviso, **Copiar detalhes** copia o motivo exato, sem chaves nem nada pessoal, para mandar a quem ajuda você.
 
@@ -230,6 +237,10 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
   | Canal | `{canal}` | o nome do canal |
   | Link do vídeo | `{link}` | o endereço do vídeo |
   | Data | `{data}` | a data do dia escolhido na lista (o dia da receita) |
+  | Dia da semana | `{dia_semana}` | o dia da semana desse dia (*domingo*) |
+  | Mês | `{mes}` | o mês por extenso (*dezembro*) |
+  | Ano | `{ano}` | o ano (*2026*) |
+  | Quantos ingredientes | `{total_ingredientes}` | quantos ingredientes a lista tem (os títulos como *Massa:* não contam) |
   | Ingredientes | `{ingredientes}` | a lista de ingredientes (fica sozinha na linha) |
   | Ingredientes numa linha | `{ingredientes_linha}` | os ingredientes numa linha só, separados por vírgula, para usar no meio de uma frase. Vem só com os nomes (*ovos, farinha, fermento*), sem as medidas; a lista normal continua com todas. Para manter as medidas (*3 ovos, 2 xícaras de farinha…*), desligue **Configurações → Inteligência artificial → Tirar medidas da lista de ingredientes em linha**. Nunca leva o aviso CONFERIR LISTA |
   | Espaço do preparo | `{preparo}` | uma linha vazia para escrever no Word |
@@ -241,6 +252,8 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 - **Minhas variáveis**: além das palavras mágicas, você pode criar as suas, como `{intro}` ou `{despedida}`. Clique em **Minhas variáveis…** (junto das palavras mágicas), depois em **+ Nova variável** e dê um nome. Cada opção tem a sua própria caixa, que cresce conforme você escreve (de 2 até 6 linhas; **Enter** pula de linha, **Tab** vai para a próxima caixa, **Ctrl+Enter** ou **+ Adicionar opção** acrescenta outra, **Tirar** apaga uma). Ao lado ficam as palavras mágicas e as suas outras variáveis: é só clicar para colocar na opção que você está escrevendo, e o **Exemplo de como fica** mostra o resultado na hora:
   - com **uma opção só**, ela aparece sempre igual (bom para uma assinatura ou um recado fixo);
   - com **várias opções**, o programa escolhe uma para cada receita. Escolha como: **Evitar repetir em seguida (recomendado)** usa todas antes de repetir e nunca a mesma duas vezes seguidas; **Totalmente aleatório** pode sair qualquer uma; **Em ordem** vai da primeira à última e recomeça.
+  - **Se ficar em branco, escrever** (opcional): um texto para quando a opção sai vazia, por exemplo *"Siga {perfil}!"* sem o perfil preenchido. Sem ele, a linha com a variável fica de fora, como antes.
+  - **Testar: próximas 3 receitas** mostra o que as próximas três receitas vão receber, e **Duplicar** faz uma cópia da variável (*intro_copia*) para você mudar à vontade.
 
   Cada variável vira um botão ao lado das palavras mágicas. Dentro das opções, as palavras mágicas também funcionam: *"Hoje tem {receita}!"* sai com o nome da receita. As suas outras variáveis também: *"Olá! {saudacao} Vamos fazer {receita}."* (até quatro níveis; se duas variáveis usarem uma à outra, aquele pedacinho fica em branco e *Minhas variáveis* avisa). Na prévia, **Sortear outro exemplo** mostra outra opção; numa receita que já virou documento, a prévia mostra as palavras que foram para aquele documento. **Renomear** troca o nome também nos seus modelos (inclusive no que está aberto); se você apagar uma variável, a linha com ela fica de fora dos próximos documentos (os que já existem não mudam).
 
@@ -248,14 +261,14 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 
   No texto do modelo, as suas variáveis ficam coloridas como as palavras mágicas. Um nome entre chaves que não é variável (um errinho de digitação, por exemplo) fica marcado, e o aviso embaixo sugere o nome certo: *"Você quis dizer {intro}?"*. Esse nome sairia no documento exatamente como foi escrito.
 - **Letras**: para cada seção, escolha *Como veio*, *TUDO MAIÚSCULO*, *tudo minúsculo*, *Primeira letra maiúscula* ou *Primeira letra sempre maiúscula*. Para mudar só um pedaço, selecione o texto e clique em **MAIÚSCULAS**, **minúsculas**, **Primeira maiúscula** ou **Sempre maiúscula**: o programa coloca marcas como `{MAIÚSCULAS}…{/MAIÚSCULAS}` em volta. O link do vídeo e o perfil nunca mudam.
-- **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo.
+- **Aparência** (segunda aba): letra, tamanho, negrito, itálico, sublinhado, alinhamento, espaço entre linhas, lista com marcadores ou numerada, cor das letras e cor de fundo. A cor das letras é escolhida em quadradinhos, com o nome de cada cor ao lado (*Vinho*, *Azul-petróleo*, *Verde-floresta*…); **Outra cor…** deixa escolher qualquer cor, e o programa avisa com calma se ela ficar clarinha demais no papel branco. **Linha fina depois desta parte** coloca um traço discreto embaixo da parte, no Word e no Google Docs.
 - **Prévia**: mostra na hora como fica, com uma receita de exemplo. Em telas largas ela fica ao lado; em telas menores, na aba **Prévia**. **Ver no Word** abre uma amostra de verdade.
 
 A janela cabe em telas pequenas (1366×768), também com o texto do Windows aumentado para 125% ou 150%.
 
 As mudanças são guardadas sozinhas: no alto da janela aparece **Salvando…** e, logo depois, **Alterações salvas ✓**. **Desfazer** / **Refazer** (ou Ctrl+Z / Ctrl+Y) voltam atrás. Documentos que já existem não mudam.
 
-Para dar um nome seu a uma parte (só na lista, o documento não muda), dê dois cliques nela ou use **Renomear parte…**. A janela dos modelos pode ser maximizada e abre de novo do tamanho em que você deixou.
+Para dar um nome seu a uma parte (só na lista, o documento não muda), dê dois cliques nela ou use **Renomear…**. **Duplicar parte** faz uma cópia da parte escolhida logo abaixo, com a mesma aparência. A janela dos modelos pode ser maximizada e abre de novo do tamanho em que você deixou.
 
 ### Mudar os ajustes
 
@@ -265,7 +278,7 @@ Clique em **Configurações**, no canto de cima:
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
 - **Códigos de acesso:** os códigos do YouTube e da Groq, cada um com **Colar** e conferência na hora.
-- **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**. No modo **Enviar direto pela internet**, os documentos vão só pela internet; a pasta do Google Drive do computador não é usada, e as cópias ficam em **Documentos → Receitas** (assim nada aparece duas vezes nem vira *"Receita (2)"*).
+- **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**. No modo **Enviar direto pela internet**, os documentos vão só pela internet; a pasta do Google Drive do computador não é usada, e as cópias ficam em **Documentos → Receitas** (assim nada aparece duas vezes nem vira *"Receita (2)"*). Com vários documentos, até três sobem ao mesmo tempo, e o programa mostra o andamento: *"Enviando para o Google Drive (3 de 8)…"*.
 - **Atualizações:** verificação automática de versões novas.
 - **Inteligência artificial:** tirar as medidas dos ingredientes numa linha (ligado: *"ovos, farinha"*), o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 

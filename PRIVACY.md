@@ -11,12 +11,12 @@ O programa só se conecta à internet para fazer o que você pede:
 | Você clica em **Buscar receitas** | YouTube (Google) | Os links dos vídeos e o seu código de acesso do YouTube, para ler título, canal e descrição. |
 | Você clica em **Buscar receitas** | Groq | O nome da receita, o título e a descrição do vídeo, para separar os ingredientes. |
 | O modelo usa *{ingredientes_linha}* e "Tirar medidas da lista de ingredientes em linha" está ligado | Groq | Só as linhas de ingredientes já encontradas (por exemplo, *250 g de farinha de trigo*), para escrever os nomes sem as medidas. Uma vez por receita. |
-| A descrição não tem a lista e "Olhar primeiro o comentário do próprio canal" está ligado | YouTube (Google), depois Groq | O código do vídeo e o seu código de acesso do YouTube, para ler os comentários públicos pelo serviço oficial do YouTube (só leitura, o mesmo usado para a descrição). Só os comentários do próprio canal são guardados e mandados para a Groq junto com a descrição; os comentários de outras pessoas são descartados na hora. |
-| A descrição não tem a lista (opção ligada) | YouTube | O link do vídeo, para ler as legendas em português. |
-| A descrição não tem a lista e "ouvir os vídeos" está ligado | YouTube, depois Groq | O programa baixa só o áudio do vídeo e manda para a Groq escrever o que foi falado. O áudio é apagado logo depois. |
+| A descrição não tem a lista e "Olhar primeiro o comentário do próprio canal" está ligado | YouTube (Google), depois Groq | O código do vídeo e o seu código de acesso do YouTube, para ler os comentários públicos pelo serviço oficial do YouTube (só leitura, o mesmo usado para a descrição). Só os comentários do próprio canal são guardados e mandados para a Groq (sem a descrição, que já foi lida antes); os comentários de outras pessoas são descartados na hora. |
+| Nem a descrição nem o comentário têm a lista (opção ligada) | YouTube, depois Groq | O link do vídeo, para ler as legendas em português (só as escritas em português, nunca as traduzidas). O texto das legendas vai para a Groq separar os ingredientes. |
+| As legendas também não têm a lista e "ouvir os vídeos" está ligado | YouTube, depois Groq | O programa baixa só o áudio do vídeo e manda para a Groq escrever o que foi falado. O áudio é apagado logo depois. Se as legendas já trouxeram a lista, o áudio nem é baixado. |
 | Você aceita baixar as peças para ouvir os vídeos | GitHub | O download de duas peças (yt-dlp e Deno), conferidas antes de usar. |
 | Você cola um código de acesso (ou clica em **Testar**) | YouTube (Google) ou Groq | Só o código, para o próprio serviço dizer se ele funciona. Nada mais vai junto. |
-| Você liga o envio ao Google Drive | Google Drive | Os documentos criados, na pasta que você escolher. |
+| Você liga o envio ao Google Drive | Google Drive | Os documentos criados, na pasta que você escolher. No envio direto, cada documento leva uma marquinha interna com o código do vídeo, para o programa reconhecer os seus envios. Se você criar de novo o documento de um vídeo, o envio anterior daquele mesmo vídeo vai para a lixeira do seu Google Drive (dá para recuperar por 30 dias); arquivos que não foram enviados pelo programa nunca são mexidos. |
 | Você clica em **Atualizar agora** | GitHub | O download da nova versão do programa. |
 
 Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
@@ -53,9 +53,13 @@ contacts the services listed above (YouTube, Groq, Google Drive, GitHub), and on
 when the user asks for that feature. When a video description has no ingredient
 list, the program first reads the video's public comments through the official YouTube Data
 API (read-only, with the user's own key, one request) and keeps only the channel owner's own
-comments, which go to Groq with the description; everyone else's comments are discarded
-right away (this can be turned off). When there is still no list and "listen to videos" is on, the video's audio is downloaded and sent to Groq
-for transcription, then deleted. The automatic connections — the daily update check
+comments, which go to Groq on their own; everyone else's comments are discarded
+right away (this can be turned off). Next come the video's own Portuguese captions (never
+auto-translated ones), whose text goes to Groq. Only when there is still no list and "listen to
+videos" is on is the video's audio downloaded and sent to Groq for transcription, then deleted.
+With direct Google Drive uploads, each document carries a private marker with the video's code;
+re-creating a video's document moves that same video's earlier upload to the user's Drive trash
+(recoverable for 30 days), and files the program didn't upload are never touched. The automatic connections — the daily update check
 (GitHub), video thumbnails (YouTube) and refreshing the optional listening components
 (GitHub, at most every three days, or every six hours when YouTube changed and the component
 stopped working, and only during a search that needs them), and, when the user turns on opening the recipes folder after documents are ready, a

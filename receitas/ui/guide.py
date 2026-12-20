@@ -130,11 +130,13 @@ GUIDE = [
         'Vídeo sem a lista na descrição? O programa procura em outros lugares, com calma.',
         (
             (
-                'Onde ele procura',
+                'Onde ele procura, nesta ordem',
                 (
-                    'No comentário do próprio canal (quando o canal escreveu a lista lá).',
-                    'Nas legendas do vídeo.',
-                    'Se você deixar, ele ouve o vídeo e anota os ingredientes falados.',
+                    'Primeiro na descrição do vídeo. Depois no comentário do próprio canal (quando o canal '
+                    'escreveu a lista lá).',
+                    'Depois nas legendas do vídeo, só quando elas são em português.',
+                    'Por último, se você deixar, ele ouve o vídeo e anota os ingredientes falados.',
+                    'Ele para no primeiro lugar em que acha a lista, e a revisão mostra de onde ela veio.',
                 ),
             ),
             (
@@ -203,7 +205,8 @@ GUIDE = [
                 'Se o envio falhar',
                 (
                     'Os documentos continuam salvos no computador.',
-                    '"Tentar enviar novamente" manda de novo só os que faltaram.',
+                    'No envio direto, vários documentos sobem ao mesmo tempo, e o programa mostra quantos já foram.',
+                    '"Tentar enviar novamente" manda de novo só os que faltaram, sem criar cópias repetidas.',
                     'O Google desconectou? Clique em "Reconectar Google Drive agora", entre na sua conta na '
                     'página que abrir e os documentos vão em seguida.',
                 ),
@@ -235,6 +238,16 @@ GUIDE = [
                 ),
             ),
             (
+                'Cores e acabamento',
+                (
+                    'Na aba "Aparência", clique num dos quadradinhos para escolher a cor das letras. O nome '
+                    'da cor aparece ao lado. "Outra cor…" deixa escolher qualquer cor.',
+                    '"Linha fina depois desta parte" coloca um traço discreto embaixo da parte.',
+                    '"Duplicar parte" faz uma cópia da parte escolhida logo abaixo.',
+                    'Palavras novas: "Dia da semana", "Mês", "Ano" e "Quantos ingredientes".',
+                ),
+            ),
+            (
                 'Ingredientes numa frase',
                 (
                     'A palavra "Ingredientes numa linha" ({ingredientes_linha}) escreve todos numa frase, só com '
@@ -258,6 +271,14 @@ GUIDE = [
                     'Cada opção fica na sua própria caixa. Tab vai para a próxima, Ctrl+Enter acrescenta outra.',
                     'O programa escolhe uma opção para cada receita, sem repetir em seguida. '
                     '"Sortear outro exemplo" mostra outra na prévia.',
+                ),
+            ),
+            (
+                'Testar e duplicar',
+                (
+                    '"Testar" mostra o que as próximas três receitas vão receber.',
+                    '"Se ficar em branco, escrever" é um texto para quando a opção fica vazia (por exemplo, '
+                    'sem o seu perfil). "Duplicar" faz uma cópia da variável.',
                 ),
             ),
             (

@@ -3,6 +3,20 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.23.0] — 2026-12-20
+
+- **A lista procurada sempre na mesma ordem.** Quando a descrição não tem os ingredientes, o programa procura no **comentário do próprio canal**, depois nas **legendas em português** e, só por último, **ouve o vídeo**. Ele para no primeiro lugar em que encontra a lista: se as legendas já trazem tudo, o áudio nem é baixado. Legendas em inglês, espanhol ou traduzidas automaticamente são deixadas de lado.
+- **Você sabe de onde veio a lista.** Na revisão, o título em cima do texto mostra a origem: *Descrição do vídeo*, *Descrição e comentário do canal*, *Legendas do vídeo* ou *O que foi falado no vídeo*. Seja de onde vier, a lista recebe os mesmos cuidados (partes como *Massa:* e *Recheio:*, e os nomes sem medidas para *{ingredientes_linha}*).
+- **Menos espera, menos gasto.** O comentário do canal é lido sozinho, sem mandar a descrição de novo, e cada etapa só acontece quando a anterior não achou nada.
+- **Google Drive bem mais rápido.** No envio direto, até três documentos sobem ao mesmo tempo, e a pasta do dia é procurada uma vez só. Num teste com 8 documentos, o envio ficou cerca de quatro vezes mais rápido. O rodapé mostra o andamento (*"Enviando para o Google Drive (3 de 8)…"*), a pasta abre uma vez só e **Tentar enviar novamente** manda só o que faltou.
+- **Sem cópias repetidas no Drive.** Um documento igual nunca vira *"Receita (2)"*. Se você criar de novo o documento de um vídeo, o envio anterior daquele mesmo vídeo vai para a lixeira do Google Drive (dá para recuperar por 30 dias). Arquivos que não foram enviados pelo programa nunca são mexidos.
+- **Mais cores nos modelos.** A cor das letras agora é escolhida em quadradinhos, com o nome de cada cor (*Vinho*, *Azul-petróleo*, *Verde-floresta*, *Caramelo*…), todas fáceis de ler no papel branco. **Outra cor…** deixa escolher qualquer cor, e o programa avisa com calma se ela ficar clarinha demais.
+- **Linha fina e parte duplicada.** **Linha fina depois desta parte** coloca um traço discreto embaixo de uma parte, no Word e no Google Docs. **Duplicar parte** faz uma cópia da parte logo abaixo, com a mesma aparência.
+- **Palavras novas.** *Dia da semana* (`{dia_semana}`), *Mês* (`{mes}`), *Ano* (`{ano}`) e *Quantos ingredientes* (`{total_ingredientes}`), nos modelos e em **Minhas variáveis**.
+- **Minhas variáveis mais práticas.** **Se ficar em branco, escrever** guarda um texto para quando a opção sai vazia, **Testar** mostra o que as próximas três receitas vão receber e **Duplicar** faz uma cópia da variável.
+- **Mais espaço para os ingredientes.** Numa tela pequena (1024×768) ou com letras maiores, a receita em revisão ocupa a largura toda e a caixa dos ingredientes sempre mostra pelo menos cinco linhas.
+- O **Modelo Padrão** continua exatamente igual, e os seus modelos e cópias de segurança antigos abrem como antes.
+
 ## [3.22.0] — 2026-12-20
 
 - **Tudo com o mesmo jeitinho.** Botões, links, cantos arredondados e espaçamentos agora seguem o mesmo padrão em todas as janelas. Os links que levam a outra página ficaram todos iguais, com a setinha no fim, e o esquema do guia de boas-vindas ganhou cartões arredondados com números.
