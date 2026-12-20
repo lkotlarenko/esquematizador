@@ -115,7 +115,7 @@ class SeasonBand(tk.Canvas):
 
     def __init__(self, parent: tk.Misc, app: App) -> None:
         self.app = app
-        self.band_height = app.px(34)
+        self.band_height = app.px(30)  # as before: on a 768-line screen the recipes need every pixel
         super().__init__(parent, height=self.band_height, highlightthickness=0, borderwidth=0)
         self.season: str | None = None
         self.items: list[dict[str, Any]] = []
