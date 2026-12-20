@@ -312,7 +312,12 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
 ## Looks: theme, motion and how Windows paints
 
 - **Theme.** `ui/theme/palette.py` has the light, dark and high-contrast palettes and the special
-  accents (all contrast-checked). `style()` rebuilds every ttk style when the theme or text size
+  accents; `tests/test_contrast.py` computes the WCAG ratio of every text/background pair in every
+  palette (4.5:1, 7:1 for text in high contrast). A special week changes only the accents and leans
+  the quiet surfaces (`border`, `surface_alt`, `switch_off`) toward them; text, backgrounds and
+  status colours stay. Buttons come from one helper (`_button_style`): `Primary`, `Danger` (a
+  destructive choice in a question), `Ghost`, `Chip`, `Link`, `Tip` (the small "?"), each also in a
+  `Card` version for card surfaces. `style()` rebuilds every ttk style when the theme or text size
   changes. Rounded cards, fields, buttons and switches are Pillow images used as 9-slice ttk
   elements, drawn once per theme (`_box` caches them, and the drawings are reused when switching
   back). Saving Configurações without a change to the look doesn't restyle anything.
@@ -322,6 +327,11 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
   `SetWindowPos(SWP_FRAMECHANGED)` so a visible bar is redrawn at once.
 - **Spacing.** One scale, `SPACE` in `ui/theme/widgets.py` (4 / 8 / 12 / 16 / 24 / 32), used
   through `app.space('md')`.
+- **Large text and small screens.** Text in cards wraps to the card (`textfit.wrap_with`), the
+  header's buttons drop their words for just the icon when the window is too narrow for them
+  (`HeaderMixin.fit_header`), and the template tour's **Fechar** moves to its own line instead of
+  being cut. Rounded canvas shapes (wizard diagram, tour highlight) use `charts.rounded_points`
+  and arcs.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
   canvas items and the small toast (windows appear at once). Most tweens last 120–240 ms.
   With **Menos animação** everything happens at once.
@@ -386,7 +396,11 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
     visible, if the tour or a toast is placed twice, or if Configurações goes over its budget;
     `gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count the rest.
 - **The budget: never redraw images per frame.** Anything that animates is a canvas shape moved
-  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band).
+  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band). The special band has
+  a fixed set of vector shapes at three depths (about 20–60, never more than 160 canvas items),
+  one timer, colour fades in six steps changed only when the step changes, no images and nothing
+  cached between drawings; it stops when it steps aside, when the switch turns it off and on close
+  (`tests/gui_elevation.py` checks the count, that it never grows and the time per frame).
   `tests/gui_responsive.py` runs a heavy batch and fails if the window's heartbeat gets late or the
   cards are redrawn too often; `tests/gui_layout_settles.py` fails if a window keeps resizing itself
   (wrap length ↔ size feedback loops; `steady.py` breaks them).

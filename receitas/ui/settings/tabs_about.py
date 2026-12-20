@@ -42,5 +42,5 @@ def tab_credits(app: Any, form: Any, page: Any) -> None:
         app.open_link(f'https://github.com/{REPOSITORY}')
 
     ttk.Button(
-        page, text='Ver o código e a licença', style='CardGhost.TButton', command=open_repository
+        page, text='Ver o código e a licença  ↗', style='CardLink.TButton', command=open_repository
     ).pack(anchor='w', pady=(px(10), 0))

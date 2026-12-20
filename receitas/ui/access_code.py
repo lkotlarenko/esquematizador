@@ -35,6 +35,7 @@ SHAPES = {YOUTUBE: re.compile(r'AIza[0-9A-Za-z_-]{30,60}'), GROQ: re.compile(r'g
 STARTS = {YOUTUBE: 'AIza', GROQ: 'gsk' + '_'}
 WAITING = 'Cole o código aqui em cima: ele é conferido sozinho.'
 CHANGED = 'Código novo colado. Conferindo num instante…'
+SAVED = 'Código guardado. Quer conferir se continua funcionando? Clique em "Testar".'
 OK = 'Tudo certo! Código funcionando ✓'
 AUTO_CHECK_MS = 700
 
@@ -128,7 +129,9 @@ class AccessCodeBox:
         # two-line hint to a one-line "Tudo certo!" never moves anything below it.
         self.answer_room = ttk.Label(self.answer, text='\n', style='Inset.TLabel')
         self.answer_room.grid(row=0, column=1, sticky='nw')
-        self.message = tk.StringVar(self.frame, value=CHANGED if var.get().strip() else WAITING)
+        # A code already saved is only checked when she asks ("Testar"): opening a window never
+        # sends it anywhere by itself.
+        self.message = tk.StringVar(self.frame, value=SAVED if var.get().strip() else WAITING)
         self.answer_text = ttk.Label(
             self.answer,
             textvariable=self.message,
@@ -302,7 +305,7 @@ class FixAccessCode:
         self.var = tk.StringVar(w, value=app.local_keys.get(kind) or app.keys.get(kind) or '')
         self.box = AccessCodeBox(app, outer, kind, self.var, wrap=px(430))
         self.box.frame.pack(fill='x')
-        ttk.Button(outer, text='Ver passo a passo  ↗', style='Link.TButton', command=self.walkthrough).pack(
+        ttk.Button(outer, text='Ver passo a passo  →', style='Link.TButton', command=self.walkthrough).pack(
             anchor='w', pady=(px(10), 0)
         )
         self.save_button = ttk.Button(buttons, text='Salvar', style='Primary.TButton', command=self.save)

@@ -20,6 +20,7 @@ from receitas.domain import seasons
 from receitas.domain.parsing import parse_email
 from receitas.ui import present
 from receitas.ui.app import App
+from receitas.ui.seasonal import LAST
 
 SUMMARY = {
     'icon': 'check',
@@ -133,27 +134,35 @@ def main():
         pump(root, 0.1)
 
         # 7. Every season draws its own motif; drifting shapes fade near the edges; hearts rise.
+        # The band stays small and bounded: a fixed number of canvas shapes that never grows while
+        # it runs, and each frame stays a fraction of a millisecond.
         band = a.season_band
         motifs = {
-            'natal': {'bulb', 'snow'},
-            'ano_novo': {'confetti', 'sparkle'},
+            'natal': {'bulb', 'snow', 'flake'},
+            'ano_novo': {'confetti', 'sparkle', 'burst'},
             'pascoa': {'petal', 'egg'},
-            'maes': {'heart'},
-            'junina': {'flag'},
+            'maes': {'heart', 'glint'},
+            'junina': {'flag', 'flame', 'spark'},
         }
         for season, kinds in motifs.items():
             band.set_season(season)
             band.stop()
             assert {item['kind'] for item in band.items} == kinds, (season, band.items[:2])
+            shapes = len(band.find_all())
+            assert len(band.items) <= 70 and shapes <= 160, (season, len(band.items), shapes)
             before = {item['id']: item.get('y') for item in band.items}
-            for _ in range(60):
+            started = time.perf_counter()
+            for _ in range(200):
                 band.step()
+            per_frame = (time.perf_counter() - started) / 200
+            assert per_frame < 0.004, f'{season}: {per_frame * 1000:.2f} ms per frame'
+            assert len(band.find_all()) == shapes, f'{season}: the band grew while it ran'
             if season == 'maes':
                 moved = [i for i in band.items if before[i['id']] is not None and i['y'] < before[i['id']]]
                 assert moved, 'hearts rise'
             drifting = [i for i in band.items if i.get('moving')]
             if drifting:
-                assert {i['level'] for i in drifting} & {1, 2, 3}, f'{season}: nothing faded near the edges'
+                assert {i['level'] for i in drifting} & set(range(1, LAST + 1)), f'{season}: nothing faded'
                 assert any(i['level'] == 0 for i in drifting), f'{season}: everything faded'
         band.set_season(None)
         assert not band.items and not band.animating

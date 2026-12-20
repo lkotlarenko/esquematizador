@@ -87,6 +87,8 @@ def main():
             a.settings['author'],
         )
         assert a.active_season is None and not a.season_band.winfo_manager()
+        # Turned off at once: no timer left running and nothing drawn in the hidden band.
+        assert not a.season_band.animating and not a.season_band.items and not a.season_band.find_all()
         assert a.colors['accent'] != '#b3263a'
         # The greeting still knows the date; only the decorations are off.
         assert a.compose_title.cget('text').startswith('Feliz Natal, Ana!')

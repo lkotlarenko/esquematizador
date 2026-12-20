@@ -1,6 +1,8 @@
-"""Fit a line of text into a width, ending in "…" instead of being cut mid-letter."""
+"""Fit text into the room it has: a line ending in "…", or a label that wraps to its container."""
 
+import tkinter as tk
 from tkinter import font as tkfont
+from typing import Any
 
 
 def fit_text(text: object, font: tkfont.Font, width: int) -> str:
@@ -11,3 +13,23 @@ def fit_text(text: object, font: tkfont.Font, width: int) -> str:
     while text and font.measure(text + '…') > width:
         text = text[:-1]
     return text.rstrip() + '…'
+
+
+def wrap_with(label: Any, container: tk.Misc, inset: int = 0, minimum: int = 60) -> Any:
+    """Keep ``label`` wrapped to ``container``'s width minus ``inset``, re-wrapping when it is resized.
+
+    The label never asks for more width than the container has, so the container's width comes from
+    the window (never from the text): no resize loop, and nothing cut off at large text sizes."""
+
+    def resized(event: tk.Event) -> None:
+        if event.widget is not container:
+            return
+        width = max(minimum, event.width - inset)
+        try:
+            if abs(int(str(label.cget('wraplength') or 0)) - width) > 2:
+                label.configure(wraplength=width)
+        except tk.TclError:
+            pass
+
+    container.bind('<Configure>', resized, add='+')
+    return label

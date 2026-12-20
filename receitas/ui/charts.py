@@ -24,6 +24,15 @@ def bar_points(x0: int, y0: float, x1: float, y1: float, radius: int) -> list[An
     return [x0, y0, x0, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1, x0, y1, x0, y1]
 
 
+def rounded_points(x0: float, y0: float, x1: float, y1: float, radius: float) -> list[float]:
+    """A rectangle with all four corners rounded (smooth polygon; doubled points stay sharp)."""
+    r = max(0.0, min(radius, (x1 - x0) / 2, (y1 - y0) / 2))
+    return [
+        x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1,
+        x1 - r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0,
+    ]  # fmt: skip
+
+
 class RankedBars:
     """Horizontal bars, largest first, each labelled with its name and count.
 
@@ -166,12 +175,20 @@ class SplitBar:
             end = width if i == len(shown) - 1 else x + max(px(4), (width - gap) * n / total)
             c.create_rectangle(x, 0, end, bar, fill=fill, width=0)
             x = end + gap
-        y = bar + px(16)
+        y: float = bar + px(16)
+        half = self.app.smallfont.metrics('linespace') / 2
+        bottom: float = y
         for _, text, fill in shown:
             c.create_rectangle(0, y - px(5), px(10), y + px(5), fill=fill, width=0)
-            c.create_text(px(16), y, text=text, anchor='w', fill=colors['ink'], font=self.app.smallfont)
-            y += px(22)
-        c.configure(height=y - px(8))
+            # Long legends wrap inside the card (large text, narrow window) instead of being cut.
+            item = c.create_text(
+                px(16), y - half, text=text, anchor='nw', width=max(px(60), width - px(16)),
+                fill=colors['ink'], font=self.app.smallfont,
+            )  # fmt: skip
+            bottom = (c.bbox(item) or (0, 0, 0, y + half))[3]
+            y = bottom + px(6) + half
+        if int(c.cget('height')) != int(bottom + px(4)):
+            c.configure(height=bottom + px(4))
 
 
 class ProgressBar(tk.Canvas):

@@ -48,6 +48,25 @@ class NoSpoilers(unittest.TestCase):
         )
         self.assertIsNone(SPOILERS.search(text))
 
+    def test_release_notes_keep_the_surprise(self):
+        # The release page and the in-app update window show this version's changelog section;
+        # the commit titles listed after it must not tell either.
+        import importlib.util
+        import subprocess
+
+        spec = importlib.util.spec_from_file_location('release_script', ROOT / 'scripts' / 'release.py')
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+        notes = script.notes_for(script.current_version()) or ''
+        self.assertEqual(SPOILERS.findall(notes) + ENGLISH.findall(notes), [])
+        try:
+            titles = subprocess.run(
+                ['git', 'log', '-30', '--format=%s'], cwd=ROOT, capture_output=True, text=True, timeout=20
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            titles = ''
+        self.assertEqual(SPOILERS.findall(titles), [], 'a recent commit title names a special week')
+
     def test_the_switch_stays_and_stays_subtle(self):
         source = (ROOT / 'receitas/ui/settings/tabs_everyday.py').read_text(encoding='utf-8')
         self.assertIn('Desativar temas especiais (não recomendado)', source)

@@ -42,9 +42,10 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_privacy.py` | personal names, specific sites or local paths appear in the repository (stored only as hashes) |
 | `gui_responsive.py` | a heavy batch (with the seasonal band on) makes the window late or redraws the cards too often |
 | `gui_layout_settles.py` | a window keeps resizing itself (wrap length ↔ size feedback loops) |
-| `gui_elevation.py` | an animation misbehaves, redraws the cards, keeps a timer running when idle, or ignores **Menos animação** |
+| `gui_elevation.py` | an animation misbehaves, redraws the cards, keeps a timer running when idle, or ignores **Menos animação**; the special band grows while it runs, has too many shapes or takes too long per frame |
 | `test_release_script.py` | the code version has no changelog section, or its notes wouldn't read well in the update window |
-| `test_no_spoilers.py` | the README, changelog, anything in `docs/` or the in-app guides describe the special-week looks |
+| `test_no_spoilers.py` | the README, changelog, this version's release notes, recent commit titles, anything in `docs/` or the in-app guides describe the special-week looks |
+| `test_contrast.py` | any text, button, pill or toast colour in any palette (light, dark, high contrast, every special week) falls below WCAG AA (AAA for text in high contrast) |
 | `test_docs_consistency.py` | guides, README and site disagree on where things are |
 | `test_site.py` | the website is broken HTML, links to a missing anchor or file, loads anything from outside, or loses the credit, the AI note or the antivirus explanation |
 | `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target` |

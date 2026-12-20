@@ -150,6 +150,36 @@ class HeaderMixin(AppBase):
             h, text='Como usar', style='Ghost.TButton', compound='left', command=self.help
         )
         self.helpbtn.pack(side='right')
+        h.bind('<Configure>', lambda e: self.fit_header() if e.widget is h else None, add='+')
+
+    def fit_header(self) -> None:
+        """With large text on a small screen the three buttons on the right show only their icons,
+        instead of the last one being cut in half ("Como usa"). The words come back when they fit."""
+        h = getattr(self, 'header', None)
+        if h is None or not h.winfo_exists():
+            return
+        px = self.px
+        buttons = (self.helpbtn, self.settings_btn, self.more)
+        font = self.bodyfont
+        # What the buttons need with their words, whether or not the words are shown right now.
+        words = sum(
+            b.winfo_reqwidth()
+            + (font.measure(str(b.cget('text'))) + px(8) if str(b.cget('compound')) == 'image' else 0)
+            for b in buttons
+        )
+        left = sum(
+            w.winfo_reqwidth() + px(12)
+            for w in h.pack_slaves()
+            if w not in buttons and w.pack_info().get('side') == 'left'
+        )
+        shown = str(self.helpbtn.cget('compound')) != 'image'
+        room = h.winfo_width() - left - px(16)
+        fits = room >= words + (0 if shown else px(12))  # a little more room before the words return
+        for b in buttons:
+            if fits and str(b.cget('compound')) != 'left':
+                b.configure(compound='left')
+            elif not fits and str(b.cget('compound')) != 'image':
+                b.configure(compound='image')
 
     def show_season(self) -> None:
         """Show the special week's band (or hide it), following the real date."""
@@ -163,6 +193,8 @@ class HeaderMixin(AppBase):
         elif band.winfo_manager():
             band.pack_forget()
         band.set_season(season)
+        if not band.winfo_manager():
+            band.stop()  # stepped aside (or no special week): no timer left running
 
     def too_short_for_band(self, height: int | None = None) -> bool:
         """On a short window the recipes need every line: the decorative band steps aside."""

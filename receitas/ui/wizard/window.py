@@ -23,7 +23,8 @@ from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.texts import AI_NOTICE, on_site
 from receitas.ui import feedback, present, scrolling, window_size
-from receitas.ui.access_code import AccessCodeBox
+from receitas.ui.access_code import OK, AccessCodeBox
+from receitas.ui.charts import rounded_points
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard.steps import BUILDERS
 
@@ -195,18 +196,25 @@ class SetupWizard:
         cv = tk.Canvas(self.body, height=height, highlightthickness=0, bg=c['bg'], takefocus=0)
         cv.pack(fill='x', pady=(0, app.px(10)))
 
+        px = app.px
+
         def draw(e: tk.Event) -> None:
             cv.delete('all')
             n = len(steps)
             cell = (e.width - 12) / n
             for i, label in enumerate(steps):
                 x = 6 + i * cell
-                cv.create_rectangle(
-                    x + 2, 5, x + cell - 12, height - 7, fill=c['surface'], outline=c['border']
-                )
-                cv.create_text(
-                    x + cell / 2 - 5, line / 2 + 10, text=str(i + 1), fill=c['accent'], font=app.headingfont
-                )
+                # A rounded card like the others on this page (Card.TFrame), its number in a badge.
+                cv.create_polygon(
+                    *rounded_points(x + 2, 5, x + cell - 12, height - 7, px(14)),
+                    smooth=True, fill=c['surface'], outline=c['border'],
+                )  # fmt: skip
+                bx, by, half = x + cell / 2 - 5, line / 2 + 12, max(line * 0.62, px(11))
+                cv.create_polygon(
+                    *rounded_points(bx - half, by - half, bx + half, by + half, px(7)),
+                    smooth=True, fill=c['pale'], outline='',
+                )  # fmt: skip
+                cv.create_text(bx, by, text=str(i + 1), fill=c['accent'], font=app.smallboldfont)
                 cv.create_text(
                     x + cell / 2 - 5,
                     (height + line) / 2,
@@ -323,6 +331,8 @@ class SetupWizard:
             wrap=self.canvas.winfo_width() - 90,
         )
         box.frame.pack(fill='x', pady=(self.app.px(8), self.app.px(6)))
+        if self.keys[k].get().strip() and self.tested.get(k) == self.keys[k].get().strip():
+            box.say(OK, 'ok')  # back on this page: it was already checked
         self.boxes[k] = box
         self.link(
             'Ver as instruções do próprio Google' if google else 'Ver as instruções da própria Groq',

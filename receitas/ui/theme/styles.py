@@ -279,6 +279,14 @@ class StylesMixin(AppBase):
                 c['accent_pressed'],
             )
             self._button_style(
+                f'{prefix}Danger.TButton',
+                parent,
+                c['danger'],
+                c['danger_ink'],
+                c['danger_hover'],
+                c['danger_pressed'],
+            )
+            self._button_style(
                 f'{prefix}Ghost.TButton', parent, parent, c['ink'], c['hover'], c['pressed'], padding=(12, 8)
             )
             self._button_style(

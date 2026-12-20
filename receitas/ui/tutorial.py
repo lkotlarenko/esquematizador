@@ -64,7 +64,13 @@ class Tutorial:
         self.index = 0
         self.closed = False
         self.never = tk.BooleanVar(master=self.window, value=False)
+        # The outline: four straight sides and four rounded corners (small canvases), a little
+        # outside the control, so it follows the rounded cards instead of cutting their corners.
         self.ring = [tk.Frame(self.window, bg=self.app.colors['accent']) for _ in range(4)]
+        self.corners = [
+            tk.Canvas(self.window, highlightthickness=0, borderwidth=0, bg=self.app.colors['bg'])
+            for _ in range(4)
+        ]
         self.card: Any = None
         self.never_box: Any = None  # "Não mostrar novamente", only when the tour offers itself
         self._job: str | None = None  # a move waiting for an idle moment (the window is being resized)
@@ -110,7 +116,15 @@ class Tutorial:
         )
         self.back_button.pack(side='right', padx=(0, px(8)))
         self.close_button = ttk.Button(buttons, text='Fechar', style='CardChip.TButton', command=self.close)
-        self.close_button.pack(side='left')
+        buttons.update_idletasks()
+        needed = sum(b.winfo_reqwidth() for b in (self.next_button, self.back_button, self.close_button))
+        if needed + px(24) > wrap + px(4):
+            # Large text on a narrow card: "Fechar" goes on its own line instead of being cut off.
+            self.close_button.destroy()
+            self.close_button = ttk.Button(card, text='Fechar', style='CardChip.TButton', command=self.close)
+            self.close_button.pack(anchor='w', pady=(px(8), 0))
+        else:
+            self.close_button.pack(side='left')
         return card
 
     # --- steps ------------------------------------------------------------------------
@@ -164,14 +178,7 @@ class Tutorial:
         x = self.widget.winfo_rootx() - win_x
         y = self.widget.winfo_rooty() - win_y
         w, h = self.widget.winfo_width(), self.widget.winfo_height()
-        t = px(3)
-        for frame, (fx, fy, fw, fh) in zip(
-            self.ring,
-            ((x - t, y - t, w + 2 * t, t), (x - t, y + h, w + 2 * t, t), (x - t, y, t, h), (x + w, y, t, h)),
-            strict=True,
-        ):
-            frame.place(x=fx, y=fy, width=fw, height=fh)
-            frame.lift()
+        self._outline(x, y, w, h)
         win_w, win_h = self.window.winfo_width(), self.window.winfo_height()
         card_w, card_h = self._card_width(), self.card.winfo_reqheight()
         gap = px(14)
@@ -189,9 +196,42 @@ class Tutorial:
         self.card.place(x=cx, y=cy, width=card_w)
         self.card.lift()
 
+    def _outline(self, x: int, y: int, w: int, h: int) -> None:
+        """A rounded ring around the box (x, y, w, h), a few pixels outside it."""
+        px = self.app.px
+        t, gap = max(2, px(2.5)), px(3)
+        x0, y0, x1, y1 = x - gap - t, y - gap - t, x + w + gap + t, y + h + gap + t
+        r = min(px(14), (x1 - x0) // 2, (y1 - y0) // 2)
+        sides = (
+            (x0 + r, y0, x1 - x0 - 2 * r, t),
+            (x0 + r, y1 - t, x1 - x0 - 2 * r, t),
+            (x0, y0 + r, t, y1 - y0 - 2 * r),
+            (x1 - t, y0 + r, t, y1 - y0 - 2 * r),
+        )
+        for frame, (fx, fy, fw, fh) in zip(self.ring, sides, strict=True):
+            frame.place(x=fx, y=fy, width=max(1, fw), height=max(1, fh))
+            frame.lift()
+        accent, bg = self.app.colors['accent'], self.app.colors['bg']
+        spots = ((x0, y0, 90), (x1 - r, y0, 0), (x0, y1 - r, 180), (x1 - r, y1 - r, 270))
+        for corner, (cx, cy, start) in zip(self.corners, spots, strict=True):
+            # Each canvas is one quarter of a circle of radius r, centred on the ring's inner corner.
+            ox = r if start in (90, 180) else 0
+            oy = r if start in (90, 0) else 0
+            half = t / 2
+            corner.configure(width=r, height=r, bg=bg)
+            corner.delete('all')
+            corner.create_arc(
+                ox - r + half, oy - r + half, ox + r - half, oy + r - half,
+                start=start, extent=90, style='arc', outline=accent, width=t,
+            )  # fmt: skip
+            corner.place(x=cx, y=cy, width=r, height=r)
+            corner.tk.call('raise', str(corner))  # the widget (a canvas's own lift() raises its items)
+
     def restyle(self) -> None:
         for frame in self.ring:
             frame.configure(bg=self.app.colors['accent'])
+        if not self.closed and self.card is not None:
+            self.place()  # the corners are drawn in the new colours
 
     def _moved(self, event: Any) -> None:
         # Once per layout, however many size events a resize brings.
@@ -222,7 +262,7 @@ class Tutorial:
         if self.closed:
             return
         self.closed = True
-        for widget in (*self.ring, self.card):
+        for widget in (*self.ring, *self.corners, self.card):
             if widget.winfo_exists():
                 widget.destroy()
         if self.editor.window.winfo_exists():

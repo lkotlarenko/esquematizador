@@ -66,6 +66,10 @@ def palette_for(dark: bool, contrast: bool = False) -> dict[str, Any]:
             look_ink='#ffd59a',
             attention_bg='#4c2433',
             attention_ink='#ffb3c4',
+            danger='#ff9f9f',  # buttons that remove something ("Limpar", "Apagar")
+            danger_ink='#2b1219',
+            danger_hover='#ffb8b8',
+            danger_pressed='#f28787',
             queued_bg='#353038',
             queued_ink='#d7c9d3',
             toast_bg='#f7ecf3',
@@ -74,7 +78,10 @@ def palette_for(dark: bool, contrast: bool = False) -> dict[str, Any]:
             switch_off='#5b4d5e',
         )
         if contrast:
-            c.update(bg='#120e14', surface='#1d171f', ink='#ffffff', muted='#eadbe5', border='#a5859b')
+            c.update(
+                bg='#120e14', surface='#1d171f', ink='#ffffff', muted='#eadbe5', border='#a5859b',
+                disabled_ink='#b8a9b5',  # greyed-out, but still easy to read in high contrast
+            )  # fmt: skip
     else:
         c = dict(
             bg=BG,
@@ -103,6 +110,10 @@ def palette_for(dark: bool, contrast: bool = False) -> dict[str, Any]:
             look_ink='#8a5200',
             attention_bg='#fde3e8',
             attention_ink='#a1243f',
+            danger='#a1243f',
+            danger_ink='#ffffff',
+            danger_hover='#8c1f37',
+            danger_pressed='#781a2f',
             queued_bg='#f1ecef',
             queued_ink='#6c5a67',
             toast_bg='#2f2530',
@@ -111,7 +122,10 @@ def palette_for(dark: bool, contrast: bool = False) -> dict[str, Any]:
             switch_off='#d6cad1',
         )
         if contrast:
-            c.update(bg='#ffffff', ink='#140d15', muted='#3d2f39', accent='#74204c', border='#8f6f84')
+            c.update(
+                bg='#ffffff', ink='#140d15', muted='#3d2f39', accent='#74204c', border='#8f6f84',
+                disabled_ink='#6e5f69',
+            )  # fmt: skip
     return c
 
 
@@ -269,7 +283,14 @@ def seasonal_palette(colors: dict[str, Any], season: str | None, dark: bool) -> 
     """The palette with the season's accents (None or unknown season: unchanged)."""
     if season not in SEASON_PALETTES:
         return colors
-    return dict(colors, **SEASON_PALETTES[season][1 if dark else 0])
+    tuned = dict(colors, **SEASON_PALETTES[season][1 if dark else 0])
+    # A soft tint of the season on the quiet surfaces too: card borders, inset panels and the
+    # switches' off track lean a little toward the accent, so the whole window feels in season.
+    # Text, backgrounds and the status colours never change (they stay readable and familiar).
+    tuned['border'] = mix_colour(colors['border'], tuned['accent'], 0.2 if dark else 0.16)
+    tuned['surface_alt'] = mix_colour(colors['surface_alt'], tuned['pale'], 0.55)
+    tuned['switch_off'] = mix_colour(colors['switch_off'], tuned['accent'], 0.12)
+    return tuned
 
 
 def mix_colour(colour: str, other: str, amount: float) -> str:

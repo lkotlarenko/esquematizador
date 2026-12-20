@@ -107,6 +107,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.settings_btn.configure(image=self.button_icon('gear', 18, ink))
         self.helpbtn.configure(image=self.button_icon('help', 18, ink))
         self.more.configure(image=self.button_icon('more', 20, ink))
+        self.root.after_idle(self.fit_header)  # the words may fit (or not) with the new text size
         self.runbtn.configure(image=self.button_icon('sparkle', 18, c['accent_ink']))
         self.pastebtn.configure(image=self.button_icon('paste', 18, ink))
         self.stopbtn.configure(image=self.button_icon('pause', 16, ink))

@@ -20,6 +20,7 @@ from receitas.ui.helptip import HelpTip
 from receitas.ui.redraw import batched
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.state import AppBase, Row, window
+from receitas.ui.textfit import wrap_with
 
 HOW_WE_COUNT = (
     'Para cada receita, contamos o que levaria para abrir o vídeo, ler ou ouvir '
@@ -68,11 +69,16 @@ class StatsMixin(AppBase):
         outer = ttk.Frame(w, padding=self.space('xl'))
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='Estatísticas', style='Title.TLabel').pack(anchor='w')
-        ttk.Label(
+        wrap_with(
+            ttk.Label(
+                outer,
+                text='Um resumo das receitas que você organizou. Esses números ficam só neste computador.',
+                style='Sub.TLabel',
+                wraplength=px(600),
+            ),
             outer,
-            text='Um resumo das receitas que você organizou. Esses números ficam só neste computador.',
-            style='Sub.TLabel',
-        ).pack(anchor='w', pady=(0, px(12)))
+            inset=2 * self.space('xl'),
+        ).pack(anchor='w', fill='x', pady=(0, px(12)))
         periods = ttk.Frame(outer)
         periods.pack(fill='x', pady=(0, px(14)))
         self.stats_period_buttons: dict[str, ttk.Button] = {}
@@ -178,9 +184,7 @@ class StatsMixin(AppBase):
             ]
         )
         saved = self._stats_tile(tiles, 1, 'Tempo economizado', stats.short_minutes(summary['saved_minutes']))
-        ttk.Label(
-            saved, text='Uma estimativa cuidadosa, para menos.', style='CardSmall.TLabel', wraplength=px(200)
-        ).pack(anchor='w', pady=(px(6), 0))
+        self._tile_text(saved, 'Uma estimativa cuidadosa, para menos.').pack(anchor='w', pady=(px(6), 0))
         self.stats_how = ttk.Button(
             saved,
             text='Como calculamos?',
@@ -190,20 +194,13 @@ class StatsMixin(AppBase):
         self.stats_how.pack(anchor='w', pady=(px(4), 0))
         days = self._stats_tile(tiles, 2, 'Dias com receitas', str(summary['days']))
         per_day = n / summary['days'] if summary['days'] else 0
-        ttk.Label(
-            days,
-            text=f'Em média, {average(per_day)} por dia.',
-            style='CardSmall.TLabel',
-            wraplength=px(200),
-        ).pack(anchor='w', pady=(px(6), 0))
+        self._tile_text(days, f'Em média, {average(per_day)} por dia.').pack(anchor='w', pady=(px(6), 0))
         if summary.get('ahead'):
             k = summary['ahead']
-            ttk.Label(
+            self._tile_text(
                 days,
-                text=f'{plural(k, "receita")} {word(k, "foi preparada", "foram preparadas")} antes do dia dela'
+                f'{plural(k, "receita")} {word(k, "foi preparada", "foram preparadas")} antes do dia dela'
                 + ('s.' if k != 1 else '.'),
-                style='CardSmall.TLabel',
-                wraplength=px(200),
             ).pack(anchor='w', pady=(px(4), 0))
         charts = ttk.Frame(self.stats_body)
         charts.pack(fill='both', expand=True, pady=(px(14), 0))
@@ -226,9 +223,14 @@ class StatsMixin(AppBase):
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
-        ttk.Label(card, text=title, style='CardSub.TLabel').pack(anchor='w')
+        self._tile_text(card, title, 'CardSub.TLabel').pack(anchor='w')
         ttk.Label(card, text=value, style='CardStat.TLabel').pack(anchor='w', pady=(px(2), 0))
         return card
+
+    def _tile_text(self, card: ttk.Frame, text: str, style: str = 'CardSmall.TLabel') -> ttk.Label:
+        """A line on a card that wraps to the card's width (never cut off at large text sizes)."""
+        inset = 2 * self.space('lg') + self.px(4)  # the card's padding (Card.TFrame) on both sides
+        return wrap_with(ttk.Label(card, text=text, style=style, wraplength=self.px(180)), card, inset=inset)
 
     def _stats_chart(
         self, parent: tk.Misc, col: int, title: str, items: list[tuple[str, int]], empty: str, animate: bool
@@ -236,9 +238,9 @@ class StatsMixin(AppBase):
         px = self.px
         card = self.card(parent, 'Card.TFrame')
         card.grid(row=0, column=col, sticky='nsew', padx=(0 if col == 0 else px(10), 0))
-        ttk.Label(card, text=title, style='CardTitle.TLabel').pack(anchor='w', pady=(0, px(8)))
+        self._tile_text(card, title, 'CardTitle.TLabel').pack(anchor='w', pady=(0, px(8)))
         if not items:
-            ttk.Label(card, text=empty, style='CardSub.TLabel').pack(anchor='w')
+            self._tile_text(card, empty, 'CardSub.TLabel').pack(anchor='w')
             return None
         hint = tk.StringVar(master=card, value='Clique numa barra para ver essas receitas.')
 
@@ -251,7 +253,9 @@ class StatsMixin(AppBase):
 
         chart = RankedBars(window(self), card, on_click=self.stats_open_search, on_hover=hover)
         chart.canvas.pack(fill='x')
-        ttk.Label(card, textvariable=hint, style='CardSmall.TLabel').pack(anchor='w', pady=(px(8), 0))
+        hint_label = self._tile_text(card, '')
+        hint_label.configure(textvariable=hint)
+        hint_label.pack(anchor='w', pady=(px(8), 0))
         chart.set(items, animate=animate)
         chart.hint = hint
         return chart

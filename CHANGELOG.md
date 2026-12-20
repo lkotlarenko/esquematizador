@@ -3,6 +3,16 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.22.0] — 2026-12-20
+
+- **Tudo com o mesmo jeitinho.** Botões, links, cantos arredondados e espaçamentos agora seguem o mesmo padrão em todas as janelas. Os links que levam a outra página ficaram todos iguais, com a setinha no fim, e o esquema do guia de boas-vindas ganhou cartões arredondados com números.
+- **Botão vermelho só para o que não tem volta.** Quando uma pergunta envolve apagar algo, o botão dessa escolha agora aparece em vermelho, para não ser confundido com o botão de seguir em frente.
+- **Avisos mais limpos.** Os avisos pequenos no canto de baixo não deixam mais uma faixa sobrando na tela quando somem.
+- **Destaque suave no "Como funciona".** O contorno que mostra cada parte do editor de modelos agora tem cantos arredondados, como o resto do programa.
+- **Letras grandes sem nada cortado.** Com letras maiores ou numa tela pequena, os botões do topo mostram só o ícone quando falta espaço, os textos das **Estatísticas** quebram a linha em vez de sumir, e o botão **Fechar** do "Como funciona" nunca fica pela metade.
+- **Código guardado, mensagem certa.** Ao abrir as Configurações, um código de acesso já guardado não mostra mais "Conferindo…" sem conferir nada: o programa avisa que o código está guardado e oferece o botão **Testar**. No guia de boas-vindas, um código que já passou no teste continua marcado como funcionando.
+- **Alto contraste mais legível.** Os textos de botões desativados ficaram mais fáceis de ler no modo de alto contraste, e todas as cores do programa passam por uma conferência automática de leitura.
+
 ## [3.21.0] — 2026-12-20
 
 - **Palavras do dia a dia.** As "chaves" viraram **códigos de acesso**, e termos como *token*, *backup* e *upload* deram lugar a palavras que todo mundo usa. Quando um passo precisa falar de um botão em outro site, o programa mostra o nome exatamente como aparece por lá, como **Create API Key**, para você achar sem esforço.

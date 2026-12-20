@@ -136,9 +136,11 @@ def main():
         assert t.never_box.winfo_ismapped()
         for i, (key, title, _text) in enumerate(STEPS):
             assert t.index == i and t.title.cget('text') == title
-            # The outline surrounds the control the step talks about.
-            ring = t.ring[0]
-            assert abs(ring.winfo_y() - (t.widget.winfo_rooty() - e.window.winfo_rooty() - a.px(3))) <= 2
+            # The rounded outline surrounds the control the step talks about, a small gap outside it.
+            ring, thickness = t.ring[0], max(2, a.px(2.5))
+            top = t.widget.winfo_rooty() - e.window.winfo_rooty() - a.px(3) - thickness
+            assert abs(ring.winfo_y() - top) <= 2, (ring.winfo_y(), top)
+            assert all(c.winfo_ismapped() for c in t.corners), 'the rounded corners are drawn'
             if key == 'look':
                 assert e.tabs.select() == str(e.look_page)
             t.next()

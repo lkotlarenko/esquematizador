@@ -46,8 +46,8 @@ def tab_keys(app: Any, form: Any, page: Any) -> None:
         box.frame.pack(fill='x', pady=(px(14), 0))
     ttk.Button(
         page,
-        text='Ainda não tem os códigos? Ver o passo a passo',
-        style='CardGhost.TButton',
+        text='Ainda não tem os códigos? Ver o passo a passo  →',
+        style='CardLink.TButton',
         command=lambda: (w.destroy(), app.onboarding(start=2)),
     ).pack(anchor='w', pady=(px(14), 0))
 

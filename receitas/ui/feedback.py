@@ -113,7 +113,7 @@ def choose(
 
     widgets: list[ttk.Button] = []
     for label, value, kind in reversed(options):
-        style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
+        style = {'primary': 'Primary.TButton', 'danger': 'Danger.TButton'}.get(kind, 'Ghost.TButton')
         b = ttk.Button(buttons, text=label, style=style, command=partial(pick, value))
         b.pack(side='right', padx=(app.px(8), 0))
         widgets.append(b)
@@ -197,7 +197,7 @@ class CompareDialog:
         columns.rowconfigure(0, weight=1)
         self.buttons: list[ttk.Button] = []
         for label, value, kind in reversed(options):
-            style = {'primary': 'Primary.TButton', 'danger': 'Primary.TButton'}.get(kind, 'Ghost.TButton')
+            style = {'primary': 'Primary.TButton', 'danger': 'Danger.TButton'}.get(kind, 'Ghost.TButton')
             b = ttk.Button(buttons, text=label, style=style, command=partial(self.answer, value))
             b.pack(side='right', padx=(px(8), 0))
             self.buttons.append(b)
@@ -444,9 +444,10 @@ class Toaster:
             ttk.Button(
                 frame, text=action_label, style='Toast.TButton', command=lambda: self._act(record)
             ).pack(side='left', padx=(app.px(14), 0))
-        frame.pack(side='bottom', anchor='e', pady=(app.px(8), 0))
+        frame.pack(side='bottom', anchor='e')
         self.history.append(original)
         self.active.append(record)
+        self._space_out()
         footer = getattr(app, 'footer', None)
         lift = app.px(12) if footer is not None and footer.winfo_ismapped() else app.px(24)
         leaving = self.leaving
@@ -513,8 +514,17 @@ class Toaster:
                 return
             if record['frame'].winfo_exists():
                 record['frame'].destroy()
+            self._space_out()
         if not self.active and self.holder.winfo_exists():
             self.holder.place_forget()
+
+    def _space_out(self) -> None:
+        """A gap only *between* stacked toasts: a gap above or below one would show as a strip of
+        the window's colour over whatever is behind it (Tk can't make it see-through)."""
+        for i, record in enumerate(self.active):
+            frame = record['frame']
+            if frame.winfo_exists():
+                frame.pack_configure(pady=(0, self.app.px(8)) if i else 0)
 
     def dismiss_all(self) -> None:
         """Close every toast now."""
