@@ -245,10 +245,12 @@ def tips_and_guide(root, a):
     """A "?" opens its card beside it, closes with Escape; "Como usar" lists every topic."""
     a.rows.append(recipe('cdefghijklm', 'Bolo', status='done'))
     a.refresh()
+    if a.current is not None:  # a small window shows only the recipe being reviewed
+        a.back_to_list()
     a.update_view()
     pump(root)
     tip = a.list_tip
-    assert tip.button.winfo_viewable()
+    wait_for(root, tip.button.winfo_viewable, what='the "?" beside the list title')
     tip.toggle()
     pump(root)
     card = tip.card

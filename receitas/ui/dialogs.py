@@ -401,12 +401,15 @@ class Extras(AppBase):
         nxt = ttk.Button(bottom, text='Próximo', style='Primary.TButton', command=lambda: move(1))
         nxt.pack(side='right')
 
+        # Every topic's picture is made now, out of sight: stepping through the guide makes none.
+        pictures = {t.icon: self.icon(t.icon, px(26), c['accent']) for t in GUIDE}
+
         def show() -> None:
             i = position[0]
             t = GUIDE[i]
             progress.set(f'Tópico {i + 1} de {len(GUIDE)}')
             title.configure(text=t.title)
-            icon.configure(image=self.icon(t.icon, px(26), c['accent']))
+            icon.configure(image=pictures[t.icon])
             render_topic(self, text, t)
             text.yview_moveto(0)
             topics.selection_clear(0, 'end')

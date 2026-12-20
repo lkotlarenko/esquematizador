@@ -291,6 +291,17 @@ class StylesMixin(AppBase):
                 radius=10,
                 padding=(8, 8),
             )
+            # The small "?" beside a title: never taller than the title it sits next to.
+            self._button_style(
+                f'{prefix}Tip.TButton',
+                parent,
+                parent,
+                c['ink'],
+                c['hover'],
+                c['pressed'],
+                radius=8,
+                padding=(3, 3),
+            )
             self._button_style(
                 f'{prefix}Link.TButton', parent, parent, c['accent'], parent, parent, padding=(2, 2)
             )

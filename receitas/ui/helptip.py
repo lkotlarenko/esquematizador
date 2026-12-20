@@ -39,11 +39,11 @@ class HelpTip:
         self.app, self.text, self.title, self.topic = app, text, title, topic
         self.card: tk.Toplevel | None = None
         self.closed_at = 0.0
-        size = app.px(18)
+        size = app.px(16)
         self.button = ttk.Button(
             parent,
             image=app.icon('help', size, app.colors['muted']),
-            style='CardIcon.TButton' if on_card else 'Icon.TButton',
+            style='CardTip.TButton' if on_card else 'Tip.TButton',
             command=self.toggle,
             takefocus=True,
             cursor='hand2',
@@ -57,7 +57,7 @@ class HelpTip:
     def recolor(self) -> None:
         """The "?" in the new theme's colours."""
         if self.button.winfo_exists():
-            self.button.configure(image=self.app.icon('help', self.app.px(18), self.app.colors['muted']))
+            self.button.configure(image=self.app.icon('help', self.app.px(16), self.app.colors['muted']))
 
     def pack(self, **options: Any) -> HelpTip:
         """Pack the "?" button (returns itself, to keep a reference in one line)."""
