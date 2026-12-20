@@ -161,7 +161,19 @@ def main():
         ways['Digitar ou colar ingredientes'].invoke()
         root.update()
         # Where the cursor goes when the window has the keyboard (a test display may not give it).
-        assert str(root.tk.call('focus', '-lastfor', root)) == str(a.ingredients)
+        last = str(root.tk.call('focus', '-lastfor', root))
+        assert last == str(a.ingredients), (
+            last,
+            a.ingredients.winfo_ismapped(),
+            [
+                str(x)
+                for x in (a.ingredients.master, a.ingredients.winfo_toplevel())
+                if not x.winfo_ismapped()
+            ],
+            root.state(),
+            root.geometry(),
+            [str(b.cget('compound')) for b in (a.helpbtn, a.settings_btn, a.more)],
+        )
         a.ingredients.insert('end', '3 ovos\n1 xícara de açúcar')
         a.on_edit()
         a.approve()

@@ -161,24 +161,34 @@ class HeaderMixin(AppBase):
         px = self.px
         buttons = (self.helpbtn, self.settings_btn, self.more)
         font = self.bodyfont
-        # What the buttons need with their words, whether or not the words are shown right now.
-        words = sum(
-            b.winfo_reqwidth()
-            + (font.measure(str(b.cget('text'))) + px(8) if str(b.cget('compound')) == 'image' else 0)
-            for b in buttons
-        )
+        shown = str(self.helpbtn.cget('compound')) != 'image'
+        # What the buttons need with their words. While the words are shown that is measured, and
+        # remembered for this text size; while only the icons are, the remembered width is used
+        # (an estimate only before it was ever measured). A guess on one side and a measure on the
+        # other could disagree and make the buttons flip back and forth.
+        need = sum(b.winfo_reqwidth() for b in buttons)
+        measured: dict[tuple[int, int], int] = self.__dict__.setdefault('_header_words', {})
+        key = (int(font.actual('size')), px(100))
+        if shown:
+            measured[key] = need
+            words = need
+        else:
+            words = measured.get(key) or need + sum(
+                font.measure(str(b.cget('text'))) + px(8) for b in buttons
+            )
         left = sum(
             w.winfo_reqwidth() + px(12)
             for w in h.pack_slaves()
             if w not in buttons and w.pack_info().get('side') == 'left'
         )
-        shown = str(self.helpbtn.cget('compound')) != 'image'
         room = h.winfo_width() - left - px(16)
         fits = room >= words + (0 if shown else px(12))  # a little more room before the words return
+        if fits == shown:
+            return
         for b in buttons:
-            if fits and str(b.cget('compound')) != 'left':
+            if fits:
                 b.configure(compound='left')
-            elif not fits and str(b.cget('compound')) != 'image':
+            else:
                 b.configure(compound='image')
 
     def show_season(self) -> None:
