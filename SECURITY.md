@@ -37,7 +37,10 @@ is published and the report is credited (unless you prefer to stay anonymous).
   e-mail addresses and anything shaped like a key (`errors.private_free`).
 - Release artifacts are built exclusively by GitHub Actions from the tagged source.
   Each release includes `SHA256SUMS.txt`, and the in-app updater refuses any download
-  that does not match it.
+  that does not match it. Since 3.24, each installer also has a signed **build-provenance
+  attestation** (made by GitHub's own `attest-build-provenance` action), so anyone can confirm
+  it came from this repository's release workflow:
+  `gh attestation verify <installer> --repo lkotlarenko/esquematizador`.
 
 ## How the repository is protected
 

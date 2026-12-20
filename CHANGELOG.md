@@ -3,6 +3,18 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e os números
+das versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [3.24.0] — 2026-12-20
+
+- **Vídeos longos lidos num instante.** Quando o programa precisa ouvir um vídeo comprido, separar as falas que importam agora leva menos de um segundo. Antes, num vídeo de uns 25 minutos, essa parte podia levar quase um minuto.
+- **Nenhum botão cortado.** Com letras grandes ou numa tela pequena, os botões ficam sempre inteiros: **Buscar receitas**, **Criar documentos**, **Colar** (nos códigos de acesso), **Baixar as peças agora** e os botões de palavras do editor de modelos. Os textos ao lado passam para a linha de baixo em vez de empurrar os botões.
+- **Mais espaço para a receita aberta.** Numa tela pequena, enquanto você confere uma receita, o resumo da busca sai da frente (ele volta quando você clica em **Lista**) e o quadro de andamento fica numa linha só, com o botão **Pausar**. Assim, os botões **Buscar de novo**, **Abrir vídeo no YouTube** e **Digitar ou colar ingredientes** aparecem inteiros.
+- **Esc fecha mais janelas.** A **Descrição completa do vídeo** e a **Prévia do documento** agora fecham com a tecla Esc, como as outras janelas.
+- **Instaladores que dá para conferir.** Além da lista de conferência de cada versão, cada instalador agora vem com um registro assinado pelo próprio GitHub, mostrando que ele foi montado a partir do código público do programa.
+- O **Modelo Padrão** continua exatamente igual, e seus ajustes, códigos, histórico, cópias de segurança, modelos e variáveis continuam funcionando como antes.
+
 ## [3.23.0] — 2026-12-20
 
 - **A lista procurada sempre na mesma ordem.** Quando a descrição não tem os ingredientes, o programa procura no **comentário do próprio canal**, depois nas **legendas em português** e, só por último, **ouve o vídeo**. Ele para no primeiro lugar em que encontra a lista: se as legendas já trazem tudo, o áudio nem é baixado. Legendas em inglês, espanhol ou traduzidas automaticamente são deixadas de lado.
@@ -266,3 +278,33 @@ na janela "Atualização encontrada" e na página de download.
 - Novo passo no guia de boas-vindas para o seu nome e a frase de divulgação.
 - A busca pode ser pausada a qualquer momento, e fechar o programa no meio da busca não perde nada.
 - Dados danificados são recuperados com cuidado, sem esconder o resto do dia.
+
+[3.24.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.24.0
+[3.23.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.23.0
+[3.22.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.22.0
+[3.21.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.21.0
+[3.20.1]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.20.1
+[3.20.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.20.0
+[3.19.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.19.0
+[3.18.2]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.18.2
+[3.18.1]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.18.1
+[3.18.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.18.0
+[3.17.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.17.0
+[3.16.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.16.0
+[3.15.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.15.0
+[3.14.1]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.14.1
+[3.14.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.14.0
+[3.13.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.13.0
+[3.12.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.12.0
+[3.11.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.11.0
+[3.10.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.10.0
+[3.9.1]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.9.1
+[3.9.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.9.0
+[3.8.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.8.0
+[3.7.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.7.0
+[3.6.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.6.0
+[3.5.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.5.0
+[3.4.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.4.0
+[3.2.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.2.0
+[3.1.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.1.0
+[3.0.0]: https://github.com/lkotlarenko/esquematizador/blob/main/CHANGELOG.md

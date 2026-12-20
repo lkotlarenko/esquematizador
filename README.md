@@ -392,7 +392,13 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-`.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), writes one `SHA256SUMS.txt` for everything, and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
+`.github/workflows/release.yml` checks the tag against the code version and the changelog, runs the full CI, builds the three installers (signing the Windows ones through SignPath when configured), writes one `SHA256SUMS.txt` for everything, has GitHub sign a build-provenance record for each installer (since 3.24), and publishes the GitHub Release (Portuguese notes first, generated technical list after a `---` line).
+
+Anyone can check that a downloaded installer was built by this repository's release workflow, from a tagged commit:
+
+```bash
+gh attestation verify Esquematizador-Instalador-Windows.exe --repo lkotlarenko/esquematizador
+```
 
 ## How the updater works
 

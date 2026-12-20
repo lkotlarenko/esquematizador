@@ -29,6 +29,11 @@ failure on a busy CI machine still says why. Each script ends by printing one
 summary line. They need Tk and a display: CI runs them under Xvfb on Linux and natively on Windows
 and macOS.
 
+**No internet in unit tests** (3.24). `conftest.py` blocks every connection that leaves the
+computer and fails the test that tried, naming where it wanted to go (the app turns a failed visit
+into a calm message, so without this the test could still pass, slowly, and fail at random on CI).
+Fake the service instead (`patch.object(listen, 'caption_lines', …)`, `tests/fake_drive.py`).
+
 Shared helpers live in `helpers.py`: `descendants()`, `labels()`, `button()`, `check_button()` to
 find widgets by text, and `patch_ui_writes()` to intercept history writes.
 
@@ -48,7 +53,7 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_contrast.py` | any text, button, pill or toast colour in any palette (light, dark, high contrast, every special week) falls below WCAG AA (AAA for text in high contrast) |
 | `test_docs_consistency.py` | guides, README and site disagree on where things are |
 | `test_site.py` | the website is broken HTML, links to a missing anchor or file, loads anything from outside, or loses the credit, the AI note or the antivirus explanation |
-| `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target` |
+| `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target`, or a release stops signing its installers' build provenance before publishing |
 | `gui_atomic_windows.py` | Modelos, Minhas variáveis or Configurações changes after it appears, or switching parts rebuilds the list |
 | `gui_window_opening.py` | a window moves, re-wraps or blinks after it appears (Modelos maximised included), the tour or a toast flashes elsewhere first, or Configurações builds more than the section being looked at |
 | `test_pacing.py` | requests to the AI stop waiting their turn per model (a batch against a fake Groq gets a 429), turns stop being first come first served, one model's cooldown holds up another, or Groq's wait headers are misread |
@@ -61,6 +66,9 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_template_power.py` | the Modelo Padrão's data, filled text or Word XML differ from 3.22 by one byte, a curated color reads badly on white, an exact color or the thin line doesn't reach Word, a new word is wrong, or a variable's "Se ficar em branco" text, **Testar** or **Duplicar** misbehave |
 | `gui_template_power.py` | the color squares don't fit, pick, save or show in the preview, **Outra cor…** doesn't keep the color (or a pale one isn't pointed out), the thin line or **Duplicar parte** misbehave, the new words or a variable's new controls are missing, in light, dark and high contrast |
 | `gui_review_room.py` | at 1024×768 or 1366×768 with any text size, the ingredients box of a recipe without a list gets less than five lines, or its ways forward or main button are cut off |
+| `gui_nothing_cut.py` | at the largest text size (1024×708 at 100 %, 1366×728 at 150 % scale), any button, switch or one-line label on the main window, the recipe being reviewed, every Configurações page or Modelos is narrower or shorter than its own words |
+| `conftest.py` (`_no_internet`) | a unit test tries to reach the internet (or look up a name) instead of using a fake |
+| `test_listening.py` | (among others) trimming a long spoken transcript stops being quick (3,000 lines in under a second) |
 | `test_list_alignment.py` | the Word XML of a bulleted or numbered list in parts leaves the level or the indentation of any item unsaid, or the style and the numbering definition disagree with it (Google Docs then moves the later parts to the right); or an unchanged list is reported as changed in Word |
 
 ## Writing a new test

@@ -366,7 +366,14 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
 - **Large text and small screens.** Text in cards wraps to the card (`textfit.wrap_with`), the
   header's buttons drop their words for just the icon when the window is too narrow for them
   (`HeaderMixin.fit_header`), and the template tour's **Fechar** moves to its own line instead of
-  being cut. Rounded canvas shapes (wizard diagram, tour highlight) use `charts.rounded_points`
+  being cut. **Buttons before words** (3.24): in a row where a text sits beside buttons, the
+  buttons are packed first and the text last with `fill='x', expand=True` and `wrap_with`, because
+  Tk's packer shrinks the last-packed widgets when room runs out: the words wrap, the buttons stay
+  whole (the paste card's hint, the summary, the access-code row, the listening pieces' status,
+  the recipe's note). Grids of word buttons measure their widest button before choosing how many
+  columns fit (`templates/layout.lay_chips`). `tests/gui_nothing_cut.py` walks every screen at the
+  largest text size (1024×708 at 100 %, 1366×728 at 150 %) and fails if any button, switch or
+  one-line label is narrower or shorter than its own words. Rounded canvas shapes (wizard diagram, tour highlight) use `charts.rounded_points`
   and arcs.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
   canvas items and the small toast (windows appear at once). Most tweens last 120–240 ms.
@@ -447,7 +454,9 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
 - **A short window for the text size** (scaled with the screen and the text size): below
   `layout/content.TIGHT_ROOM` the review panel's spacing tightens and **Abrir vídeo** moves beside
   the recipe's name (the channel's row steps aside); below `FULL_WIDTH_ROOM` the recipe being
-  reviewed also takes the whole width (the compact layout, with **‹ Lista**). The ingredients box
+  reviewed also takes the whole width (the compact layout, with **‹ Lista**). When both hold and a
+  recipe is open (3.24), the search summary steps aside until **‹ Lista** and the progress card
+  keeps one slim line with **Pausar** (`ContentMixin.slim_progress`). The ingredients box
   keeps at least five lines, measured in its own letters, at 1024×768 and 1366×768 at any text size
   (`tests/gui_review_room.py`).
 - **Manual checks** (with the release checklist in `docs/TESTING.md`):
