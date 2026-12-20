@@ -10,6 +10,7 @@ Section text uses wildcards in braces, replaced for each recipe::
 
     {titulo} {receita} {canal} {link} {data} {ingredientes} {preparo}
     {autor} {perfil} {divulgacao}
+    {dia_semana} {mes} {ano} {total_ingredientes}   (3.23)
 
 ``{ingredientes}`` must stand alone on its line and becomes the ingredient list.
 ``{preparo}`` alone on its line leaves an empty line to write the method in Word.
@@ -80,6 +81,9 @@ from receitas.documents.templates.schema import (
     FORMAT_VERSION as FORMAT_VERSION,
 )
 from receitas.documents.templates.schema import (
+    HEX_COLOR as HEX_COLOR,
+)
+from receitas.documents.templates.schema import (
     HIGHLIGHTS as HIGHLIGHTS,
 )
 from receitas.documents.templates.schema import (
@@ -102,6 +106,9 @@ from receitas.documents.templates.schema import (
 )
 from receitas.documents.templates.schema import (
     MIGRATED_NAME as MIGRATED_NAME,
+)
+from receitas.documents.templates.schema import (
+    NEW_WORDS as NEW_WORDS,
 )
 from receitas.documents.templates.schema import (
     OPTION_DEFAULTS as OPTION_DEFAULTS,
@@ -141,6 +148,12 @@ from receitas.documents.templates.schema import (
 )
 from receitas.documents.templates.schema import (
     clean_template as clean_template,
+)
+from receitas.documents.templates.schema import (
+    color_name as color_name,
+)
+from receitas.documents.templates.schema import (
+    contrast_on_white as contrast_on_white,
 )
 from receitas.documents.templates.schema import (
     ingredient_case as ingredient_case,

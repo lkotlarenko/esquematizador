@@ -111,6 +111,13 @@ class EditorState(EditorBase):
             (self.down_button, ro or self.selected >= count - 1),
             (self.remove_button, ro or count <= 1),
             (self.add_button, ro or count >= MAX_SECTIONS),
+            # The list of ingredients appears once in a document: its part isn't copied.
+            (
+                self.copy_part_button,
+                ro
+                or count >= MAX_SECTIONS
+                or '{ingredientes}' in self.data['sections'][self.selected]['text'],
+            ),
         )
         for button, off in states:
             set_state(button, 'disabled' if off else 'normal')
@@ -154,8 +161,12 @@ class EditorState(EditorBase):
         style = self.data['sections'][self.selected]['style']
         loading, self.loading = self.loading, True
         # Only controls whose value differs are touched: every change redraws a control.
+        if getattr(self, 'swatches', None) is not None:
+            if self.swatches.value != style['color']:
+                self.swatches.set(style['color'])
+            self.swatches.set_enabled(not self.readonly)
         for key, (var, _, to_label) in self.look_vars.items():
-            value = style[key]
+            value = style.get(key, False)  # 'divider' is only saved when it is on
             shown = value if to_label is None else to_label.get(value, str(value))
             if var.get() != shown:
                 var.set(shown)
@@ -216,7 +227,10 @@ class EditorState(EditorBase):
             return
         style = self.data['sections'][self.selected]['style']
         for key, (var, to_value, _) in self.vars.items():
-            style[key] = bool(var.get()) if to_value is None else to_value.get(var.get(), style[key])
+            style[key] = bool(var.get()) if to_value is None else to_value.get(var.get(), style.get(key))
+        if not style.get('divider'):
+            style.pop('divider', None)  # templates without the line stay exactly as they were
+        style['color'] = self.swatches.value
         self.changed()
 
     def options_changed(self) -> None:
@@ -366,6 +380,23 @@ class EditorState(EditorBase):
         badge.configure(style=f'{tone}.TFrame')
         self.save_label.configure(style=f'{tone}.TLabel')
         self.save_text.set(text)
+
+    def duplicate_section(self) -> None:
+        """Duplicar parte: the same text and look, right below (its own name gets "(cópia)")."""
+        sections = self.data['sections']
+        if self.readonly or len(sections) >= MAX_SECTIONS:
+            return
+        sec = sections[self.selected]
+        if '{ingredientes}' in sec['text']:
+            return
+        copy_of = copy.deepcopy(sec)
+        if sec.get('title'):
+            copy_of['title'] = (str(sec['title']) + ' (cópia)')[:MAX_SECTION_TITLE]
+        sections.insert(self.selected + 1, copy_of)
+        self.selected += 1
+        self.refresh_sections()
+        self.show_section()
+        self.changed()
 
     def rename_section(self) -> None:
         """Renomear parte: her own name for it in this list (the document doesn't change)."""

@@ -75,8 +75,32 @@ def style_run(run: Run, style: dict[str, Any], warning: bool = False) -> None:
         run._r.get_or_add_rPr().append(shading)  # shd is the last property we write
 
 
+DIVIDER_COLOR = 'BFBFBF'
+
+
+def add_divider(doc: DocxDocument) -> DocxParagraph:
+    """The thin line after a part: an empty, tiny paragraph with a bottom border (Word and
+    Google Docs both show paragraph borders the same way)."""
+    paragraph = doc.add_paragraph()
+    props = paragraph._p.get_or_add_pPr()
+    borders = OxmlElement('w:pBdr')
+    bottom = OxmlElement('w:bottom')
+    for key, value in (('val', 'single'), ('sz', '6'), ('space', '1'), ('color', DIVIDER_COLOR)):
+        bottom.set(qn(f'w:{key}'), value)
+    borders.append(bottom)
+    props.append(borders)
+    mark = OxmlElement('w:rPr')
+    size = OxmlElement('w:sz')
+    size.set(qn('w:val'), '8')  # 4 pt: the line sits close under the part
+    mark.append(size)
+    props.append(mark)
+    return paragraph
+
+
 def add_paragraph(doc: DocxDocument, item: Paragraph) -> DocxParagraph:
     """Write one template paragraph into the document, with its style and links."""
+    if item.role == 'divider':
+        return add_divider(doc)
     paragraph = doc.add_paragraph()
     style = item.style
     text = scrub(item.text)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from receitas.documents.casing import CASE_MODES, spans, strip_tags
@@ -33,6 +34,14 @@ WILDCARDS = (
     ('{canal}', 'Canal', 'O nome do canal do YouTube.'),
     ('{link}', 'Link do vídeo', 'O endereço do vídeo no YouTube.'),
     ('{data}', 'Data', 'A data do dia em que o documento foi criado.'),
+    ('{dia_semana}', 'Dia da semana', 'O dia da semana em que o documento foi criado, por exemplo: domingo.'),
+    ('{mes}', 'Mês', 'O mês em que o documento foi criado, por exemplo: dezembro.'),
+    ('{ano}', 'Ano', 'O ano em que o documento foi criado, por exemplo: 2026.'),
+    (
+        '{total_ingredientes}',
+        'Quantos ingredientes',
+        'Quantos ingredientes a receita tem, por exemplo: 6 (os títulos como "Massa:" não contam).',
+    ),
     ('{ingredientes}', 'Ingredientes', 'A lista de ingredientes. Fica sozinha em uma linha.'),
     (
         '{ingredientes_linha}',
@@ -48,6 +57,11 @@ WILDCARDS = (
 
 
 WILDCARD_NAMES = tuple(w for w, _, _ in WILDCARDS)
+
+
+#: The words added in 3.23. A variable of hers made earlier with one of these names keeps working
+#: exactly as before (hers wins); new variables can't take these names any more.
+NEW_WORDS = ('{dia_semana}', '{mes}', '{ano}', '{total_ingredientes}')
 
 
 # Lines with these are dropped while the value is empty.
@@ -89,17 +103,54 @@ LISTS = (
 )
 
 
-# Soft, readable colors only. '' means automatic (black, or white on a dark page).
+# Colors that read well on a white page (every one at least 4.5:1, most far more; see
+# tests/test_template_power.py), in families: grays, blues and greens, browns and reds, purples.
+# '' means automatic (black, or white on a dark page). Any other exact color is allowed too
+# ("Outra cor…"), written as six hex digits like the ones below.
 COLORS = (
     ('', 'Automática'),
+    ('000000', 'Preto clássico'),
+    ('262626', 'Carvão'),
     ('404040', 'Grafite'),
     ('595959', 'Cinza'),
-    ('7B2D26', 'Vinho'),
-    ('A0522D', 'Terracota'),
-    ('4F6228', 'Verde-oliva'),
     ('1F3864', 'Azul-marinho'),
+    ('2F5496', 'Azul-royal'),
+    ('1B5E70', 'Azul-petróleo'),
+    ('00695C', 'Verde-água'),
+    ('2E6B3A', 'Verde-floresta'),
+    ('4F6228', 'Verde-oliva'),
     ('5C4033', 'Chocolate'),
+    ('7A4A1E', 'Caramelo'),
+    ('A0522D', 'Terracota'),
+    ('B03A2E', 'Vermelho-tijolo'),
+    ('7B2D26', 'Vinho'),
+    ('8E1F3D', 'Bordô'),
+    ('AD1457', 'Framboesa'),
+    ('5B2C6F', 'Roxo-ameixa'),
+    ('6A3D9A', 'Violeta'),
 )
+
+
+#: An exact color chosen with "Outra cor…".
+HEX_COLOR = re.compile(r'[0-9A-F]{6}')
+
+
+def color_name(value: str) -> str:
+    """The Portuguese name of a color of the list, or "Sua cor" for one she picked herself."""
+    return dict(COLORS).get(str(value).upper(), 'Sua cor')
+
+
+def contrast_on_white(value: str) -> float:
+    """How readable a color is on a white page (WCAG ratio: 4.5 or more reads well)."""
+    if not HEX_COLOR.fullmatch(str(value).upper()):
+        return 21.0  # automatic: black
+
+    def channel(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (int(value[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    lum = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    return 1.05 / (lum + 0.05)
 
 
 # Background behind the text (Word "shading"), in light tones that keep text readable.
@@ -237,12 +288,17 @@ def clean_style(data: object) -> dict[str, Any]:
             continue
         if key in ('color', 'highlight'):
             value = value.upper()
+        if key == 'color' and HEX_COLOR.fullmatch(value):
+            style[key] = value  # an exact color she picked ("Outra cor…")
+            continue
         choices = _STYLE_CHOICES.get(key)
         if choices is not None and value not in choices:
             if key == 'size' and 6 <= value <= 72:
                 style[key] = value  # sizes set by hand in the file stay as they are
             continue
         style[key] = value
+    if data.get('divider') is True:
+        style['divider'] = True  # a thin line after the part (3.23); absent means no line
     return style
 
 

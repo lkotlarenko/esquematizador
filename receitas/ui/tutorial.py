@@ -27,7 +27,8 @@ STEPS = (
         'As partes do documento',
         'Cada linha é uma parte do documento, de cima para baixo, como vai sair no Word.\n\n'
         'Para mudar a ordem, clique numa parte e use "Subir" ou "Descer" (ou arraste pelos pontinhos ⋮⋮). '
-        '"+ Adicionar" cria uma parte nova e "Remover" tira a parte escolhida.',
+        '"+ Adicionar" cria uma parte nova, "Duplicar parte" faz uma cópia logo abaixo e "Remover" tira a '
+        'parte escolhida.',
     ),
     (
         'text',
@@ -40,8 +41,10 @@ STEPS = (
     (
         'look',
         'Letra, tamanho e cores',
-        'Na aba "Aparência" você escolhe a letra, o tamanho, a cor, o negrito e o alinhamento da parte '
-        'escolhida à esquerda. Cada parte pode ter o seu jeito.',
+        'Na aba "Aparência" você escolhe a letra, o tamanho, o negrito e o alinhamento da parte escolhida '
+        'à esquerda. Cada parte pode ter o seu jeito.\n\n'
+        'Para a cor, clique num quadradinho (o nome da cor aparece ao lado) ou em "Outra cor…". '
+        '"Linha fina depois desta parte" coloca um traço discreto embaixo dela.',
     ),
     (
         'preview',

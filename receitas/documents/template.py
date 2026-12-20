@@ -13,10 +13,17 @@ from typing import Any
 
 from receitas.documents.casing import apply_to_pieces, spans, strip_tags
 from receitas.documents.formatting import is_ingredient, options, recipe_title
-from receitas.documents.templates import OPTIONAL_WILDCARDS, STYLE_DEFAULTS, WILDCARD_NAMES, default_template
+from receitas.documents.templates import (
+    NEW_WORDS,
+    OPTIONAL_WILDCARDS,
+    STYLE_DEFAULTS,
+    WILDCARD_NAMES,
+    default_template,
+)
 from receitas.documents.updater import TRANSCRIPT_LABEL, block_lines, ingredient_block
-from receitas.documents.variables import MAX_NESTING, TOKEN, tokens_in
+from receitas.documents.variables import FALLBACK, MAX_NESTING, TOKEN, tokens_in
 from receitas.domain.names import fingerprint, inline_line
+from receitas.domain.parts import is_heading
 from receitas.domain.sanitize import scrub
 
 BOOKMARK = 'Ingredientes'
@@ -33,6 +40,7 @@ class Paragraph:
     style: dict[str, Any]
     # text: ordinary line · item: one ingredient · listed: a line of a bulleted/numbered
     # section · warning: CONFERIR LISTA · label: transcript note · blank: empty line
+    # divider: the thin line after a part that asks for one (3.23)
     role: str = 'text'
     links: dict[str, str] = field(default_factory=dict)
     section: int = -1
@@ -58,6 +66,47 @@ SAMPLE_RECIPE['inline_names'] = {
 def without_quantities(settings: dict[str, Any] | None) -> bool:
     """Whether ``{ingredientes_linha}`` shows only the names (Configurações → Inteligência artificial)."""
     return bool((settings or {}).get('inline_without_quantities', True))
+
+
+WEEKDAYS = (
+    'segunda-feira',
+    'terça-feira',
+    'quarta-feira',
+    'quinta-feira',
+    'sexta-feira',
+    'sábado',
+    'domingo',
+)
+MONTHS = (
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+)
+
+
+def ingredient_count(ingredients: str) -> int:
+    """How many ingredients a list has: part titles ("Massa:") and empty lines don't count."""
+    return sum(1 for line in ingredients.splitlines() if line.strip() and not is_heading(line))
+
+
+def newer_values(recipe: dict[str, Any], iso: str) -> dict[str, str]:
+    """The words added in 3.23 ({dia_semana}, {mes}, {ano}, {total_ingredientes})."""
+    day = date.fromisoformat(iso)
+    return {
+        '{dia_semana}': WEEKDAYS[day.weekday()],
+        '{mes}': MONTHS[day.month - 1],
+        '{ano}': str(day.year),
+        '{total_ingredientes}': str(ingredient_count(str(recipe.get('ingredients', '')))),
+    }
 
 
 def values_for(
@@ -93,21 +142,38 @@ STAND_ALONE = ('{ingredientes}', '{preparo}')
 
 
 def _mine(name: str, values: dict[str, Any]) -> bool:
-    """A variable of hers (not a built-in word) with a value in this document."""
-    return name not in WILDCARD_NAMES and name in values
+    """A variable of hers (or one of the 3.23 words, filled in the same way) with a value here."""
+    return (name not in WILDCARD_NAMES or name in NEW_WORDS) and name in values
 
 
 def resolved(name: str, values: dict[str, Any], chain: frozenset[str] = frozenset(), depth: int = 0) -> str:
     """The plain text her variable ``name`` becomes, with her variables inside it filled in
-    (built-in words stay as they are; this is for deciding which lines are kept)."""
+    (built-in words stay as they are; this is for deciding which lines are kept). When it would
+    leave its line out, her "Se ficar em branco" text for it is used, if she wrote one."""
     if name in chain or depth >= MAX_NESTING:
         return ''
     text = str(values.get(name, ''))
     inner = chain | {name}
-    return TOKEN.sub(
+    text = TOKEN.sub(
         lambda m: resolved(m.group(), values, inner, depth + 1) if _mine(m.group(), values) else m.group(),
         text,
     )
+    return _instead(name, text, values)
+
+
+def _instead(name: str, text: str, values: dict[str, Any]) -> str:
+    """Her "Se ficar em branco" text when ``text`` (what ``name`` became) is empty, or holds a
+    built-in word that is empty here ({perfil} without a profile); otherwise ``text`` itself."""
+    fallback = str(values.get(name + FALLBACK, ''))
+    if fallback and (not text.strip() or _empty_inside(text, values)):
+        return fallback
+    return text
+
+
+def _empty_inside(text: str, values: dict[str, Any]) -> bool:
+    """True when the text holds a built-in word that is empty here ({perfil} without a profile):
+    the line would be left out, so her "Se ficar em branco" text is used instead, when there is one."""
+    return any(w in text and not values.get(w) for w in OPTIONAL_WILDCARDS)
 
 
 def expanded(text: str, values: dict[str, Any]) -> str:
@@ -135,6 +201,13 @@ def pieces_for(
             out.append((text[end : match.start()], False))
         name = match.group()
         value = values.get(name, name)  # a word in braces that means nothing stays as typed
+        if _mine(name, values) and name + FALLBACK in values and not (name in chain or depth >= MAX_NESTING):
+            # What it would become; if that leaves the line out, her own text for that case.
+            value = (
+                values[name + FALLBACK]
+                if resolved(name, values, chain, depth) == values[name + FALLBACK]
+                else value
+            )
         if _mine(name, values):
             if name in chain or depth >= MAX_NESTING:
                 pass  # comes back to itself, or too deep: blank here, never an endless loop
@@ -186,7 +259,9 @@ def render(
     template = template or default_template()
     iso = iso or date.today().isoformat()
     opts = options(brand)
-    values = {**(variables or {}), **values_for(recipe, iso, author, opts)}
+    # Her variables win over the 3.23 words (one made before with that name keeps working), and
+    # the older built-in words win over everything (no variable can have their names).
+    values = {**newer_values(recipe, iso), **(variables or {}), **values_for(recipe, iso, author, opts)}
     handle, url = opts['social_handle'].strip(), opts['social_url'].strip()
     link = values['{link}']
     sections = template['sections']
@@ -196,6 +271,7 @@ def render(
         style = sec['style']
         if not sec['text'].strip():
             continue  # an empty section adds nothing, not even its blank line
+        before = len(paragraphs)
         lines = sec['text'].split('\n')
         has_list = any(strip_tags(line).strip() == '{ingredientes}' for line in lines)
         section_case = style.get('case', 'original')
@@ -258,6 +334,8 @@ def render(
             for part in text.split('\n'):
                 role = 'listed' if style['list'] != 'none' and not has_list and part.strip() else 'text'
                 paragraphs.append(Paragraph(part, style, role, dict(links), section=index))
+        if style.get('divider') and len(paragraphs) > before:
+            paragraphs.append(Paragraph('', style, 'divider', section=index))
         if style['blank_after'] and index < len(sections) - 1:
             paragraphs.append(Paragraph('', dict(STYLE_DEFAULTS), 'blank', section=index))
 

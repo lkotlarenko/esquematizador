@@ -27,6 +27,9 @@ LINK = '#0563C1'
 WARNING = '#A33D28'
 
 
+DIVIDER = '#BFBFBF'  # the thin line after a part, as Word draws it
+
+
 SAMPLES = 'amostras'
 
 
@@ -74,6 +77,15 @@ class DocPreview:
         self.text.configure(state='disabled')
         self.tags: dict[tuple[Any, ...], str] = {}
         self.paragraphs: list[Paragraph] = []
+        self.rules: list[tk.Frame] = []  # the thin lines after parts, as wide as the page
+        self.text.bind('<Configure>', lambda e: self.fit_rules(e.width), add='+')
+
+    def fit_rules(self, width: int | None = None) -> None:
+        """Every thin line as wide as the writing on the page."""
+        width = (width or self.text.winfo_width()) - 2 * self.app.px(22) - self.app.px(4)
+        for rule in self.rules:
+            if int(rule.cget('width')) != max(1, width):
+                rule.configure(width=max(1, width))
 
     def tag_for(self, style: dict[str, Any], role: str) -> str:
         """The text tag for one paragraph look (made once, then reused)."""
@@ -115,9 +127,19 @@ class DocPreview:
         top = t.yview()[0]
         t.configure(state='normal')
         t.delete('1.0', 'end')
+        for rule in self.rules:
+            rule.destroy()
+        self.rules = []
         t.tag_configure('link', foreground=LINK, underline=True)
         number, counting = 0, None
         for i, p in enumerate(paragraphs):
+            if p.role == 'divider':
+                rule = tk.Frame(t, height=max(1, self.app.px(1)), bg=DIVIDER, width=1, borderwidth=0)
+                t.window_create('end', window=rule, pady=self.app.px(3))
+                self.rules.append(rule)
+                if i < len(paragraphs) - 1:
+                    t.insert('end', '\n')
+                continue
             tag = self.tag_for(p.style, p.role)
             tags = (tag, tag + 'bg') if p.style['highlight'] and p.text else (tag,)
             prefix = ''
@@ -139,6 +161,8 @@ class DocPreview:
                 t.insert('end', '\n', (tag,))
         t.configure(state='disabled')
         t.yview_moveto(top)
+        if self.rules:
+            self.fit_rules()
 
     def plain_text(self) -> str:
         """The preview as plain text (for tests and copying)."""

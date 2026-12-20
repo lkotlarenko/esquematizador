@@ -11,7 +11,6 @@ from typing import Any
 from receitas.documents.casing import CASES, close_tag, open_tag
 from receitas.documents.templates import (
     ALIGNMENTS,
-    COLORS,
     FONTS,
     HIGHLIGHTS,
     KINDS,
@@ -29,6 +28,7 @@ from receitas.ui.rowlist import RowList
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.steady import SteadyText, fixed_width, on_width
 from receitas.ui.templates.base import EditorBase
+from receitas.ui.templates.swatches import ColorSwatches
 from receitas.ui.templates.variables import VariablesWindow
 from receitas.ui.theme import bind_shortcut
 
@@ -188,6 +188,8 @@ class EditorLayout(EditorBase):
             for page in (self.left, self.text_page, self.look_page):
                 page.restyle()
             self.section_list.restyle()
+            if getattr(self, 'swatches', None) is not None:
+                self.swatches.restyle()
             self.show_section()
         if getattr(self, 'tutorial', None) is not None:
             self.tutorial.restyle()
@@ -292,9 +294,13 @@ class EditorLayout(EditorBase):
         )
         self.remove_button.grid(row=0, column=1, sticky='ew', padx=(px(3), 0))
         self.rename_part_button = ttk.Button(
-            actions, text='Renomear parte…', style='CardChip.TButton', command=self.rename_section
+            actions, text='Renomear…', style='CardChip.TButton', command=self.rename_section
         )
-        self.rename_part_button.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(px(6), 0))
+        self.rename_part_button.grid(row=1, column=0, sticky='ew', padx=(0, px(3)), pady=(px(6), 0))
+        self.copy_part_button = ttk.Button(
+            actions, text='Duplicar parte', style='CardChip.TButton', command=self.duplicate_section
+        )
+        self.copy_part_button.grid(row=1, column=1, sticky='ew', padx=(px(3), 0), pady=(px(6), 0))
         self.section_list.bind('<<RowActivate>>', lambda e: self.rename_section(), add='+')
         self.add_menu = tk.Menu(self.window, tearoff=False)
         for kind, (label, _, _) in KINDS.items():
@@ -472,10 +478,15 @@ class EditorLayout(EditorBase):
         )
         look_note.pack(anchor='w', pady=(0, px(8)))
         self.wrapping.append((look_note, px(36)))
-        grid = ttk.Frame(look, style='Surface.TFrame')
-        grid.pack(fill='x')
-        grid.columnconfigure(0, weight=1, uniform='look')
-        grid.columnconfigure(1, weight=1, uniform='look')
+
+        def grid_frame() -> ttk.Frame:
+            frame = ttk.Frame(look, style='Surface.TFrame')
+            frame.pack(fill='x')
+            frame.columnconfigure(0, weight=1, uniform='look')
+            frame.columnconfigure(1, weight=1, uniform='look')
+            return frame
+
+        grid = grid_frame()
 
         def combo(row: int, col: int, key: str, label: str, choices: Any) -> None:
             cell = ttk.Frame(grid, style='Surface.TFrame')
@@ -496,12 +507,16 @@ class EditorLayout(EditorBase):
 
         combo(0, 0, 'font', 'Letra', FONTS)
         combo(0, 1, 'size', 'Tamanho', SIZES)
-        combo(1, 0, 'color', 'Cor das letras', COLORS)
-        combo(1, 1, 'highlight', 'Fundo das letras', HIGHLIGHTS)
-        combo(2, 0, 'align', 'Alinhamento', ALIGNMENTS)
-        combo(2, 1, 'space_after', 'Espaço entre linhas', SPACING)
-        combo(3, 0, 'list', 'Lista', LISTS)
-        combo(3, 1, 'case', 'Letras', CASES)
+        # The colors as squares to click (with their names), plus "Outra cor…" for any color.
+        self.swatches = ColorSwatches(look, self.app, on_pick=lambda _value: self.style_changed())
+        self.swatches.frame.pack(fill='x', pady=(0, px(10)))
+        self.wrapping.append((self.swatches.warning_label, px(36)))
+        grid = grid_frame()
+        combo(0, 0, 'highlight', 'Fundo das letras', HIGHLIGHTS)
+        combo(0, 1, 'align', 'Alinhamento', ALIGNMENTS)
+        combo(1, 0, 'space_after', 'Espaço entre linhas', SPACING)
+        combo(1, 1, 'list', 'Lista', LISTS)
+        combo(2, 0, 'case', 'Letras', CASES)
         marks = ttk.Frame(look, style='Surface.TFrame')
         marks.pack(fill='x', pady=(px(2), 0))
         for key, label in (('bold', 'Negrito'), ('italic', 'Itálico'), ('underline', 'Sublinhado')):
@@ -522,6 +537,17 @@ class EditorLayout(EditorBase):
         )
         b.pack(anchor='w', pady=(px(8), 0))
         self.look_vars['blank_after'] = (var, None, None)
+        self.style_widgets.append(b)
+        var = tk.BooleanVar(master=self.window)
+        b = ttk.Checkbutton(
+            look,
+            text='  Linha fina depois desta parte',
+            variable=var,
+            style='CardSwitch.TCheckbutton',
+            command=self.style_changed,
+        )
+        b.pack(anchor='w', pady=(px(6), 0))
+        self.look_vars['divider'] = (var, None, None)
         self.style_widgets.append(b)
 
         ttk.Label(look, text='No modelo inteiro', style='CardTitle.TLabel').pack(

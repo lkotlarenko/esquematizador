@@ -440,7 +440,7 @@ class Validation(unittest.TestCase):
 
     def test_unknown_values_fall_back(self):
         data = custom()
-        data['sections'][0]['style'].update(font='Comic Sans', color='FF00FF', align='diagonal', bold='sim')
+        data['sections'][0]['style'].update(font='Comic Sans', color='rosa', align='diagonal', bold='sim')
         data['sections'][0]['kind'] = 'misterio'
         cleaned = clean_template(data)
         style = cleaned['sections'][0]['style']

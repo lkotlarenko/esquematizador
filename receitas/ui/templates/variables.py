@@ -15,7 +15,7 @@ from tkinter import ttk
 from typing import Any
 
 from receitas.documents.formatting import options as brand_options
-from receitas.documents.template import SAMPLE_RECIPE, pieces_for, values_for
+from receitas.documents.template import SAMPLE_RECIPE, newer_values, pieces_for, values_for
 from receitas.documents.templates import WILDCARD_NAMES, TemplateLibrary, is_builtin
 from receitas.documents.variables import (
     MAX_OPTIONS,
@@ -24,6 +24,8 @@ from receitas.documents.variables import (
     VariableError,
     VariableLibrary,
     check_name,
+    copy_name,
+    fallbacks,
     nesting_notes,
     rename_in_text,
     usable,
@@ -206,6 +208,10 @@ class VariablesWindow:
             head, text='Renomear', style='Card.TButton', command=self.rename, width=0
         )
         self.rename_button.pack(side='right', padx=(0, px(4)))
+        self.copy_button = ttk.Button(
+            head, text='Duplicar', style='Card.TButton', command=self.duplicate, width=0
+        )
+        self.copy_button.pack(side='right', padx=(0, px(4)))
         # Left: the options, one row each, and how one is chosen.
         options = ttk.Frame(right, style='Surface.TFrame')
         options.grid(row=1, column=0, sticky='nsew', padx=(0, px(16)))
@@ -253,6 +259,25 @@ class VariablesWindow:
             ttk.Radiobutton(modes, text=label, variable=self.mode, value=key, style='Card.TRadiobutton').pack(
                 anchor='w', pady=px(1)
             )
+        # What to write when the chosen option turns out empty (for example, it uses {perfil} and
+        # there is no profile): optional; without it, the line is left out as before.
+        empty = ttk.Frame(options, style='Surface.TFrame')
+        empty.grid(row=5, column=0, sticky='ew', pady=(px(12), 0))
+        ttk.Label(empty, text='Se ficar em branco, escrever (opcional):', style='CardSmall.TLabel').pack(
+            anchor='w'
+        )
+        self.fallback = tk.StringVar(master=w)
+        self.fallback_entry = ttk.Entry(empty, textvariable=self.fallback)
+        self.fallback_entry.pack(fill='x', pady=(px(4), 0))
+        self.fallback.trace_add('write', lambda *_: self.update_example())
+        fallback_hint = ttk.Label(
+            empty,
+            text='Sem isso, a linha com a variável fica de fora do documento quando ela fica vazia.',
+            style='CardSmall.TLabel',
+            justify='left',
+        )
+        fallback_hint.pack(anchor='w', fill='x', pady=(px(2), 0))
+        on_width(empty, lambda width: fallback_hint.configure(wraplength=max(px(160), width - px(8))))
         # Right: words to click (no names to remember) and how the option turns out.
         words = ttk.Frame(right, style='Surface.TFrame')
         words.grid(row=1, column=1, sticky='nsew')
@@ -275,6 +300,10 @@ class VariablesWindow:
         )
         example_box.pack(fill='x')
         self.example_label = example_box.label
+        self.test_button = ttk.Button(
+            words, text='Testar: próximas 3 receitas', style='CardChip.TButton', command=self.test
+        )
+        self.test_button.grid(row=3, column=0, sticky='w', pady=(px(8), 0))
         on_width(preview, lambda width: self.example_label.configure(wraplength=max(px(120), width - px(24))))
         w.bind('<Escape>', lambda e: self.close())
         w.protocol('WM_DELETE_WINDOW', self.close)
@@ -312,15 +341,25 @@ class VariablesWindow:
         var = self.variables[index] if index is not None and index < len(self.variables) else None
         has = var is not None
         state = 'normal' if has else 'disabled'
-        for button in (self.save_button, self.rename_button, self.delete_button, self.add_button):
+        for button in (
+            self.save_button,
+            self.rename_button,
+            self.copy_button,
+            self.delete_button,
+            self.add_button,
+            self.test_button,
+        ):
             button.configure(state=state)
+        self.fallback_entry.configure(state=state)
         if var is not None:
             self.name_text.set('{' + var['name'] + '}')
             self.set_options(var['options'] or [''])
             self.mode.set(var['mode'])
+            self.fallback.set(var.get('fallback', ''))
         else:
             self.name_text.set('Nenhuma variável ainda')
             self.set_options([])
+            self.fallback.set('')
             self.status.set('Clique em "+ Nova variável" para criar a primeira.')
         self.build_chips()
         self.update_example()
@@ -444,22 +483,56 @@ class VariablesWindow:
         if not text:
             self.example.set('Escreva uma opção para ver o exemplo.')
             return
-        name = '{' + self.variables[self.index]['name'] + '}'
-        settings = self.app.settings
-        values = {
-            **self.library.sample(),
-            **values_for(SAMPLE_RECIPE, self.app.iso, settings.get('author', ''), brand_options(settings)),
-            name: text,
-        }
-        pieces = pieces_for(name, values, brand_options(settings)['social_handle'].strip())
+        var = self.variables[self.index]
+        name = '{' + var['name'] + '}'
+        values = self.example_values()
+        values[name] = text
+        values.update(fallbacks([dict(var, fallback=self.fallback.get().strip())]))
+        pieces = pieces_for(name, values, brand_options(self.app.settings)['social_handle'].strip())
         self.example.set(''.join(t for t, _ in pieces) or '(fica em branco)')
+
+    def example_values(self) -> dict[str, str]:
+        """Everything an example needs: her variables, the sample recipe and today's words."""
+        settings = self.app.settings
+        values: dict[str, str] = newer_values(SAMPLE_RECIPE, self.app.iso)
+        values.update(self.library.sample())  # a variable of hers named like a new word wins
+        values.update(fallbacks(self.variables))
+        values.update(
+            values_for(SAMPLE_RECIPE, self.app.iso, settings.get('author', ''), brand_options(settings))
+        )
+        return values
+
+    def test(self) -> None:
+        """Testar: what the next three recipes would get (as written now, saved or not)."""
+        if self.index is None or self.index >= len(self.variables):
+            return
+        var = dict(
+            self.variables[self.index],
+            options=self.options_now(),
+            mode=self.mode.get(),
+            fallback=self.fallback.get().strip(),
+        )
+        values = self.example_values()
+        handle = brand_options(self.app.settings)['social_handle'].strip()
+        name = '{' + var['name'] + '}'
+        lines = []
+        for n, option in enumerate(self.library.upcoming(var), 1):
+            values[name] = option
+            values.update(fallbacks([var]))
+            text = ''.join(t for t, _ in pieces_for(name, values, handle)) or '(fica em branco: a linha sai)'
+            lines.append(f'{n}ª receita: {text}')
+        self.example.set('\n'.join(lines))
 
     def dirty(self) -> bool:
         """True when the form differs from what is saved."""
         if self.index is None or self.index >= len(self.variables):
             return False
         var = self.variables[self.index]
-        return self.options_now() != usable(var['options']) or self.mode.get() != var['mode']
+        return (
+            self.options_now() != usable(var['options'])
+            or self.mode.get() != var['mode']
+            or self.fallback.get().strip() != var.get('fallback', '')
+        )
 
     # --- actions ----------------------------------------------------------------------
     def ask_name(self, title: str, initial: str = '') -> str | None:
@@ -537,8 +610,30 @@ class VariablesWindow:
         var = self.variables[self.index]
         var['options'] = self.options_now()
         var['mode'] = self.mode.get()
+        if self.fallback.get().strip():
+            var['fallback'] = self.fallback.get().strip()
+        else:
+            var.pop('fallback', None)
         if self.write(f'{{{var["name"]}}} guardada ✓'):
             self.fill_list(self.index)
+
+    def duplicate(self) -> None:
+        """Duplicar: a copy with the same options, right below, ready to change."""
+        if self.index is None:
+            return
+        if len(self.variables) >= MAX_VARIABLES:
+            self.status.set(f'Dá para ter até {MAX_VARIABLES} variáveis.')
+            return
+        if self.dirty():
+            self.save()
+        source = self.variables[self.index]
+        name = copy_name(source['name'], [v['name'] for v in self.variables])
+        copy_of = {**source, 'name': name, 'options': list(source['options'])}
+        self.variables.insert(self.index + 1, copy_of)
+        if self.write(f'Cópia criada: {{{name}}}. Mude as opções ou o nome quando quiser.'):
+            self.fill_list(self.index + 1)
+        else:
+            self.variables.pop(self.index + 1)
 
     def rename(self) -> None:
         """Renomear: also in every template of hers that used the old name."""

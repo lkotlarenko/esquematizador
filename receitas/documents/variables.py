@@ -59,6 +59,11 @@ RESERVED = (
     'perfil',
     'divulgacao',
 )
+#: Built-in words added in 3.23 ({dia_semana}…): new variables can't use these names, but a
+#: variable of hers made before keeps working (and wins over the built-in word).
+NEWER_WORDS = ('dia_semana', 'mes', 'ano', 'total_ingredientes')
+#: Where a variable's "Se ficar em branco" text travels inside a document's values.
+FALLBACK = '|se_vazia'
 TOKEN = re.compile(r'\{([a-z][a-z0-9_]{0,29})\}')  # 30 = MAX_NAME
 
 Variable = dict[str, Any]
@@ -81,7 +86,7 @@ def check_name(text: str, taken: list[str] | tuple[str, ...] = ()) -> str:
     name = make_name(text)
     if not name:
         raise VariableError('Escreva um nome com pelo menos uma letra, por exemplo: intro.')
-    if name in RESERVED:
+    if name in RESERVED or name in NEWER_WORDS:
         raise VariableError(f'{{{name}}} já é uma das palavras mágicas do programa. Escolha outro nome.')
     if tag_mode(name):
         raise VariableError(
@@ -104,7 +109,11 @@ def clean_variable(data: Any) -> Variable | None:
         options = []
     options = [str(o)[:MAX_TEXT] for o in options if isinstance(o, str)][:MAX_OPTIONS]
     mode = data.get('mode') if data.get('mode') in MODE_KEYS else 'bag'
-    return {'name': name, 'options': options, 'mode': mode}
+    var: Variable = {'name': name, 'options': options, 'mode': mode}
+    fallback = data.get('fallback')
+    if isinstance(fallback, str) and fallback.strip():
+        var['fallback'] = fallback.strip()[:MAX_TEXT]  # "Se ficar em branco" (3.23); absent: none
+    return var
 
 
 def clean_variables(data: Any) -> list[Variable]:
@@ -217,6 +226,7 @@ class VariableLibrary:
         for var in variables:
             value, state[var['name']] = pick(var, state.get(var['name']), rng)
             values['{' + var['name'] + '}'] = value
+            values.update(fallbacks([var]))
         state = {k: v for k, v in state.items() if k in {var['name'] for var in variables}}
         return {**self._retired_values(), **values}, state
 
@@ -234,16 +244,43 @@ class VariableLibrary:
         return values
 
     def _retired_values(self) -> dict[str, str]:
-        return {'{' + n + '}': '' for n in self.retired()}
+        # A retired name that is now a built-in word ({mes}…) shows the built-in word again.
+        return {'{' + n + '}': '' for n in self.retired() if n not in NEWER_WORDS}
 
     def sample(self, rng: random.Random | None = None) -> dict[str, str]:
         """Values for a preview: any option of each variable; nothing is remembered."""
         rng = rng or random.Random()
         values = {}
-        for var in self.load():
+        variables = self.load()
+        for var in variables:
             options = usable(var['options'])
             values['{' + var['name'] + '}'] = rng.choice(options) if options else ''
-        return {**self._retired_values(), **values}
+        return {**self._retired_values(), **values, **fallbacks(variables)}
+
+    def upcoming(self, var: Variable, count: int = 3, rng: random.Random | None = None) -> list[str]:
+        """Testar: what the next ``count`` documents would get, following the way of choosing
+        and where it stands now (nothing is remembered)."""
+        rng = rng or random.Random()
+        state = self._state().get(var['name'])
+        shown = []
+        for _ in range(count):
+            value, state = pick(var, state, rng)
+            shown.append(value or var.get('fallback', ''))
+        return shown
+
+
+def fallbacks(variables: list[Variable]) -> dict[str, str]:
+    """The "Se ficar em branco" texts, as they travel in a document's values."""
+    return {'{' + v['name'] + '}' + FALLBACK: v['fallback'] for v in variables if v.get('fallback')}
+
+
+def copy_name(name: str, taken: list[str]) -> str:
+    """A free name for a copy: ``intro`` → ``intro_copia``, ``intro_copia_2``…"""
+    base = make_name(name)[: MAX_NAME - 9] or 'variavel'
+    candidate, n = base + '_copia', 2
+    while candidate in taken or candidate in RESERVED or candidate in NEWER_WORDS:
+        candidate, n = f'{base}_copia_{n}', n + 1
+    return candidate
 
 
 def tokens_in(text: str) -> list[str]:

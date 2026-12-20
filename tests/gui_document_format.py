@@ -71,7 +71,7 @@ def main():
         e.vars['font'][0].set('Georgia')
         e.vars['size'][0].set('20')
         e.vars['align'][0].set('Centralizado')
-        e.vars['color'][0].set('Vinho')
+        e.swatches.set('7B2D26')  # the "Vinho" square (3.23: colors are squares)
         e.vars['highlight'][0].set('Amarelo-claro')
         e.vars['bold'][0].set(True)
         e.style_changed()
