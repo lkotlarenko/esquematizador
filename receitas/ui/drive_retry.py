@@ -95,6 +95,7 @@ class DriveRetryMixin(AppBase):
             if button.cget('text') != text:
                 button.configure(text=text)
         if wanted and not button.winfo_manager():
-            button.pack(side='right', anchor='n', padx=(self.px(8), 0))
+            # Before the note: the packer gives the button its room first, so it is never cut.
+            button.pack(side='right', anchor='n', padx=(self.px(8), 0), before=self.note_label)
         elif not wanted and button.winfo_manager():
             button.pack_forget()

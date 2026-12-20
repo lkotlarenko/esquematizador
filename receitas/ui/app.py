@@ -378,7 +378,8 @@ class App(
         self.note.set(state.explanation)
         explain = state.kind in ('attention', 'look') and (r.get('error_kind') or r.get('note'))
         if explain and not self.detailsbtn.winfo_manager():
-            self.detailsbtn.pack(side='right', anchor='n', padx=(self.px(8), 0))
+            # Before the note: the packer gives the button its room first, so it is never cut.
+            self.detailsbtn.pack(side='right', anchor='n', padx=(self.px(8), 0), before=self.note_label)
         elif not explain:
             self.detailsbtn.pack_forget()
         self.update_resend(r)

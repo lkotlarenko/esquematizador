@@ -105,6 +105,8 @@ class ContentMixin(AppBase):
         self.note_label = ttk.Label(self.notebox, textvariable=self.note, style='Look.TLabel', justify='left')
         self.note_label.pack(side='left', fill='x', expand=True)
         on_width(self.notebox, lambda width: self.fit_note(width))
+        # And never wider than the room the note really got (fonts differ from computer to computer).
+        self.note_label.bind('<Configure>', self.note_room, add='+')
         self.detailsbtn = ttk.Button(
             self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
         )
@@ -307,6 +309,15 @@ class ContentMixin(AppBase):
         wrap = max(px(160), width - taken - px(32))  # the card's own padding on both sides
         if abs(int(str(self.note_label.cget('wraplength') or 0)) - wrap) > 2:
             self.note_label.configure(wraplength=wrap)
+
+    def note_room(self, event: tk.Event) -> None:
+        """The note got less room than its wrap length (wider letters here): wrap to that room."""
+        room = event.width - self.px(4)
+        try:
+            if room > self.px(80) and int(str(self.note_label.cget('wraplength') or 0)) > room:
+                self.note_label.configure(wraplength=room)
+        except tk.TclError:
+            pass
 
     def text_room(self) -> float:
         """How much taller than usual the text is (1.0 at the usual size, 1.33 at 16)."""
