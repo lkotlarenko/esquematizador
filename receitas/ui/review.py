@@ -11,7 +11,7 @@ from receitas.documents.pdf import save_pdf
 from receitas.documents.template import render
 from receitas.documents.updater import snapshot
 from receitas.documents.variables import VariableLibrary, tokens_in
-from receitas.domain.review import card_state, needs_warning
+from receitas.domain.review import card_state, needs_warning, source_title
 from receitas.domain.text import plural
 from receitas.errors import (
     RETRY,
@@ -277,7 +277,7 @@ class ReviewMixin(AppBase):
         if r:
             evidence = {x['line'] for x in r['evidence']}
             transcript = r.get('source_kind') == 'transcript'
-            self.source_title.set('O que foi falado no vídeo' if transcript else 'Descrição do vídeo')
+            self.source_title.set(source_title(r))
             self.source.insert('1.0', r.get('transcript', '') if transcript else r['description'])
             for i in evidence:
                 self.source.tag_add('evidence', f'{i}.0', f'{i}.end +1c')

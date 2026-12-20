@@ -1,4 +1,8 @@
-"""Video captions (public, Portuguese only), used when a description has no ingredient list."""
+"""Video captions (public, Brazilian Portuguese only), used when a description has no ingredient list.
+
+Only a track YouTube lists *in Portuguese* is ever read: never an English or Spanish one, and never
+one YouTube would machine-translate (those are asked for with ``tlang=`` in their address).
+"""
 
 from threading import Event
 from typing import Any
@@ -27,6 +31,30 @@ class TranscriptUnavailable(Exception):
 
 BLOCKED = 'O YouTube pediu uma pausa e não deixou ler as legendas agora.'
 NO_CAPTIONS = 'Este vídeo não tem legendas em português.'
+#: The tracks that count, best first: Brazilian Portuguese, then Portuguese without a country.
+#: European Portuguese ("pt-PT") is left out on purpose: on a Brazilian channel it is a translation.
+LANGUAGES = ('pt-BR', 'pt')
+
+
+def pick_track(tracks: Any) -> Any:
+    """The Portuguese captions track to read, or None (pure: tested with simple stand-ins).
+
+    Captions written by the channel come before automatic ones; within each, ``pt-BR`` before
+    ``pt``. Anything in another language, or translated by YouTube, is never chosen.
+    """
+    usable = [
+        t
+        for t in tracks
+        if str(getattr(t, 'language_code', '')) in LANGUAGES
+        and 'tlang=' not in str(getattr(t, 'url', '') or '')
+    ]
+
+    def rank(track: Any) -> tuple[bool, int]:
+        return bool(getattr(track, 'is_generated', False)), LANGUAGES.index(track.language_code)
+
+    return min(usable, key=rank) if usable else None
+
+
 AGE = 'Este vídeo tem restrição de idade, e o YouTube não mostra as legendas dele para programas.'
 GONE = 'O vídeo não está disponível (pode ter sido apagado ou ficado privado).'
 REFUSED = 'O YouTube não entregou as legendas agora.'
@@ -82,9 +110,10 @@ def fetch_transcript(video_id: str, cancel: Event | None = None) -> str:
                 raise TranscriptUnavailable(
                     BLOCKED, blocked=True, detail='captions: skipped, ' + YOUTUBE.blocked()
                 )
-            # Prefer Brazilian/Portuguese captions. Do not machine-translate the evidence.
-            tracks = YouTubeTranscriptApi(http_client=session).list(video_id)
-            track = tracks.find_transcript(['pt-BR', 'pt', 'pt-PT'])
+            # Brazilian Portuguese only, never machine-translated (see ``pick_track``).
+            track = pick_track(YouTubeTranscriptApi(http_client=session).list(video_id))
+            if track is None:
+                raise TranscriptUnavailable(NO_CAPTIONS, detail='captions: no pt-BR/pt track')
             captions = track.fetch()
             lines: list[str] = []
             part: list[str] = []

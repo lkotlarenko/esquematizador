@@ -1,8 +1,16 @@
 """Reading one recipe, start to finish, without any window.
 
-    YouTube details ─► first reading of the description ─► (no list?) the channel's own comment
-                    ─► (still no list?) captions / audio
-                    ─► final checks (glossary, casing, order) ─► the row, ready for review
+Four places are looked at, in this order; the first one with a list wins and the rest are skipped::
+
+    1. the video's description          (YouTube's official API, already in hand)
+    2. the channel's own comment        (official API, one request; read by the same AI reading)
+    3. Brazilian Portuguese captions    (never another language, never machine-translated)
+    4. the video's audio → Whisper      (last of all, one video at a time)
+
+Whatever the source, the list then goes through the same finishing steps (``_finish``): the order
+mixed inside each part ("Massa:", "Recheio:" stay put), hidden characters cleaned, and the names
+without measures for ``{ingredientes_linha}``. ``list_source`` remembers which place won, so the
+review panel can say calmly where the list came from.
 
 The window's worker (``ui/workers/search.py``) only runs this in a thread pool and turns the results into
 events for the cards. Everything here is plain Python, so it can be tested without Tk.
@@ -38,6 +46,8 @@ QUEUED = 'Esperando a vez: o serviço lê algumas receitas por minuto…'
 READING = 'Lendo a descrição do vídeo…'
 # Where the channel's own comment starts, inside the text the review panel shows.
 COMMENT_HEADING = '— Comentário do próprio canal —'
+#: The four places a list can come from (``row['list_source']``), in the order they are tried.
+SOURCES = ('description', 'comment', 'captions', 'audio')
 
 Row = dict[str, Any]
 
@@ -142,38 +152,57 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
     return row
 
 
-def _from_comment(row: Row, snippet: dict[str, Any], first: Row, ctx: ReadContext) -> Row:
-    """No list in the description: many channels pin it in a comment of their own.
+def with_comment(description: str, comment: str) -> tuple[str, int]:
+    """The text the review panel shows (description, heading, comment) and how many lines come
+    before the comment's first line (to move the comment's line numbers into that text)."""
+    head = description.rstrip()
+    prefix = (head + '\n\n' if head else '') + COMMENT_HEADING + '\n'
+    return prefix + comment, prefix.count('\n')
 
-    The channel's comment goes under the description (with a heading) and is read the usual
-    way, so the review panel shows exactly which lines the list came from. Comments by anyone
-    else are never read. Anything that goes wrong just leaves the first reading as it was.
+
+def _from_comment(row: Row, snippet: dict[str, Any], first: Row, ctx: ReadContext) -> Row:
+    """Stage 2. No list in the description: many channels pin it in a comment of their own.
+
+    Only the comment is sent to the AI (the description was just read and had no list), through
+    exactly the same reading as a description. The panel then shows the description with the
+    comment under a heading, and the lines the list came from are marked in it. Comments by anyone
+    else are never read. A problem never stops the recipe: the captions are tried next.
     """
     if not ctx.youtube_key:
         return first
     ctx.step(row['id'], 'A descrição não tem a lista. Olhando o comentário do canal…')
     details: list[str] = []
     text = author_comments(row['id'], snippet.get('channelId', ''), ctx.youtube_key, ctx.cancel, details)
-    if not text:
+    if not text.strip():
         return dict(first, listen_detail='; '.join(details)) if details else first
-    description = row['description'].rstrip()
-    combined = (description + '\n\n' if description else '') + COMMENT_HEADING + '\n' + text
     try:
-        found = extract(dict(row, description=combined), ctx.settings, ctx.groq_key)
+        found = extract(dict(row, description=text), ctx.settings, ctx.groq_key)
     except Cancelled:
         raise
     except ServiceError as exc:
         ctx.report(exc, 'comentário do canal')
-        return first
+        details.append(f'comment reading: {exc.kind}')
+        return dict(first, listen_detail='; '.join(details))
     if not found.get('ingredients', '').strip():
-        return first
+        return dict(first, listen_detail='; '.join(details)) if details else first
+    combined, offset = with_comment(row['description'], text)
     row['description'] = combined
     note = 'A lista veio de um comentário do próprio canal. Confira os ingredientes.'
     return dict(
         found,
+        evidence=[dict(e, line=e['line'] + offset) for e in found.get('evidence', [])],
+        list_source='comment',
         issues=sorted(set(found.get('issues', []) + ['author_comment'])),
         note=' | '.join(filter(None, [note, found.get('note', '')])),
     )
+
+
+def _finish(row: Row, result: Row, settings: dict[str, Any]) -> Row:
+    """The same last step for a list from any of the four places: the order mixed inside each
+    part, against the very text the list was read from (the names and the cleaning follow)."""
+    spoken = result.get('source_kind') == 'transcript'
+    source = result.get('transcript') if spoken else row['description']
+    return finish_list(result, settings, source or '')
 
 
 def _names(row: Row, ctx: ReadContext) -> None:
@@ -196,6 +225,7 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
         description=snippet.get('description', ''),
         video_title=snippet.get('title', ''),
         source_kind='description',
+        list_source='',
         transcript='',
         issues=[],
         error_kind='',
@@ -205,11 +235,14 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
     if not row['name']:
         row['name'] = row['video_title']
     settings = ctx.settings
+    # Stage 1: the description.
     result = extract(row, settings, ctx.groq_key)
-    if not result.get('ingredients', '').strip() and settings.get('author_comment', True):
-        result = _from_comment(row, snippet, result, ctx)
-    row['audio_offer'] = bool(ctx.ask_later and not result.get('ingredients', '').strip())
+    if result.get('ingredients', '').strip():
+        result['list_source'] = 'description'
+    elif settings.get('author_comment', True):
+        result = _from_comment(row, snippet, result, ctx)  # stage 2
     video_id = row['id']
+    # Stages 3 and 4 (each only when everything before it had no list).
     result = listen.fallback(
         dict(row, duration=snippet.get('duration', '')),
         result,
@@ -222,8 +255,9 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
     )
     for kind in result.pop('listen_problems', []):
         ctx.notice(kind)
-    source = result.get('transcript') if result.get('source_kind') == 'transcript' else row['description']
-    result = finish_list(result, settings, source or '')
+    # Audio is offered once only when no place had the list (not even the captions).
+    row['audio_offer'] = bool(ctx.ask_later and not result.get('ingredients', '').strip())
+    result = _finish(row, result, settings)
     if not result['ingredients'] and previous.get('ingredients'):
         raise ServiceError(
             'bad_response',
@@ -231,6 +265,8 @@ def _read(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext, previous: 
             message='A nova busca não achou ingredientes, então mantive a lista anterior.',
         )
     row.update(result)
+    if not row['ingredients'].strip():
+        row['list_source'] = ''
     clean_recipe(row)  # nothing invisible from the video or the AI reaches the review or the document
     row['metrics'] = metrics_for(row, time.monotonic() - started)
     if not row['channel'] or not row['name']:

@@ -174,6 +174,7 @@ def parse_email(text: str) -> tuple[Any, ...]:
                     'export_warning': False,
                     'extraction_status': 'pending',
                     'source_kind': 'description',
+                    'list_source': '',
                     'transcript': '',
                     'issues': [],
                     'document_dirty': False,

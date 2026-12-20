@@ -1,10 +1,10 @@
-"""When a description has no ingredient list: read the captions and listen to the video.
+"""When neither the description nor the channel's comment has a list: captions, then the audio.
 
-Flow (each step can fail without stopping the recipe)::
+Flow (each stage can fail without stopping the recipe; the first one with a list wins)::
 
-    captions (YouTube)  ─┐
-                          ├─► numbered "fala"/"legenda" lines ─► budget ─► first reading ─► Qwen check
-    audio → Whisper     ─┘
+    stage 3: Brazilian Portuguese captions ─► numbered "legenda" lines ─┐
+                       (no list?)                                        ├─► budget ─► first reading ─► check
+    stage 4: audio → Whisper ──────────────► numbered "fala" lines ─────┘
 
 The audio is the smallest audio-only stream YouTube offers (no conversion, no ffmpeg), sent to
 Groq's Whisper and deleted right after. Only one recipe listens at a time, so a long video never
@@ -18,7 +18,6 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
 from typing import TYPE_CHECKING, Any
@@ -26,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 from receitas.domain.sanitize import clean_line
 from receitas.domain.spoken import budget_sources
 from receitas.errors import AppError
-from receitas.services.http import Cancelled, ServiceError, carry, request
+from receitas.services.http import Cancelled, ServiceError, request
 from receitas.services.pace import YOUTUBE
 
 if TYPE_CHECKING:
@@ -412,11 +411,12 @@ def fallback(
     cancel: Event | None = None,
     audio: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
-    """The list from captions and/or the video's audio when the description had none.
+    """Stages 3 and 4 of a recipe, one after the other, when the description and the channel's
+    comment had no list: the video's Brazilian Portuguese captions, then (only if those had no
+    list) the video's audio. The first stage that finds a list wins; the next is never asked.
 
     ``audio`` replaces download+Whisper in tests; ``step(text)`` shows progress in the app.
     """
-    from receitas.services import groq
     from receitas.services.transcript import TranscriptUnavailable
 
     if initial.get('ingredients', '').strip() or not settings.get('transcript_fallback', True) or not key:
@@ -432,78 +432,117 @@ def fallback(
     minutes = duration_minutes(recipe.get('duration', ''))
     if listen and minutes is not None and minutes > MAX_MINUTES:
         listen = False
-        notes.append(
-            f'O vídeo tem mais de {MAX_MINUTES} minutos, então não ouvi o áudio; usei só as legendas.'
-        )
+        notes.append(f'O vídeo tem mais de {MAX_MINUTES} minutos, então não ouvi o áudio.')
+    read_text: list[dict[str, Any]] = []  # the last words read without a list (shown for review)
 
-    def get_captions() -> dict[int, str]:
-        try:
-            return caption_lines(recipe['id'], cancel)
-        except TranscriptUnavailable as exc:
-            notes.append(str(exc))
-            if getattr(exc, 'detail', ''):
-                details.append(exc.detail)
-            if getattr(exc, 'blocked', False):
-                problems.append('youtube_blocked')
-            return {}
+    def heard(sources: dict[str, dict[int, str]]) -> dict[str, Any] | None:
+        result = _read_spoken(recipe, sources, settings, key, step, notes)
+        if result is None:
+            return None
+        if result['evidence']:
+            return result
+        read_text.append(result)
+        return None
 
-    def get_audio() -> dict[int, str]:
-        if audio is not None:
-            return audio(recipe)
-        with AUDIO_LANE:
-            path = None
-            try:
-                assert components is not None and home is not None  # listening needs both
-                step('Baixando o áudio do vídeo…')
-                path = download_with_repair(
-                    recipe['id'],
-                    components,
-                    Path(home) / TEMP,
-                    cancel,
-                    progress_steps(step),
-                    step,
-                )
-                step('Escrevendo o que foi falado…')
-                return transcribe(path, key, cancel)
-            finally:
-                if path is not None:
-                    Path(path).unlink(missing_ok=True)
-
-    step(
-        'A descrição não tem a lista. Procurando nas legendas…'
-        if not listen
-        else 'Ouvindo o vídeo (pode levar um minutinho)…'
-    )
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        # Both helpers share this recipe's waiting notice and patience (http.carry).
-        captions_job = pool.submit(carry(get_captions))
-        audio_job = pool.submit(carry(get_audio)) if listen else None
-        legenda = captions_job.result()
-        fala = {}
-        if audio_job is not None:
-            try:
-                fala = audio_job.result()
-            except Cancelled:
-                raise
-            except (AppError, OSError) as exc:
-                said = str(exc) if isinstance(exc, AppError) else 'Não consegui ouvir o vídeo.'
-                notes.append(said + (' Usei só as legendas.' if legenda else ''))
-                details.append(exc.detail if isinstance(exc, AppError) else f'audio: {type(exc).__name__}')
-                if isinstance(exc, AppError) and (
-                    exc.kind.startswith('components_') or exc.kind == 'youtube_blocked'
-                ):
-                    problems.append(exc.kind)  # the app explains these once per search
+    # Stage 3: captions, only a real Brazilian Portuguese track (services/transcript.py).
+    step('A descrição não tem a lista. Procurando nas legendas em português…')
+    try:
+        legenda = caption_lines(recipe['id'], cancel)
+    except TranscriptUnavailable as exc:
+        legenda = {}
+        notes.append(str(exc))
+        if getattr(exc, 'detail', ''):
+            details.append(exc.detail)
+        if getattr(exc, 'blocked', False):
+            problems.append('youtube_blocked')
     if cancel is not None and cancel.is_set():
         raise Cancelled()
-    sources = {name: lines for name, lines in (('fala', fala), ('legenda', legenda)) if lines}
-    if not sources:
-        return _blocked_or_not(flagged(initial, *notes), problems, details)
+    found = heard({'legenda': legenda}) if legenda else None
+    if found is not None:
+        return _finished(found, 'captions', notes, problems, details)
+    if legenda and listen:
+        notes.append('As legendas não falavam dos ingredientes, então ouvi o vídeo.')
+
+    # Stage 4: the audio, last of all (one video at a time, politely: ``AUDIO_LANE``).
+    if listen:
+        step('Ouvindo o vídeo (pode levar um minutinho)…')
+        try:
+            fala = (
+                audio(recipe) if audio is not None else _listen(recipe, key, components, home, cancel, step)
+            )
+        except Cancelled:
+            raise
+        except (AppError, OSError) as exc:
+            fala = {}
+            notes.append(str(exc) if isinstance(exc, AppError) else 'Não consegui ouvir o vídeo.')
+            details.append(exc.detail if isinstance(exc, AppError) else f'audio: {type(exc).__name__}')
+            if isinstance(exc, AppError) and (
+                exc.kind.startswith('components_') or exc.kind == 'youtube_blocked'
+            ):
+                problems.append(exc.kind)  # the app explains these once per search
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        found = heard({'fala': fala}) if fala else None
+        if found is not None:
+            return _finished(found, 'audio', notes, problems, details)
+    if read_text:
+        # Words were read but held no list: the panel shows them, so she can write it herself.
+        last = read_text[-1]
+        return _blocked_or_not(
+            dict(last, note=' | '.join(filter(None, notes + [last.get('note', '')]))), problems, details
+        )
+    return _blocked_or_not(flagged(initial, *notes), problems, details)
+
+
+def _listen(
+    recipe: dict[str, Any],
+    key: str,
+    components: Components | None,
+    home: Path | None,
+    cancel: Event | None,
+    step: Callable[..., Any],
+) -> dict[int, str]:
+    """Download the audio (serialized: ``AUDIO_LANE``), transcribe it with Whisper, delete it."""
+    with AUDIO_LANE:
+        path = None
+        try:
+            assert components is not None and home is not None  # listening needs both
+            step('Baixando o áudio do vídeo…')
+            path = download_with_repair(
+                recipe['id'], components, Path(home) / TEMP, cancel, progress_steps(step), step
+            )
+            step('Escrevendo o que foi falado…')
+            return transcribe(path, key, cancel)
+        finally:
+            if path is not None:
+                Path(path).unlink(missing_ok=True)
+
+
+# Where the list came from, for the note on the card (the review panel says it too).
+SPOKEN_FROM = {'legenda': 'das legendas do vídeo', 'fala': 'do áudio do vídeo'}
+
+
+def _read_spoken(
+    recipe: dict[str, Any],
+    sources: dict[str, dict[int, str]],
+    settings: dict[str, Any],
+    key: str,
+    step: Callable[..., Any],
+    notes: list[str],
+) -> dict[str, Any] | None:
+    """One spoken source through the same reading as always (first reading, then the check).
+
+    Returns the reading (its list may be empty), or None when it couldn't be read; the reason is
+    added to ``notes``. Never raises for a service problem: the next stage may still find the list.
+    """
+    from receitas.services import groq
+
     sources, trimmed, fits = budget_sources(sources)
     if not fits:
-        return flagged(
-            initial, 'O vídeo é longo demais para ler inteiro. Confira os ingredientes no vídeo.', *notes
-        )
-    step('Comparando a fala com as legendas…' if len(sources) == 2 else 'Lendo o que foi falado…')
+        notes.append('O vídeo é longo demais para ler inteiro.')
+        return None
+    name = next(iter(sources))
+    step('Lendo as legendas…' if name == 'legenda' else 'Lendo o que foi falado…')
     try:
         first = groq.spoken_select(recipe, sources, settings, key)
         result = first
@@ -523,34 +562,39 @@ def fallback(
     except Cancelled:
         raise
     except ServiceError as exc:
-        return flagged(initial, 'A leitura do que foi falado falhou: ' + str(exc), *notes)
+        notes.append('A leitura do que foi falado falhou: ' + str(exc))
+        return None
     text, where = display_text(sources)
     evidence = [
         dict(e, line=where.get((e['source'], e['line']), 0), source_line=e['line'])
         for e in result['evidence']
     ]
-    used = ' e '.join(
-        {'fala': 'no que foi dito no vídeo', 'legenda': 'na legenda'}[name]
-        for name in ('fala', 'legenda')
-        if name in sources
-    )
-    if result['evidence']:
-        notes.insert(0, f'Lista tirada {used}. Confira todos os ingredientes e quantidades.')
+    extra = []
+    if evidence:
+        extra.append(f'Lista tirada {SPOKEN_FROM[name]}. Confira todos os ingredientes e quantidades.')
     if trimmed:
-        notes.append('O vídeo é longo: li só os trechos que falam de ingredientes.')
-    result.pop('errors', None)
-    if result['evidence']:
-        # The recipe has its list: a pause YouTube asked for on the other source is only a note.
-        problems = [p for p in problems if p != 'youtube_blocked']
-    blocked = ['youtube_blocked'] if 'youtube_blocked' in problems else []
+        extra.append('O vídeo é longo: li só os trechos que falam de ingredientes.')
+    result = {k: v for k, v in result.items() if k != 'errors'}
     return dict(
         result,
-        listen_problems=sorted(set(problems)),
-        listen_detail='; '.join(details),
         evidence=evidence,
         status='review',
         source_kind='transcript',
         transcript=text,
-        issues=sorted(set(result.get('issues', []) + ['transcript'] + blocked)),
-        note=' | '.join(filter(None, notes + [result.get('note', '')])),
+        issues=sorted(set(result.get('issues', []) + ['transcript'])),
+        note=' | '.join(filter(None, extra + [result.get('note', '')])),
+    )
+
+
+def _finished(
+    result: dict[str, Any], source: str, notes: list[str], problems: list[str], details: list[str]
+) -> dict[str, Any]:
+    """A stage found the list: say where it came from; a pause YouTube asked for is only a note now."""
+    kept = [n for n in notes if n not in (result.get('note') or '')]
+    return dict(
+        result,
+        list_source=source,
+        listen_problems=sorted({p for p in problems if p != 'youtube_blocked'}),
+        listen_detail='; '.join(details),
+        note=' | '.join(filter(None, [result.get('note', ''), *kept])),
     )

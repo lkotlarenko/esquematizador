@@ -8,6 +8,47 @@ from typing import Any
 from receitas.domain.earlier import active, notice, waiting
 from receitas.errors import describe
 
+#: Where a list came from, as the review panel says it ("A lista veio …").
+SOURCE_TEXT = {
+    'description': 'da descrição do vídeo',
+    'comment': 'de um comentário do próprio canal',
+    'captions': 'das legendas do vídeo',
+    'audio': 'do áudio do vídeo',
+}
+#: The title over the text beside the list in the review panel.
+SOURCE_TITLES = {
+    'description': 'Descrição do vídeo',
+    'comment': 'Descrição e comentário do canal',
+    'captions': 'Legendas do vídeo',
+    'audio': 'O que foi falado no vídeo',
+}
+
+
+def list_source(recipe: dict[str, Any]) -> str:
+    """Which of the four places the list came from ('' while there is no list).
+
+    Saved by 3.23 and later; for older recipes it is worked out from what they kept."""
+    saved = recipe.get('list_source')
+    if saved in SOURCE_TEXT:
+        return str(saved)
+    if not str(recipe.get('ingredients', '')).strip():
+        return ''
+    if recipe.get('source_kind') == 'transcript':
+        return 'captions' if str(recipe.get('transcript', '')).startswith('— Legenda') else 'audio'
+    if 'author_comment' in recipe.get('issues', []):
+        return 'comment'
+    return 'description'
+
+
+def source_title(recipe: dict[str, Any]) -> str:
+    """The title over the source text in the review panel."""
+    if recipe.get('source_kind') == 'transcript':
+        where = list_source(recipe) or (
+            'captions' if str(recipe.get('transcript', '')).startswith('— Legenda') else 'audio'
+        )
+        return SOURCE_TITLES[where if where in ('captions', 'audio') else 'audio']
+    return SOURCE_TITLES['comment' if list_source(recipe) == 'comment' else 'description']
+
 
 def needs_warning(recipe: dict[str, Any]) -> bool:
     """Only human approval or a complete source-grounded extraction clears the draft flag."""
@@ -114,8 +155,10 @@ def card_state(row: dict[str, Any], working: bool = False) -> CardState:
             ATTENTION, 'Não achei a lista de ingredientes na descrição. Abra o vídeo e escreva a lista.'
         )
     if row.get('source_kind') == 'transcript':
-        return CardState(LOOK, 'A lista veio do que foi falado no vídeo. Confira nomes e quantidades.')
-    if 'author_comment' in issues and not row.get('file'):
+        return CardState(
+            LOOK, f'A lista veio {SOURCE_TEXT[list_source(row) or "audio"]}. Confira nomes e quantidades.'
+        )
+    if list_source(row) == 'comment' and not row.get('file'):
         return CardState(LOOK, 'A lista veio de um comentário do próprio canal. Confira e aprove.')
     if row.get('export_warning') or row.get('extraction_status') == 'review':
         if 'audit_corrected' in issues:

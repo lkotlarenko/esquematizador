@@ -163,32 +163,70 @@ class Pipeline(unittest.TestCase):
             )
         return result, first, second
 
-    def test_both_sources(self):
-        result, first, second = self.run_fallback({1: 'separe dois ovos'}, lambda r: {1: 'coloca farinha'})
-        sources = first.call_args.args[1]
-        self.assertEqual(set(sources), {'fala', 'legenda'})
+    def test_captions_with_a_list_win_and_the_audio_is_never_heard(self):
+        heard = []
+        result, first, second = self.run_fallback(
+            {1: 'separe dois ovos'}, lambda r: heard.append(1) or {1: 'coloca farinha'}
+        )
+        self.assertEqual(heard, [])  # stage 4 is never reached once stage 3 found the list
+        self.assertEqual(set(first.call_args.args[1]), {'legenda'})
         self.assertEqual(second.call_count, 1)
+        self.assertEqual(result['list_source'], 'captions')
         self.assertEqual(result['source_kind'], 'transcript')
         self.assertEqual(result['status'], 'review')
-        self.assertIn('— O que foi dito no vídeo —', result['transcript'])
-        self.assertIn('no que foi dito no vídeo e na legenda', result['note'])
+        self.assertIn('— Legenda do vídeo —', result['transcript'])
+        self.assertIn('Lista tirada das legendas do vídeo', result['note'])
         lines = result['transcript'].splitlines()
         for e in result['evidence']:
             self.assertEqual(lines[e['line'] - 1], e['quote'])  # the panel highlights the right line
 
-    def test_audio_fails_captions_used(self):
+    def test_captions_without_a_list_then_the_audio(self):
+        result, first, _ = self.run_fallback({1: 'oi gente, tudo bem?'}, lambda r: {1: 'coloca farinha'})
+        self.assertEqual([set(c.args[1]) for c in first.call_args_list], [{'legenda'}, {'fala'}])
+        self.assertEqual(result['list_source'], 'audio')
+        self.assertEqual(result['ingredients'], 'coloca farinha')
+        self.assertIn('— O que foi dito no vídeo —', result['transcript'])
+        self.assertNotIn('Legenda', result['transcript'])
+        self.assertIn('ouvi o vídeo', result['note'])
+
+    def test_audio_fails_after_captions_without_a_list(self):
         def broken(r):
             raise AppError('audio_unavailable')
 
-        result, first, _ = self.run_fallback({1: 'dois ovos'}, broken)
-        self.assertEqual(set(first.call_args.args[1]), {'legenda'})
-        self.assertIn('Usei só as legendas', result['note'])
-        self.assertEqual(result['ingredients'], 'dois ovos')
+        result, first, _ = self.run_fallback({1: 'oi gente'}, broken)
+        self.assertEqual(result['ingredients'], '')
+        self.assertIn('— Legenda do vídeo —', result['transcript'])  # still shown, to write by hand
+        self.assertEqual(result.get('list_source', ''), '')
 
     def test_no_captions_audio_only(self):
         result, first, _ = self.run_fallback(TranscriptUnavailable('sem legenda'), lambda r: {1: 'dois ovos'})
         self.assertEqual(set(first.call_args.args[1]), {'fala'})
         self.assertEqual(result['ingredients'], 'dois ovos')
+        self.assertEqual(result['list_source'], 'audio')
+
+    def test_a_failed_reading_of_the_captions_still_tries_the_audio(self):
+        calls = []
+
+        def select(r, sources, st, k):
+            calls.append(set(sources))
+            if 'legenda' in sources:
+                raise ServiceError('busy')
+            return spoken_reply(sources)
+
+        with (
+            patch.object(listen, 'caption_lines', MagicMock(return_value={1: 'dois ovos'})),
+            patch('receitas.services.groq.spoken_select', side_effect=select),
+            patch('receitas.services.groq.spoken_audit', side_effect=lambda r, s, p, st, k: p),
+        ):
+            result = listen.fallback(
+                dict(RECIPE, duration='PT8M'),
+                dict(EMPTY),
+                dict(SETTINGS),
+                'k',
+                audio=lambda r: {1: 'dois ovos'},
+            )
+        self.assertEqual(calls, [{'legenda'}, {'fala'}])
+        self.assertEqual(result['list_source'], 'audio')
 
     def test_nothing_works(self):
         def broken(r):
@@ -204,7 +242,7 @@ class Pipeline(unittest.TestCase):
         def blocked(r):
             raise AppError('components_blocked')
 
-        result, _, _ = self.run_fallback({1: 'dois ovos'}, blocked)
+        result, _, _ = self.run_fallback({1: 'oi gente'}, blocked)  # captions without a list
         self.assertEqual(result['listen_problems'], ['components_blocked'])
 
     def test_long_video_is_not_heard(self):
@@ -238,7 +276,7 @@ class Pipeline(unittest.TestCase):
             raise Cancelled()
 
         with self.assertRaises(Cancelled):
-            self.run_fallback({1: 'dois ovos'}, paused)
+            self.run_fallback({1: 'oi gente'}, paused)  # reaches the audio: captions had no list
 
     def test_segments_filter_silence_and_loops(self):
         reply = {

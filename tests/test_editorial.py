@@ -112,7 +112,7 @@ class EditorialTests(unittest.TestCase):
         self.assertIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
         update_ingredient_section(p, self.row, self.root / 'backup')
         self.assertNotIn(TRANSCRIPT_LABEL, [x.text for x in Document(p).paragraphs])
-        self.assertIn('falado no vídeo', card_state(self.row).explanation)
+        self.assertIn('do áudio do vídeo', card_state(self.row).explanation)
 
     def test_failed_replace_keeps_original(self):
         p = self.export()
@@ -160,7 +160,11 @@ class EditorialTests(unittest.TestCase):
         from unittest.mock import MagicMock
 
         client = MagicMock()
-        track = client.return_value.list.return_value.find_transcript.return_value
+        track = SimpleNamespace(
+            language_code='pt', is_generated=True, url='https://x/api?v=1', fetch=MagicMock()
+        )
+        english = SimpleNamespace(language_code='en', is_generated=False, url='', fetch=MagicMock())
+        client.return_value.list.return_value = [english, track]
         track.fetch.return_value = [
             SimpleNamespace(text='dois ovos'),
             SimpleNamespace(text='dois ovos'),
@@ -171,6 +175,4 @@ class EditorialTests(unittest.TestCase):
         ):
             result = fetch_transcript('abcdefghijk')
         self.assertEqual(result, 'dois ovos e um limão.')
-        client.return_value.list.return_value.find_transcript.assert_called_once_with(
-            ['pt-BR', 'pt', 'pt-PT']
-        )
+        english.fetch.assert_not_called()  # never another language

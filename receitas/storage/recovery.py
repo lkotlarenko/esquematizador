@@ -87,6 +87,8 @@ def clean_row(row: Any, seen: set[str]) -> dict[str, Any]:
         not isinstance(v, str) for v in base['issues']
     ):
         raise ValueError('Fonte inválida')
+    if base['list_source'] not in ('', 'description', 'comment', 'captions', 'audio'):
+        base['list_source'] = ''  # from a newer version, or edited by hand: worked out again when shown
     for k in ('document_ingredients', 'document_source_kind', 'document_extraction_status'):
         if k in base and not isinstance(base[k], str):
             raise ValueError('Referência de documento inválida')
