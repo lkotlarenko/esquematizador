@@ -106,17 +106,23 @@ class ReviewMixin(AppBase):
             message += '\n\n' + '\n'.join('• ' + part for part in details[:6])
         self.inform('Sobre esta receita', message, icon='eye' if state.kind != 'attention' else 'alert')
 
+    def _reading_window(self, title: str, height: int) -> tuple[tk.Toplevel, tk.Frame]:
+        """A window just for reading, out of sight until complete; Esc closes it, like the others."""
+        w = tk.Toplevel(self.root)
+        w.title(title)
+        present.prepare(self, w)
+        window_size.centre(w, self.root, self.px(700), self.px(height))
+        w.configure(bg=self.colors['bg'])
+        w.bind('<Escape>', lambda _event: w.destroy())
+        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
+        frame.pack(fill='both', expand=True)
+        return w, frame
+
     def show_original(self) -> None:
         r = self.get()
         if not r:
             return
-        w = tk.Toplevel(self.root)
-        w.title('Descrição completa do vídeo')
-        present.prepare(self, w)  # out of sight until it is complete
-        window_size.centre(w, self.root, self.px(700), self.px(520))
-        w.configure(bg=self.colors['bg'])
-        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
-        frame.pack(fill='both', expand=True)
+        w, frame = self._reading_window('Descrição completa do vídeo', 520)
         holder = tk.Frame(frame, bg=self.colors['surface'])
         holder.pack(fill='both', expand=True)
         t = self.textbox(holder, readonly=True)
@@ -452,13 +458,7 @@ class ReviewMixin(AppBase):
         draft = dict(r, name=self.name.get(), ingredients=self.ingredients.get('1.0', 'end-1c'))
         if self.editor_dirty:
             draft.update(approved=False, extraction_status='review')
-        w = tk.Toplevel(self.root)
-        w.title('Prévia do documento')
-        present.prepare(self, w)  # out of sight until it is complete
-        window_size.centre(w, self.root, self.px(700), self.px(680))
-        w.configure(bg=self.colors['bg'])
-        frame = tk.Frame(w, bg=self.colors['bg'], padx=self.px(18), pady=self.px(18))
-        frame.pack(fill='both', expand=True)
+        w, frame = self._reading_window('Prévia do documento', 680)
         template = self.active_template()
         head = tk.Frame(frame, bg=self.colors['bg'])
         head.pack(fill='x', pady=(0, self.px(10)))

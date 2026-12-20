@@ -15,6 +15,30 @@ class SettingsPage(ttk.Frame):
     """One section's scrolling content; the texts inside wrap to its width (``rewrap``)."""
 
 
+class WordedSwitch(ttk.Checkbutton):
+    """A switch whose words sit in a label beside it (tests and screen readers find them there)."""
+
+    label: ttk.Label | None = None
+
+
+class WordedChoice(ttk.Radiobutton):
+    """An option whose words sit in a label beside it."""
+
+    label: ttk.Label | None = None
+
+
+class SwitchVar(tk.BooleanVar):
+    """A switch's value that also knows its switch, so a page can enable or disable it."""
+
+    widget: WordedSwitch | None = None
+
+
+class ChoiceVar(tk.StringVar):
+    """A choice's value that remembers what it was when the window opened."""
+
+    initial: str = ''
+
+
 def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
     """The small builders every tab uses (titles, notes, text fields, switches, choices).
 
@@ -110,11 +134,11 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
 
     def switch(parent: Any, key: Any, label: Any, hint: Any = None) -> Any:
         """A switch with its text beside it (the text wraps, and clicking it flips the switch too)."""
-        v = tk.BooleanVar(value=app.settings[key])
+        v = SwitchVar(value=app.settings[key])
         vals[key] = v
         row = ttk.Frame(parent, style='Surface.TFrame')
         row.pack(fill='x', pady=(px(10), 0))
-        toggle = ttk.Checkbutton(row, variable=v, style='CardSwitch.TCheckbutton')
+        toggle = WordedSwitch(row, variable=v, style='CardSwitch.TCheckbutton')
         toggle.pack(side='left', anchor='n')
         text = wraps(
             ttk.Label(row, text=label, style='Card.TLabel', justify='left', cursor='hand2'), parent, px(52)
@@ -126,8 +150,8 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
                 toggle.invoke()
 
         text.bind('<Button-1>', flip)
-        toggle.label = text  # type: ignore[attr-defined]  # tests and screen readers find the words here
-        v.widget = toggle  # type: ignore[attr-defined]  # a tab can enable or disable the switch
+        toggle.label = text
+        v.widget = toggle
         if hint:
             wraps(
                 ttk.Label(parent, text=hint, style='CardSmall.TLabel', justify='left'), parent, px(52)
@@ -141,7 +165,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
         for value, label in options:
             row = ttk.Frame(parent, style='Surface.TFrame')
             row.pack(fill='x', pady=px(3))
-            button = ttk.Radiobutton(row, value=value, variable=v, style='Card.TRadiobutton')
+            button = WordedChoice(row, value=value, variable=v, style='Card.TRadiobutton')
             button.pack(side='left', anchor='n')
             text = wraps(
                 ttk.Label(row, text=label, style='Card.TLabel', justify='left', cursor='hand2'),
@@ -152,7 +176,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
             text.bind(
                 '<Button-1>', lambda e, b=button: b.invoke() if str(b.cget('state')) != 'disabled' else None
             )
-            button.label = text  # type: ignore[attr-defined]  # tests find the words here
+            button.label = text
         return v
 
     helpers = SimpleNamespace(
