@@ -277,10 +277,10 @@ def budget_sources(sources: dict[str, Any], limit: int = 5500) -> tuple[dict[str
 
     if size(sources) <= limit:
         return sources, False, True
-    trimmed = {
-        name: {n: t for n, t in lines.items() if n in relevant_lines(lines)}
-        for name, lines in sources.items()
-    }
+    trimmed = {}
+    for name, lines in sources.items():
+        keep = relevant_lines(lines)  # once per source: a long video has thousands of lines
+        trimmed[name] = {n: t for n, t in lines.items() if n in keep}
     if size(trimmed) <= limit:
         return trimmed, True, True
     if trimmed.get('fala') and trimmed.get('legenda'):

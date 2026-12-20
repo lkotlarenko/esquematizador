@@ -5,6 +5,7 @@ import io
 import os
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -71,6 +72,17 @@ class Speech(unittest.TestCase):
         self.assertLess(len(trimmed['fala']), 10)
         small = {'fala': {1: 'dois ovos'}}
         self.assertEqual(spoken.budget_sources(small), (small, False, True))
+
+    def test_budget_is_quick_for_a_long_video(self):
+        # A 40-minute video can have thousands of spoken lines; trimming them took over 40 s
+        # before 3.24 (the relevant lines were worked out again for every single line).
+        chatter = {n: 'e aí gente, hoje vamos conversar bastante sobre a vida' for n in range(1, 3000)}
+        chatter[1500] = 'agora coloca duas xícaras de farinha'
+        started = time.perf_counter()
+        trimmed, cut, fits = spoken.budget_sources({'fala': chatter}, limit=500)
+        self.assertLess(time.perf_counter() - started, 1.0)
+        self.assertTrue(cut and fits)
+        self.assertIn(1500, trimmed['fala'])
 
     def test_validate_spoken(self):
         sources = {
