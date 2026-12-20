@@ -47,7 +47,7 @@ def main():
                 time.sleep(0.01)
             assert not w.pending
 
-        with patch('receitas.ui.wizard.window.probe_key', return_value=(True, 'Conectado')):
+        with patch('receitas.ui.access_code.probe_key', return_value=(True, 'Conectado')):
             w.test(KEY_NAMES[0])
             wait()
             assert w.tested[KEY_NAMES[0]] == 'mock-youtube'

@@ -36,7 +36,9 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 
 | Test | Fails when |
 |---|---|
-| `test_plain_language.py` | user-facing text contains jargon (HTTP, JSON, API, exception, timeout…) |
+| `test_plain_language.py` | user-facing text contains jargon (HTTP, JSON, API, chave, token, backup, upload, cache…), except a button name on another site wrapped in `on_site()` |
+| `test_usability.py` | an explanation loses the button that fixes it right there (**Reconectar Google Drive agora**, **Corrigir código agora**, **Escolher pasta agora**), the access-code box stops keeping only the code or hinting at the other service's code, or **Como usar** stops being short or stops covering a feature |
+| `gui_fixes.py` | the one-click fixes stop working through the real window (a fresh Google sign-in, then only the failed documents sent again; a fixed code saved and the search resumed; another folder chosen), the welcome guide's code page jumps when the answer changes, or a "?" tip opens away from its button |
 | `test_privacy.py` | personal names, specific sites or local paths appear in the repository (stored only as hashes) |
 | `gui_responsive.py` | a heavy batch (with the seasonal band on) makes the window late or redraws the cards too often |
 | `gui_layout_settles.py` | a window keeps resizing itself (wrap length ↔ size feedback loops) |

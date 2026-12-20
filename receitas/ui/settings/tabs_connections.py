@@ -1,4 +1,4 @@
-"""Settings pages that talk to services: Chaves, Google Drive, Atualizações."""
+"""Settings pages that talk to services: Códigos de acesso, Google Drive, Atualizações."""
 
 import tkinter as tk
 from pathlib import Path
@@ -22,33 +22,31 @@ from receitas.update import installer
 
 
 def tab_keys(app: Any, form: Any, page: Any) -> None:
-    """Chaves."""
-    px, w, heading, field = app.px, form.window, form.heading, form.field
-    keys_page = page
+    """Códigos de acesso: the two free codes, each with "Colar" and an instant check."""
+    from receitas.ui.access_code import AccessCodeBox  # noqa: PLC0415 - only when this page opens
+
+    px, w, heading, vals = app.px, form.window, form.heading, form.vals
     heading(
-        keys_page,
-        'Chaves de acesso',
-        'Funcionam como senhas do programa para ler os vídeos e separar os ingredientes. '
-        'Ficam guardadas só neste computador. Não envie para ninguém.',
+        page,
+        'Códigos de acesso',
+        'São dois códigos gratuitos e pessoais: um deixa o programa ler os vídeos do YouTube e o outro '
+        'deixa a inteligência artificial separar os ingredientes. Ficam guardados só neste computador. '
+        'Não envie para ninguém.',
         top=0,
+        tip=(
+            'Se um código parar de funcionar, apague, clique em "Colar" com o código novo e espere o '
+            '"Tudo certo!". Depois clique em Salvar configurações.',
+            'Os códigos de acesso',
+        ),
     )
-    field(
-        keys_page,
-        'YOUTUBE_API_KEY',
-        'Chave do YouTube',
-        secret=True,
-        initial=app.keys.get('YOUTUBE_API_KEY') or '',
-    )
-    field(
-        keys_page,
-        'GROQ_API_KEY',
-        'Chave da Groq',
-        secret=True,
-        initial=app.keys.get('GROQ_API_KEY') or '',
-    )
+    for name in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'):
+        var = tk.StringVar(w, value=app.local_keys.get(name) or app.keys.get(name) or '')
+        vals[name] = var  # saved with the other settings by "Salvar configurações"
+        box = AccessCodeBox(app, page, name, var, wrap=form.wrap - px(60), framed=False)
+        box.frame.pack(fill='x', pady=(px(14), 0))
     ttk.Button(
-        keys_page,
-        text='Abrir o guia que ensina a criar as chaves',
+        page,
+        text='Ainda não tem os códigos? Ver o passo a passo',
         style='CardGhost.TButton',
         command=lambda: (w.destroy(), app.onboarding(start=2)),
     ).pack(anchor='w', pady=(px(14), 0))
@@ -67,7 +65,17 @@ def tab_drive(app: Any, form: Any, page: Any) -> None:
         form.choice,
     )
     drive = page
-    heading(drive, 'Enviar os documentos ao Google Drive', top=0)
+    heading(
+        drive,
+        'Enviar os documentos ao Google Drive',
+        top=0,
+        tip=(
+            'O jeito mais simples: com o Google Drive instalado no computador, o programa só copia os '
+            'documentos para a pasta dele. O envio direto manda pela internet, sem precisar instalar nada, '
+            'mas pede para entrar na sua conta Google uma vez.',
+            'Google Drive',
+        ),
+    )
     choice(
         drive,
         'drive_mode',

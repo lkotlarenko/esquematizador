@@ -269,7 +269,7 @@ class UpdateDialog:
         notes.configure(state='disabled')
         ttk.Label(
             outer,
-            text='Seus ajustes, chaves e histórico continuam exatamente como estão.',
+            text='Seus ajustes, códigos de acesso e histórico continuam exatamente como estão.',
             style='Small.TLabel',
             wraplength=px(560),
             justify='left',

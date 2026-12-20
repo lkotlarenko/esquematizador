@@ -59,12 +59,12 @@ def app_home() -> Path:
 def clean_keys(data: Any) -> dict[str, str]:
     """The saved API keys, normalised; raises ValueError when the stored value is not a mapping."""
     if not isinstance(data, dict):
-        raise ValueError('Chaves inválidas')
+        raise ValueError('Códigos de acesso ilegíveis')
     keys = {}
     for name in KEY_NAMES:
         value = data.get(name, '')
         if not isinstance(value, str):
-            raise ValueError('Chave inválida')
+            raise ValueError('Código de acesso ilegível')
         keys[name] = value.strip()
     return keys
 
@@ -146,11 +146,11 @@ def legacy_env_files(home: str | Path) -> list[Path]:
 
 
 SETTING_LABELS = {
-    'keys': 'as chaves do YouTube e da Groq (cole de novo em Configurações → Chaves)',
+    'keys': 'os códigos de acesso do YouTube e da Groq (cole de novo em Configurações → Códigos de acesso)',
     'output': 'pasta dos documentos',
-    'model': 'modelo de IA',
+    'model': 'inteligência artificial escolhida',
     'cleanup_model': 'modelo revisor',
-    'prompt': 'instruções da IA',
+    'prompt': 'instruções da leitura',
     'active_template': 'modelo do documento',
     'theme': 'tema',
     'drive_mode': 'Google Drive',

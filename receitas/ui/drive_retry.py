@@ -4,6 +4,10 @@ Only the Word files that didn't reach Drive are sent again: nothing is searched 
 read again by the AI, and no new file is made on this computer. Offered on the recipe's note
 ("Tentar enviar novamente"), on the summary card after a batch ("Tentar enviar novamente (N)"),
 in the ⋯ menu, and as "Tentar novamente" in the explanation of a failed upload.
+
+When Google refused the connection itself (the permission expired), the same buttons say
+"Reconectar Google Drive agora": she signs in again on Google's page and the documents go
+right after (``ui/fixes.py``), without a trip through Configurações.
 """
 
 from __future__ import annotations
@@ -51,14 +55,33 @@ class DriveRetryMixin(AppBase):
         self.dismiss_summary()
         self.start(chosen, self.upload_worker)
 
+    @staticmethod
+    def disconnected(rows: list[Row]) -> bool:
+        """Google refused the connection itself: signing in again comes before sending again."""
+        return any(r.get('error_kind') == 'drive_not_connected' for r in rows)
+
+    def resend_all(self) -> None:
+        """The summary card's button: reconnect first when that was the problem, then send."""
+        waiting = self.failed_uploads()
+        if self.disconnected(waiting):
+            self.reconnect_drive(then=lambda: self.reupload(self.failed_uploads()))
+        else:
+            self.reupload(waiting)
+
+    def resend_current(self) -> None:
+        """The button on the recipe's note."""
+        r = self.get()
+        if r is not None and self.disconnected([r]):
+            vid = r['id']
+            self.reconnect_drive(then=lambda: self.reupload([x] if (x := self.get(vid)) else []))
+        else:
+            self.reupload([r] if r else [])
+
     # --- the button on the recipe's note ---------------------------------------------------
     def build_resend_button(self, parent: Any) -> None:
         """The button on the recipe's note (shown only when its upload failed)."""
         self.resendbtn = ttk.Button(
-            parent,
-            text='Tentar enviar novamente',
-            style='Attention.TButton',
-            command=lambda: self.reupload([r] if (r := self.get()) else []),
+            parent, text='Tentar enviar novamente', style='Attention.TButton', command=self.resend_current
         )
 
     def update_resend(self, row: Row | None) -> None:
@@ -67,6 +90,10 @@ class DriveRetryMixin(AppBase):
         if button is None:
             return
         wanted = bool(row) and row in self.failed_uploads() and not self.busy
+        if wanted and row is not None:
+            text = 'Reconectar Google Drive agora' if self.disconnected([row]) else 'Tentar enviar novamente'
+            if button.cget('text') != text:
+                button.configure(text=text)
         if wanted and not button.winfo_manager():
             button.pack(side='right', anchor='n', padx=(self.px(8), 0))
         elif not wanted and button.winfo_manager():

@@ -1,4 +1,4 @@
-"""Read-only API key checks used by the setup wizard, plus official help links."""
+"""Read-only checks of the free access codes (used by the welcome guide), plus official help links."""
 
 from receitas.config.store import KEY_NAMES
 from receitas.config.validation import SetupError, normalized_key
@@ -21,7 +21,7 @@ def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[
     except SetupError as exc:
         return False, str(exc)
     if not key:
-        return False, 'Cole a chave antes de testar.'
+        return False, 'Cole o código antes de testar.'
     if kind not in KEY_NAMES:
         return False, 'Serviço desconhecido.'
     google = kind == KEY_NAMES[0]
@@ -46,7 +46,7 @@ def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[
                     return False, 'O teste não deu certo agora. Tente de novo em instantes.'
                 if google:
                     if isinstance(data.get('items'), list):
-                        return True, 'Tudo certo ✓ O YouTube aceitou a chave.'
+                        return True, 'Tudo certo! Código funcionando ✓'
                 else:
                     if isinstance(data.get('data'), list):
                         available = {
@@ -58,11 +58,11 @@ def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[
                         if missing:
                             return (
                                 False,
-                                'A chave foi aceita, mas a inteligência artificial escolhida não está disponível. Em Configurações → Inteligência artificial, escolha a recomendada.',
+                                'O código funciona, mas a inteligência artificial escolhida não está disponível. Em Configurações → Inteligência artificial, escolha a recomendada.',
                             )
                         return (
                             True,
-                            'Tudo certo ✓ A Groq aceitou a chave.',
+                            'Tudo certo! Código funcionando ✓',
                         )
                 return False, 'O teste não deu certo agora. Tente de novo em instantes.'
             if status == 429:
@@ -71,11 +71,11 @@ def probe_key(kind: str, key: str, models: list[str] | tuple[()] = ()) -> tuple[
                 if google:
                     return (
                         False,
-                        'O YouTube não aceitou a chave. Confira se copiou a chave inteira e se ativou o YouTube no mesmo projeto (passo 2).',
+                        'O YouTube não aceitou este código. Confira se copiou o código inteiro e se ligou o YouTube no mesmo projeto (passo 2).',
                     )
                 return (
                     False,
-                    'A Groq não aceitou a chave. Confira se copiou a chave inteira, sem espaços.',
+                    'A Groq não aceitou este código. Confira se copiou o código inteiro: o jeito mais fácil é usar o botão de copiar ao lado dele no site.',
                 )
             return False, 'O serviço está fora do ar agora. Tente de novo mais tarde.'
     except requests.Timeout:

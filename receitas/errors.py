@@ -12,6 +12,8 @@ They travel separately as ``detail`` and are only shown behind
 import re
 from dataclasses import dataclass, field
 
+from receitas.texts import on_site
+
 # Actions the error screen can offer as buttons.
 RETRY = 'retry'
 OPEN_SETTINGS = 'settings'
@@ -20,6 +22,14 @@ OPEN_AI = 'ai'
 OPEN_DRIVE = 'drive'
 OPEN_VIDEO = 'video'
 OPEN_DATA = 'data'
+# Fixes right where the problem happened: the button repairs it there (no trip to Configurações)
+# and, when the problem stopped some work, offers that work again once it is fixed.
+RECONNECT_DRIVE = 'reconnect_drive'
+FIX_YOUTUBE = 'fix_youtube'
+FIX_GROQ = 'fix_groq'
+CHOOSE_FOLDER = 'choose_folder'
+CHOOSE_DRIVE_FOLDER = 'choose_drive_folder'
+FIXES = frozenset({RECONNECT_DRIVE, FIX_YOUTUBE, FIX_GROQ, CHOOSE_FOLDER, CHOOSE_DRIVE_FOLDER})
 
 
 @dataclass(frozen=True)
@@ -85,47 +95,53 @@ CATALOG = {
         actions=(RETRY,),
     ),
     'youtube_key_missing': Friendly(
-        title='Falta a chave do YouTube',
-        what='O programa ainda não tem a chave do YouTube.',
-        why='Ela é necessária para ler a descrição dos vídeos e pode não ter sido salva no guia.',
-        steps=('Abra Configurações → Chaves e cole a chave do YouTube.',),
-        short='Falta a chave do YouTube. Cole em Configurações → Chaves.',
-        actions=(OPEN_KEYS,),
+        title='Falta o código de acesso do YouTube',
+        what='O programa ainda não tem o código de acesso do YouTube.',
+        why='É ele que deixa o programa ler a descrição dos vídeos, e ele pode não ter sido salvo no guia.',
+        steps=(
+            'Clique em Corrigir código agora e cole o código.',
+            'Ainda não tem o código? Na mesma janela, "Ver passo a passo" mostra como pegar o seu, de graça.',
+        ),
+        short='Falta o código de acesso do YouTube. Clique para colocar.',
+        actions=(FIX_YOUTUBE, OPEN_KEYS),
     ),
     'groq_key_missing': Friendly(
-        title='Falta a chave da Groq',
-        what='O programa ainda não tem a chave da Groq.',
-        why='Ela é necessária para separar os ingredientes e pode não ter sido salva no guia.',
-        steps=('Abra Configurações → Chaves e cole a chave da Groq.',),
-        short='Falta a chave da Groq. Cole em Configurações → Chaves.',
-        actions=(OPEN_KEYS,),
+        title='Falta o código de acesso da Groq',
+        what='O programa ainda não tem o código de acesso da Groq.',
+        why='É ele que deixa a inteligência artificial separar os ingredientes, e ele pode não ter sido salvo no guia.',
+        steps=(
+            'Clique em Corrigir código agora e cole o código.',
+            'Ainda não tem o código? Na mesma janela, "Ver passo a passo" mostra como pegar o seu, de graça.',
+        ),
+        short='Falta o código de acesso da Groq. Clique para colocar.',
+        actions=(FIX_GROQ, OPEN_KEYS),
     ),
     'youtube_key_invalid': Friendly(
-        title='A chave do YouTube não foi aceita',
-        what='O YouTube recusou a chave guardada no programa.',
-        why='Ela pode ter sido colada com um pedacinho faltando, ou foi apagada ou trocada no site do Google.',
+        title='O código de acesso do YouTube não foi aceito',
+        what='O YouTube não aceitou o código de acesso guardado no programa.',
+        why='Ele pode ter sido colado com um pedacinho faltando, ou foi apagado ou trocado no site do Google.',
         steps=(
-            'Abra Configurações → Chaves e cole a chave do YouTube de novo.',
-            'Se não tiver mais a chave, abra o guia de boas-vindas para criar outra.',
+            'Clique em Corrigir código agora, cole o código de novo e veja se aparece "Tudo certo".',
+            'Se não tiver mais o código, "Ver passo a passo" (na mesma janela) ensina a pegar outro.',
         ),
-        short='O YouTube não aceitou a chave. Cole de novo em Configurações → Chaves.',
-        actions=(OPEN_KEYS,),
+        short='O YouTube não aceitou o código de acesso. Clique para corrigir.',
+        actions=(FIX_YOUTUBE, OPEN_KEYS),
     ),
     'groq_key_invalid': Friendly(
-        title='A chave da Groq não foi aceita',
-        what='A Groq recusou a chave guardada no programa.',
-        why='Ela pode ter sido colada com um pedacinho faltando, ou foi apagada ou trocada no site da Groq.',
+        title='O código de acesso da Groq não foi aceito',
+        what='A Groq não aceitou o código de acesso guardado no programa.',
+        why='Ele pode ter sido colado com um pedacinho faltando, ou foi apagado ou trocado no site da Groq.',
         steps=(
-            'Abra Configurações → Chaves e cole a chave da Groq de novo.',
-            'Se não tiver mais a chave, abra o guia de boas-vindas para criar outra.',
+            'Clique em Corrigir código agora, cole o código de novo e veja se aparece "Tudo certo".',
+            'Se não tiver mais o código, "Ver passo a passo" (na mesma janela) ensina a pegar outro.',
         ),
-        short='A Groq não aceitou a chave. Cole de novo em Configurações → Chaves.',
-        actions=(OPEN_KEYS,),
+        short='A Groq não aceitou o código de acesso. Clique para corrigir.',
+        actions=(FIX_GROQ, OPEN_KEYS),
     ),
     'quota': Friendly(
         title='O limite de hoje acabou',
         what='O serviço não está aceitando mais pedidos hoje.',
-        why='Cada chave tem um limite de uso por dia, que se renova sozinho.',
+        why='Cada código de acesso pode ser usado um tanto por dia, e esse limite se renova sozinho.',
         steps=(
             'Tente de novo amanhã.',
             'Se isso acontecer com frequência, peça ajuda para aumentar o limite.',
@@ -184,22 +200,22 @@ CATALOG = {
         what='O programa não tem permissão para enviar arquivos ao seu Google Drive.',
         why='A conexão nunca foi feita, ou a permissão venceu (isso acontece se a senha do Google mudar).',
         steps=(
-            'Abra Configurações → Google Drive e clique em Conectar conta de novo.',
-            'Se usa o Google Drive no computador, escolha "Copiar para a pasta do Google Drive": não precisa conectar nada.',
+            'Clique em Reconectar Google Drive agora e entre na sua conta Google na página que abrir.',
+            'Depois, os documentos que não foram são enviados de novo: os documentos continuam salvos no computador.',
         ),
-        short='Google Drive desconectado. Conecte em Configurações → Google Drive.',
-        actions=(OPEN_DRIVE,),
+        short='O Google Drive se desconectou. Clique para reconectar.',
+        actions=(RECONNECT_DRIVE, OPEN_DRIVE),
     ),
     'drive_folder': Friendly(
         title='Não encontrei a pasta do Google Drive',
         what='A pasta do Google Drive escolhida não está disponível.',
         why='O Google Drive para computador pode estar fechado, ou a pasta mudou de lugar.',
         steps=(
-            'Abra o Google Drive no computador e espere ele terminar de abrir.',
-            'Confira a pasta escolhida em Configurações → Google Drive.',
+            'Abra o Google Drive no computador, espere ele terminar de abrir e clique em Tentar novamente.',
+            'Se a pasta mudou de lugar, clique em Escolher pasta agora.',
         ),
-        short='Pasta do Google Drive indisponível. Abra o Drive e confira em Configurações.',
-        actions=(RETRY, OPEN_DRIVE),
+        short='A pasta do Google Drive não está disponível. Abra o Google Drive e tente de novo.',
+        actions=(RETRY, CHOOSE_DRIVE_FOLDER),
     ),
     'drive_conflict': Friendly(
         title='Já existe um arquivo com esse nome no Drive',
@@ -260,10 +276,10 @@ CATALOG = {
         why='Enquanto o documento fica aberto, o Word (ou outro programa) não deixa ninguém mexer no arquivo.',
         steps=(
             'Feche o documento no Word. Se pedir para salvar, salve.',
-            'Volte aqui e clique em Atualizar documento de novo.',
+            'Volte aqui e clique em Tentar novamente.',
         ),
-        short='O documento está aberto no Word. Feche-o e clique em Atualizar documento de novo.',
-        actions=(),
+        short='O documento está aberto no Word. Feche-o e tente de novo.',
+        actions=(RETRY,),
     ),
     'name_missing': Friendly(
         title='Falta o seu nome',
@@ -283,10 +299,21 @@ CATALOG = {
         steps=(
             'Feche o documento no Word, se estiver aberto.',
             'Libere um pouco de espaço no computador.',
-            'Se continuar, escolha outra pasta em Configurações → Rotina.',
+            'Se continuar, escolha outra pasta para os documentos.',
         ),
         short='Não consegui salvar no computador. Confira o espaço e se o arquivo está aberto.',
-        actions=(RETRY, OPEN_SETTINGS),
+        actions=(RETRY, CHOOSE_FOLDER, OPEN_SETTINGS),
+    ),
+    'folder_unavailable': Friendly(
+        title='Não encontrei a pasta dos documentos',
+        what='A pasta escolhida para guardar os documentos não está disponível.',
+        why='Ela pode estar num pen drive ou num disco que foi desconectado, ou foi apagada ou mudou de lugar.',
+        steps=(
+            'Se a pasta fica num pen drive ou num disco, conecte de novo e clique em Tentar novamente.',
+            'Ou clique em Escolher pasta agora: os documentos são criados lá em seguida.',
+        ),
+        short='A pasta dos documentos não está disponível. Escolha outra ou conecte o disco.',
+        actions=(CHOOSE_FOLDER, RETRY),
     ),
     'links_not_videos': Friendly(
         title='Esses links não levam a um vídeo',
@@ -313,7 +340,7 @@ CATALOG = {
     'backup_not_ours': Friendly(
         title='Este arquivo não é uma cópia do programa',
         what='O arquivo escolhido não é uma cópia de segurança do Esquematizador.',
-        why='É fácil escolher outro arquivo .zip parecido sem querer.',
+        why='É fácil escolher sem querer outro arquivo parecido, com o mesmo tipo de ícone.',
         steps=('Escolha um arquivo chamado "Esquematizador-copia-…" (com a data no nome).',),
         short='Este arquivo não é uma cópia do Esquematizador.',
         actions=(),
@@ -323,7 +350,7 @@ CATALOG = {
         what='A cópia de segurança não pôde ser lida até o fim. Nada foi mudado neste computador.',
         why='A cópia pode ainda estar chegando pelo Google Drive, ou ficou incompleta.',
         steps=(
-            'Se ela está no Google Drive, espere a sincronização terminar e tente de novo.',
+            'Se ela está no Google Drive, espere o Google Drive terminar de copiar e tente de novo.',
             'Ou escolha uma cópia de outra data.',
         ),
         short='A cópia não pôde ser lida até o fim.',
@@ -331,19 +358,19 @@ CATALOG = {
     ),
     'update_offline': Friendly(
         title='Não consegui baixar a atualização',
-        what='O download da nova versão não terminou.',
-        why='A internet pode ter oscilado durante o download.',
+        what='A versão nova não terminou de chegar.',
+        why='A internet pode ter oscilado enquanto ela chegava.',
         steps=(
             'Nada foi alterado: o programa continua funcionando como antes.',
             'Tente de novo quando a internet estiver estável.',
         ),
-        short='O download da atualização não terminou. Nada foi alterado.',
+        short='A atualização não terminou de chegar. Nada foi alterado.',
         actions=(RETRY,),
     ),
     'update_damaged': Friendly(
         title='A atualização chegou com defeito',
         what='O arquivo baixado não passou na conferência de segurança.',
-        why='O download pode ter sido interrompido no meio do caminho.',
+        why='A internet pode ter caído no meio do caminho.',
         steps=(
             'Nada foi alterado: o programa continua funcionando como antes.',
             'Tente atualizar de novo mais tarde.',
@@ -364,7 +391,9 @@ CATALOG = {
     ),
     'update_mac_location': Friendly(
         title='O programa está numa pasta que não pode ser atualizada',
-        what='Não consegui colocar a versão nova porque o programa está sendo aberto direto da pasta de downloads (ou de outra pasta protegida).',
+        what='Não consegui colocar a versão nova porque o programa está sendo aberto direto da pasta '
+        + on_site('Downloads')
+        + ' (ou de outra pasta protegida).',
         why='O Mac só deixa trocar programas que estão na pasta Aplicativos.',
         steps=(
             'Feche o programa e arraste o Esquematizador para a pasta Aplicativos.',
@@ -378,7 +407,7 @@ CATALOG = {
         what='Não consegui colocar a versão nova porque não é possível gravar na pasta onde o programa está.',
         why='Algumas pastas só deixam gravar com senha de administrador.',
         steps=(
-            'Mova o arquivo do Esquematizador para uma pasta sua, como a pasta pessoal ou a de downloads.',
+            'Mova o arquivo do Esquematizador para uma pasta sua, como a pasta pessoal.',
             'Abra de novo por lá e clique em Atualizar agora.',
         ),
         short='Mova o programa para uma pasta sua e tente atualizar de novo.',
@@ -386,7 +415,7 @@ CATALOG = {
     ),
     'components_offline': Friendly(
         title='Não consegui baixar as peças para ouvir os vídeos',
-        what='O download das peças extras não terminou.',
+        what='As peças extras não terminaram de chegar.',
         why='A internet pode ter oscilado, ou o site onde elas ficam estava fora do ar.',
         steps=(
             'Nada foi alterado: as receitas continuam sendo lidas pelas legendas.',
@@ -398,7 +427,7 @@ CATALOG = {
     'components_damaged': Friendly(
         title='As peças para ouvir os vídeos chegaram com defeito',
         what='O arquivo baixado não passou na conferência de segurança, então não foi usado.',
-        why='O download pode ter sido interrompido no meio do caminho.',
+        why='A internet pode ter caído no meio do caminho.',
         steps=('Tente baixar de novo mais tarde.',),
         short='As peças chegaram com defeito e não foram usadas. Tente de novo mais tarde.',
         actions=(RETRY,),

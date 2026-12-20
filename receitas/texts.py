@@ -1,5 +1,14 @@
 """Short texts shown in several places, kept in one spot so they always say the same thing."""
 
+
+def on_site(label: str) -> str:
+    """Text exactly as another website or the computer itself shows it (a button, a page, a folder).
+
+    Kept word for word, even in English, so she can find it there; the plain-language test lets
+    these through and checks everything around them."""
+    return label
+
+
 AI_TITLE = 'O que a inteligência artificial faz (e o que não faz)'
 
 

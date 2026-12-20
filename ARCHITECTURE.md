@@ -179,18 +179,29 @@ window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), wr
 | `review.py` | the review panel: edit, approve, previews, the video, printing (`print_window.py`) and PDF |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
 | `summary.py` | after a batch: summary card, retry, daily-limit offer, **O que aconteceu?** for YouTube's pause |
-| `drive_retry.py` | **Tentar enviar novamente**: only the documents that didn't reach Google Drive |
+| `drive_retry.py` | **Tentar enviar novamente**: only the documents that didn't reach Google Drive (**Reconectar Google Drive agora** when they failed because Drive disconnected) |
+| `fixes.py` | the one-click fixes the error window offers: reconnecting Google Drive (a fresh sign-in, then only the failed documents again), choosing another folder, fixing an access code |
 | `stats_window.py` | **Estatísticas** (charts in `charts.py`) |
 | `settings/` | **Configurações** (`window.py`; tabs in `tabs_everyday.py`, `tabs_ai.py`, `tabs_connections.py`, `tabs_about.py`; `form.py` builders) |
 | `wizard/` | the welcome guide (`window.py` + one module per step in `steps/`) |
 | `templates/` | the template editor (`editor.py` = layout + state + actions, sharing `base.EditorBase`), its tour (`ui/tutorial.py`) and **Minhas variáveis** (`variables.py`) |
 | `listening.py` `clipboard.py` `updates.py` `dialogs.py` | listening consent and pieces, copied links, updates, smaller windows (calendar, search, Como usar, Sobre) |
 
+**Como usar and the "?" tips.** The guide's text lives in `ui/guide.py`: `GUIDE` is a list of
+`Topic(title, icon, summary, parts)`, each part a short heading with up to four bullets. `dialogs.help`
+draws it (topic list on the left, quoted button names in bold). `ui/helptip.HelpTip` is the small "?"
+beside a title: one click opens a short card next to it (built out of sight like every window) with
+**Ver no Como usar →**, which opens the guide at `guide.topic(title)`. Tips recolour with the theme
+(`recolor_tips`).
+
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
 the three-part error window), `modal.py`, `motion.py`, `present.py`, `redraw.py`, `scrolling.py`,
 `rowlist.py`, `cards.py`, `charts.py`, `seasonal.py`, `doc_preview.py`, `steady.py`, `assets.py`,
 `credit.py`, `background.py`, `menu_panel.py` (the **⋯ Mais opções** panel), `textfit.py` (a line
-ending in "…" instead of cut mid-letter), `system_theme.py` (the computer's light/dark setting).
+ending in "…" instead of cut mid-letter), `system_theme.py` (the computer's light/dark setting),
+`access_code.py` (`AccessCodeBox`: the access-code field with **Colar**, **Mostrar** and **Testar**,
+used by the welcome guide, Configurações and **Corrigir código agora**; it keeps only the code from
+what was pasted, gives a gentle hint for a code of the other service, and checks it by itself).
 
 ## Templates and Minhas variáveis
 
@@ -247,7 +258,7 @@ with a few retries when an antivirus or sync tool holds the file for a moment).
 
 ## Keys and the weekly backup
 
-- **Keys** (`system/secrets.py`). On Windows the YouTube and Groq keys are encrypted with Windows'
+- **Keys** (`system/secrets.py`; on screen they are *códigos de acesso*). On Windows the YouTube and Groq keys are encrypted with Windows'
   own DPAPI (`CryptProtectData`, with an app-specific entropy) before they reach `config.json`. Only
   the same Windows user on the same computer can read them back. Keys saved by older versions are
   protected on the next start. On macOS and Linux the file is readable only by her user.
@@ -286,12 +297,17 @@ on Windows, carries no broken signature.
 
 Code raises `AppError(kind)` or `ServiceError(kind)`. `errors.describe(kind)` returns the
 **O que aconteceu / Por que isso costuma acontecer / O que tentar agora** text and the buttons that
-make sense (`RETRY`, `OPEN_SETTINGS`…). `ui/feedback.show_error` shows it; technical details stay
+make sense (`RETRY`, `OPEN_SETTINGS`…). The actions in `errors.FIXES` (`RECONNECT_DRIVE`,
+`FIX_YOUTUBE`/`FIX_GROQ`, `CHOOSE_FOLDER`, `CHOOSE_DRIVE_FOLDER`) repair the problem right there:
+the window closes, the fix runs (`ui/fixes.py`) and, once it worked, the step that failed runs again
+(the `RETRY` callback is handed to the fix). `ui/feedback.show_error` shows it; technical details stay
 behind a "Mostrar detalhes técnicos" link and in `runtime.log`. **Copiar detalhes** (always on the
 listening problems) copies `errors.support_report`: the version, the system, the yt-dlp version
 and the reason, passed through `errors.private_free`, which removes links (they carry the IP),
 user folders, e-mail addresses and anything shaped like a key. `tests/test_plain_language.py`
-fails on jargon in user-facing strings.
+fails on jargon in user-facing strings (*chave*, *token*, *backup*, *upload*, *cache*…). The exact
+English name of a button on another site is allowed when wrapped in `texts.on_site('Create API Key')`
+(or the wizard's `clicks([...])`), so the guide can say exactly what to click.
 
 ## Looks: theme, motion and how Windows paints
 

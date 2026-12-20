@@ -10,7 +10,7 @@ from pathlib import Path
 from receitas.domain.review import ATTENTION, LOOK, READY, card_state
 from receitas.domain.stats import format_minutes, saved_minutes
 from receitas.domain.text import plural, word
-from receitas.errors import OPEN_VIDEO, RETRY, AppError
+from receitas.errors import CHOOSE_FOLDER, OPEN_SETTINGS, OPEN_VIDEO, RETRY, AppError
 from receitas.storage.files import atomic_json
 from receitas.storage.search import search_days
 from receitas.system.desktop import flash_taskbar
@@ -113,7 +113,10 @@ class SummaryMixin(AppBase):
             else:
                 icon, title = 'alert', 'Alguns documentos não foram para o Drive'
                 text = (
-                    'Eles continuam salvos no computador. Clique em Tentar enviar novamente; '
+                    'O Google Drive se desconectou. Eles continuam salvos no computador: clique em '
+                    'Reconectar e enviar, entre na sua conta Google e eles vão em seguida.'
+                    if self.disconnected(touched)
+                    else 'Eles continuam salvos no computador. Clique em Tentar enviar novamente; '
                     'só os documentos que faltaram vão de novo.'
                 )
         elif stage == 'update_worker' and touched and not notices:
@@ -147,6 +150,12 @@ class SummaryMixin(AppBase):
             actions = self.error_actions(row)
             if stage == 'upload_worker':
                 actions[RETRY] = self.reupload  # only the documents that didn't go, never a new search
+            elif stage == 'export_worker':
+                actions[RETRY] = self.export  # the documents not made yet, in the folder chosen now
+                actions[CHOOSE_FOLDER] = self.choose_output_folder
+                actions.pop(OPEN_SETTINGS, None)
+            elif stage == 'update_worker' and row is not None:
+                actions[RETRY] = lambda: self.update_again(row['id'])
             self.root.after_idle(lambda: feedback.show_error(window(self), kinds[0], actions=actions))
         elif messages:
             self.root.after_idle(
@@ -201,7 +210,12 @@ class SummaryMixin(AppBase):
         self.summary_resend_btn.pack_forget()
         if s.get('resend'):
             n = s['resend']
-            self.summary_resend_btn.configure(text=f'Tentar enviar novamente ({n})')
+            label = (
+                'Reconectar e enviar'
+                if self.disconnected(self.failed_uploads())
+                else 'Tentar enviar novamente'
+            )
+            self.summary_resend_btn.configure(text=f'{label} ({n})')
             self.summary_resend_btn.pack(side='right', padx=(self.px(8), 0))
         self.update_view()
 

@@ -22,6 +22,14 @@ from receitas.ui.state import AppBase, Row, window
 class SearchMixin(AppBase):
     """Fetching recipes."""
 
+    def add_codes(self, absent: list[str]) -> None:
+        """Both codes missing: the welcome guide, on the first code's step. One: just that code,
+        and the search starts as soon as it is saved."""
+        if len(absent) == 1:
+            self.fix_code(absent[0], then=self.process)
+        else:
+            self.onboarding(start=2)
+
     def process(self) -> None:
         if self.root.grab_current() is not None:
             return
@@ -35,28 +43,40 @@ class SearchMixin(AppBase):
             # Only a playlist or clip link left in the box (from the last paste): it stays there,
             # and the recipes already on the list are searched as usual.
 
-        missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
-        if missing and any(r['status'] in ('pending', 'error') for r in self.rows):
+        absent = [k for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY') if not self.keys.get(k)]
+        if absent and any(r['status'] in ('pending', 'error') for r in self.rows):
+            which = (
+                'os códigos de acesso do YouTube e da Groq'
+                if len(absent) == 2
+                else 'o código de acesso do YouTube'
+                if absent[0] == 'YOUTUBE_API_KEY'
+                else 'o código de acesso da Groq'
+            )
+            title = (
+                'Falta colocar os códigos de acesso'
+                if len(absent) == 2
+                else 'Falta colocar o código de acesso'
+            )
             if self.settings['auto_generate']:
                 if not feedback.ask(
                     window(self),
-                    'Falta configurar as chaves',
-                    'Sem as chaves do YouTube e da Groq eu não consigo ler os ingredientes. '
+                    title,
+                    f'Sem {which}, eu não consigo ler os ingredientes. '
                     'Os documentos sairão sem a lista, com o aviso CONFERIR LISTA. Quer criar assim mesmo?',
                     confirm='Criar assim mesmo',
-                    cancel='Configurar primeiro',
+                    cancel='Colocar agora',
                 ):
-                    self.settings_window('keys')
+                    self.add_codes(absent)
                     return
             else:
                 if feedback.ask(
                     window(self),
-                    'Falta configurar as chaves',
-                    'Para buscar os ingredientes, o programa precisa das chaves do YouTube e da Groq. '
-                    'Quer abrir o guia que ensina a criar as duas?',
-                    confirm='Abrir o guia',
+                    title,
+                    f'Para buscar os ingredientes, o programa precisa de {which}. São gratuitos e levam '
+                    'poucos minutos para pegar. Quer colocar agora?',
+                    confirm='Colocar agora',
                 ):
-                    self.onboarding()
+                    self.add_codes(absent)
                 return
         rows = [r for r in self.rows if r['status'] in ('pending', 'error') and not r['file']]
         if not rows:

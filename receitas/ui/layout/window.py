@@ -11,6 +11,7 @@ Each area is built in its own module: ``header``, ``compose`` (the paste card), 
 import tkinter as tk
 from tkinter import ttk
 
+from receitas.ui.helptip import recolor_tips
 from receitas.ui.layout.compose import ComposeMixin
 from receitas.ui.layout.content import ContentMixin
 from receitas.ui.layout.header import MENU_COLUMNS, MENU_GROUPS, HeaderMixin
@@ -123,6 +124,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
             'Placeholder.TLabel', background=c['field'], foreground=muted, font=self.bodyfont
         )
         self.recipes.recolor()
+        recolor_tips(window(self))
         self.menu.configure(
             background=c['surface'],
             foreground=ink,

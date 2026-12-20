@@ -26,7 +26,7 @@ TABS = [
     ('routine', 'Rotina'),
     ('documents', 'Documentos'),
     ('appearance', 'Aparência'),
-    ('keys', 'Chaves'),
+    ('keys', 'Códigos de acesso'),
     ('drive', 'Google Drive'),
     ('updates', 'Atualizações'),
     ('ai', 'Inteligência artificial'),

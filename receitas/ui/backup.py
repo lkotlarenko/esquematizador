@@ -176,7 +176,7 @@ class BackupMixin(AppBase):
                     + ', '.join(parts)
                     + ' ✓'
                     + (
-                        ' As chaves do YouTube e da Groq precisam ser coladas de novo.'
+                        ' Os códigos de acesso do YouTube e da Groq precisam ser colados de novo.'
                         if keys_missing
                         else ''
                     )

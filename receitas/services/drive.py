@@ -231,8 +231,14 @@ def api_error(exc: Exception) -> ServiceError:
 RETRIES = 3
 
 
-def connect_drive(settings: dict[str, Any], token_path: str | Path, interactive: bool = False) -> Any:
-    """A Google Drive client; with ``interactive`` the browser opens to sign in when needed."""
+def connect_drive(
+    settings: dict[str, Any], token_path: str | Path, interactive: bool = False, renew: bool = False
+) -> Any:
+    """A Google Drive client; with ``interactive`` the browser opens to sign in when needed.
+
+    ``renew`` (with ``interactive``) signs in again even when the saved permission looks valid:
+    "Reconectar Google Drive agora" after Google refused it. The saved permission is replaced
+    only once the new one arrives."""
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
@@ -241,7 +247,7 @@ def connect_drive(settings: dict[str, Any], token_path: str | Path, interactive:
 
         token = Path(token_path)
         creds = None
-        if token.exists():
+        if token.exists() and not renew:
             try:
                 creds = Credentials.from_authorized_user_file(str(token), SCOPE)
                 if creds and creds.expired and creds.refresh_token:

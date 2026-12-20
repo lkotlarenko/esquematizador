@@ -82,7 +82,7 @@ def main():
         )
         torta = a.recipes.card('ABCDEFGHIJK')
         assert torta.badge.cget('text').strip() == 'Precisa de você'
-        assert 'Groq não aceitou a chave' in torta.reason.cget('text'), 'reason shown right on the card'
+        assert 'Groq não aceitou o código' in torta.reason.cget('text'), 'reason shown right on the card'
         # The summary card replaces the old pop-up.
         assert a.summary_card.winfo_ismapped()
         assert a.summary_title.get() == 'Pronto! 3 receitas buscadas'

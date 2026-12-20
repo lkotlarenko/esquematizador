@@ -52,7 +52,7 @@ def tab_routine(app: Any, form: Any, page: Any) -> None:
         'backup_auto',
         'Fazer uma cópia dos meus modelos, variáveis e configurações toda semana',
         hint='Suas receitas prontas já ficam no Google Drive; a cópia guarda o que só existe aqui no programa '
-        '(com uma lista leve dos dias, para "Você já fez esta receita" e Estatísticas). As chaves não vão '
+        '(com uma lista leve dos dias, para "Você já fez esta receita" e Estatísticas). Os códigos de acesso não vão '
         'na cópia. Ficam as 4 cópias mais novas.',
     )
     field(

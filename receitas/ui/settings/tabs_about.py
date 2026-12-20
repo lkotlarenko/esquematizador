@@ -4,7 +4,7 @@ from tkinter import ttk
 from typing import Any
 
 from receitas import __version__
-from receitas.texts import AI_NOTICE, AI_TITLE
+from receitas.texts import AI_NOTICE, AI_TITLE, on_site
 from receitas.ui.credit import CreditLine
 from receitas.update import REPOSITORY
 
@@ -27,7 +27,7 @@ def tab_credits(app: Any, form: Any, page: Any) -> None:
     heading(
         page,
         'Privacidade',
-        'Seus ajustes, chaves, histórico e estatísticas ficam só neste computador. '
+        'Seus ajustes, códigos de acesso, histórico e estatísticas ficam só neste computador. '
         'O programa só usa a internet para buscar receitas (YouTube e inteligência artificial), '
         'enviar documentos ao Google Drive e procurar atualizações.',
     )
@@ -35,7 +35,7 @@ def tab_credits(app: Any, form: Any, page: Any) -> None:
         page,
         'Licença',
         'Programa livre e de código aberto, com licença MIT: pode ser usado, copiado e compartilhado '
-        'à vontade. Usa ferramentas livres como Python, python-docx e yt-dlp.',
+        'à vontade. Usa ferramentas livres como ' + on_site('Python, python-docx e yt-dlp') + '.',
     )
 
     def open_repository() -> None:

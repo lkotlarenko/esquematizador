@@ -11,7 +11,7 @@ from receitas.documents.updater import block_lines, list_changes, snapshot, upda
 from receitas.documents.variables import VariableLibrary
 from receitas.domain.names import needs_names, wants_names
 from receitas.domain.review import eligible_for_export, needs_warning
-from receitas.errors import OPEN_SETTINGS, AppError, technical_details
+from receitas.errors import OPEN_SETTINGS, AppError, describe, technical_details
 from receitas.services.drive import documents_root
 from receitas.services.groq import fill_inline_names
 from receitas.services.http import ServiceError
@@ -61,6 +61,22 @@ class DocumentsMixin(AppBase):
 
         variables = VariableLibrary(self.home)
         root = str(documents_root(s))  # Direct mode never writes into the Drive for desktop folder
+        try:
+            Path(root).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            # A pen drive or disk that was unplugged, or a folder that's gone: one calm
+            # explanation with "Escolher pasta agora", instead of the same failure per recipe.
+            diagnostic(self.home, exc, 'pasta dos documentos')
+            for r in rows:
+                r.update(
+                    status='save_error',
+                    error_kind='folder_unavailable',
+                    error_detail=technical_details(exc),
+                    note=describe('folder_unavailable').short,
+                )
+                self.emit(r)
+            self.notice('folder_unavailable')
+            return
         # With Google Drive, Drive holds the real document: a recipe made again replaces its own
         # earlier copy here (kept in document-backups) instead of becoming "Receita (2)".
         replace_own = s.get('drive_mode', 'off') != 'off'
@@ -123,6 +139,13 @@ class DocumentsMixin(AppBase):
             self.emit(r)
 
     # --- updating an existing document ---------------------------------------
+    def update_again(self, vid: str) -> None:
+        """ "Tentar novamente" after the document was open in Word: the same update, asked again."""
+        if self.get(vid) is None:
+            return
+        self.select_row(vid)
+        self.update_document()
+
     def update_document(self) -> None:
         r = self.get()
         if not r or not r.get('file') or self.busy:

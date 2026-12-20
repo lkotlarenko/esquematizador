@@ -39,10 +39,10 @@ class WhereTheNameLives(unittest.TestCase):
 
     def test_the_guides_say_where_it_is(self):
         from receitas.documents.templates import WILDCARDS
-        from receitas.ui.dialogs import GUIDE
+        from receitas.ui.guide import as_text
         from receitas.ui.tutorial import STEPS
 
-        guide = ' '.join(body for _, body in GUIDE)
+        guide = as_text()
         self.assertIn('Seu nome fica em Configurações → Aparência', guide)
         self.assertIn(
             'Configurações → Aparência', next(help for key, _, help in WILDCARDS if key == '{autor}')
@@ -52,9 +52,9 @@ class WhereTheNameLives(unittest.TestCase):
             self.assertIn('Configurações → Aparência', (ROOT / doc).read_text(encoding='utf-8'))
 
     def test_the_modelo_padrao_is_described_as_it_is(self):
-        from receitas.ui.dialogs import GUIDE
+        from receitas.ui.guide import as_text
 
-        guide = ' '.join(body for _, body in GUIDE)
+        guide = as_text()
         for text in (
             guide,
             (ROOT / 'README.md').read_text(encoding='utf-8'),

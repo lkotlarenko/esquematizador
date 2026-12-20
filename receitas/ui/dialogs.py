@@ -1,6 +1,7 @@
 """Calendar, guide, about/credits and onboarding dialogs, plus the progress animation."""
 
 import calendar
+import re
 import tkinter as tk
 from datetime import date, timedelta
 from functools import partial
@@ -18,7 +19,7 @@ from receitas.texts import AI_NOTICE
 from receitas.ui import assets, present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.credit import CreditLine
-from receitas.ui.guide import GUIDE
+from receitas.ui.guide import GUIDE, Topic
 from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, Row, window
 from receitas.ui.theme import safe_grab
@@ -27,11 +28,43 @@ from receitas.ui.wizard import SetupWizard
 MONTHS = 'Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro'.split()
 
 
+BUTTON_NAME = re.compile(r'"([^"]+)"')
+
+
+def render_topic(app: Any, text: tk.Text, topic: Topic) -> None:
+    """One topic in the guide's text box: the summary, then each part with its bullet points.
+
+    The names of buttons (in quotes) are shown in bold, without the quotes, so they look like the
+    buttons she'll find on the screen."""
+    c, px = app.colors, app.px
+    text.tag_configure('summary', font=app.headingfont, foreground=c['ink'], spacing3=px(10))
+    text.tag_configure(
+        'heading', font=app.smallboldfont, foreground=c['accent'], spacing1=px(12), spacing3=px(4)
+    )
+    text.tag_configure('bullet', lmargin1=px(6), lmargin2=px(24), spacing3=px(5))
+    text.tag_configure('button', font=app.smallboldfont)
+    text.configure(state='normal')
+    text.delete('1.0', 'end')
+    text.insert('end', topic.summary + '\n', ('summary',))
+    for heading, bullets in topic.parts:
+        text.insert('end', heading + '\n', ('heading',))
+        for line in bullets:
+            text.insert('end', '•  ', ('bullet',))
+            last = 0
+            for match in BUTTON_NAME.finditer(line):
+                text.insert('end', line[last : match.start()], ('bullet',))
+                text.insert('end', match.group(1), ('bullet', 'button'))
+                last = match.end()
+            text.insert('end', line[last:] + '\n', ('bullet',))
+    text.configure(state='disabled')
+
+
 class Extras(AppBase):
     """Smaller windows: first-run guide, calendar, search, Como usar, Sobre; mixed into ``App``."""
 
     # Each window exists only once it has been opened.
     calendar_dialog: tk.Toplevel
+    guide_show: Any  # opens one topic of "Como usar" (set while that window is open)
     guide_dialog: tk.Toplevel
     about_dialog: tk.Toplevel
     animation_phase: int
@@ -300,55 +333,64 @@ class Extras(AppBase):
         present.present(window(self), w)
         entry.focus_set()
 
-    def help(self) -> None:
+    def help(self, topic: int = 0) -> None:
+        """Como usar: a list of short topics on the left, the chosen one on the right."""
         if getattr(self, 'guide_dialog', None) and self.guide_dialog.winfo_exists():
             self.guide_dialog.lift()
+            self.guide_show(topic)
             return
         px = self.px
+        c = self.colors
         w = tk.Toplevel(self.root)
         self.guide_dialog = w
         present.prepare(window(self), w)  # out of sight until it is complete
         w.title('Como usar o Esquematizador')
         w.transient(self.root)
-        w.configure(bg=self.colors['bg'])
+        w.configure(bg=c['bg'])
         window_size.centre(
             w,
             self.root,
-            min(px(720), self.root.winfo_screenwidth() - 60),
-            min(px(560), self.root.winfo_screenheight() - 80),
+            min(px(860), self.root.winfo_screenwidth() - 60),
+            min(px(600), self.root.winfo_screenheight() - 80),
         )
-        w.minsize(px(460), px(360))
+        w.minsize(min(px(560), self.root.winfo_screenwidth() - 20), px(380))
         frame = ttk.Frame(w, padding=self.space('xl'))
         frame.pack(fill='both', expand=True)
         position = [0]
-        progress = tk.StringVar()
-        title = tk.StringVar()
-        ttk.Label(frame, textvariable=progress, style='Small.TLabel').pack(anchor='w')
-        ttk.Label(frame, textvariable=title, style='Title.TLabel').pack(anchor='w', pady=(px(2), px(14)))
+        progress = tk.StringVar(w)
         bottom = ttk.Frame(frame)
         bottom.pack(side='bottom', fill='x', pady=(px(16), 0))
-        body = self.card(frame, 'Card.TFrame')
-        body.pack(fill='both', expand=True)
-        text = self.textbox(body, readonly=True)
-
-        def show() -> None:
-            i = position[0]
-            progress.set(f'Passo {i + 1} de {len(GUIDE)}')
-            title.set(GUIDE[i][0])
-            text.configure(state='normal')
-            text.delete('1.0', 'end')
-            text.insert('1.0', GUIDE[i][1])
-            text.configure(state='disabled')
-            text.yview_moveto(0)
-            prev.configure(state='normal' if i else 'disabled')
-            nxt.configure(text='Concluir' if i == len(GUIDE) - 1 else 'Próximo')
-
-        def move(d: int) -> None:
-            if position[0] + d == len(GUIDE):
-                w.destroy()
-                return
-            position[0] = max(0, position[0] + d)
-            show()
+        # The topics: always in view, one click away (the arrow keys move through them too).
+        side = self.card(frame, 'Field.TFrame', padding=4)
+        side.pack(side='left', fill='y', padx=(0, px(16)))
+        topics = tk.Listbox(
+            side,
+            activestyle='none',
+            font=self.bodyfont,
+            bg=c['field'],
+            fg=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+            highlightthickness=0,
+            borderwidth=0,
+            exportselection=False,
+            width=max(len(t.title) for t in GUIDE) + 1,
+        )
+        for t in GUIDE:
+            topics.insert('end', ' ' + t.title)
+        topics.pack(fill='y', expand=True)
+        page = ttk.Frame(frame)
+        page.pack(side='left', fill='both', expand=True)
+        ttk.Label(page, textvariable=progress, style='Small.TLabel').pack(anchor='w')
+        head = ttk.Frame(page)
+        head.pack(fill='x', pady=(px(2), px(10)))
+        icon = ttk.Label(head)
+        icon.pack(side='left', padx=(0, px(10)))
+        title = ttk.Label(head, style='Title.TLabel')
+        title.pack(side='left', anchor='w')
+        text = self.textbox(page, readonly=True)
+        text.configure(cursor='arrow', padx=px(10), pady=px(8), spacing1=px(2), spacing3=px(2))
+        self.guide_text = text
 
         prev = ttk.Button(bottom, text='Voltar', style='Ghost.TButton', command=lambda: move(-1))
         prev.pack(side='left')
@@ -358,7 +400,39 @@ class Extras(AppBase):
         ttk.Button(bottom, text='Sobre', style='Ghost.TButton', command=self.about).pack(side='left')
         nxt = ttk.Button(bottom, text='Próximo', style='Primary.TButton', command=lambda: move(1))
         nxt.pack(side='right')
-        show()
+
+        def show() -> None:
+            i = position[0]
+            t = GUIDE[i]
+            progress.set(f'Tópico {i + 1} de {len(GUIDE)}')
+            title.configure(text=t.title)
+            icon.configure(image=self.icon(t.icon, px(26), c['accent']))
+            render_topic(self, text, t)
+            text.yview_moveto(0)
+            topics.selection_clear(0, 'end')
+            topics.selection_set(i)
+            topics.see(i)
+            prev.configure(state='normal' if i else 'disabled')
+            nxt.configure(text='Concluir' if i == len(GUIDE) - 1 else 'Próximo')
+
+        def go(i: int) -> None:
+            position[0] = max(0, min(len(GUIDE) - 1, i))
+            show()
+
+        def move(d: int) -> None:
+            if position[0] + d == len(GUIDE):
+                w.destroy()
+                return
+            go(position[0] + d)
+
+        def picked(_event: object = None) -> None:
+            chosen = topics.curselection()
+            if chosen and chosen[0] != position[0]:
+                go(chosen[0])
+
+        topics.bind('<<ListboxSelect>>', picked)
+        self.guide_show = go
+        go(topic)
         w.bind('<Escape>', lambda e: w.destroy())
         w.bind('<Right>', lambda e: move(1))
         w.bind('<Left>', lambda e: move(-1))
@@ -394,7 +468,7 @@ class Extras(AppBase):
         ).pack()
         ttk.Label(
             frame,
-            text='Seus ajustes e chaves ficam somente neste computador.',
+            text='Seus ajustes e códigos de acesso ficam somente neste computador.',
             style='Sub.TLabel',
             justify='center',
         ).pack(pady=(px(8), px(12)))

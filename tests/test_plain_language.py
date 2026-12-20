@@ -27,6 +27,25 @@ JARGON = [
     re.compile(r'runtime\.log|startup\.log|install\.log'),
     re.compile(r'\bprompt\b', re.I),
     re.compile(r'\bschema\b', re.I),
+    # Everyday developer words that mean nothing to her (v3.21): plain Portuguese instead,
+    # e.g. "código de acesso" for an API key. Exact button names on another website go through
+    # ``on_site`` (or the welcome guide's ``clicks``) and are allowed there.
+    re.compile(r'\bchaves?\b(?!-)', re.I),
+    re.compile(r'\btokens?\b', re.I),
+    re.compile(r'\bcredenciais\b|\bcredencial\b', re.I),
+    re.compile(r'\bautentica\w*', re.I),
+    re.compile(r'\bcache\b', re.I),
+    re.compile(r'\bwildcards?\b|\bcuringas?\b', re.I),
+    re.compile(r'\bbackups?\b', re.I),
+    re.compile(r'\bsync\b|\bsincroniza\w*', re.I),
+    re.compile(r'\buploads?\b|\bdownloads?\b', re.I),
+    re.compile(r'\blog-?in\b|\blogar\b', re.I),
+    re.compile(r'\.zip\b|\bZIP\b'),
+    re.compile(r'\byt-dlp\b', re.I),
+    re.compile(r'\bIA\b'),
+    re.compile(r'\bURL\b', re.I),
+    re.compile(r'\bservidor(es)?\b', re.I),
+    re.compile(r'\bdiret[óo]rios?\b', re.I),
 ]
 
 
@@ -44,8 +63,14 @@ def user_strings(path):
         if isinstance(node, ast.keyword) and node.arg == 'detail':
             skip.update(id(n) for n in ast.walk(node.value))
         # Labels quoted exactly as another website shows them (wizard instructions).
-        if isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'on_site':
+        if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', '')) in (
+            'on_site',
+            'clicks',
+        ):
             skip.update(id(n) for n in ast.walk(node))
+        # A technical detail kept in a variable first (``detail = f'...'``).
+        if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') == 'detail' for t in node.targets):
+            skip.update(id(n) for n in ast.walk(node.value))
         # Log-only context labels and dictionary keys / comparisons are not displayed.
         if (
             isinstance(node, ast.Call)

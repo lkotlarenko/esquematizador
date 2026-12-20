@@ -24,10 +24,10 @@ class ConfigOwner(Protocol):
 
 
 def normalized_key(value: str) -> str:
-    """An API key as pasted, trimmed; raises SetupError when it can't be a key (quotes, spaces…)."""
+    """An access code (API key) as pasted, trimmed; raises SetupError when it can't be one (quotes, spaces…)."""
     value = value.strip()
     if value and (len(value) > 512 or not re.fullmatch(r'[A-Za-z0-9_.-]+', value)):
-        raise SetupError('Cole só a chave, sem aspas e sem espaços no meio.')
+        raise SetupError('Cole só o código, sem aspas e sem espaços no meio.')
     return value
 
 

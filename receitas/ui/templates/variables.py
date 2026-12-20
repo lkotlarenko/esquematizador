@@ -31,6 +31,8 @@ from receitas.documents.variables import (
 from receitas.domain.text import plural
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback, present, scrolling, window_size
+from receitas.ui.guide import topic
+from receitas.ui.helptip import HelpTip
 from receitas.ui.modal import belong_to, run_modal
 from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
@@ -144,7 +146,17 @@ class VariablesWindow:
         present.stage(w)  # at its real size already: everything below is laid out once
         outer = ttk.Frame(w, padding=app.space('xl'))
         outer.pack(fill='both', expand=True)
-        ttk.Label(outer, text='Minhas variáveis', style='Title.TLabel').pack(anchor='w')
+        title_row = ttk.Frame(outer)
+        title_row.pack(anchor='w', fill='x')
+        ttk.Label(title_row, text='Minhas variáveis', style='Title.TLabel').pack(side='left')
+        HelpTip(
+            app,
+            title_row,
+            'Crie uma palavra, como {intro}, e escreva várias opções para ela. Em cada receita, o programa '
+            'escolhe uma opção diferente, sem repetir em seguida. Depois é só clicar na palavra no modelo.',
+            title='Como as variáveis funcionam',
+            topic=topic('Minhas variáveis'),
+        ).pack(side='left', padx=(px(6), 0))
         intro = ttk.Label(
             outer,
             text='Palavras suas para os modelos, como {intro}. Uma opção pode usar as palavras mágicas e as suas '

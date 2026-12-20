@@ -10,10 +10,11 @@ def build(wizard: Any) -> None:
     px = wizard.app.px
     wizard.text('Que bom ter você aqui ♡', 'Section.TLabel')
     wizard.text(
-        'Vamos deixar tudo pronto juntos, em poucos minutos. Você vai precisar de uma conta Google '
-        '(a do Gmail serve), de uma conta na Groq e de uma pasta para guardar os documentos.'
+        'Vamos deixar tudo pronto juntos, em poucos minutos. Você só vai precisar da sua conta Google '
+        '(a do Gmail serve) e de uma pasta para guardar os documentos.'
     )
-    wizard.diagram(['Seu nome', 'As duas chaves', 'Sua pasta'])
+    wizard.diagram(['Seu nome', 'Dois códigos gratuitos', 'Sua pasta'])
+    wizard.pills(['Tudo gratuito', 'Sem cartão de crédito', 'Leva poucos minutos'])
     wizard.text(
         'Pode voltar a qualquer passo. Nada é salvo antes do final, e nenhuma receita sua é apagada. '
         'Se quiser rever este guia depois, ele fica em Como usar.',
@@ -33,7 +34,7 @@ def build(wizard: Any) -> None:
         justify='left',
     )
     tip.pack(anchor='w', fill='x', pady=(px(4), px(8)))
-    wizard.labels.append(tip)
+    wizard.wrap_inside(tip, px(40))
     ttk.Button(
         card, text='Trazer minhas coisas de volta…', style='Card.TButton', command=lambda: restore(wizard)
     ).pack(anchor='w')

@@ -186,7 +186,15 @@ class SaysWhatMatters(unittest.TestCase):
                 self.assertIn(words, VISIBLE)
 
     def test_sections_and_trust_links(self):
-        for section in ('inicio', 'ia', 'como-funciona', 'destaques', 'baixar', 'privacidade'):
+        for section in (
+            'inicio',
+            'ia',
+            'como-funciona',
+            'destaques',
+            'baixar',
+            'primeiros-passos',
+            'privacidade',
+        ):
             self.assertIn(section, PAGE.ids)
         for target in (
             '/blob/main/PRIVACY.md',
@@ -196,6 +204,24 @@ class SaysWhatMatters(unittest.TestCase):
         ):
             with self.subTest(link=target):
                 self.assertIn(REPO + target, PAGE.links)
+
+    def test_first_steps_reassure_a_beginner(self):
+        """Free, private and quick, said before she downloads; then four numbered first steps."""
+        for words in (
+            'Gratuito e privado',
+            'Sem cartão de crédito',
+            'Primeiros passos',
+            'Gratuito, sem anúncios',
+        ):
+            with self.subTest(words=words):
+                self.assertIn(words, VISIBLE)
+        first = HTML.split('id="primeiros-passos"', 1)[1].split('</ol>', 1)[0]
+        self.assertEqual(first.count('class="setup-num"'), 4)
+        self.assertIn('códigos de acesso', first)
+        # The one-click fixes are told where they matter.
+        for words in ('Reconectar Google Drive agora', 'Corrigir código agora'):
+            with self.subTest(words=words):
+                self.assertIn(words, VISIBLE)
 
     def test_the_three_downloads_are_the_published_files(self):
         for asset in NATIVE_ASSETS.values():
@@ -223,6 +249,7 @@ class ReadsWell(unittest.TestCase):
             ('ink', 'bg'), ('ink-2', 'bg'), ('ink-2', 'surface'), ('muted', 'bg'), ('muted', 'surface'),
             ('muted', 'bg-tint'), ('accent', 'bg'), ('accent', 'surface'), ('accent', 'accent-soft'),
             ('accent-ink', 'accent'), ('ready-ink', 'ready-bg'), ('look-ink', 'look-bg'),
+            ('ready-ink', 'bg'), ('ready-ink', 'surface'),
         ]  # fmt: skip
         for name, palette in (('light', light), ('dark', dark)):
             for ink, paper in pairs:

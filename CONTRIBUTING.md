@@ -59,7 +59,10 @@ Project rules that reviewers check:
 - **Plain Portuguese for users.** Everything shown in the app is warm, everyday
   Brazilian Portuguese, with no technical jargon. Problems go through the
   `receitas/errors.py` catalog (what happened / why / what to try).
-  `tests/test_plain_language.py` enforces this.
+  `tests/test_plain_language.py` enforces this. On screen the YouTube and Groq keys
+  are *códigos de acesso*. When a step must name a button on another site exactly as
+  it appears there (often in English, like **Create API Key**), wrap it in
+  `texts.on_site(...)` so the guard knows it is quoted on purpose.
 - **No personal data.** Never commit personal names, specific websites or handles,
   real keys, real e-mails or local paths. Use placeholders (`@seu_perfil`,
   `https://exemplo.com/...`) and synthetic video IDs. `tests/test_privacy.py` enforces this.

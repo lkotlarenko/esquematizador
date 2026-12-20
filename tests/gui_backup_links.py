@@ -89,7 +89,7 @@ def main():
             a.keys = {'YOUTUBE_API_KEY': 'x', 'GROQ_API_KEY': 'y'}
             a.restore_from_file(path=str(copy))
             assert pump(root, lambda: 'Trouxe de volta' in toasts[-1])
-            assert 'chaves' not in toasts[-1], toasts[-1]
+            assert 'códigos de acesso' not in toasts[-1], toasts[-1]
             (new_home / 'templates').mkdir(exist_ok=True)
             for f in list(new_home.rglob('*.json')):
                 f.unlink()
@@ -97,7 +97,7 @@ def main():
             count = len(toasts)
             a.restore_from_file(path=str(copy))
             assert pump(root, lambda: len(toasts) > count)
-            assert 'chaves' in toasts[-1], toasts[-1]
+            assert 'códigos de acesso' in toasts[-1], toasts[-1]
             a.home = home
         a.close()
     print('gui_backup_links ok')

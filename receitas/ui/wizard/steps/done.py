@@ -20,15 +20,15 @@ def build(wizard: Any) -> None:
         ('Seu nome', wizard.author.get().strip() or 'falta escrever'),
         ('Perfil', wizard.social['social_handle'].get().strip() or 'sem divulgação'),
         ('Pasta', wizard.output.get()),
-        ('Chave do YouTube', 'testada ✓' if tested[KEY_NAMES[0]] else 'ainda não testada'),
-        ('Chave da Groq', 'testada ✓' if tested[KEY_NAMES[1]] else 'ainda não testada'),
+        ('Código do YouTube', 'funcionando ✓' if tested[KEY_NAMES[0]] else 'ainda não conferido'),
+        ('Código da Groq', 'funcionando ✓' if tested[KEY_NAMES[1]] else 'ainda não conferido'),
     ):
         row = ttk.Frame(summary, style='Surface.TFrame')
         row.pack(fill='x', pady=px(2))
         ttk.Label(row, text=label, style='CardSmall.TLabel', width=18).pack(side='left')
         ttk.Label(row, text=value, style='Card.TLabel').pack(side='left')
     wizard.text(
-        'Ainda não tem as chaves? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
+        'Ainda não tem os códigos? Tudo bem: salve assim mesmo e termine depois, pelo guia em Como usar.',
         'Sub.TLabel',
     )
     looks = wizard.app.card(wizard.body, 'Card.TFrame')
@@ -44,7 +44,7 @@ def build(wizard: Any) -> None:
         justify='left',
     )
     tip.pack(anchor='w', fill='x', pady=(px(4), px(8)))
-    wizard.labels.append(tip)
+    wizard.wrap_inside(tip, px(40))
     wizard.templates_button = ttk.Button(
         looks,
         text='Salvar e abrir os modelos',

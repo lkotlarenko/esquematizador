@@ -15,6 +15,8 @@ from receitas.storage.search import all_days
 from receitas.ui import present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.charts import RankedBars, SplitBar
+from receitas.ui.guide import topic
+from receitas.ui.helptip import HelpTip
 from receitas.ui.redraw import batched
 from receitas.ui.scrolling import ScrollFrame
 from receitas.ui.state import AppBase, Row, window
@@ -86,6 +88,14 @@ class StatsMixin(AppBase):
             b = ttk.Button(by_row, text=label, command=partial(self.stats_choose_by, key), width=0)
             b.pack(side='left', padx=(0, px(6)))
             self.stats_by_buttons[key] = b
+        HelpTip(
+            window(self),
+            by_row,
+            '"Data da receita" conta cada receita no dia da lista em que ela estava. "Data em que criei" '
+            'conta no dia em que o documento foi criado de verdade, mesmo que fosse a receita de outro dia.',
+            title='Qual data contar',
+            topic=topic('Estatísticas'),
+        ).pack(side='left', padx=(px(2), 0))
         bottom = ttk.Frame(outer)
         bottom.pack(side='bottom', fill='x', pady=(px(12), 0))
         ttk.Button(bottom, text='Fechar', style='Primary.TButton', command=w.destroy).pack(side='right')

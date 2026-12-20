@@ -22,7 +22,9 @@ since that is where most path problems appear.
    - [ ] Start Menu and Desktop shortcuts open the program; the taskbar icon is the recipe icon.
    - [ ] *Configurações → Aplicativos* lists "Esquematizador de Receitas" with the right version.
 2. **First run**
-   - [ ] The welcome guide opens; keys can be pasted; the name and profile steps save.
+   - [ ] The welcome guide opens; the name and profile steps save.
+   - [ ] On each access-code page, **Abrir site para pegar o código** opens the right page, the button names shown match the site, and **Colar** turns the answer green (*"Tudo certo! Código funcionando ✓"*) by itself.
+   - [ ] In **Configurações → Google Drive**, choose *Enviar direto pela internet*, then remove the app's access in your Google account: the next send says the Drive disconnected, and **Reconectar Google Drive agora** opens the Google page and then sends only what was missing.
    - [ ] Paste an e-mail with 3 links (one without `https://`, e.g. `youtu.be/…`), search, approve, create documents.
    - [ ] The documents open in Word; "Atualizar documento" works after changing an ingredient (close Word first).
    - [ ] Configurações → Documentos → Abrir modelos…: duplicate, change the title font, set *Letras* to TUDO MAIÚSCULO, "Ver no Word" opens a sample with the same capitals.

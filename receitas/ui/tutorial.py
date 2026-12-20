@@ -33,8 +33,8 @@ STEPS = (
         'text',
         'O texto e as informações automáticas',
         'Na aba "Texto" você escreve o que vai em cada parte. Os botões como "Nome da receita", "Canal" e '
-        '"Ingredientes" colocam a informação certa sozinhos, em cada receita. "Seu nome" usa o nome que está em '
-        'Configurações → Aparência.\n\n'
+        '"Ingredientes" são as palavras mágicas: colocam a informação certa sozinhos, em cada receita. '
+        '"Seu nome" usa o nome que está em Configurações → Aparência.\n\n'
         'Para mudar as letras de um pedaço, selecione o pedaço e clique em "MAIÚSCULAS" ou "minúsculas".',
     ),
     (

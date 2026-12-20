@@ -6,14 +6,14 @@ from pathlib import Path
 
 from receitas.texts import AI_NOTICE
 from receitas.ui.app import App
-from receitas.ui.dialogs import GUIDE
+from receitas.ui.guide import as_text
 from tests.helpers import labels
 
 
 def main():
     assert 'nunca inventa nem escreve receitas' in AI_NOTICE
     assert 'lê os vídeos e links que você colou' in AI_NOTICE
-    assert any(AI_NOTICE in body for _, body in GUIDE)
+    assert AI_NOTICE in as_text()
     with tempfile.TemporaryDirectory() as d:
         root = tk.Tk()
         a = App(root, Path(d))

@@ -7,6 +7,8 @@ from typing import Any
 
 from receitas.domain import seasons
 from receitas.ui.cards import RecipeList
+from receitas.ui.guide import topic
+from receitas.ui.helptip import HelpTip
 from receitas.ui.layout.dates import friendly_date
 from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase, window
@@ -33,6 +35,14 @@ class ContentMixin(AppBase):
         self.counts = tk.StringVar()
         self.count_label = ttk.Label(head, textvariable=self.counts, style='Sub.TLabel')
         self.count_label.pack(side='left', padx=(px(10), 0))
+        self.list_tip = HelpTip(
+            window(self),
+            head,
+            'Cada receita ganha uma etiqueta: verde quando está pronta, amarela quando vale dar uma '
+            'olhadinha e rosa quando precisa de você. Clique numa receita para conferir.',
+            title='As etiquetas coloridas',
+            topic=topic('Entenda as etiquetas'),
+        ).pack(side='left', padx=(px(4), 0))
         self.clearbtn = ttk.Button(
             head, text='Limpar lista', style='Ghost.TButton', compound='left', command=self.clear_list
         )
@@ -114,9 +124,20 @@ class ContentMixin(AppBase):
         ttk.Label(compare, textvariable=self.source_title, style='CardSmall.TLabel').grid(
             row=0, column=0, sticky='w', pady=(0, px(4))
         )
-        ttk.Label(compare, text='Ingredientes (pode corrigir)', style='CardSmall.TLabel').grid(
-            row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4))
+        ingredients_head = ttk.Frame(compare, style='Surface.TFrame')
+        ingredients_head.grid(row=0, column=1, sticky='w', padx=(px(12), 0), pady=(0, px(4)))
+        ttk.Label(ingredients_head, text='Ingredientes (pode corrigir)', style='CardSmall.TLabel').pack(
+            side='left'
         )
+        HelpTip(
+            window(self),
+            ingredients_head,
+            'Um ingrediente por linha. As linhas pintadas de verde, à esquerda, mostram de onde veio cada '
+            'um. Corrigiu? Ctrl+S guarda, e "Conferi e aprovo" leva para a próxima.',
+            title='Conferindo a lista',
+            topic=topic('Confira lado a lado'),
+            on_card=True,
+        ).pack(side='left', padx=(px(2), 0))
         left_box = ttk.Frame(compare, style='Surface.TFrame')
         left_box.grid(row=1, column=0, sticky='nsew')
         right_box = ttk.Frame(compare, style='Surface.TFrame')

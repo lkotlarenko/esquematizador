@@ -222,6 +222,21 @@ class StylesMixin(AppBase):
             else:
                 tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
             self._label_box_style(f'Badge.{kind}.TLabel', tint, surface, ink, 11)
+        # Reassuring pills ("100% gratuito") and the names of buttons she'll see on another website,
+        # drawn like small buttons so she recognises them there. On the window and on cards.
+        for prefix, parent, fill in (('', c['bg'], c['surface']), ('Card', surface, c['surface_alt'])):
+            self._label_box_style(
+                f'{prefix}Free.TLabel', c['ready_bg'], parent, c['ready_ink'], 11, font=self.smallboldfont
+            )
+            self._label_box_style(
+                f'{prefix}SiteButton.TLabel',
+                fill,
+                parent,
+                c['ink'],
+                8,
+                padding=(8, 2),
+                font=self.smallboldfont,
+            )
 
     def _toast_styles(self) -> None:
         """Toasts."""

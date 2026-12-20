@@ -6,6 +6,8 @@ from tkinter import ttk
 from types import SimpleNamespace
 from typing import Any
 
+from receitas.ui.guide import topic
+from receitas.ui.helptip import HelpTip
 from receitas.ui.theme.widgets import SPACE
 
 
@@ -39,13 +41,19 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
                 except tk.TclError:
                     pass
 
-    def heading(parent: Any, title: Any, detail: Any = None, top: Any = SPACE['xl']) -> None:
-        """A group title (and a line about it), with a thin line above it to separate the groups."""
+    def heading(parent: Any, title: Any, detail: Any = None, top: Any = SPACE['xl'], tip: Any = None) -> None:
+        """A group title (and a line about it), with a thin line above it to separate the groups.
+
+        ``tip`` is ``(text, topic title)``: a "?" beside the title with a short explanation."""
         if top:
             tk.Frame(parent, height=1, bg=app.colors['border']).pack(fill='x', pady=(px(top), 0))
-        ttk.Label(parent, text=title, style='CardTitle.TLabel').pack(
-            anchor='w', pady=(px(SPACE['lg']) if top else 0, px(2))
-        )
+        row = ttk.Frame(parent, style='Surface.TFrame')
+        row.pack(anchor='w', fill='x', pady=(px(SPACE['lg']) if top else 0, px(2)))
+        ttk.Label(row, text=title, style='CardTitle.TLabel').pack(side='left')
+        if tip:
+            HelpTip(app, row, tip[0], title=title, topic=topic(tip[1]), on_card=True).pack(
+                side='left', padx=(px(4), 0)
+            )
         if detail:
             wraps(ttk.Label(parent, text=detail, style='CardSub.TLabel', justify='left'), parent).pack(
                 anchor='w', pady=(0, app.space('sm'))
@@ -87,7 +95,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
                 entry.configure(state='readonly')
                 note(
                     parent,
-                    'Esta chave foi definida por quem instalou o programa e não pode ser mudada aqui.',
+                    'Este código foi colocado por quem instalou o programa e não pode ser mudado aqui.',
                 )
         if chooser:
             ttk.Button(

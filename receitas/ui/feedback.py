@@ -16,12 +16,18 @@ from tkinter import ttk
 from typing import TYPE_CHECKING, Any
 
 from receitas.errors import (
+    CHOOSE_DRIVE_FOLDER,
+    CHOOSE_FOLDER,
+    FIX_GROQ,
+    FIX_YOUTUBE,
+    FIXES,
     OPEN_AI,
     OPEN_DATA,
     OPEN_DRIVE,
     OPEN_KEYS,
     OPEN_SETTINGS,
     OPEN_VIDEO,
+    RECONNECT_DRIVE,
     RETRY,
     AppError,
     Friendly,
@@ -38,6 +44,11 @@ if TYPE_CHECKING:
     from receitas.ui.app import App
 
 ACTION_LABELS = {
+    RECONNECT_DRIVE: 'Reconectar Google Drive agora',
+    FIX_YOUTUBE: 'Corrigir código agora',
+    FIX_GROQ: 'Corrigir código agora',
+    CHOOSE_FOLDER: 'Escolher pasta agora',
+    CHOOSE_DRIVE_FOLDER: 'Escolher pasta agora',
     RETRY: 'Tentar novamente',
     OPEN_SETTINGS: 'Abrir Configurações',
     OPEN_KEYS: 'Abrir Configurações',
@@ -222,13 +233,15 @@ def compare(
 def show_error(
     app: App,
     error: AppError | str,
-    actions: dict[str, Callable[[], object]] | None = None,
+    actions: dict[str, Callable[..., object]] | None = None,
     title: str | None = None,
 ) -> ErrorDialog:
     """The calm three-part error window. ``error`` is an AppError or a kind string.
 
     ``actions`` maps action ids (see receitas.errors) to callbacks; only the ones
-    offered for this kind *and* provided here become buttons.
+    offered for this kind *and* provided here become buttons. A fix (``errors.FIXES``, such as
+    "Reconectar Google Drive agora") is called with what to do once it worked: the RETRY callback
+    given here, or None.
     """
     kind = getattr(error, 'kind', error if isinstance(error, str) else 'unexpected')
     friendly = describe(kind)
@@ -269,7 +282,7 @@ class ErrorDialog:
         app: App,
         friendly: Friendly,
         details: str,
-        actions: dict[str, Callable[[], object]],
+        actions: dict[str, Callable[..., object]],
         title: str | None = None,
         message: str = '',
         kind: str = '',
@@ -342,7 +355,9 @@ class ErrorDialog:
                 buttons,
                 text=label,
                 style='Primary.TButton' if not self.buttons else 'TButton',
-                command=partial(self.run, callback),
+                command=partial(self.fix, callback, actions.get(RETRY))
+                if action in FIXES
+                else partial(self.run, callback),
             )
             b.pack(side='right', padx=(0, app.px(8)))
             self.buttons[action] = b
@@ -378,6 +393,11 @@ class ErrorDialog:
         """Close the window, then run the chosen action (e.g. open Configurações)."""
         self.close()
         callback()
+
+    def fix(self, callback: Callable[..., object], then: Callable[[], object] | None) -> None:
+        """Close the window, then fix the problem right here; ``then`` runs once it worked."""
+        self.close()
+        callback(then)
 
     def close(self) -> None:
         """Close the window if it is still open."""

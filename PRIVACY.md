@@ -1,20 +1,21 @@
 # Privacidade
 
 O Esquematizador de Receitas não coleta dados sobre você e não envia nada para quem
-criou o programa. Tudo o que você configura (seu nome, as chaves, as receitas e o
+criou o programa. Tudo o que você configura (seu nome, os códigos de acesso, as receitas e o
 histórico) fica **somente no seu computador**.
 
 O programa só se conecta à internet para fazer o que você pede:
 
 | Quando | Para onde | O que vai |
 |---|---|---|
-| Você clica em **Buscar receitas** | YouTube (Google) | Os links dos vídeos e a sua chave do YouTube, para ler título, canal e descrição. |
+| Você clica em **Buscar receitas** | YouTube (Google) | Os links dos vídeos e o seu código de acesso do YouTube, para ler título, canal e descrição. |
 | Você clica em **Buscar receitas** | Groq | O nome da receita, o título e a descrição do vídeo, para separar os ingredientes. |
 | O modelo usa *{ingredientes_linha}* e "Tirar medidas da lista de ingredientes em linha" está ligado | Groq | Só as linhas de ingredientes já encontradas (por exemplo, *250 g de farinha de trigo*), para escrever os nomes sem as medidas. Uma vez por receita. |
-| A descrição não tem a lista e "Olhar primeiro o comentário do próprio canal" está ligado | YouTube (Google), depois Groq | O código do vídeo e a sua chave do YouTube, para ler os comentários públicos pelo serviço oficial do YouTube (só leitura, o mesmo usado para a descrição). Só os comentários do próprio canal são guardados e mandados para a Groq junto com a descrição; os comentários de outras pessoas são descartados na hora. |
+| A descrição não tem a lista e "Olhar primeiro o comentário do próprio canal" está ligado | YouTube (Google), depois Groq | O código do vídeo e o seu código de acesso do YouTube, para ler os comentários públicos pelo serviço oficial do YouTube (só leitura, o mesmo usado para a descrição). Só os comentários do próprio canal são guardados e mandados para a Groq junto com a descrição; os comentários de outras pessoas são descartados na hora. |
 | A descrição não tem a lista (opção ligada) | YouTube | O link do vídeo, para ler as legendas em português. |
 | A descrição não tem a lista e "ouvir os vídeos" está ligado | YouTube, depois Groq | O programa baixa só o áudio do vídeo e manda para a Groq escrever o que foi falado. O áudio é apagado logo depois. |
 | Você aceita baixar as peças para ouvir os vídeos | GitHub | O download de duas peças (yt-dlp e Deno), conferidas antes de usar. |
+| Você cola um código de acesso (ou clica em **Testar**) | YouTube (Google) ou Groq | Só o código, para o próprio serviço dizer se ele funciona. Nada mais vai junto. |
 | Você liga o envio ao Google Drive | Google Drive | Os documentos criados, na pasta que você escolher. |
 | Você clica em **Atualizar agora** | GitHub | O download da nova versão do programa. |
 
@@ -27,20 +28,20 @@ Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
 | Atualizar as peças para ouvir os vídeos (no máximo a cada 3 dias, ou a cada 6 horas se o YouTube mudou e a peça parou de funcionar; só durante uma busca que precise ouvir um vídeo, e só se você as baixou) | GitHub | **Configurações → Inteligência artificial → Procurar só nas legendas** |
 | Abrir a pasta das receitas quando os documentos ficam prontos (só se você ligou e usa o Google Drive): uma conferência rápida se o Google Drive responde, sem enviar nada | Google Drive | **Configurações → Rotina → Abrir a pasta das receitas quando os documentos ficarem prontos** |
 
-Nenhuma dessas conexões envia seu nome, suas receitas ou suas chaves para outro lugar
+Nenhuma dessas conexões envia seu nome, suas receitas ou seus códigos de acesso para outro lugar
 além do próprio serviço indicado na tabela.
 
 O botão **Copiar detalhes**, em algumas janelas de aviso, só copia um texto para a sua área de
 transferência, para você mandar a quem ajuda, se quiser. Esse texto não leva links, o endereço da
-sua internet, nomes de pastas do computador, e-mails nem chaves.
+sua internet, nomes de pastas do computador, e-mails nem códigos de acesso.
 
 **Cópia de segurança.** Uma vez por semana, o programa guarda uma cópia dos seus modelos,
 variáveis e configurações, com uma lista leve dos dias (nomes das receitas, ingredientes e
 onde ficou cada documento; as descrições e o que foi falado nos vídeos não vão). Ela fica numa
 pasta separada, *_Backup Esquematizador*, dentro da pasta do Google Drive (se você usa o Drive,
 ela sobe para a sua conta pelo próprio Google Drive), na pasta do programa neste computador ou
-na pasta que você escolher. As chaves do YouTube e da Groq **nunca** vão na cópia.
-Dá para desligar em **Configurações → Rotina**. No Windows, as chaves ficam guardadas de
+na pasta que você escolher. Os códigos de acesso do YouTube e da Groq **nunca** vão na cópia.
+Dá para desligar em **Configurações → Rotina**. No Windows, os códigos de acesso ficam guardados de
 um jeito que só a sua conta do Windows, neste computador, consegue ler.
 
 ---

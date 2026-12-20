@@ -33,7 +33,8 @@ Você continua no comando: o programa mostra tudo lado a lado para você conferi
 
 - Um computador com **Windows**. (Também funciona no Mac e no Linux, veja mais abaixo.)
 - **Internet**.
-- Uma **conta Google** (a mesma do Gmail serve) e uma **conta na Groq**, um serviço de inteligência artificial com plano gratuito. Não se preocupe: o próprio programa ensina a criar as duas chaves, com calma, passo a passo.
+- Uma **conta Google** (a mesma do Gmail serve). Com ela você também entra na **Groq**, a inteligência artificial que separa os ingredientes.
+- Dois **códigos de acesso gratuitos**, um do YouTube e um da Groq. Não pedem cartão de crédito, e o próprio programa mostra onde clicar para pegar cada um, com calma, passo a passo.
 - Uns 20 minutinhos na primeira vez. Depois disso, é só abrir e usar.
 
 ## Como instalar
@@ -67,7 +68,7 @@ Pronto! O programa ganha um atalho no **Menu Iniciar** (e na **Área de Trabalho
 
 ### Seus dados ficam guardados
 
-Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, suas chaves, seus modelos ou seu histórico: eles ficam numa pasta separada, só sua. Para remover o programa no Windows, use **Configurações → Aplicativos → Esquematizador de Receitas**.
+Instalar de novo, atualizar ou desinstalar **nunca** apaga seus ajustes, seus códigos de acesso, seus modelos ou seu histórico: eles ficam numa pasta separada, só sua. Para remover o programa no Windows, use **Configurações → Aplicativos → Esquematizador de Receitas**.
 
 ### O guia de boas-vindas
 
@@ -75,13 +76,13 @@ Na primeira vez, um guia abre sozinho. São 7 passos curtos, e você pode voltar
 
 1. **Boas-vindas.** Clique em **Continuar**. Já usava o programa em outro computador? Aqui mesmo dá para **Trazer minhas coisas de volta** de uma cópia de segurança.
 2. **Seu nome e sua divulgação.** Escreva o seu nome: ele aparece no final de cada receita, como quem a escreveu ("Receita escrita por…"), e o primeiro nome aparece na saudação da tela inicial, como *"Boa noite, Ana!"*. O nome é obrigatório. Se quiser, coloque também seu perfil nas redes sociais e a frase de divulgação; se deixar o perfil em branco, a frase não aparece. A prévia mostra como vai ficar.
-3. **Chave do YouTube.** Os botões do guia abrem as páginas certas do Google, na ordem. Copie a chave, cole no campo e clique em **Testar**. Apareceu **"Tudo certo ✓"**? Pronto!
-4. **Chave da Groq.** Do mesmo jeito: abra a página pelo botão, crie a chave, cole e teste.
+3. **Código de acesso do YouTube.** O botão **Abrir site para pegar o código** abre a página certa do Google, e os passos numerados mostram exatamente em quais botões clicar por lá (com o nome em português e em inglês, como **Criar credenciais** / **Create credentials**). Copie o código, volte e clique em **Colar**: ele é conferido sozinho. Apareceu **"Tudo certo! Código funcionando ✓"** em verde? Pronto!
+4. **Código de acesso da Groq.** Do mesmo jeito: abra o site pelo botão, clique em **Create API Key**, copie, volte e clique em **Colar**. Se você colar o código errado sem querer (o do YouTube, por exemplo) ou vier um pedacinho a mais, o guia avisa com calma o que conferir.
 5. **Onde guardar e como trabalhar.** Escolha a pasta onde os documentos vão ficar. Recomendamos deixar desligado o "criar sozinho", assim você confere cada receita antes.
 6. **Como usar no dia a dia.** Um resumo rapidinho.
 7. **Tudo pronto!** Confira o resumo e clique em **Salvar e começar**. Quer deixar os documentos com a sua cara? **Salvar e abrir os modelos** abre os modelos com um passo a passo.
 
-> 🔒 As chaves funcionam como senhas do programa. Não mande para ninguém. Elas ficam guardadas só no seu computador.
+> 🔒 Os dois códigos são gratuitos e funcionam como senhas do programa. Não mande para ninguém. Eles ficam guardados só no seu computador.
 
 ## Como usar no dia a dia
 
@@ -263,27 +264,30 @@ Clique em **Configurações**, no canto de cima:
 - **Rotina:** a pasta dos documentos, o modo automático, abrir a pasta quando os documentos ficarem prontos e a **cópia de segurança**.
 - **Documentos:** o modelo do documento, o perfil e a frase de divulgação.
 - **Aparência:** **seu nome** (vai no final das receitas e na saudação; é obrigatório), tema (automático, claro ou escuro), **tamanho das letras**, alto contraste, menos animação e miniaturas dos vídeos.
-- **Chaves:** as chaves do YouTube e da Groq.
+- **Códigos de acesso:** os códigos do YouTube e da Groq, cada um com **Colar** e conferência na hora.
 - **Google Drive:** copiar os documentos para o Google Drive. Se o Google Drive para computador estiver instalado, o programa encontra a pasta sozinho: clique em **Usar esta pasta** e depois em **Testar envio**. No modo **Enviar direto pela internet**, os documentos vão só pela internet; a pasta do Google Drive do computador não é usada, e as cópias ficam em **Documentos → Receitas** (assim nada aparece duas vezes nem vira *"Receita (2)"*).
 - **Atualizações:** verificação automática de versões novas.
 - **Inteligência artificial:** tirar as medidas dos ingredientes numa linha (ligado: *"ovos, farinha"*), o que fazer quando a descrição não tem a lista (legendas e ouvir o vídeo) e as leituras. **Avançado:** opções técnicas. Normalmente não é preciso mexer.
 
 ### Cópia de segurança
 
-As suas receitas prontas já ficam no Google Drive, onde você as termina. Por isso, uma vez por semana, o programa guarda uma cópia do que só existe aqui dentro: os seus **modelos**, as suas **variáveis** e as **configurações**, com uma lista leve dos dias (nomes, ingredientes e onde ficou cada documento), para *"Você já fez esta receita"* e as Estatísticas continuarem funcionando num computador novo. As chaves do YouTube e da Groq **não** vão na cópia (elas ficam só neste computador).
+As suas receitas prontas já ficam no Google Drive, onde você as termina. Por isso, uma vez por semana, o programa guarda uma cópia do que só existe aqui dentro: os seus **modelos**, as suas **variáveis** e as **configurações**, com uma lista leve dos dias (nomes, ingredientes e onde ficou cada documento), para *"Você já fez esta receita"* e as Estatísticas continuarem funcionando num computador novo. Os códigos de acesso do YouTube e da Groq **não** vão na cópia (eles ficam só neste computador).
 
 A cópia vai para uma pasta separada, **_Backup Esquematizador**, dentro da pasta do Google Drive (se você usa o Drive), ou para a pasta do próprio programa neste computador, ou para a pasta que você escolher em **Configurações → Rotina**. A pasta onde você abre as suas receitas fica limpinha. Ficam as 4 cópias mais novas. Em **Configurações → Rotina** aparece quando foi a última cópia (*"Última cópia: 04/12 ✓"*), com **Fazer uma cópia agora** e **Abrir pasta das cópias**.
 
-Trocou de computador? No guia de boas-vindas (ou em **Configurações → Rotina**), clique em **Trazer minhas coisas de volta…** e escolha o arquivo *Esquematizador-copia-…*. O programa só acrescenta o que falta: nada que já está no computador é apagado. Se as chaves não estiverem neste computador, o aviso lembra de colá-las de novo.
+Trocou de computador? No guia de boas-vindas (ou em **Configurações → Rotina**), clique em **Trazer minhas coisas de volta…** e escolha o arquivo *Esquematizador-copia-…*. O programa só acrescenta o que falta: nada que já está no computador é apagado. Se os códigos de acesso não estiverem neste computador, o aviso lembra de colá-los de novo.
 
 ## Se algo der errado
 
-Quando algo não sai como esperado, o programa explica com calma **o que aconteceu**, **por que isso costuma acontecer** e **o que tentar agora**, com um botão para tentar de novo. Alguns casos comuns:
+Quando algo não sai como esperado, o programa explica com calma **o que aconteceu**, **por que isso costuma acontecer** e **o que tentar agora**, com o botão que resolve ali mesmo, sem procurar nada nas Configurações. Alguns casos comuns:
 
 | O que aconteceu | O que fazer |
 |---|---|
 | O programa não abre | Baixe e rode o [instalador mais recente](https://github.com/lkotlarenko/esquematizador/releases/latest/download/Esquematizador-Instalador-Windows.exe) por cima. Seus ajustes e receitas continuam guardados. |
-| "A chave não foi aceita" | Abra **Configurações → Chaves**, cole a chave de novo e salve. |
+| "O código de acesso não foi aceito" | Clique em **Corrigir código agora**, depois em **Colar**, e espere o **"Tudo certo!"**. A busca continua sozinha. |
+| "O Google Drive não está conectado" | Clique em **Reconectar Google Drive agora** e entre na sua conta Google na página que abrir. Os documentos que faltaram vão em seguida. |
+| "Não encontrei a pasta dos documentos" | Conecte de novo o pen drive ou o disco e clique em **Tentar novamente**, ou clique em **Escolher pasta agora**. |
+| "O documento está aberto no Word" | Feche o documento no Word e clique em **Tentar novamente**. |
 | "O serviço pediu uma pausa" | Espere alguns minutos e clique em **Tentar novamente**. |
 | "Sem conexão com a internet" | Confira a internet e tente de novo. |
 | Uma receita ficou com **Precisa de você** | Clique nela e depois em **Entender o problema**. |
@@ -293,8 +297,8 @@ Precisa de ajuda? Na janela do erro, clique em **Mostrar detalhes técnicos** e 
 
 ## Seus dados
 
-- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos. No Windows, as chaves ficam guardadas de um jeito que só a sua conta do Windows consegue ler.
-- A cópia de segurança semanal guarda os modelos, as variáveis, as configurações e uma lista leve dos dias. Ela vai só para a pasta separada dentro do seu Google Drive, para a pasta do programa neste computador ou para a que você escolher, e nunca leva as chaves.
+- Tudo o que você configura fica **só no seu computador**, num arquivo cuidado pelo próprio programa. Você nunca precisa abrir nem editar arquivos. No Windows, os códigos de acesso ficam guardados de um jeito que só a sua conta do Windows consegue ler.
+- A cópia de segurança semanal guarda os modelos, as variáveis, as configurações e uma lista leve dos dias. Ela vai só para a pasta separada dentro do seu Google Drive, para a pasta do programa neste computador ou para a que você escolher, e nunca leva os códigos de acesso.
 - O programa só se conecta ao YouTube (para ler as descrições), à Groq (para separar os ingredientes), ao GitHub (para procurar atualizações) e, se você ativar, ao Google Drive. A verificação de atualizações e as miniaturas podem ser desligadas em **Configurações**. Detalhes em [PRIVACY.md](PRIVACY.md).
 
 <p align="center"><br>Criado com 💜 pela Elly</p>

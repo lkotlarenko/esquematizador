@@ -3,6 +3,15 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.21.0] — 2026-12-20
+
+- **Palavras do dia a dia.** As "chaves" viraram **códigos de acesso**, e termos como *token*, *backup* e *upload* deram lugar a palavras que todo mundo usa. Quando um passo precisa falar de um botão em outro site, o programa mostra o nome exatamente como aparece por lá, como **Create API Key**, para você achar sem esforço.
+- **Resolver ali mesmo.** As explicações de problema agora trazem o botão que resolve, sem precisar procurar nada nas Configurações. O Google Drive se desconectou? **Reconectar Google Drive agora** abre a página do Google e, depois que você entra, manda só os documentos que faltaram. Código recusado ou faltando? **Corrigir código agora** abre um espaço pequeno para colar o código novo, e a busca continua sozinha. A pasta dos documentos sumiu (um pen drive desconectado, por exemplo)? **Escolher pasta agora**. Documento aberto no Word? Feche e clique em **Tentar novamente**.
+- **Códigos de acesso sem mistério.** No guia de boas-vindas, cada código ganhou uma página nova: o que ele é, o selo **100% gratuito** (sem cartão de crédito), passos numerados com o nome exato de cada botão no site, e um botão grande para abrir a página certa. Volte, clique em **Colar** e pronto: o programa confere sozinho e mostra **"Tudo certo! Código funcionando ✓"** em verde. Se vier um pedacinho a mais junto, ele fica só com o código; se você colar o código do outro serviço sem querer, ele avisa com calma.
+- **Ajuda pertinho de onde você está.** Um **?** discreto ao lado dos títulos da lista, dos ingredientes, de **Minhas variáveis**, das **Estatísticas** e das Configurações explica aquela parte em poucas linhas, com um atalho para o tópico certo do **Como usar**.
+- **"Como usar" renovado.** Os tópicos agora ficam numa lista ao lado, cada um com um resumo curto e passos em tópicos, e os nomes dos botões em destaque. Tem tudo o que o programa faz hoje: a lista no comentário do canal, a pausa do YouTube, *{ingredientes_linha}*, as suas variáveis, o envio direto ao Google Drive, reconectar com um clique e as cópias de segurança.
+- **Site com primeiros passos.** A página do programa ganhou os **Primeiros passos** numerados e deixa claro que tudo é gratuito, sem anúncios e sem cartão de crédito.
+
 ## [3.20.1] — 2026-12-19
 
 - **Ainda mais gentil com o YouTube.** Quando o YouTube pedia uma pausa, até duas receitas que já estavam esperando a vez ainda tentavam entrar logo depois. Agora, assim que a pausa chega, ninguém mais insiste naquela busca.

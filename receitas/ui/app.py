@@ -22,12 +22,17 @@ from receitas.domain.parsing import left_out, parse_email
 from receitas.domain.review import ATTENTION, CardState, card_state, eligible_for_export
 from receitas.domain.text import plural, word
 from receitas.errors import (
+    CHOOSE_DRIVE_FOLDER,
+    CHOOSE_FOLDER,
+    FIX_GROQ,
+    FIX_YOUTUBE,
     OPEN_AI,
     OPEN_DATA,
     OPEN_DRIVE,
     OPEN_KEYS,
     OPEN_SETTINGS,
     OPEN_VIDEO,
+    RECONNECT_DRIVE,
     RETRY,
 )
 from receitas.services.drive import recipes_location
@@ -41,6 +46,7 @@ from receitas.ui.clipboard import ClipboardMixin
 from receitas.ui.dialogs import Extras
 from receitas.ui.drive_retry import DriveRetryMixin
 from receitas.ui.earlier import EarlierMixin
+from receitas.ui.fixes import FixesMixin
 from receitas.ui.history import DAY_CHECK_MS, HistoryMixin
 from receitas.ui.layout import LayoutMixin
 from receitas.ui.listening import ListeningMixin
@@ -90,6 +96,7 @@ class App(
     BackupMixin,
     ReadyFolderMixin,
     DriveRetryMixin,
+    FixesMixin,
     ReviewMixin,
     WorkersMixin,
     SummaryMixin,
@@ -193,20 +200,30 @@ class App(
     def inform(self, title: str, message: str, icon: str = 'help') -> None:
         feedback.choose(window(self), title, message, [('Entendi', True, 'primary')], icon=icon, escape=True)
 
-    def error_actions(self, row: Row | None = None) -> dict[str, Callable[[], object]]:
-        """Buttons the friendly error window can offer, wired to the right places."""
-        actions: dict[str, Callable[[], object]] = {
+    def error_actions(self, row: Row | None = None) -> dict[str, Callable[..., object]]:
+        """Buttons the friendly error window can offer, wired to the right places.
+
+        The fixes ("Reconectar Google Drive agora", "Corrigir código agora", "Escolher pasta
+        agora") repair the problem right there and then run RETRY, when there is one."""
+        actions: dict[str, Callable[..., object]] = {
             OPEN_SETTINGS: lambda: self.settings_window('routine'),
             OPEN_KEYS: lambda: self.settings_window('keys'),
             OPEN_AI: lambda: self.settings_window('ai'),
             OPEN_DRIVE: lambda: self.settings_window('drive'),
             OPEN_DATA: self.open_data_folder,
+            RECONNECT_DRIVE: self.reconnect_drive,
+            FIX_YOUTUBE: lambda then=None: self.fix_code('YOUTUBE_API_KEY', then),
+            FIX_GROQ: lambda then=None: self.fix_code('GROQ_API_KEY', then),
+            CHOOSE_DRIVE_FOLDER: self.choose_drive_folder,
         }
         if row is not None:
             if row.get('status') == 'upload_error':
                 actions[RETRY] = lambda: self.reupload([row])  # only the file, never a new search
             elif row.get('status') == 'save_error':
                 actions[RETRY] = lambda: self.export_one(row['id'])
+                # The documents' folder is the one to change here (not the program's own folder).
+                actions[CHOOSE_FOLDER] = self.choose_output_folder
+                actions.pop(OPEN_SETTINGS)
             else:
                 actions[RETRY] = lambda: self.retry(row['id'], confirm=False)
             actions[OPEN_VIDEO] = lambda: self.video(row['id'])
@@ -262,7 +279,7 @@ class App(
         auto = self.settings['auto_generate']
         missing = not all(self.keys.get(k) for k in ('YOUTUBE_API_KEY', 'GROQ_API_KEY'))
         self.mode_text.set(
-            'Falta configurar as chaves: abra Configurações.'
+            'Falta colocar os códigos de acesso: abra Configurações → Códigos de acesso.'
             if missing
             else 'Modo automático: os documentos são criados sozinhos.'
             if auto
@@ -510,7 +527,7 @@ class App(
             pass
         self.inform(
             'Não consegui abrir o navegador',
-            'Copiei o endereço para você. Abra o navegador e aperte Ctrl+V na barra de endereço.',
+            'Copiei o endereço para você. Abra o navegador de internet (Chrome, Edge…), clique na barra de endereço lá em cima e aperte Ctrl+V.',
         )
         return False
 

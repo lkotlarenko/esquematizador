@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import tkinter as tk
 from functools import partial
 from pathlib import Path
@@ -18,14 +17,13 @@ from receitas.config.validation import (
     save_configuration,
 )
 from receitas.documents.formatting import validate_options
-from receitas.domain.models import SECOND_FALLBACK
 from receitas.services.drive import detect_sync_folders, suggested_folder
-from receitas.services.keys import LINKS, probe_key
+from receitas.services.keys import LINKS
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
-from receitas.texts import AI_NOTICE
+from receitas.texts import AI_NOTICE, on_site
 from receitas.ui import feedback, present, scrolling, window_size
-from receitas.ui.background import run_in_background
+from receitas.ui.access_code import AccessCodeBox
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard.steps import BUILDERS
 
@@ -35,28 +33,22 @@ if TYPE_CHECKING:
 TITLES = [
     'Boas-vindas',
     'Seu nome e sua divulgação',
-    'Chave do YouTube',
-    'Chave da Groq',
+    'Código de acesso do YouTube',
+    'Código de acesso da Groq',
     'Onde guardar e como trabalhar',
     'Como usar no dia a dia',
     'Tudo pronto!',
 ]
 
 
-def on_site(label: str) -> str:
-    """Text exactly as it appears on another website, kept word for word so it can be found there."""
-    return label
-
-
 class SetupWizard:
-    """The welcome guide: name, the two keys, the folder; nothing is saved until the end."""
+    """The welcome guide: name, the two access codes, the folder; nothing is saved until the end."""
 
     def __init__(self, app: App, first: bool = False, start: int = 0) -> None:
         self.app = app
         self.first = first
         self.index = max(0, min(start, len(TITLES) - 1))
         self.tested: dict[str, str] = {}
-        self.pending = False
         self.closed = False
         px = app.px
         self.w = tk.Toplevel(app.root)
@@ -89,15 +81,7 @@ class SetupWizard:
             v.trace_add('write', lambda *_: self.refresh_social())
         self.refresh_social()
         self.keys = {k: tk.StringVar(w, value=app.keys.get(k) or '') for k in KEY_NAMES}
-        self.messages = {
-            k: tk.StringVar(
-                w,
-                value='Chave colada. Clique em Testar para conferir.'
-                if self.keys[k].get()
-                else 'Ainda sem chave.',
-            )
-            for k in KEY_NAMES
-        }
+        self.boxes: dict[str, AccessCodeBox] = {}
         for k, v in self.keys.items():
             v.trace_add('write', partial(self._key_edited, k))
         outer = ttk.Frame(w, padding=app.space('xl'))
@@ -133,10 +117,10 @@ class SetupWizard:
         # Each step is built once and kept (rebuilding every control on each step was slow on
         # Windows); ``self.body`` is the step being shown, where the building helpers add things.
         self.pages: dict[int, ttk.Frame] = {}
-        self.key_buttons: dict[int, ttk.Button] = {}
         self.body = self.content
         self.canvas.bind('<Configure>', self.resize)
         self.labels: list[ttk.Label] = []
+        self.insets: dict[str, int] = {}  # how much narrower than the page some texts wrap
         present.stage(w)  # at its real size already, so the steps wrap to it the first time
         self.show()
         present.present(app, w)
@@ -148,7 +132,13 @@ class SetupWizard:
         self.canvas.itemconfigure(self.item, width=e.width)
         self.labels = [label for label in self.labels if label.winfo_exists()]
         for label in self.labels:
-            label.configure(wraplength=max(200, e.width - 30))
+            label.configure(wraplength=max(200, e.width - 30 - self.insets.get(str(label), 0)))
+
+    def wrap_inside(self, label: ttk.Label, inset: int) -> None:
+        """Wrap ``label`` to the page width minus ``inset`` (it sits in a card or beside a badge)."""
+        self.labels.append(label)
+        self.insets[str(label)] = inset
+        label.configure(wraplength=max(200, self.canvas.winfo_width() - 30 - inset))  # right away, too
 
     def text(self, s: str, style: str = 'TLabel', pady: tuple[int, int] = (2, 8)) -> ttk.Label:
         label = ttk.Label(
@@ -169,7 +159,7 @@ class SetupWizard:
         badge.pack(side='left', anchor='n', padx=(0, self.app.px(10)))
         label = ttk.Label(row, text=s, wraplength=max(240, self.canvas.winfo_width() - 80), justify='left')
         label.pack(side='left', fill='x')
-        self.labels.append(label)
+        self.wrap_inside(label, self.app.px(48))
 
     def link(self, label: str, key: str) -> None:
         ttk.Button(
@@ -247,126 +237,121 @@ class SetupWizard:
         return values
 
     def _key_edited(self, k: str, *_: object) -> None:
-        self.changed(k)
-
-    def changed(self, k: str) -> None:
         self.tested.pop(k, None)
-        self.messages[k].set(
-            'Chave mudou. Clique em Testar para conferir.'
-            if self.keys[k].get().strip()
-            else 'Ainda sem chave.'
-        )
 
-    # --- key pages ---------------------------------------------------------------
+    # --- access code pages -------------------------------------------------------------
+    def pills(self, labels: list[str]) -> None:
+        """Small green reassurances in a row ("✓ 100% gratuito")."""
+        row = ttk.Frame(self.body)
+        row.pack(anchor='w', pady=(self.app.px(2), self.app.px(10)))
+        for label in labels:
+            ttk.Label(row, text='✓ ' + label, style='Free.TLabel').pack(side='left', padx=(0, self.app.px(6)))
+
+    def clicks(self, parts: list[str], lead: str = 'Clique em:') -> None:
+        """The buttons to click on the other website, drawn like small buttons, word for word.
+
+        ``parts`` are button names (``on_site``) with '→' between steps and 'ou' between choices."""
+        px = self.app.px
+        row = ttk.Frame(self.body)
+        row.pack(anchor='w', fill='x', pady=(0, px(4)), padx=(px(34), 0))
+        ttk.Label(row, text=lead, style='Small.TLabel').pack(side='left', padx=(0, px(6)))
+        for part in parts:
+            if part in ('→', 'ou'):
+                ttk.Label(row, text=part, style='Small.TLabel').pack(side='left', padx=px(4))
+            else:
+                ttk.Label(row, text=on_site(part), style='SiteButton.TLabel').pack(side='left')
+
+    def site_button(self, key: str) -> None:
+        """The big "Abrir site para pegar o código" button (the exact page, in the browser)."""
+        ttk.Button(
+            self.body,
+            text='Abrir site para pegar o código  ↗',
+            style='Primary.TButton',
+            command=lambda: self.browser(LINKS[key]),
+        ).pack(anchor='w', pady=(self.app.px(2), self.app.px(10)))
+
     def key_page(self, k: str) -> None:
         google = k == KEY_NAMES[0]
+        free = ['100% gratuito', 'Sem cartão de crédito', 'Fica só neste computador']
         if google:
             self.text(
-                'A chave do YouTube deixa o programa ler o título e a descrição dos vídeos. '
-                'Ela não é a sua senha do Google e não dá acesso à sua conta.'
+                'É um passe gratuito e pessoal que deixa o programa ler o título e a descrição dos vídeos '
+                'do YouTube. Não é a sua senha do Google e não dá acesso à sua conta.'
             )
-            self.diagram(['Criar projeto', 'Ligar o YouTube', 'Criar a chave', 'Colar aqui'])
-            self.step(1, 'Entre com sua conta Google e crie um projeto com o nome "Receitas".')
-            self.link('Abrir a página de criar projeto', 'project')
+            self.pills(free)
+            self.text('Leva uns 5 minutos, só desta vez. Siga os passos com calma:', 'Sub.TLabel')
+            self.site_button('project')
             self.step(
-                2,
-                f'No mesmo projeto, procure "{on_site("YouTube Data API v3")}" e clique em "{on_site("Ativar")}".',
+                1, 'Entre com a sua conta Google (a do Gmail serve) e crie um projeto chamado "Receitas".'
             )
-            self.link('Abrir a página para ativar o YouTube', 'youtube')
-            self.step(
-                3,
-                f'Vá em "{on_site("Credenciais")}" → "{on_site("Criar credenciais")}" → "{on_site("Chave de API")}". '
-                'Copie a chave que aparecer.',
+            self.clicks(['Criar', 'ou', 'Create'])
+            self.step(2, 'No mesmo projeto, ligue o YouTube na página que abre aqui embaixo.')
+            self.link('Abrir a página para ligar o YouTube', 'youtube')
+            self.clicks(['Ativar', 'ou', 'Enable'])
+            self.step(3, 'Crie o seu código e copie (o botão de copiar fica ao lado dele).')
+            self.link('Abrir a página de criar o código', 'credentials')
+            self.clicks(['Criar credenciais', '→', 'Chave de API'])
+            self.clicks(['Create credentials', '→', 'API key'], lead='Em inglês:')
+            self.text(
+                'Se o Google oferecer um teste gratuito com cartão de crédito, pode fechar: o código do '
+                'YouTube funciona sem isso.',
+                'Small.TLabel',
+                pady=(self.app.px(2), self.app.px(6)),
             )
-            self.link('Abrir a página de credenciais', 'credentials')
-            self.link('Ver as instruções do próprio Google', 'google_help')
         else:
             self.text(
-                'A Groq é o serviço de inteligência artificial que lê a descrição e separa os ingredientes. '
-                'Tem plano gratuito, e você não precisa de assinatura de nenhum outro serviço.\n\n'
-                + AI_NOTICE
+                'É um passe gratuito e pessoal para a inteligência artificial que lê a descrição dos vídeos '
+                'e separa os ingredientes. Você não precisa assinar nenhum serviço.'
             )
-            self.diagram(['Entrar', 'Criar a chave', 'Copiar', 'Colar aqui'])
-            self.step(1, 'Entre na Groq (ou crie sua conta, é rapidinho).')
+            self.pills(free)
+            self.text('Leva uns 2 minutos. Siga os passos com calma:', 'Sub.TLabel')
+            self.site_button('groq')
+            self.step(1, 'Entre na Groq com a sua conta Google (ou crie uma conta, é rapidinho).')
+            self.step(2, 'Na página de códigos, crie um código novo e dê o nome "Receitas".')
+            self.clicks(['Create API Key'])
             self.step(
-                2,
-                f'Na página "{on_site("API Keys")}", clique em "{on_site("Create API Key")}" e dê o nome "Receitas".',
+                3,
+                'Copie o código na hora, pelo botão de copiar ao lado dele: depois ele não aparece de novo.',
             )
-            self.step(3, 'Copie a chave na hora: depois ela não aparece de novo.')
-            self.link('Abrir a página de chaves da Groq', 'groq')
-            self.link('Ver as instruções da própria Groq', 'groq_help')
-        self.step(4, 'Cole a chave aqui embaixo (Ctrl+V) e clique em Testar.')
-        row = ttk.Frame(self.body)
-        row.pack(fill='x', pady=(self.app.px(6), self.app.px(4)))
-        entry = ttk.Entry(row, textvariable=self.keys[k], show='•')
-        entry.pack(side='left', fill='x', expand=True)
-        self.testbtn = ttk.Button(row, text='Testar', style='Primary.TButton', command=lambda: self.test(k))
-        self.testbtn.pack(side='right', padx=(self.app.px(8), 0))
-        show = tk.BooleanVar(self.w)
-        ttk.Checkbutton(
-            row,
-            text='Mostrar',
-            variable=show,
-            style='Switch.TCheckbutton',
-            command=lambda: entry.configure(show='' if show.get() else '•'),
-        ).pack(side='right', padx=(self.app.px(8), 0))
-        if os.environ.get(k):
-            entry.configure(state='readonly')
-            self.text('Esta chave foi definida por quem instalou o programa.', 'Small.TLabel')
-        label = ttk.Label(
+        self.step(4, 'Volte aqui e clique em "Colar". O código é conferido sozinho.')
+        box = AccessCodeBox(
+            self.app,
             self.body,
-            textvariable=self.messages[k],
-            wraplength=max(280, self.canvas.winfo_width() - 30),
-            style='Section.TLabel',
+            k,
+            self.keys[k],
+            on_result=self.code_checked,
+            wrap=self.canvas.winfo_width() - 90,
         )
-        label.pack(anchor='w', fill='x', pady=self.app.px(6))
-        self.labels.append(label)
+        box.frame.pack(fill='x', pady=(self.app.px(8), self.app.px(6)))
+        self.boxes[k] = box
+        self.link(
+            'Ver as instruções do próprio Google' if google else 'Ver as instruções da própria Groq',
+            'google_help' if google else 'groq_help',
+        )
         self.text(
-            'Guarde a chave com carinho: ela funciona como uma senha do programa. Ela fica só neste computador. '
-            'Os serviços têm limites de uso; confira as condições antes de ativar qualquer cobrança.',
+            'Guarde o código com carinho: ele funciona como uma senha do programa e fica só neste computador.'
+            + ('' if google else '\n\n' + AI_NOTICE),
             'Small.TLabel',
         )
 
+    @property
+    def pending(self) -> bool:
+        """A code is being checked right now."""
+        return any(box.checking for box in self.boxes.values())
+
     def test(self, k: str) -> None:
-        if self.pending:
-            return
-        try:
-            key = normalized_key(self.keys[k].get())
-        except SetupError as e:
-            self.messages[k].set(str(e))
-            return
-        if not key:
-            self.messages[k].set('Cole a chave antes de testar.')
-            return
-        models = [self.app.settings['model']]
-        if self.app.settings['cleanup_pass'] and self.app.settings['cleanup_model'] not in SECOND_FALLBACK:
-            # A model with an automatic fallback never stops the work, so it isn't required here.
-            models.append(self.app.settings['cleanup_model'])
-        self.pending = True
-        self.testbtn.configure(state='disabled')
-        self.messages[k].set('Testando… um instantinho.')
+        """Check this code now (the box checks by itself after "Colar", too)."""
+        if k in self.boxes:
+            self.boxes[k].check()
 
-        def done(result: tuple[bool, str] | None, error: BaseException | None) -> None:
-            if error is not None:
-                result = (False, 'Não deu para testar agora. Tente de novo em instantes.')
-            self.tested_answer(k, key, result)
-
-        run_in_background(self.app, lambda: probe_key(k, key, models), done, poll_ms=100)
-
-    def tested_answer(self, k: str, key: str, result: tuple[bool, str] | None) -> None:
-        """The key test came back (on the Tk thread)."""
+    def code_checked(self, k: str, code: str, ok: bool) -> None:
+        """A check came back (on Tk's thread): remember which codes work."""
         if self.closed:
             return
-        ok, msg = result or (False, 'Não deu para testar agora. Tente de novo em instantes.')
-        self.pending = False
-        if key == self.keys[k].get().strip():
-            self.messages[k].set(msg)
-            if ok:
-                self.tested[k] = key
-            else:
-                self.tested.pop(k, None)
-        if self.index in (2, 3):
-            self.testbtn.configure(state='normal')
+        if ok:
+            self.tested[k] = code
+        else:
+            self.tested.pop(k, None)
 
     # --- pages ----------------------------------------------------------------------
     def show(self) -> None:
@@ -388,9 +373,6 @@ class SetupWizard:
         self.prev.configure(state='normal' if i else 'disabled')
         self.next.configure(text='Salvar e começar' if i == len(TITLES) - 1 else 'Continuar')
         if built:
-            if i in self.key_buttons:
-                self.testbtn = self.key_buttons[i]
-                self.testbtn.configure(state='disabled' if self.pending else 'normal')
             self.canvas.yview_moveto(0)
             return
         BUILDERS[i](self)  # each step is in its own module under steps/
@@ -435,7 +417,7 @@ class SetupWizard:
 
     def finish(self, then_templates: bool = False) -> None:
         if self.pending:
-            self.warn('Só um instantinho', 'Espere o teste da chave terminar.')
+            self.warn('Só um instantinho', 'Espere a conferência do código terminar.')
             return
         try:
             name = required_name(self.author.get())
@@ -461,8 +443,8 @@ class SetupWizard:
         if any(not keys[k] or self.tested.get(k) != keys[k] for k in KEY_NAMES):
             if not feedback.ask(
                 self.app,
-                'Alguma chave ainda não foi testada',
-                'Sem as duas chaves funcionando, a busca dos ingredientes não vai dar certo. '
+                'Algum código ainda não foi conferido',
+                'Sem os dois códigos de acesso funcionando, a busca dos ingredientes não vai dar certo. '
                 'Você pode salvar agora e terminar depois. Salvar assim mesmo?',
                 confirm='Salvar assim mesmo',
                 cancel='Voltar',
