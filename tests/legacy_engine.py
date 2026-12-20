@@ -20,9 +20,13 @@ from receitas.documents.formatting import (
 )
 from receitas.documents.templates import LEGACY_TEMPLATE
 from receitas.documents.updater import TRANSCRIPT_LABEL, ingredient_block
-from receitas.storage.files import xml_safe
 
 TEMPLATE = LEGACY_TEMPLATE
+
+
+def xml_safe(text):
+    """The text without characters Word documents can't contain (as 3.1 did it)."""
+    return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', text)
 
 
 LEGACY_DEFAULTS = {

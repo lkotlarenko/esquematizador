@@ -169,8 +169,8 @@ window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), wr
 
 | Mixin | Area |
 |---|---|
-| `theme/` `ThemeMixin` | palette, fonts, every ttk style, Pillow-drawn rounded elements, `px()`/`space()`, the app icon |
-| `layout/` | header, paste card, progress and summary cards, list + review panel, compact layout (one module per area) |
+| `theme/` `ThemeMixin` | `palette.py` (colours, fonts), `styles.py` (every ttk style), `elements.py` (Pillow-drawn rounded elements), `widgets.py` (`px()`/`space()`, the app icon, the title bar's light/dark), `helpers.py` (shortcuts, safe modal windows) |
+| `layout/` | header, paste card (`compose.py`), progress and summary cards, list + review panel, compact layout (one module per area) |
 | `history.py` | days: load/save, drafts, **Limpar lista** and undo, following the date past midnight |
 | `earlier.py` | "Você já fez esta receita": the background lookup, **Abrir a de antes** / **Fazer de novo hoje**, one choice for all repeats, **Trazer para hoje** |
 | `approvals.py` | **Aprovar todas as prontas** and undoing approvals |
@@ -178,17 +178,19 @@ window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), wr
 | `backup.py` | the weekly backup, its status line in Rotina, and **Trazer minhas coisas de volta** |
 | `review.py` | the review panel: edit, approve, previews, the video, printing (`print_window.py`) and PDF |
 | `workers/` | batch start/pause, search, documents, uploads, the event pump |
-| `summary.py` | after a batch: summary card, retry, daily-limit offer |
+| `summary.py` | after a batch: summary card, retry, daily-limit offer, **O que aconteceu?** for YouTube's pause |
+| `drive_retry.py` | **Tentar enviar novamente**: only the documents that didn't reach Google Drive |
 | `stats_window.py` | **Estatísticas** (charts in `charts.py`) |
-| `settings/` | **Configurações** (`window.py`, one module per group of tabs, `form.py` builders) |
+| `settings/` | **Configurações** (`window.py`; tabs in `tabs_everyday.py`, `tabs_ai.py`, `tabs_connections.py`, `tabs_about.py`; `form.py` builders) |
 | `wizard/` | the welcome guide (`window.py` + one module per step in `steps/`) |
-| `templates/` | the template editor (`editor.py` = layout + state + actions, sharing `base.EditorBase`), its tour and **Minhas variáveis** (`variables.py`) |
+| `templates/` | the template editor (`editor.py` = layout + state + actions, sharing `base.EditorBase`), its tour (`ui/tutorial.py`) and **Minhas variáveis** (`variables.py`) |
 | `listening.py` `clipboard.py` `updates.py` `dialogs.py` | listening consent and pieces, copied links, updates, smaller windows (calendar, search, Como usar, Sobre) |
 
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
 the three-part error window), `modal.py`, `motion.py`, `present.py`, `redraw.py`, `scrolling.py`,
 `rowlist.py`, `cards.py`, `charts.py`, `seasonal.py`, `doc_preview.py`, `steady.py`, `assets.py`,
-`credit.py`, `background.py`.
+`credit.py`, `background.py`, `menu_panel.py` (the **⋯ Mais opções** panel), `textfit.py` (a line
+ending in "…" instead of cut mid-letter), `system_theme.py` (the computer's light/dark setting).
 
 ## Templates and Minhas variáveis
 
@@ -373,7 +375,14 @@ fails on jargon in user-facing strings.
   cards are redrawn too often; `tests/gui_layout_settles.py` fails if a window keeps resizing itself
   (wrap length ↔ size feedback loops; `steady.py` breaks them).
 - **Special weeks** use the computer's real date only (`domain.seasons`), never the day being
-  viewed. They are a surprise: user-facing texts never describe them (`tests/test_no_spoilers.py`).
+  viewed. They are a surprise: user-facing texts, `docs/` and release notes never describe them
+  (`tests/test_no_spoilers.py`). The band steps aside on a short window (`BAND_ROOM`, scaled with
+  the screen), so the recipe cards keep their room.
+- **Manual checks** (with the release checklist in `docs/TESTING.md`):
+  - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows
+    its own band and accents; shapes fade in and out at the edges and stop during a search;
+    changing the app's day doesn't change them; "Desativar temas especiais" removes them; a short
+    window hides the band and a taller one brings it back.
 
 ## Types, docstrings and lazy imports
 

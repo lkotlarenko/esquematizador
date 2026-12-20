@@ -64,7 +64,7 @@ class DocumentsMixin(AppBase):
         # With Google Drive, Drive holds the real document: a recipe made again replaces its own
         # earlier copy here (kept in document-backups) instead of becoming "Receita (2)".
         replace_own = s.get('drive_mode', 'off') != 'off'
-        names_wanted = wants_names(s)
+        names_wanted = wants_names(s, variables.load())
         for r in rows:
             if self.stop.is_set():
                 break

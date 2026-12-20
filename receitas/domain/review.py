@@ -38,7 +38,6 @@ BLOCKED_CARD = (
     'A descrição não tem a lista, e o YouTube não deixou ouvir o vídeo agora. '
     'Tente de novo mais tarde, ou escreva os ingredientes.'
 )
-NO_LIST = 'Ainda falta a lista de ingredientes.'
 
 # Card badges: three calm, plain-language states plus two "in progress" ones.
 READY, LOOK, ATTENTION, QUEUED, WORKING = 'ready', 'look', 'attention', 'queued', 'working'

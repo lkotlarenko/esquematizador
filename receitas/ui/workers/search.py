@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any
 
+from receitas.documents.variables import VariableLibrary
 from receitas.domain.parsing import left_out, parse_email
 from receitas.domain.review import eligible_for_export
 from receitas.errors import technical_details
@@ -106,6 +107,7 @@ class SearchMixin(AppBase):
             settings=s,
             groq_key=k.get('GROQ_API_KEY', ''),
             youtube_key=k.get('YOUTUBE_API_KEY', ''),
+            variables=VariableLibrary(self.home).load(),
             home=self.home,
             cancel=self.stop,
             components=components,

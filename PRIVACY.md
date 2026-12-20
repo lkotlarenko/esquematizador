@@ -30,6 +30,10 @@ Algumas coisas acontecem sozinhas, e todas podem ser desligadas:
 Nenhuma dessas conexões envia seu nome, suas receitas ou suas chaves para outro lugar
 além do próprio serviço indicado na tabela.
 
+O botão **Copiar detalhes**, em algumas janelas de aviso, só copia um texto para a sua área de
+transferência, para você mandar a quem ajuda, se quiser. Esse texto não leva links, o endereço da
+sua internet, nomes de pastas do computador, e-mails nem chaves.
+
 **Cópia de segurança.** Uma vez por semana, o programa guarda uma cópia dos seus modelos,
 variáveis e configurações, com uma lista leve dos dias (nomes das receitas, ingredientes e
 onde ficou cada documento; as descrições e o que foi falado nos vídeos não vão). Ela fica numa

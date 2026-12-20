@@ -41,7 +41,6 @@ WINDOWS_INSTALLER = NATIVE_ASSETS['windows']
 MACOS_INSTALLER = NATIVE_ASSETS['macos']
 LINUX_APPIMAGE = NATIVE_ASSETS['appimage']
 UPDATABLE = ('windows', 'macos', 'appimage')
-WINDOWS_EXE = 'Esquematizador.exe'
 WINDOWS_LOG = 'instalacao.log'
 # The installer opens as its normal, visible window, in its short update form (/UPDATE=1, read by
 # our installer script: no first-install pages), and she clicks Instalar herself. No silent or

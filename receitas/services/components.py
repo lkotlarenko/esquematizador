@@ -179,6 +179,16 @@ def deno_asset(system: str | None = None, arch: str | None = None) -> str:
     return f'deno-{cpu}-unknown-linux-gnu.zip'
 
 
+def _due(last: Any, now: datetime, every: timedelta) -> bool:
+    """True when ``every`` has passed since ``last`` (an ISO date), or ``last`` is missing,
+    unreadable or in the future (a clock that was once set ahead never blocks updates)."""
+    try:
+        elapsed = now - datetime.fromisoformat(str(last))
+    except ValueError:
+        return True
+    return not last or elapsed >= every or elapsed < timedelta(0)
+
+
 class Components:
     """The listening pieces (yt-dlp and Deno) kept in the user-data folder.
 
@@ -230,11 +240,7 @@ class Components:
 
     def update_due(self, now: datetime | None = None) -> bool:
         """True when the pieces haven't been checked for updates recently."""
-        last = self.state().get('checked')
-        try:
-            return not last or (now or datetime.now()) - datetime.fromisoformat(last) >= UPDATE_EVERY
-        except ValueError:
-            return True
+        return _due(self.state().get('checked'), now or datetime.now(), UPDATE_EVERY)
 
     def summary(self) -> str:
         """Plain status for Settings, e.g. "Peças prontas ✓ (atualizadas em 28/11)"."""
@@ -587,12 +593,8 @@ class Components:
         ask GitHub over and over). True when a newer yt-dlp was installed. Never raises.
         """
         now = now or datetime.now()
-        last = self.state().get('refreshed', '')
-        try:
-            if last and now - datetime.fromisoformat(last) < REFRESH_EVERY:
-                return False
-        except ValueError:
-            pass
+        if not _due(self.state().get('refreshed'), now, REFRESH_EVERY):
+            return False
         if not self.ready() or not PIECES_LOCK.acquire(blocking=False):
             return False
         try:

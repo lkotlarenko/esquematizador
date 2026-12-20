@@ -28,12 +28,6 @@ def ease_in_cubic(t: float) -> float:
     return t**3
 
 
-def ease_in_out(t: float) -> float:
-    """Gentle at both ends."""
-    t = min(1.0, max(0.0, t))
-    return 4 * t**3 if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
-
-
 def mix(start: int, end: int, fraction: float) -> float:
     """The value ``fraction`` of the way from ``start`` to ``end``."""
     return start + (end - start) * fraction

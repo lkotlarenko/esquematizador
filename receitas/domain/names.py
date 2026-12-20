@@ -180,15 +180,36 @@ def needs_names(recipe: dict[str, Any]) -> bool:
     return not (isinstance(saved, dict) and saved.get('for') == fingerprint(ingredients))
 
 
-def uses_inline(template: dict[str, Any] | None) -> bool:
-    """Whether the template has ``{ingredientes_linha}`` anywhere (otherwise nothing is asked)."""
+INLINE = '{ingredientes_linha}'
+_TOKEN = re.compile(r'\{([a-z][a-z0-9_]{0,29})\}')
+
+
+def uses_inline(template: dict[str, Any] | None, variables: list[dict[str, Any]] | None = None) -> bool:
+    """Whether the template shows ``{ingredientes_linha}`` anywhere (otherwise nothing is asked):
+    in its own text, or inside one of the variables it uses (hers, or those it carries), however
+    deeply one variable uses another."""
     if not template:
         return False
-    return any('{ingredientes_linha}' in str(sec.get('text', '')) for sec in template.get('sections', []))
+    texts = [str(sec.get('text', '')) for sec in template.get('sections', []) if isinstance(sec, dict)]
+    options: dict[str, list[str]] = {}
+    for var in [*(template.get('variaveis') or []), *(variables or [])]:
+        if isinstance(var, dict) and isinstance(var.get('options'), list):
+            options.setdefault(str(var.get('name', '')), [str(o) for o in var['options']])
+    seen: set[str] = set()
+    while texts:
+        text = texts.pop()
+        if INLINE in text:
+            return True
+        for name in _TOKEN.findall(text):
+            if name in options and name not in seen:
+                seen.add(name)
+                texts.extend(options[name])
+    return False
 
 
-def wants_names(settings: dict[str, Any]) -> bool:
-    """Ask for names only with the option on and a template that shows ``{ingredientes_linha}``."""
+def wants_names(settings: dict[str, Any], variables: list[dict[str, Any]] | None = None) -> bool:
+    """Ask for names only with the option on and a template that shows ``{ingredientes_linha}``
+    (``variables``: her own variables, which the template may use)."""
     return bool(settings.get('inline_without_quantities', True)) and uses_inline(
-        settings.get('template_data')
+        settings.get('template_data'), variables
     )

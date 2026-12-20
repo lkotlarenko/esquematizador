@@ -32,6 +32,9 @@ is published and the report is credited (unless you prefer to stay anonymous).
 - API keys are stored only on the user's computer, in the user-data folder (on Windows encrypted
   for the user's account with DPAPI), and are never sent anywhere except to the service they
   belong to (YouTube or Groq). The weekly backup never includes them.
+- **Copiar detalhes** (on some error windows) only puts text on the user's own clipboard; that
+  text leaves out links (they can carry the connection's address), IP addresses, personal folders,
+  e-mail addresses and anything shaped like a key (`errors.private_free`).
 - Release artifacts are built exclusively by GitHub Actions from the tagged source.
   Each release includes `SHA256SUMS.txt`, and the in-app updater refuses any download
   that does not match it.

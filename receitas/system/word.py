@@ -13,10 +13,12 @@ through ``ctypes``; nothing else is started).
 
 from __future__ import annotations
 
+import gc
 import os
 import signal
 import sys
 import threading
+import traceback
 from collections.abc import Callable
 from typing import Any
 
@@ -157,6 +159,14 @@ def with_word(
                     word.Quit(0)  # wdDoNotSaveChanges: her documents are never touched
                 except Exception:
                     pass
+            # Every Word object is let go *before* COM closes for this thread: one released
+            # afterwards (the variable here, or the document kept alive by an error's traceback)
+            # can crash the program on Windows.
+            word = None
+            error = outcome.get('error')
+            if error is not None and error.__traceback__ is not None:
+                traceback.clear_frames(error.__traceback__)
+            gc.collect()
             finish()
 
     thread = threading.Thread(target=work, name='word', daemon=True)

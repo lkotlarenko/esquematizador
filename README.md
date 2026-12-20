@@ -403,7 +403,7 @@ described in **[ARCHITECTURE.md](ARCHITECTURE.md)**. In short:
 
 ```
 receitas/
-  domain/      pure logic: parsing, evidence checks, card states, statistics, seasons
+  domain/      pure logic: parsing, evidence checks, card states, statistics
   services/    YouTube, Groq, Google Drive, captions, audio pieces; pipeline.py reads one recipe
   documents/   templates and Word/PDF output
   config/ storage/ system/ update/

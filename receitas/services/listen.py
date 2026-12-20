@@ -354,6 +354,8 @@ def download_with_repair(
 
     def attempt() -> Path:
         with YOUTUBE.turn(cancel):
+            if YOUTUBE.blocked():  # the pause came while this one waited for its turn
+                raise AppError('youtube_blocked', detail='audio: skipped, ' + YOUTUBE.blocked())
             return download_audio(video_id, components, folder, cancel, progress)
 
     try:
@@ -422,7 +424,8 @@ def fallback(
     step = step or (lambda text: None)
     notes: list[str] = []
     problems: list[str] = []
-    details: list[str] = []  # short technical reasons, for "Copiar detalhes"
+    # Short technical reasons, for "Copiar detalhes" (the comment step's comes first, if any).
+    details: list[str] = [initial['listen_detail']] if initial.get('listen_detail') else []
     listen = settings.get('listen_videos', True) and (
         audio is not None or (components and components.ready())
     )

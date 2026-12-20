@@ -9,9 +9,9 @@ from docx import Document
 
 from receitas.documents.template import render, render_text
 from receitas.documents.templates import WILDCARD_NAMES, default_template, plain
-from receitas.documents.updater import ingredient_line
 from receitas.documents.variables import RESERVED, check_name
 from receitas.documents.writer import save_document
+from receitas.domain.names import inline_items, join_line
 
 RECIPE = {
     'id': 'abcdefghijk',
@@ -20,6 +20,11 @@ RECIPE = {
     'ingredients': 'Massa:\n- 3 ovos\n• Duas colheres de açúcar,\n\n7g de fermento.\nCobertura:\n100 g de chocolate',
     'approved': True,
 }
+
+
+def ingredient_line(text):
+    """{ingredientes_linha} with the measures: the reading the documents use."""
+    return join_line(inline_items(text))
 
 
 WITH_MEASURES = {'inline_without_quantities': False}  # the option off: the line keeps the measures

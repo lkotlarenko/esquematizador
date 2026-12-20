@@ -22,6 +22,7 @@ from __future__ import annotations
 import sys
 import time
 import tkinter as tk
+from collections.abc import Callable
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -44,6 +45,8 @@ class _Opening:
         self.busy = False  # settling: the safety timer waits
         self.safety: str | None = None
         self.shown: float | None = None
+        #: The app's title-bar painter (dark theme): set right before the window is uncloaked.
+        self.frame_theme: Callable[[tk.Misc], object] | None = None
 
 
 _OPENING: WeakKeyDictionary[tk.Misc, _Opening] = WeakKeyDictionary()
@@ -52,6 +55,7 @@ _OPENING: WeakKeyDictionary[tk.Misc, _Opening] = WeakKeyDictionary()
 def prepare(app: Any, window: tk.Tk | tk.Toplevel) -> None:
     """Call right after creating the window: it stays out of sight until ``present``."""
     state = _OPENING[window] = _Opening()
+    state.frame_theme = getattr(app, 'frame_theme', None)
     redraw.HIDDEN.add(window)
     window.withdraw()
     state.safety = window.after(SAFETY_MS, lambda: _rescue(window))
@@ -230,6 +234,8 @@ def _reveal(window: tk.Tk | tk.Toplevel) -> None:
         redraw.HIDDEN.discard(window)
         redraw.calm_resize(window)  # (after every other size watcher the window has)
         if state.mode == 'cloak':
+            if state.frame_theme is not None:
+                state.frame_theme(window)  # the title bar matches the theme from the first frame
             # Windows may have given the window a new frame meanwhile: show the one it has now.
             compositor.uncloak(compositor.frame_handle(window) or state.handle)
         elif state.mode == 'alpha':

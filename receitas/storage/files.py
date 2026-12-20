@@ -128,11 +128,6 @@ def safe_filename(name: str) -> str:
     return s
 
 
-def xml_safe(text: str) -> str:
-    """The text without characters Word documents can't contain."""
-    return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', text)
-
-
 def publish_file(temp: Path | str, dest: Path) -> None:
     """Publish a complete staged file without overwriting an existing document."""
     temp, dest = Path(temp), Path(dest)

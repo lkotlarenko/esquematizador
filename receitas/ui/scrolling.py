@@ -113,9 +113,10 @@ def _flush(key: str) -> None:
 
 def install(root: tk.Misc) -> None:
     """Once per app: route every wheel event through ``wheel``."""
-    if getattr(root, '_wheel_installed', False):
+    # The mark lives in the window's own Tcl interpreter, so it goes away with it.
+    if root.tk.getboolean(root.tk.call('info', 'exists', 'esq_wheel_installed')):
         return
-    root._wheel_installed = True  # type: ignore[attr-defined]  # a marker on the Tk object
+    root.tk.setvar('esq_wheel_installed', 1)
     for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
         root.bind_all(sequence, wheel, add='+')
 

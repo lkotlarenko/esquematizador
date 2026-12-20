@@ -41,6 +41,7 @@ tests and how to write new ones.
 python -m pytest                     # unit + GUI tests (GUI is skipped without Tk/display)
 xvfb-run -a python -m pytest         # headless Linux, GUI tests included
 mypy                                 # types (the whole package is strictly typed)
+mypy --platform win32                # the same for code that only runs on Windows (and darwin)
 ruff check . && ruff format --check .
 ```
 
@@ -71,8 +72,11 @@ Project rules that reviewers check:
 - **Typed and documented.** All code has type hints and public docstrings (mypy and ruff check
   both). A window part declares what it needs from other parts in `receitas/ui/state.py`
   (`AppState`) instead of using `# type: ignore`.
-- **The surprise stays a surprise.** User-facing docs, the site and release notes never describe
-  the special-week looks (`tests/test_no_spoilers.py`).
+- **The surprise stays a surprise.** User-facing docs, the site, everything in `docs/` and release
+  notes never describe the special-week looks (`tests/test_no_spoilers.py`).
+- **Be gentle with YouTube.** Captions and audio come from YouTube's ordinary pages: every visit
+  goes through `services/pace.YOUTUBE` (one at a time, spaced), and a robot check stops the rest
+  of the search instead of insisting.
 - **Release artifacts are built only in CI.** Do not attach locally built binaries.
 
 By contributing you agree that your contributions are licensed under the

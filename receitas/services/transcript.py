@@ -78,6 +78,10 @@ def fetch_transcript(video_id: str, cancel: Event | None = None) -> str:
         raise TranscriptUnavailable(BLOCKED, blocked=True, detail='captions: skipped, ' + YOUTUBE.blocked())
     try:
         with YOUTUBE.turn(cancel), TimedSession() as session:
+            if YOUTUBE.blocked():  # the pause came while this one waited for its turn
+                raise TranscriptUnavailable(
+                    BLOCKED, blocked=True, detail='captions: skipped, ' + YOUTUBE.blocked()
+                )
             # Prefer Brazilian/Portuguese captions. Do not machine-translate the evidence.
             tracks = YouTubeTranscriptApi(http_client=session).list(video_id)
             track = tracks.find_transcript(['pt-BR', 'pt', 'pt-PT'])

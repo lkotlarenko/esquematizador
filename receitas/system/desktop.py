@@ -154,6 +154,6 @@ def print_file(path: str | PurePath) -> bool:
     it so she can use Arquivo → Imprimir).
     """
     if sys.platform == 'win32':
-        os.startfile(str(path), 'print')  # type: ignore[attr-defined]
+        os.startfile(str(path), 'print')
         return True
     return False

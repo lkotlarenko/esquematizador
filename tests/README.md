@@ -22,8 +22,10 @@ Most of `receitas/` outside `ui/` can be tested this way; prefer it when you can
 
 **GUI scripts — `gui_*.py`.** Each one opens the real Tk window with mocked services and drives it
 end to end (clicks, typing, events), asserting on widget state. `test_gui.py` runs every script in
-its own process with a 120 s limit, so a failure never leaves a window or an input grab behind for
-the next one, and a hang prints where it stopped (`faulthandler`). Each script ends by printing one
+its own process with a 150 s limit, so a failure never leaves a window or an input grab behind for
+the next one, and a hang prints where it stopped (`faulthandler`). A script that fails is run once
+more, alone; if it then passes, the warning quotes what the first try printed, so an occasional
+failure on a busy CI machine still says why. Each script ends by printing one
 summary line. They need Tk and a display: CI runs them under Xvfb on Linux and natively on Windows
 and macOS.
 
@@ -40,7 +42,7 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `gui_layout_settles.py` | a window keeps resizing itself (wrap length ↔ size feedback loops) |
 | `gui_elevation.py` | an animation misbehaves, redraws the cards, keeps a timer running when idle, or ignores **Menos animação** |
 | `test_release_script.py` | the code version has no changelog section, or its notes wouldn't read well in the update window |
-| `test_no_spoilers.py` | the README, changelog, site or in-app guides describe the special-week looks |
+| `test_no_spoilers.py` | the README, changelog, anything in `docs/` or the in-app guides describe the special-week looks |
 | `test_docs_consistency.py` | guides, README and site disagree on where things are |
 | `test_site.py` | the website is broken HTML, links to a missing anchor or file, loads anything from outside, or loses the credit, the AI note or the antivirus explanation |
 | `test_workflow_security.py` | a GitHub workflow gets broad permissions, unpinned actions, stored credentials or `pull_request_target` |
@@ -49,6 +51,8 @@ find widgets by text, and `patch_ui_writes()` to intercept history writes.
 | `test_pacing.py` | requests to the AI stop waiting their turn per model (a batch against a fake Groq gets a 429), turns stop being first come first served, one model's cooldown holds up another, or Groq's wait headers are misread |
 | `test_sanitize.py` | a hidden character (zero-width, direction mark, odd space, tag, control byte, split accent) survives cleaning, or real text, fractions, line breaks or emoji are changed |
 | `test_clean_documents.py` | the Word XML of a document made from an old, messy saved list contains a hidden character, or a template's own text and emoji change |
+| `test_youtube_fallback.py` | one video's problem (age limit, private, a 403, warnings after a good download) is taken for YouTube's pause, captions and audio stop waiting their turn, a search insists after a pause, someone else's comment is read, or "Copiar detalhes" carries a link, an address, a folder, an e-mail or a key |
+| `gui_youtube_pause.py` | YouTube's pause pops up a window during a search, the recipe loses its three ways forward, or a typed list can't become a document |
 | `test_list_alignment.py` | the Word XML of a bulleted or numbered list in parts leaves the level or the indentation of any item unsaid, or the style and the numbering definition disagree with it (Google Docs then moves the later parts to the right); or an unchanged list is reported as changed in Word |
 
 ## Writing a new test

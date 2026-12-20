@@ -40,12 +40,6 @@ class StatsMixin(AppBase):
     stats_dialog: tk.Toplevel  # exists once the window has been opened
     stats_data: dict[str, list[Row]] | None
 
-    def stats_days(self) -> dict[str, list[Row]]:
-        """Every saved day, with the day on screen taken from memory (its newest version)."""
-        today_rows = copy.deepcopy(list(getattr(self, 'rows', None) or []))
-        iso = getattr(self, 'iso', None)
-        return self.load_stats_days(self.home, iso, today_rows)
-
     @staticmethod
     def load_stats_days(home: Path, iso: str | None, rows: list[Row]) -> dict[str, list[Row]]:
         """Read all history files (runs in the background: years of history take a moment)."""

@@ -3,6 +3,16 @@
 Cada versão começa com um resumo em português simples. É este texto que aparece
 na janela "Atualização encontrada" e na página de download.
 
+## [3.20.1] — 2026-12-19
+
+- **Ainda mais gentil com o YouTube.** Quando o YouTube pedia uma pausa, até duas receitas que já estavam esperando a vez ainda tentavam entrar logo depois. Agora, assim que a pausa chega, ninguém mais insiste naquela busca.
+- **"Copiar detalhes" mais completo e mais discreto.** O motivo vindo dos comentários do canal (por exemplo, quando o vídeo não aceita comentários) não se perdia mais no caminho, e o texto copiado agora também deixa de fora o endereço da sua internet.
+- **{ingredientes_linha} dentro das suas variáveis.** Se você usa *{ingredientes_linha}* dentro de uma das **Minhas variáveis**, o programa agora também pede à inteligência artificial os nomes sem as medidas, como já fazia quando a palavra estava direto no modelo.
+- **A peça que ouve os vídeos nunca fica parada.** Se o relógio do computador já esteve adiantado algum dia, a peça que ouve os vídeos podia ficar meses sem se atualizar. Não fica mais.
+- **Word mais tranquilo no Windows.** Ao salvar em PDF ou imprimir pelo Word, o programa agora solta o Word por completo antes de terminar, o que evita um fechamento inesperado raro.
+- **Barra de título escura desde o primeiro instante.** Com o tema escuro, uma janela que demora para montar também aparece com a barra de cima já escura.
+- **Por dentro, mais arrumado.** Partes que não eram mais usadas saíram, a conferência de tipos agora cobre também o que só roda no Windows e no Mac, e os textos de ajuda e o site foram revisados para mostrar tudo o que o programa faz hoje.
+
 ## [3.20.0] — 2026-12-19
 
 - **Menos vezes o aviso "O YouTube bloqueou".** Investigamos a fundo e o aviso aparecia mais do que devia: um vídeo com restrição de idade, um vídeo que não entregou o áudio numa tentativa ou até um aviso sem importância eram confundidos com um bloqueio. Agora o programa só fala em pausa do YouTube quando o YouTube realmente pediu uma, e só quando a receita ficou mesmo sem lista. Se as legendas já trouxeram os ingredientes, não há aviso nenhum.

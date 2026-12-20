@@ -154,7 +154,7 @@ def main():
         # A period with nothing in it shows a calm empty state with a way out.
         (days / f'{a.iso}.json').unlink()
         a.rows = []
-        a.stats_data = a.stats_days()
+        a.stats_data = a.load_stats_days(a.home, a.iso, [])
         button(w, 'Esta semana').invoke()
         root.update()
         texts = labels(w)

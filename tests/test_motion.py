@@ -2,7 +2,7 @@
 
 import unittest
 
-from receitas.ui.motion import Motion, ease_in_cubic, ease_in_out, ease_out_cubic, mix
+from receitas.ui.motion import Motion, ease_in_cubic, ease_out_cubic, mix
 
 
 class FakeRoot:
@@ -28,14 +28,13 @@ class Clock:
 
 class Easing(unittest.TestCase):
     def test_ends_and_shape(self):
-        for ease in (ease_out_cubic, ease_in_cubic, ease_in_out):
+        for ease in (ease_out_cubic, ease_in_cubic):
             self.assertEqual(ease(0), 0)
             self.assertEqual(ease(1), 1)
             self.assertEqual(ease(-1), 0)
             self.assertEqual(ease(2), 1)
         self.assertGreater(ease_out_cubic(0.5), 0.5)  # fast start, gentle stop
         self.assertLess(ease_in_cubic(0.5), 0.5)
-        self.assertAlmostEqual(ease_in_out(0.5), 0.5)
         self.assertEqual(mix(10, 20, 0.5), 15)
 
 

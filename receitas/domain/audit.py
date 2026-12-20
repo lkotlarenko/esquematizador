@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import random
-import re
 from random import Random
 from typing import Any
 
@@ -52,10 +51,6 @@ def reconcile(primary: dict[str, Any], raw: dict[str, Any], description: str) ->
     if primary['status'] != 'grounded' or candidate['status'] != 'grounded':
         return flagged(candidate, 'Uma das leituras ficou em dúvida. Compare com a descrição.')
     return candidate
-
-
-# Part headings (Massa:, Frango:…) keep their ingredients together: see domain/parts.py.
-_SECTION = re.compile(r'(?!)')  # kept for older imports; the rule now lives in domain.parts
 
 
 def lowercase_result(result: dict[str, Any]) -> dict[str, Any]:

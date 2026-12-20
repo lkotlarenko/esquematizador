@@ -9,6 +9,8 @@ So every caption or audio download of a search waits for its turn here, one afte
 When YouTube does ask for a pause (its "confirm you are not a robot" check, or "too many
 requests"), the rest of the search stops visiting its pages instead of insisting: insisting is what
 makes a short pause last longer. A new search, or "Tentar ouvir de novo" on one recipe, tries again.
+A visit that was already waiting for its turn when the pause came is skipped too: callers look at
+``blocked()`` again once their turn starts.
 """
 
 from __future__ import annotations
@@ -57,9 +59,11 @@ class Lane:
             self._lock.release()
 
     def block(self, detail: str) -> None:
-        """YouTube asked for a pause: the rest of this search leaves its pages alone."""
+        """YouTube asked for a pause: the rest of this search leaves its pages alone.
+
+        The first reason is kept (later ones only say that a visit was skipped because of it)."""
         with self._state:
-            self._blocked = detail or 'blocked'
+            self._blocked = self._blocked or detail or 'blocked'
 
     def blocked(self) -> str:
         """Why the rest of this search skips YouTube's pages ('' when it doesn't)."""

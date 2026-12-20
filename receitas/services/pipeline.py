@@ -55,6 +55,8 @@ class ReadContext:
     home: Path
     #: Her YouTube key, for the channel's own comment (the official API, never blocked).
     youtube_key: str = ''
+    #: Her own variables (Minhas variáveis): a template may show {ingredientes_linha} through one.
+    variables: list[dict[str, Any]] = field(default_factory=list)
     cancel: threading.Event = field(default_factory=threading.Event)
     components: Components | None = None
     #: The audio question hasn't been answered yet: mark recipes that would need listening.
@@ -131,7 +133,7 @@ def read_recipe(row: Row, snippet: dict[str, Any] | None, ctx: ReadContext) -> R
             error_detail=technical_details(exc),
             note='Algo deu errado ao ler esta receita.',
         )
-    if row['status'] in ('grounded', 'review') and wants_names(ctx.settings):
+    if row['status'] in ('grounded', 'review') and wants_names(ctx.settings, ctx.variables):
         _names(row, ctx)
     if row['status'] in ('grounded', 'review') or (
         row['status'] == 'error' and not (previous.get('ingredients') or previous.get('file'))

@@ -536,6 +536,9 @@ _FOLDER = re.compile(
     r'(?:[A-Za-z]:[\\/]+(?:Users|Documents and Settings)|/(?:home|Users))[\\/]+[^\\/:;,)\n]+', re.I
 )
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
+# The connection's own address, when an error mentions it outside a link (IPv4, or IPv6 with at
+# least four groups, so a time like 12:30:45 stays).
+_IP = re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){3,7}(?![\w:])', re.I)
 _SECRET = re.compile(r'\b(?:gsk_|AIza|ya29\.|gh[pousr]_|GOCSPX[-])[\w-]{8,}|\b[A-Za-z0-9_-]{32,}\b')
 
 
@@ -545,6 +548,7 @@ def private_free(text: str) -> str:
     text = _LINK.sub('<link>', str(text))
     text = _FOLDER.sub('<pasta>', text)
     text = _EMAIL.sub('<e-mail>', text)
+    text = _IP.sub('<endereço>', text)
     return _SECRET.sub('<código>', text)
 
 

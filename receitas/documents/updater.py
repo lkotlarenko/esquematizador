@@ -236,18 +236,6 @@ def ingredient_block(
     )
 
 
-def ingredient_line(ingredients: str) -> str:
-    """The ingredients in one line, separated by commas: ``3 ovos, 2 xícaras de farinha``.
-
-    Only the ingredients themselves, in the same small letters as the list, never the CONFERIR LISTA
-    warning. A recipe in parts keeps them in order and apart:
-    ``massa: 3 ovos, 2 xícaras de farinha; recheio: 200 g de queijo``.
-    """
-    from receitas.domain.names import inline_items, join_line  # one reading for both versions
-
-    return join_line(inline_items(ingredients))
-
-
 def block_lines(
     ingredients: str,
     warning: bool,

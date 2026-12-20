@@ -115,7 +115,7 @@ def office_command(office: Path, docx: Path, out: str, profile: str) -> list[str
 def close_tree(pid: int) -> None:
     """End a program and everything it started (LibreOffice's launcher starts the real program)."""
     try:
-        if os.name == 'nt':
+        if sys.platform == 'win32':
             subprocess.run(
                 ['taskkill', '/T', '/F', '/PID', str(pid)],
                 capture_output=True,

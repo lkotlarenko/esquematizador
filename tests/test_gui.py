@@ -99,16 +99,23 @@ def gui_results():
     else:
         for name in parallel:
             results[name] = (*run_script(name, own_display=False), 1)
-    for name, (code, _output, _) in list(results.items()):
-        if code != 0:  # once more, alone
+    for name, (code, first, _) in list(results.items()):
+        if code != 0:  # once more, alone (the first try's output is kept: it says why it failed)
             again, output = run_script(name, own_display=False)
             results[name] = (again, output, 2)
+            FIRST_TRIES[name] = first
     return results
+
+
+FIRST_TRIES: dict[str, str] = {}
 
 
 @pytest.mark.parametrize('name', SCRIPTS)
 def test_gui_script(name, gui_results):
     code, output, attempts = gui_results[name]
-    assert code == 0, f'{name} failed (twice):\n{output}'
+    assert code == 0, (
+        f'{name} failed (twice):\n{output}\n--- first try ---\n{FIRST_TRIES.get(name, "")[-4000:]}'
+    )
     if attempts > 1:
-        warnings.warn(f'{name} passed only on the second try (a busy machine?)', stacklevel=1)
+        first = FIRST_TRIES.get(name, '')[-3000:]
+        warnings.warn(f'{name} passed only on the second try. The first try said:\n{first}', stacklevel=1)

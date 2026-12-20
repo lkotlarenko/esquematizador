@@ -85,7 +85,7 @@ class WidgetsMixin(AppBase):
         """After switching between light and dark: every open window's title bar follows."""
         if sys.platform != 'win32':
             return
-        stack = [self.root]
+        stack: list[tk.Misc] = [self.root]
         while stack:
             window = stack.pop()
             try:
