@@ -87,7 +87,12 @@ def check_template_editor(a, root, theme):
     settle(root, 0.8)
     assert e.data['sections'][1]['style'].get('divider') is True
     assert e.preview.rules, 'the preview draws the line'
-    assert e.preview.rules[0].winfo_width() > 100
+    if not e.preview.text.winfo_ismapped():  # a smaller screen: the preview has its own tab
+        e.tabs.select(e.preview_tab)
+        settle(root, 0.5)
+    assert e.preview.rules[0].winfo_width() > 100, e.preview.rules[0].winfo_width()
+    e.tabs.select(e.look_page)
+    settle(root, 0.3)
     divider.set(False)
     e.style_changed()
     settle(root, 0.8)

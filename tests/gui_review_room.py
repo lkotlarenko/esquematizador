@@ -6,14 +6,16 @@ import tempfile
 import time
 import tkinter as tk
 from pathlib import Path
+from tkinter import font as tkfont
 
 from receitas.domain.parsing import parse_email
 from receitas.ui.app import App
+from receitas.ui.layout.content import TIGHT_ROOM
 
 # Each screen's usable window (taskbar and title bar taken off), at the text sizes she can choose.
 SIZES = ((1024, 708), (1366, 728))
 FONTS = (12, 14, 16)
-ROOM = 100  # at least five lines of ingredients, at 100 %
+LINES = 5  # at least five lines of ingredients, in the box's own letters
 
 
 def settle(root, seconds=0.4):
@@ -51,7 +53,9 @@ def main():
                 room = a.ingredients.winfo_height()
                 where = f'{width}x{height} at {size} pt'
                 assert a.ingredients.winfo_ismapped(), where
-                assert room >= a.px(ROOM), (where, room, a.compact_layout, a.tight_review)
+                line = tkfont.Font(font=a.ingredients.cget('font')).metrics('linespace')
+                assert room >= LINES * line, (where, room, line, a.compact_layout, a.tight_review)
+                assert a.videobtn.winfo_ismapped(), where
                 # The ways forward and the main button stay visible too.
                 assert a.recovery.winfo_ismapped(), where
                 # "Entender o problema" is never cut off by the note beside it (larger text: wider).
@@ -67,12 +71,15 @@ def main():
                     where,
                     'the main button is cut off',
                 )
-        # Back to the usual size on a roomy window: the usual layout, list beside the review.
+        # Back to the usual text size on a roomy window: the usual spacing comes back.
         a.settings['font_size'] = 12
         a.style()
+        a.refit_layout()
         root.geometry('1366x860+0+0')
         settle(root, 0.6)
-        assert not a.tight_review and not a.compact_layout
+        roomy = root.winfo_height() >= a.px(TIGHT_ROOM)  # a small test screen may not fit 860 lines
+        assert a.tight_review == (not roomy), (root.winfo_height(), a.tight_review)
+        assert bool(a.review_meta.winfo_manager()) == roomy, 'the channel row comes back'
         a.close()
     print('gui_review_room ok')
 

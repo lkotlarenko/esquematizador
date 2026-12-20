@@ -74,7 +74,7 @@ class ContentMixin(AppBase):
         self.printbtn = ttk.Button(
             bar, text='Imprimir', style='CardGhost.TButton', compound='left', command=self.print_document
         )
-        top = ttk.Frame(panel, style='Surface.TFrame')
+        top = self.review_top = ttk.Frame(panel, style='Surface.TFrame')
         top.pack(fill='x')
         self.backbtn = ttk.Button(
             top, text='Lista', style='CardGhost.TButton', compound='left', command=self.back_to_list
@@ -85,14 +85,15 @@ class ContentMixin(AppBase):
         self.name.trace_add('write', self.mark_dirty)
         self.nameentry = ttk.Entry(top, textvariable=self.name, style='Card.TEntry', font=self.headingfont)
         self.nameentry.pack(side='left', fill='x', expand=True, padx=(0, px(8)))
-        meta = ttk.Frame(panel, style='Surface.TFrame')
+        meta = self.review_meta = ttk.Frame(panel, style='Surface.TFrame')
         meta.pack(fill='x', pady=(px(6), 0))
         self.channel = tk.StringVar()
         ttk.Label(meta, textvariable=self.channel, style='CardSub.TLabel').pack(side='left')
+        # A child of the panel (shown in the channel's row, or beside the name when space is tight).
         self.videobtn = ttk.Button(
-            meta, text='Abrir vídeo', style='CardGhost.TButton', compound='left', command=self.video
+            panel, text='Abrir vídeo', style='CardGhost.TButton', compound='left', command=self.video
         )
-        self.videobtn.pack(side='right')
+        self.videobtn.pack(in_=meta, side='right')
         self.notebox = self.card(panel, 'Look.TFrame')
         self.notebox.pack(fill='x', pady=(px(10), px(12)))
         self.note_icon = ttk.Label(self.notebox, style='Look.TLabel')
@@ -178,7 +179,8 @@ class ContentMixin(AppBase):
             'Tem mais links? Cole aqui (Ctrl+V)…' if has_rows else 'Clique aqui e aperte Ctrl+V para colar…',
         )
         # Cards always stack above the recipe area, which takes whatever space is left.
-        self._show(self.content, has_rows, fill='both', expand=True, pady=(px(18), 0))
+        gap = px(6) if getattr(self, 'tight_review', False) else px(18)
+        self._show(self.content, has_rows, fill='both', expand=True, pady=(gap, 0))
         welcome = not has_rows and not self.busy and not getattr(self, 'clip_offer', None)
         if welcome:
             for mark, icon in self.welcome_icons:
@@ -324,6 +326,22 @@ class ContentMixin(AppBase):
             return
         self.fit_size(event.width, event.height)
 
+    def tighten_review(self, tight: bool) -> None:
+        """Short window for the text size: "Abrir vídeo" moves up beside the recipe's name (the
+        channel's row steps aside; the card in the list still shows the channel) and the spacing
+        tightens, so the ingredients box keeps its room."""
+        px = self.px
+        self.notebox.pack_configure(pady=(px(4), px(6)) if tight else (px(10), px(12)))
+        self.review_bar.pack_configure(pady=(px(6), 0) if tight else (px(14), 0))
+        if tight:
+            self.review_meta.pack_forget()
+            self.videobtn.pack(in_=self.review_top, side='right', before=self.nameentry, padx=(px(8), 0))
+        else:
+            self.review_meta.pack(fill='x', pady=(px(6), 0), after=self.review_top)
+            self.videobtn.pack(in_=self.review_meta, side='right', padx=0)
+        if self.content.winfo_manager():
+            self.content.pack_configure(pady=(px(6) if tight else px(18), 0))
+
     def fit_size(self, width: int, height: int) -> None:
         """The layout for a window this size. On a short window with larger text, the recipe being
         reviewed takes the whole width and the spacing around it tightens, so the ingredients box
@@ -342,9 +360,7 @@ class ContentMixin(AppBase):
         roomy = event.height >= self.px(TIGHT_ROOM) * self.text_room()
         if getattr(self, 'tight_review', None) is None or self.tight_review == roomy:
             self.tight_review = not roomy
-            px = self.px
-            self.notebox.pack_configure(pady=(px(10), px(12)) if roomy else (px(4), px(6)))
-            self.review_bar.pack_configure(pady=(px(14), 0) if roomy else (px(6), 0))
+            self.tighten_review(not roomy)
         compact = event.width < self.px(1040) or not roomy
         if compact == self.compact_layout:
             return

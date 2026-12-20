@@ -92,8 +92,10 @@ class Wave(unittest.TestCase):
         took = time.monotonic() - started
         self.assertLessEqual(self.drive.most, d.PARALLEL_UPLOADS)
         self.assertGreater(self.drive.most, 1)
-        # 5 requests for the folders, then 9 documents three at a time (~0.8 s); one by one: 1.4 s.
-        self.assertLess(took, 1.2)
+        # 5 requests for the folders, then 9 documents three at a time (~0.8 s); one by one, every
+        # request waits its 0.1 s in turn. Measured against that, so a slow test computer still passes.
+        one_by_one = len(self.drive.calls) * self.drive.delay
+        self.assertLess(took, one_by_one * 0.8, (took, one_by_one))
 
     def test_progress_says_which_document_is_going(self):
         host = self.run_wave(self.docs(3))
