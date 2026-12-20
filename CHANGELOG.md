@@ -14,7 +14,7 @@ na janela "Atualização encontrada" e na página de download.
 - **Linha fina e parte duplicada.** **Linha fina depois desta parte** coloca um traço discreto embaixo de uma parte, no Word e no Google Docs. **Duplicar parte** faz uma cópia da parte logo abaixo, com a mesma aparência.
 - **Palavras novas.** *Dia da semana* (`{dia_semana}`), *Mês* (`{mes}`), *Ano* (`{ano}`) e *Quantos ingredientes* (`{total_ingredientes}`), nos modelos e em **Minhas variáveis**.
 - **Minhas variáveis mais práticas.** **Se ficar em branco, escrever** guarda um texto para quando a opção sai vazia, **Testar** mostra o que as próximas três receitas vão receber e **Duplicar** faz uma cópia da variável.
-- **Mais espaço para os ingredientes.** Numa tela pequena (1024×768) ou com letras maiores, a receita em revisão ocupa a largura toda e a caixa dos ingredientes sempre mostra pelo menos cinco linhas.
+- **Mais espaço para os ingredientes.** Numa tela pequena (1024×768) ou com letras maiores, a receita em revisão ocupa a largura toda, a caixa dos ingredientes sempre mostra pelo menos cinco linhas e o botão **Entender o problema** nunca fica cortado.
 - O **Modelo Padrão** continua exatamente igual, e os seus modelos e cópias de segurança antigos abrem como antes.
 
 ## [3.22.0] — 2026-12-20
