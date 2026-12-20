@@ -1,0 +1,21 @@
+# Same basics in every editor: UTF-8, LF line endings, a final newline, no trailing spaces.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml,json,html,css,js}]
+indent_size = 2
+
+# Two spaces at the end of a Markdown line can mean a line break.
+[*.md]
+trim_trailing_whitespace = false
+
+# Read by Windows tools: CRLF, as .gitattributes keeps them.
+[installer/windows/*.{iss,txt}]
+end_of_line = crlf

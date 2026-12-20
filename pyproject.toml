@@ -10,6 +10,28 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
+authors = [{ name = "Elly (lkotlarenko)" }]
+keywords = ["receitas", "youtube", "word", "docx", "tkinter", "desktop"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: MacOS X",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business",
+    "Topic :: Text Processing",
+    "Typing :: Typed",
+]
 dependencies = [
     "requests>=2.32,<3",
     "python-docx>=1.1,<2",
@@ -22,6 +44,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://lkotlarenko.github.io/esquematizador/"
+Documentation = "https://github.com/lkotlarenko/esquematizador#guia-de-uso"
 Source = "https://github.com/lkotlarenko/esquematizador"
 Issues = "https://github.com/lkotlarenko/esquematizador/issues"
 Changelog = "https://github.com/lkotlarenko/esquematizador/blob/main/CHANGELOG.md"
@@ -37,7 +60,7 @@ version = { attr = "receitas.__version__" }
 include = ["receitas*"]
 
 [tool.setuptools.package-data]
-receitas = ["*.png", "*.ico"]
+receitas = ["*.png", "*.ico", "py.typed"]
 
 [tool.ruff]
 line-length = 110

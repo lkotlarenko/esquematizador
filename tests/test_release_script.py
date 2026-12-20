@@ -1,6 +1,7 @@
 """The release script and changelog stay consistent with the code version."""
 
 import importlib.util
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,3 +38,18 @@ class ReleaseScriptTests(unittest.TestCase):
             self.assertEqual(release_script.notes_for('2.0.0', log), '- dois')
             self.assertEqual(release_script.notes_for('1.0.0', log), '- um')
             self.assertIsNone(release_script.notes_for('3.0.0', log))
+
+    def test_link_list_at_the_bottom_stays_out_of_the_notes(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / 'CHANGELOG.md'
+            log.write_text(
+                '# Novidades\n\n## [1.0.0] — y\n\n- um\n\n[1.0.0]: https://example.invalid/v1.0.0\n',
+                encoding='utf-8',
+            )
+            self.assertEqual(release_script.notes_for('1.0.0', log), '- um')
+
+    def test_every_released_version_links_to_its_release(self):
+        text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+        for version in re.findall(r'^## \[([\d.]+)\]', text, re.M):
+            with self.subTest(version=version):
+                self.assertIn(f'[{version}]: https://github.com/', text)

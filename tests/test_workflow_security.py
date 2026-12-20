@@ -17,7 +17,8 @@ UNTRUSTED = re.compile(
 TOP_LEVEL_ALLOWED = {'contents': 'read', 'actions': 'read'}
 JOB_WRITE_ALLOWED = {
     ('pages.yml', 'deploy'): {'pages', 'id-token'},
-    ('release.yml', 'publish'): {'contents'},
+    # The release also signs where its installers were built (build provenance, 3.24).
+    ('release.yml', 'publish'): {'contents', 'id-token', 'attestations'},
 }
 
 
@@ -91,6 +92,17 @@ class WorkflowSecurity(unittest.TestCase):
         for path in WORKFLOWS:
             for job_name, job in load(path)['jobs'].items():
                 self.assertNotEqual(job.get('secrets'), 'inherit', f'{path.name}:{job_name}')
+
+    def test_releases_carry_signed_build_provenance(self):
+        publish = load(Path(WORKFLOWS[0]).with_name('release.yml'))['jobs']['publish']
+        uses = [str(step.get('uses', '')) for step in publish['steps']]
+        self.assertTrue(any(u.startswith('actions/attest-build-provenance@') for u in uses), uses)
+        attest = next(s for s in publish['steps'] if str(s.get('uses', '')).startswith('actions/attest'))
+        for installer in ('Windows.exe', 'macOS.dmg', 'Linux.AppImage'):
+            self.assertIn(installer, attest['with']['subject-path'])
+        # Signed before anything is published.
+        names = [s.get('name', '') for s in publish['steps']]
+        self.assertLess(names.index(attest['name']), names.index('Publish'))
 
     def test_pull_requests_never_sign_or_publish(self):
         for path in WORKFLOWS:

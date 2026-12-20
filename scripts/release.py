@@ -20,7 +20,10 @@ def current_version():
 def notes_for(version, changelog=None):
     """The changelog section for ``version`` (without its heading), or None."""
     text = (changelog or CHANGELOG).read_text(encoding='utf-8')
-    pattern = re.compile(rf'^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)', re.M | re.S)
+    # A section ends at the next version or at the link list at the bottom ("[3.0.0]: https://…").
+    pattern = re.compile(
+        rf'^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)', re.M | re.S
+    )
     match = pattern.search(text)
     return match.group(1).strip() if match else None
 
