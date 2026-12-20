@@ -5,6 +5,8 @@ from tkinter import filedialog, ttk
 from tkinter import font as tkfont
 from typing import Any
 
+from receitas.ui.textfit import flow_with
+
 
 def tab_routine(app: Any, form: Any, page: Any) -> None:
     """Rotina."""
@@ -186,17 +188,22 @@ def tab_appearance(app: Any, form: Any, page: Any) -> None:
     fontvar = tk.IntVar(value=app.settings['font_size'])
     vals['font_size'] = fontvar
     sizes = ttk.Frame(access, style='Surface.TFrame')
-    sizes.pack(anchor='w', pady=(px(4), 0))
-    for size, label in (
-        (11, 'Pequeno'),
-        (12, 'Normal'),
-        (14, 'Grande'),
-        (16, 'Muito grande'),
-        (18, 'Enorme'),
-    ):
-        ttk.Radiobutton(sizes, text=label, value=size, variable=fontvar, style='Card.TRadiobutton').pack(
-            side='left', padx=(0, px(14))
-        )
+    sizes.pack(fill='x', pady=(px(4), 0))
+    # The five sizes flow onto a second line when they don't fit side by side (large text).
+    flow_with(
+        sizes,
+        [
+            ttk.Radiobutton(sizes, text=label, value=size, variable=fontvar, style='Card.TRadiobutton')
+            for size, label in (
+                (11, 'Pequeno'),
+                (12, 'Normal'),
+                (14, 'Grande'),
+                (16, 'Muito grande'),
+                (18, 'Enorme'),
+            )
+        ],
+        gap=px(14),
+    )
     previewfont = tkfont.Font(root=w, family=app.font_family, size=fontvar.get())
     sample = app.card(access, 'Inset.TFrame')
     sample.pack(fill='x', pady=(px(10), 0))

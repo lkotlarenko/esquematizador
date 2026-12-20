@@ -30,7 +30,7 @@ from receitas.ui.steady import SteadyText, fixed_width, on_width
 from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.swatches import ColorSwatches
 from receitas.ui.templates.variables import VariablesWindow
-from receitas.ui.textfit import wrap_with
+from receitas.ui.textfit import flow_with, worded_switch, wrap_with
 from receitas.ui.theme import bind_shortcut
 
 
@@ -304,6 +304,31 @@ class EditorLayout(EditorBase):
             actions, text='Duplicar parte', style='CardChip.TButton', command=self.duplicate_section
         )
         self.copy_part_button.grid(row=1, column=1, sticky='ew', padx=(px(3), 0), pady=(px(6), 0))
+        edits = [self.add_button, self.remove_button, self.rename_part_button, self.copy_part_button]
+        laid = [2]  # columns in use now
+
+        def fit_edits(event: Any) -> None:
+            # Two per row while their words fit whole; one per row at large text sizes.
+            if event.widget is not actions:
+                return
+            columns = 2 if max(b.winfo_reqwidth() for b in edits) * 2 + px(6) <= event.width else 1
+            if columns == laid[0]:
+                return
+            laid[0] = columns
+            actions.columnconfigure(
+                1, weight=1 if columns == 2 else 0, uniform='edit' if columns == 2 else ''
+            )
+            for i, b in enumerate(edits):
+                left = i % columns == 0
+                b.grid(
+                    row=i // columns,
+                    column=i % columns,
+                    sticky='ew',
+                    padx=(0, px(3)) if columns == 2 and left else (px(3), 0) if columns == 2 else 0,
+                    pady=(px(6), 0) if i >= columns else 0,
+                )
+
+        actions.bind('<Configure>', fit_edits, add='+')
         self.section_list.bind('<<RowActivate>>', lambda e: self.rename_section(), add='+')
         self.add_menu = tk.Menu(self.window, tearoff=False)
         for kind, (label, _, _) in KINDS.items():
@@ -391,8 +416,11 @@ class EditorLayout(EditorBase):
             command=self.duplicate,
         ).pack(anchor='w', pady=(px(8), 0))
         self.editor_title = tk.StringVar(master=self.window)
-        self.editor_heading = ttk.Label(page, textvariable=self.editor_title, style='CardTitle.TLabel')
+        self.editor_heading = ttk.Label(
+            page, textvariable=self.editor_title, style='CardTitle.TLabel', justify='left'
+        )
         self.editor_heading.pack(anchor='w', pady=(px(4), px(6)))
+        self.wrapping.append((self.editor_heading, px(36)))  # a long part name wraps, never cut
         text_label = ttk.Label(
             page,
             text='Texto desta parte (cada linha vira uma linha no Word)',
@@ -470,9 +498,9 @@ class EditorLayout(EditorBase):
     def build_look_tab(self, look: Any) -> None:
         """Aparência: font, size, colours, alignment, list style, emphasis; options of the whole template."""
         px = self.app.px
-        ttk.Label(look, textvariable=self.look_title, style='CardTitle.TLabel').pack(
-            anchor='w', pady=(px(4), px(2))
-        )
+        look_heading = ttk.Label(look, textvariable=self.look_title, style='CardTitle.TLabel', justify='left')
+        look_heading.pack(anchor='w', pady=(px(4), px(2)))
+        self.wrapping.append((look_heading, px(36)))
         look_note = ttk.Label(
             look,
             text='Vale para a parte escolhida à esquerda. A prévia mostra o resultado na hora.',
@@ -524,36 +552,34 @@ class EditorLayout(EditorBase):
         combo(2, 0, 'case', 'Letras', CASES)
         marks = ttk.Frame(look, style='Surface.TFrame')
         marks.pack(fill='x', pady=(px(2), 0))
+        emphasis = []
         for key, label in (('bold', 'Negrito'), ('italic', 'Itálico'), ('underline', 'Sublinhado')):
             var = tk.BooleanVar(master=self.window)
             b = ttk.Checkbutton(
                 marks, text=label, variable=var, style='Card.TCheckbutton', command=self.style_changed
             )
-            b.pack(side='left', padx=(0, px(14)))
+            emphasis.append(b)
             self.look_vars[key] = (var, None, None)
             self.style_widgets.append(b)
-        var = tk.BooleanVar(master=self.window)
-        b = ttk.Checkbutton(
-            look,
-            text='  Linha em branco depois desta parte',
-            variable=var,
-            style='CardSwitch.TCheckbutton',
-            command=self.style_changed,
-        )
-        b.pack(anchor='w', pady=(px(8), 0))
-        self.look_vars['blank_after'] = (var, None, None)
-        self.style_widgets.append(b)
-        var = tk.BooleanVar(master=self.window)
-        b = ttk.Checkbutton(
-            look,
-            text='  Linha fina depois desta parte',
-            variable=var,
-            style='CardSwitch.TCheckbutton',
-            command=self.style_changed,
-        )
-        b.pack(anchor='w', pady=(px(6), 0))
-        self.look_vars['divider'] = (var, None, None)
-        self.style_widgets.append(b)
+        flow_with(marks, emphasis, gap=px(14))  # a second line rather than a cut word (large text)
+        # Switches whose words wrap beside them (never cut when the column is narrow).
+        for key, label, top in (
+            ('blank_after', 'Linha em branco depois desta parte', 8),
+            ('divider', 'Linha fina depois desta parte', 6),
+        ):
+            var = tk.BooleanVar(master=self.window)
+            b = worded_switch(
+                look,
+                label,
+                var,
+                switch_style='CardSwitch.TCheckbutton',
+                label_style='Card.TLabel',
+                command=self.style_changed,
+                minimum=px(100),
+                pady=(px(top), 0),
+            )
+            self.look_vars[key] = (var, None, None)
+            self.style_widgets.append(b)
 
         ttk.Label(look, text='No modelo inteiro', style='CardTitle.TLabel').pack(
             anchor='w', pady=(px(16), px(2))

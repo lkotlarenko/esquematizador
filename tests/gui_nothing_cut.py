@@ -82,6 +82,12 @@ def check(scale, geometry):
     problems = []
     with tempfile.TemporaryDirectory() as d:
         root = tk.Tk()
+        width, height = (int(n) for n in geometry.split('+')[0].split('x'))
+        if root.winfo_screenwidth() < width or root.winfo_screenheight() < height:
+            # Windows open at the screen's size: a smaller screen would test a window she can't have.
+            print(f'skipped {geometry}: the screen is {root.winfo_screenwidth()}×{root.winfo_screenheight()}')
+            root.destroy()
+            return None
         root.tk.call('tk', 'scaling', scale * 96 / 72)
         a = App(root, Path(d))
         a.settings.update(font_size=16, auto_generate=False, drive_mode='off', template_tutorial_seen=True)
@@ -140,11 +146,15 @@ def check(scale, geometry):
 
 
 def main():
-    problems = []
+    problems, checked = [], 0
     for scale, geometry in SETUPS:
-        problems += check(scale, geometry)
+        found = check(scale, geometry)
+        if found is not None:
+            checked += 1
+            problems += found
+    assert checked, 'the screen is smaller than every size this test checks'
     assert not problems, '\n'.join(problems)
-    print('ok')
+    print(f'ok ({checked} of {len(SETUPS)} sizes)')
 
 
 if __name__ == '__main__':

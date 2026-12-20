@@ -26,7 +26,8 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
     ai = page
     notice = app.card(ai, 'Inset.TFrame')
     notice.pack(fill='x', pady=(0, px(14)))
-    ttk.Label(notice, text=AI_TITLE, style='Inset.TLabel', font=app.smallboldfont).pack(anchor='w')
+    title = ttk.Label(notice, text=AI_TITLE, style='Inset.TLabel', font=app.smallboldfont, justify='left')
+    wrap_with(title, notice, inset=px(40), minimum=px(120)).pack(anchor='w')
     ttk.Label(notice, text=AI_NOTICE, style='Inset.TLabel', wraplength=wrap - px(40), justify='left').pack(
         anchor='w', pady=(px(4), 0)
     )
@@ -132,21 +133,21 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
 
     model_picker('model', 'Primeira leitura')
     heading(ai, 'Conferência automática')
-    modevar = tk.StringVar(
-        value='audit'
+    # Options whose words wrap (never cut at large text); only read back through ``modevar``.
+    modevar = choice(
+        ai,
+        '_reading_mode',
+        [
+            ('audit', 'Uma segunda leitura confere a primeira (recomendado)'),
+            ('double', 'Duas leituras separadas comparadas no final'),
+            ('single', 'Só uma leitura (mais rápido)'),
+        ],
+        initial='audit'
         if app.settings['cleanup_pass']
         else 'double'
         if app.settings['double_check']
-        else 'single'
+        else 'single',
     )
-    for key, label in [
-        ('audit', 'Uma segunda leitura confere a primeira (recomendado)'),
-        ('double', 'Duas leituras separadas comparadas no final'),
-        ('single', 'Só uma leitura (mais rápido)'),
-    ]:
-        ttk.Radiobutton(ai, text=label, value=key, variable=modevar, style='Card.TRadiobutton').pack(
-            anchor='w', pady=px(3)
-        )
     vals['cleanup_model_chosen'] = tk.BooleanVar(value=app.settings.get('cleanup_model_chosen', False))
     auditbox = model_picker('cleanup_model', 'Segunda leitura')
     parallel = switch(ai, 'parallel_checks', 'Fazer as duas leituras ao mesmo tempo')

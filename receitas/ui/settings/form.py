@@ -8,23 +8,12 @@ from typing import Any
 
 from receitas.ui.guide import topic
 from receitas.ui.helptip import HelpTip
+from receitas.ui.textfit import WordedChoice, WordedSwitch
 from receitas.ui.theme.widgets import SPACE
 
 
 class SettingsPage(ttk.Frame):
     """One section's scrolling content; the texts inside wrap to its width (``rewrap``)."""
-
-
-class WordedSwitch(ttk.Checkbutton):
-    """A switch whose words sit in a label beside it (tests and screen readers find them there)."""
-
-    label: ttk.Label | None = None
-
-
-class WordedChoice(ttk.Radiobutton):
-    """An option whose words sit in a label beside it."""
-
-    label: ttk.Label | None = None
 
 
 class SwitchVar(tk.BooleanVar):
@@ -73,7 +62,10 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
             tk.Frame(parent, height=1, bg=app.colors['border']).pack(fill='x', pady=(px(top), 0))
         row = ttk.Frame(parent, style='Surface.TFrame')
         row.pack(anchor='w', fill='x', pady=(px(SPACE['lg']) if top else 0, px(2)))
-        ttk.Label(row, text=title, style='CardTitle.TLabel').pack(side='left')
+        # The title wraps too (large text), leaving room for its "?" when there is one.
+        wraps(
+            ttk.Label(row, text=title, style='CardTitle.TLabel', justify='left'), parent, px(36) if tip else 0
+        ).pack(side='left')
         if tip:
             HelpTip(app, row, tip[0], title=title, topic=topic(tip[1]), on_card=True).pack(
                 side='left', padx=(px(4), 0)

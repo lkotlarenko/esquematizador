@@ -21,11 +21,19 @@ class ComposeMixin(AppBase):
         card = self.card(parent, 'Hero.TFrame')
         self.compose = card
         card.pack(fill='x')
-        self.compose_title = ttk.Label(card, style='CardTitle.TLabel')
-        self.compose_hint = ttk.Label(
+        # Both wrap to the card (a long greeting at large text never runs off the edge).
+        self.compose_title = wrap_with(
+            ttk.Label(card, style='CardTitle.TLabel', justify='left'), card, inset=self.px(52)
+        )
+        self.compose_hint = wrap_with(
+            ttk.Label(
+                card,
+                text='Pode colar o e-mail inteiro: eu encontro os vídeos e ignoro os links repetidos.',
+                style='CardSub.TLabel',
+                justify='left',
+            ),
             card,
-            text='Pode colar o e-mail inteiro: eu encontro os vídeos e ignoro os links repetidos.',
-            style='CardSub.TLabel',
+            inset=self.px(52),
         )
         self.compose_field = ttk.Frame(card, style='Surface.TFrame')
         self.input = self.textbox(self.compose_field, height=4, scroll=False)

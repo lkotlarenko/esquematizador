@@ -101,7 +101,8 @@ def gui_results():
             results[name] = (*run_script(name, own_display=False), 1)
     for name, (code, first, _) in list(results.items()):
         if code != 0:  # once more, alone (the first try's output is kept: it says why it failed)
-            again, output = run_script(name, own_display=False)
+            # On the same kind of display as the first try (a private one where there is xvfb-run).
+            again, output = run_script(name, own_display=bool(XVFB) and name not in SOLO)
             results[name] = (again, output, 2)
             FIRST_TRIES[name] = first
     return results
