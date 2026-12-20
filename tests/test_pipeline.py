@@ -7,8 +7,9 @@ from unittest.mock import patch
 
 from receitas.config.defaults import DEFAULTS
 from receitas.domain.parsing import parse_email
-from receitas.services import pipeline
+from receitas.services import listen, pipeline
 from receitas.services.http import Cancelled, ServiceError
+from receitas.services.transcript import TranscriptUnavailable
 
 SNIPPET = {'title': 'Bolo de Cenoura', 'channelTitle': 'Canal', 'description': '2 ovos\n1 xícara de açúcar'}
 
@@ -85,9 +86,11 @@ class Pipeline(unittest.TestCase):
 
     def test_empty_rereading_keeps_the_previous_list(self):
         self.row.update(ingredients='3 ovos', status='review')
-        row = self.read(
-            extract=lambda *a: {'ingredients': '', 'evidence': [], 'status': 'review', 'note': ''}
-        )
+        no_captions = TranscriptUnavailable('Este vídeo não tem legenda em português.')
+        with patch.object(listen, 'caption_lines', side_effect=no_captions):
+            row = self.read(
+                extract=lambda *a: {'ingredients': '', 'evidence': [], 'status': 'review', 'note': ''}
+            )
         self.assertEqual(row['ingredients'], '3 ovos')
         self.assertEqual(row['error_kind'], 'bad_response')
 
