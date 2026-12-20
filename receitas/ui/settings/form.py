@@ -152,7 +152,8 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
 
     def choice(parent: Any, key: Any, options: Any, initial: Any = None) -> Any:
         """Options to pick one of (each text wraps, and clicking it picks the option too)."""
-        v = tk.StringVar(value=app.settings.get(key) if initial is None else initial)
+        v = ChoiceVar(value=app.settings.get(key) if initial is None else initial)
+        v.initial = v.get()
         vals[key] = v
         for value, label in options:
             row = ttk.Frame(parent, style='Surface.TFrame')

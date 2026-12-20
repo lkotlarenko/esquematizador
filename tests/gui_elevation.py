@@ -88,6 +88,10 @@ def main():
 
         # 3. The summary card appears in place at once: nothing re-lays out the window frame by frame
         #    (on Windows every frame repainted all the cards, which stuttered).
+        #    No recipe open: on a small screen an open recipe takes the summary's room on purpose.
+        a.current = None
+        a.recipes.selection_clear()
+        a.load_editor(None)
         a.summary = dict(SUMMARY)
         a.show_summary()
         assert a.summary_card.winfo_manager() and not a.motion.running

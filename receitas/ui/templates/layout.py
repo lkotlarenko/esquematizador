@@ -218,8 +218,8 @@ class EditorLayout(EditorBase):
         self.template_picker = ttk.Combobox(
             bar, textvariable=self.template_var, state='readonly', height=12, width=24
         )
-        self.template_picker.pack(side='left')
         self.template_picker.bind('<<ComboboxSelected>>', self.template_clicked, add='+')
+        # The buttons are packed first so they keep their words whole; the picker gives way instead.
         self.more_button = ttk.Button(
             bar, text='Mais opções ▾', style='CardChip.TButton', command=self.show_more
         )
@@ -232,6 +232,7 @@ class EditorLayout(EditorBase):
             bar, text='Usar este modelo', style='CardPrimary.TButton', command=self.use_template
         )
         self.use_button.pack(side='right')
+        self.template_picker.pack(side='left')
         self.in_use_note = ttk.Label(bar, style='CardSmall.TLabel')
         self.in_use_note.pack(side='left', padx=(px(10), px(6)))
         self.more_menu = tk.Menu(self.window, tearoff=False)

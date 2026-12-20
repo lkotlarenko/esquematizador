@@ -8,7 +8,6 @@ from receitas.domain.models import EFFORTS, MODELS
 from receitas.domain.prompts import AUDIT_PROMPT, PROMPT
 from receitas.services.components import Components
 from receitas.texts import AI_NOTICE, AI_TITLE
-from receitas.ui.settings.form import ChoiceVar
 from receitas.ui.textfit import wrap_with
 
 
@@ -56,28 +55,27 @@ def tab_ai(app: Any, form: Any, page: Any) -> Any:
     captions = tk.BooleanVar(value=app.settings.get('transcript_fallback', True))
     hearing = tk.BooleanVar(value=app.settings.get('listen_videos', True))
     vals['transcript_fallback'], vals['listen_videos'] = captions, hearing
-    mode = ChoiceVar(
-        value='listen'
+    # Options whose words wrap; read back by settings/window.save (with what it was at the start).
+    mode = choice(
+        ai,
+        '_listen_mode',
+        (
+            ('listen', 'Procurar nas legendas e ouvir o vídeo (recomendado)'),
+            ('captions', 'Procurar só nas legendas'),
+            ('off', 'Não procurar (eu confiro no vídeo)'),
+        ),
+        initial='listen'
         if captions.get() and hearing.get() and app.settings.get('auto_transcribe_audio', False)
         else 'captions'
         if captions.get()
-        else 'off'
+        else 'off',
     )
-    mode.initial = mode.get()  # read back by settings/window.save
-    vals['_listen_mode'] = mode
 
     def mode_set(*_: Any) -> None:
         captions.set(mode.get() != 'off')
         hearing.set(mode.get() == 'listen')
 
-    for key, label in (
-        ('listen', 'Procurar nas legendas e ouvir o vídeo (recomendado)'),
-        ('captions', 'Procurar só nas legendas'),
-        ('off', 'Não procurar (eu confiro no vídeo)'),
-    ):
-        ttk.Radiobutton(
-            ai, text=label, value=key, variable=mode, style='Card.TRadiobutton', command=mode_set
-        ).pack(anchor='w', pady=px(3))
+    mode.trace_add('write', mode_set)
     pieces_status = tk.StringVar(master=page, value=Components(app.home).summary())
     pieces = ttk.Frame(ai, style='Surface.TFrame')
     pieces.pack(fill='x', pady=(px(6), 0))
