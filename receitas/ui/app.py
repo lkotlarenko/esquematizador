@@ -382,6 +382,7 @@ class App(
         elif not explain:
             self.detailsbtn.pack_forget()
         self.update_resend(r)
+        self.fit_note()  # the buttons beside the note may have changed
         self.update_recovery(r, state.kind)
         self.update_earlier(r)
 

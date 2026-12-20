@@ -100,7 +100,7 @@ class ContentMixin(AppBase):
         self.note = tk.StringVar()
         self.note_label = ttk.Label(self.notebox, textvariable=self.note, style='Look.TLabel', justify='left')
         self.note_label.pack(side='left', fill='x', expand=True)
-        on_width(self.notebox, lambda width: self.note_label.configure(wraplength=max(160, width - px(190))))
+        on_width(self.notebox, lambda width: self.fit_note(width))
         self.detailsbtn = ttk.Button(
             self.notebox, text='Entender o problema', style='Look.TButton', command=self.show_note
         )
@@ -282,6 +282,26 @@ class ContentMixin(AppBase):
         with batched(self.content):  # one repaint on Windows
             self.load_editor(None)
             self.update_view()
+
+    def fit_note(self, width: int | None = None) -> None:
+        """Wrap the recipe's note beside its buttons, measured (never a guess): at large text sizes
+        "Entender o problema" is wider, and the note gives it the room instead of cutting it."""
+        px = self.px
+        try:
+            width = width if width is not None else self.notebox.winfo_width()
+        except tk.TclError:
+            return
+        if width <= 1:
+            return
+        beside = [
+            b
+            for b in (self.detailsbtn, getattr(self, 'resendbtn', None))
+            if b is not None and b.winfo_manager()
+        ]
+        taken = self.note_icon.winfo_reqwidth() + px(10) + sum(b.winfo_reqwidth() + px(8) for b in beside)
+        wrap = max(px(160), width - taken - px(32))  # the card's own padding on both sides
+        if abs(int(str(self.note_label.cget('wraplength') or 0)) - wrap) > 2:
+            self.note_label.configure(wraplength=wrap)
 
     def text_room(self) -> float:
         """How much taller than usual the text is (1.0 at the usual size, 1.33 at 16)."""

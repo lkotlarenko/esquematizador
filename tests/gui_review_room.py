@@ -1,5 +1,6 @@
 """3.23: on a 1024×768 or 1366×768 screen, at any text size, the review panel's ingredients box keeps
-comfortable room, even for a recipe with no list (the note and the three ways forward shown)."""
+comfortable room, even for a recipe with no list (the note and the three ways forward shown),
+and the note never cuts its "Entender o problema" button."""
 
 import tempfile
 import time
@@ -53,6 +54,13 @@ def main():
                 assert room >= a.px(ROOM), (where, room, a.compact_layout, a.tight_review)
                 # The ways forward and the main button stay visible too.
                 assert a.recovery.winfo_ismapped(), where
+                # "Entender o problema" is never cut off by the note beside it (larger text: wider).
+                button, box = a.detailsbtn, a.notebox
+                assert button.winfo_ismapped(), where
+                assert button.winfo_width() >= button.winfo_reqwidth(), (where, 'the note button is cut')
+                assert button.winfo_rootx() + button.winfo_width() <= box.winfo_rootx() + box.winfo_width(), (
+                    where
+                )
                 assert a.reviewbtn.winfo_ismapped(), where
                 bottom = a.reviewbtn.winfo_rooty() + a.reviewbtn.winfo_height()
                 assert bottom <= root.winfo_rooty() + root.winfo_height(), (
