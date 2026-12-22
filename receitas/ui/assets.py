@@ -376,24 +376,24 @@ def placeholder(w: int, h: int, radius: int, bg: str, fg: str) -> Image.Image:
     return base
 
 
-def widen_middle(img: Image.Image, border: int, middle: int) -> Image.Image:
-    """A 9-slice box with its flat middle widened to ``middle`` pixels (corners kept as drawn).
+def widen_middle(img: Image.Image, border: int, middle: int, tall: int) -> Image.Image:
+    """A 9-slice box with its flat middle widened to ``middle`` by ``tall`` pixels (corners as drawn).
 
     The edges and centre of a rounded box are uniform along their length, so stretching them is
     an exact copy: the result looks the same as drawing the big box, at a fraction of the cost.
     """
     w, h = img.size
-    big = 2 * border + middle
-    out = Image.new(img.mode, (big, big))
+    wide, high = 2 * border + middle, 2 * border + tall
+    out = Image.new(img.mode, (wide, high))
     for x0, x1, nx0, nx1 in (
         (0, border, 0, border),
-        (border, w - border, border, big - border),
-        (w - border, w, big - border, big),
+        (border, w - border, border, wide - border),
+        (w - border, w, wide - border, wide),
     ):
         for y0, y1, ny0, ny1 in (
             (0, border, 0, border),
-            (border, h - border, border, big - border),
-            (h - border, h, big - border, big),
+            (border, h - border, border, high - border),
+            (h - border, h, high - border, high),
         ):
             piece = img.crop((x0, y0, x1, y1))
             if (nx1 - nx0, ny1 - ny0) != piece.size:

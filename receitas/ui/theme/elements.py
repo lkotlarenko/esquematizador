@@ -15,6 +15,7 @@ from receitas.ui.state import AppBase
 # Windows every card is repainted while the list scrolls, and each copy costs: a 200 px middle
 # made scrolling about a third faster than 48 px (3.10 measurements; 2 px was very slow).
 BOX_MIDDLE = 200
+LINE_MIDDLE = 32  # the same for things one line tall (buttons, fields, badges): a fifth of the memory
 DRAWN_MIDDLE = 16  # the part actually drawn; widening it afterwards is an exact pixel copy
 CHEVRON = 16  # every arrow in the program is this size (at 100 %)
 _DRAWN: dict[tuple[object, ...], Image.Image] = {}  # the shapes already drawn, by shape and colours
@@ -37,6 +38,7 @@ class ElementsMixin(AppBase):
         width: int = 1,
         middle: int | None = None,
         lift: str | None = None,
+        tall: int | None = None,
     ) -> tuple[ImageTk.PhotoImage, int]:
         """A 9-slice rounded box image, with the parent colour baked into the corners.
 
@@ -44,12 +46,14 @@ class ElementsMixin(AppBase):
         to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
 
         ``lift`` is the colour of a soft edge under the box, part of the same picture (so a raised
-        card costs nothing more to paint than a flat one).
+        card costs nothing more to paint than a flat one). ``tall`` is the height of the flat middle,
+        for things that are never tall.
         """
         r = self.px(radius)
         middle = BOX_MIDDLE if middle is None else middle
+        tall = middle if tall is None else tall
         # Many styles share the same shape and colours: draw each one once per theme.
-        key = (fill, parent, r, outline, width, middle, lift)
+        key = (fill, parent, r, outline, width, middle, lift, tall)
         cached = self._box_cache.get(key)
         if cached is not None:
             return cached
@@ -58,17 +62,17 @@ class ElementsMixin(AppBase):
         img = _DRAWN.get(key)
         if img is None:
             # Drawn small (smoothing the corners is the costly part), then the flat middle is widened.
-            drawn = min(middle, DRAWN_MIDDLE)
+            drawn = min(middle, tall, DRAWN_MIDDLE)
             size = 2 * border + drawn
             img = assets.rounded(size, size, 0, parent)
             if lift:
                 img.alpha_composite(assets.rounded(size, size - depth, r, lift), (0, depth))
             img.alpha_composite(assets.rounded(size, size - depth, r, fill, outline, width))
-            if middle > drawn:
-                img = assets.widen_middle(img, border, middle)
+            img = img.convert('RGB')  # nothing see-through: a plain, faster copy on Windows
             if len(_DRAWN) > 1200:
                 _DRAWN.clear()
-            _DRAWN[key] = img  # kept across themes: switching back and forth draws nothing again
+            _DRAWN[key] = img  # kept small, across themes: switching back and forth draws nothing again
+        img = assets.widen_middle(img, border, middle, tall)
         self._box_cache[key] = result = (self._image(img), border)
         return result
 
@@ -82,6 +86,7 @@ class ElementsMixin(AppBase):
         kind: str | None = None,
         middle: int | None = None,
         lift: str | None = None,
+        tall: int | None = None,
     ) -> str:
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
         # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
@@ -89,7 +94,9 @@ class ElementsMixin(AppBase):
         images: dict[str, ImageTk.PhotoImage] = {}
         border = 0
         for spec, (fill, outline) in states.items():
-            images[spec], border = self._box(fill, parent, radius, outline, middle=middle, lift=lift)
+            images[spec], border = self._box(
+                fill, parent, radius, outline, middle=middle, lift=lift, tall=tall
+            )
         default = images.pop('')
         state_args = [(spec, img) for spec, img in images.items()]
         # The slice border must not also become inner padding: styles set their own padding.
@@ -134,6 +141,7 @@ class ElementsMixin(AppBase):
             },
             radius,
             parent,
+            tall=LINE_MIDDLE,
         )
         st = self.ttk_style
         st.layout(
@@ -187,7 +195,7 @@ class ElementsMixin(AppBase):
         padding: tuple[float, float] = (10, 4),
         font: Any = None,
     ) -> None:
-        element = self._element(style, {'': (fill, None)}, radius, parent)
+        element = self._element(style, {'': (fill, None)}, radius, parent, tall=LINE_MIDDLE)
         self.ttk_style.layout(
             style,
             [
@@ -224,6 +232,7 @@ class ElementsMixin(AppBase):
             },
             10,
             parent,
+            tall=LINE_MIDDLE,
         )
         self.ttk_style.layout(
             style,
@@ -409,6 +418,7 @@ class ElementsMixin(AppBase):
             },
             10,
             parent,
+            tall=LINE_MIDDLE,
         )
         size, cut = self.px(CHEVRON), self.px(3)
         arrows = []
@@ -471,6 +481,7 @@ class ElementsMixin(AppBase):
             },
             10,
             parent,
+            tall=LINE_MIDDLE,
         )
         size = self.px(CHEVRON)
         arrow = f'{style}.e{self._theme_generation}.downarrow'

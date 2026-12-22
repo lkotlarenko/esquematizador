@@ -170,6 +170,12 @@ def main():
             a.refresh()
         assert repacks == [], f'{len(repacks)} cards taken out and put back'
 
+        # The pictures of a theme stay small (a button's was 240 px tall: 72 MB in all before 3.25), and
+        # the fonts stay open, so a menu's rows don't each open one again.
+        pixels = sum(p.width() * p.height() for p in a._theme_images)
+        assert pixels < 4_500_000 * a.px(100) / 100, f'{pixels:,} pixels of theme pictures'
+        assert all(keeper.winfo_exists() for keeper in a._font_keepers)
+
         # 5. The guides: stepping through "Como usar" and the welcome guide makes no pictures.
         a.help()
         settle(root, 20)

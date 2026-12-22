@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from receitas.domain import seasons
+from receitas.domain.review import card_state
 from receitas.ui.cards import RecipeList
 from receitas.ui.guide import topic
 from receitas.ui.helptip import HelpTip
@@ -233,6 +234,9 @@ class ContentMixin(AppBase):
             else:
                 self.review_panel.grid_remove()
                 self._grid(self.list_panel, row=0, column=0, columnspan=2, sticky='nsew')
+            row = self.get() if panel else None
+            if row is not None:  # a search began or ended: its row of buttons may step aside or return
+                self.update_recovery(row, card_state(row).kind)
         else:
             self.backbtn.pack_forget()
             if not self.closepanel.winfo_manager():

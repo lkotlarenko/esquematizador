@@ -394,6 +394,9 @@ class App(
             and r.get('status') not in ('pending', 'processing', 'error')
             and not r.get('file')
             and not str(r.get('ingredients', '')).strip()
+            # On a short window during a search there is no room for the row (nothing to do with it
+            # yet, either): it comes back whole when the search ends, never as a sliver.
+            and not (self.busy and self.compact_layout and self.tight_review)
         )
         if missing:
             heard = bool({'youtube_blocked', 'transcript_unavailable'} & set(r.get('issues', [])))

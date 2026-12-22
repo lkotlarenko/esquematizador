@@ -12,6 +12,7 @@ from receitas.domain import seasons
 from receitas.ui.redraw import batched
 from receitas.ui.state import AppBase
 from receitas.ui.system_theme import resolve_dark
+from receitas.ui.theme.elements import LINE_MIDDLE
 from receitas.ui.theme.palette import BADGE_ICONS, mix_colour, palette_for, pick_font_family, seasonal_palette
 
 
@@ -49,6 +50,7 @@ class StylesMixin(AppBase):
         self.root.configure(bg=c['bg'])
         if not hasattr(self, 'font_family'):
             self.font_family = pick_font_family(self.root)
+            self._keep_fonts_open()
         fonts: dict[str, tuple[int, Literal['normal', 'bold']]] = {
             'bodyfont': (size, 'normal'),
             'smallfont': (size - 1, 'normal'),
@@ -98,6 +100,17 @@ class StylesMixin(AppBase):
                 self.text_widgets.remove(t)
         if hasattr(self, 'on_theme_changed'):
             self.on_theme_changed()
+
+    def _keep_fonts_open(self) -> None:
+        """Hold Tk's standard fonts for as long as the program runs.
+
+        Tk opens a font when the first widget uses it and drops it with the last one. Every plain
+        label starts with the standard font before it is given ours, so each one (every row of a
+        menu, of a list, of a tip) opened that font from the disk again: some 1.4 ms instead of 0.01.
+        """
+        self._font_keepers = [
+            tk.Label(self.root, font=name) for name in ('TkDefaultFont', 'TkTextFont', 'TkFixedFont')
+        ]
 
     def _text_styles(self) -> None:
         """Plain containers and text on the window background."""
@@ -182,6 +195,7 @@ class StylesMixin(AppBase):
             },
             10,
             surface,
+            tall=LINE_MIDDLE,
         )
         st.layout(
             'Card.TNotebook.Tab',
