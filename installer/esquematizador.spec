@@ -14,11 +14,11 @@ sys.path.insert(0, str(ROOT))
 NAME = 'Esquematizador'
 ICON_ICO = ROOT / 'receitas' / 'Receitas.ico'
 ICON_PNG = ROOT / 'receitas' / 'icon.png'
+ICON_ICNS = ROOT / 'installer' / 'macos' / 'Esquematizador.icns'  # every size of a sharp (retina) screen
 VERSION_FILE = os.environ.get('ESQ_VERSION_FILE')  # Windows file properties (generated)
 VERSION = os.environ.get('ESQ_VERSION', '0.0.0')
 
 datas = [
-    (str(ICON_PNG), 'receitas'),
     (str(ICON_ICO), 'receitas'),
 ]
 datas += collect_data_files('docx')  # python-docx default document template
@@ -60,7 +60,7 @@ if sys.platform == 'darwin':
     app = BUNDLE(
         coll,
         name=f'{NAME}.app',
-        icon=str(ICON_PNG),
+        icon=str(ICON_ICNS),
         bundle_identifier='io.github.lkotlarenko.esquematizador',
         version=VERSION,
         info_plist={

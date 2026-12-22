@@ -459,9 +459,8 @@ class Extras(AppBase):
         w.configure(bg=self.colors['bg'])
         frame = ttk.Frame(w, padding=(self.space('xxl'), self.space('xl')))
         frame.pack(fill='both', expand=True)
-        if getattr(self, 'app_icon', None):
-            self.about_icon = self.app_icon.subsample(3, 3)
-            ttk.Label(frame, image=self.about_icon).pack(pady=(0, px(10)))
+        if self.icon_data:
+            ttk.Label(frame, image=self.app_logo(88)).pack(pady=(0, px(10)))
         ttk.Label(frame, text='Esquematizador de Receitas', style='Title.TLabel').pack()
         ttk.Label(frame, text=f'Versão {__version__}', style='Sub.TLabel').pack(pady=(px(2), px(16)))
         ttk.Label(

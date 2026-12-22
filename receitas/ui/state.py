@@ -131,7 +131,8 @@ class AppState:
 
     # --- theme (built by ``style()``; see ui/theme) ------------------------------------
     ttk_style: Any  # ttk.Style
-    app_icon: Any
+    icon_data: bytes
+    window_icons: list[Any]
     text_widgets: list[Any]
     _icon_cache: dict[Any, Any]
     _box_cache: dict[Any, Any]
@@ -205,6 +206,7 @@ class AppState:
         key: Any = None,
         background: str | None = None,
     ) -> Any: ...
+    def app_logo(self, size: int) -> Any: ...
     def card(self, parent: Any, style: str = 'Card.TFrame', padding: Any = None) -> Any: ...
     def button_icon(self, name: str, size: int = 18, color: str | None = None) -> Any: ...
     def frame_theme(self, window: tk.Misc, repaint: bool = False) -> bool: ...

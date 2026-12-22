@@ -1,3 +1,5 @@
+<p align="center"><img src="receitas/icon.png" alt="Ícone do programa: um chapéu de cozinheiro que também é uma lista de receita, com os itens marcados" width="112"></p>
+
 # Esquematizador de Receitas ♡
 
 <p align="center"><a href="https://lkotlarenko.github.io/esquematizador/"><b>🌐 Conheça o site do programa</b></a></p>

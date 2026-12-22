@@ -7,8 +7,9 @@ and every colour follows the current theme. No external image files needed.
 from __future__ import annotations
 
 import math
+from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import IcoImagePlugin, Image, ImageDraw, ImageOps
 
 SS = 4  # supersampling factor
 RGBA = tuple[int, int, int, int]
@@ -324,6 +325,16 @@ def icon(name: str, size: int, color: str, rotate: int = 0) -> Image.Image:
     if rotate:
         img = img.rotate(-rotate, resample=Image.Resampling.BICUBIC)
     return _done(img, size, size)
+
+
+def app_mark(data: bytes, size: int) -> Image.Image:
+    """The program's icon at exactly ``size`` px, from the ``.ico`` with every size in it: the drawing
+    made for the nearest larger size, averaged down (never pixels skipped, which leaves jagged edges)."""
+    with IcoImagePlugin.IcoImageFile(BytesIO(data)) as ico:
+        sizes = sorted(ico.info['sizes'])
+        ico.size = next((s for s in sizes if s[0] >= size), sizes[-1])
+        img = ico.convert('RGBA')
+    return img if img.width == size else img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def placeholder(w: int, h: int, radius: int, bg: str, fg: str) -> Image.Image:

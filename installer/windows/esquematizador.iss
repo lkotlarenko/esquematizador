@@ -25,6 +25,10 @@
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
 #endif
+; The pictures of the setup window, drawn by scripts/make_icon.py for this build.
+#ifndef WizardPictures
+  #define WizardPictures "..\..\build\wizard"
+#endif
 
 #define AppName "Esquematizador de Receitas"
 #define AppExe "Esquematizador.exe"
@@ -64,7 +68,11 @@ OutputBaseFilename=Esquematizador-Instalador-Windows
 SetupIconFile=..\..\receitas\Receitas.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
+; Explorer draws the shortcuts again, so an update with a new icon shows it at once.
+ChangesAssociations=yes
 WizardStyle=modern
+WizardImageFile={#WizardPictures}\grande-*.bmp
+WizardSmallImageFile={#WizardPictures}\pequena-*.bmp
 WizardSizePercent=110
 Compression=lzma2
 SolidCompression=no

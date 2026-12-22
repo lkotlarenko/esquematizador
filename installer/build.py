@@ -172,10 +172,15 @@ def build_windows():
     iscc = Path(os.environ.get('ISCC', ISCC_DEFAULT))
     if not iscc.is_file():
         raise SystemExit(f'Inno Setup compiler not found at {iscc} (set ISCC)')
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import make_icon
+
+    pictures = make_icon.write_wizard(BUILD / 'wizard')
     run(
         [
             iscc,
             f'/DAppVersion={version()}',
+            f'/DWizardPictures={pictures}',
             f'/DSourceDir={DIST / APP_NAME}',
             f'/DOutputDir={DIST}',
             HERE / 'windows' / 'esquematizador.iss',

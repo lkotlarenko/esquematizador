@@ -1,7 +1,6 @@
 """Small building blocks used by every window: the app icon, scaled sizes, cached icons, cards and
 text boxes, and the Ctrl+ / Ctrl− text size."""
 
-import base64
 import pkgutil
 import sys
 import tkinter as tk
@@ -12,7 +11,7 @@ from PIL import ImageTk
 
 from receitas.storage.recovery import diagnostic
 from receitas.system import compositor
-from receitas.system.desktop import icon_file, set_windows_icon
+from receitas.system.desktop import ICON_NAME, icon_file, set_windows_icon
 from receitas.ui import assets
 from receitas.ui.state import AppBase
 
@@ -30,6 +29,8 @@ class TextBox(tk.Text):
 class WidgetsMixin(AppBase):
     """Small building blocks: icon, scaled sizes, spacing, cards, text boxes, text size."""
 
+    icon_data: bytes = b''  # the program's own icon, every size (empty only if the file is missing)
+
     def install_icon(self) -> None:
         """The app icon on every window: the main one now, each dialog as it first appears.
 
@@ -37,12 +38,15 @@ class WidgetsMixin(AppBase):
         own (a problem with the picture used inside the app can't leave Windows with the default
         icon), set as the default for new windows, and given again to each window when it is shown.
         """
+        self._logos: dict[int, ImageTk.PhotoImage] = {}
         try:
-            data = pkgutil.get_data('receitas', 'icon.png')
-            if data:
-                self.app_icon = tk.PhotoImage(data=base64.b64encode(data).decode('ascii'))
-                self.root.iconphoto(True, self.app_icon)
-                self.header_icon = self.app_icon.subsample(6, 6)
+            self.icon_data = pkgutil.get_data('receitas', ICON_NAME) or b''
+            # Several sizes: each place (title bar, taskbar, window switcher) takes the one it needs.
+            self.window_icons = [
+                ImageTk.PhotoImage(assets.app_mark(self.icon_data, size), master=self.root)
+                for size in (256, 64, 48, 32, 24, 16)
+            ]
+            self.root.iconphoto(True, *self.window_icons)
         except (OSError, tk.TclError) as exc:
             diagnostic(self.home, exc, 'ícone (imagem)')
         self.icon_path = icon_file() if sys.platform == 'win32' else None
@@ -60,6 +64,13 @@ class WidgetsMixin(AppBase):
             # so a dark window never shows a white bar on top, not even for one frame.
             for window_class in ('Tk', 'Toplevel'):
                 self.root.bind_class(window_class, '<Map>', lambda e: self.frame_theme(e.widget), add='+')
+
+    def app_logo(self, size: int) -> ImageTk.PhotoImage:
+        """The program's icon for the inside of a window, sharp at this screen's scale."""
+        size = self.px(size)
+        if size not in self._logos:
+            self._logos[size] = ImageTk.PhotoImage(assets.app_mark(self.icon_data, size), master=self.root)
+        return self._logos[size]
 
     def frame_theme(self, window: tk.Misc, repaint: bool = False) -> bool:
         """Draw this window's title bar dark in the dark theme, light otherwise (Windows)."""

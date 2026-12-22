@@ -14,9 +14,8 @@ def tab_credits(app: Any, form: Any, page: Any) -> None:
     px, heading = app.px, form.heading
     top = ttk.Frame(page, style='Surface.TFrame')
     top.pack(fill='x')
-    if getattr(app, 'app_icon', None):
-        app.credits_icon = app.app_icon.subsample(4, 4)
-        ttk.Label(top, image=app.credits_icon, style='Card.TLabel').pack(side='left', padx=(0, px(14)))
+    if app.icon_data:
+        ttk.Label(top, image=app.app_logo(64), style='Card.TLabel').pack(side='left', padx=(0, px(14)))
     names = ttk.Frame(top, style='Surface.TFrame')
     names.pack(side='left', fill='x', expand=True)
     ttk.Label(names, text='Esquematizador de Receitas', style='CardTitle.TLabel').pack(anchor='w')

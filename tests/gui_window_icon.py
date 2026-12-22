@@ -33,7 +33,8 @@ def main():
         root = tk.Tk()
         a = App(root, Path(d))
         settle(root)
-        assert a.app_icon is not None
+        assert [i.width() for i in a.window_icons] == [256, 64, 48, 32, 24, 16]
+        assert a.app_logo(40).width() == a.px(40) and a.app_logo(40) is a.app_logo(40)
         dialogs = []
         a.about()
         dialogs.append(a.about_dialog)
