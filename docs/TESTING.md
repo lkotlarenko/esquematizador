@@ -19,7 +19,7 @@ since that is where most path problems appear.
    - [ ] No administrator password is asked.
    - [ ] "Opções avançadas": tick it, choose `C:\Program Files\Teste` → a Portuguese message
          says that folder needs an administrator; choose a folder inside your user folder → it installs.
-   - [ ] Start Menu and Desktop shortcuts open the program; the taskbar icon is the recipe icon.
+   - [ ] Start Menu and Desktop shortcuts open the program; the taskbar, title bar, Start Menu and Explorer show the chef's hat icon, sharp at every size (an older icon still on the desktop refreshes after signing out and in). The installer's own pages show it too.
    - [ ] *Configurações → Aplicativos* lists "Esquematizador de Receitas" with the right version.
 2. **First run**
    - [ ] The welcome guide opens; the name and profile steps save.
@@ -52,6 +52,8 @@ since that is where most path problems appear.
    - [ ] Opening (3.19): Configurações appears right after the click; leave Modelos maximised, close it and open it again: it appears maximised and finished, nothing moves; *Como funciona* shows each card straight in its place; questions and error windows appear once, without blinking; maximising and restoring a window changes everything at once; the main window's button is on the taskbar from the start.
    - [ ] `{ingredientes_linha}` (3.17): with "Tirar medidas da lista de ingredientes em linha" on, a new document's one-line list has only the names ("farinha de trigo, ovos"), with sub-lists kept apart; `{ingredientes}` keeps every measure; turning the switch off brings the measures back.
    - [ ] Four stages (3.23): a video with the list only in the channel's comment → the review panel's heading says *Descrição e comentário do canal*; one with no list but Portuguese captions that name the ingredients → *Legendas do vídeo* and no audio is downloaded (`audio-temp` stays empty); one with English captions only → the captions are skipped and the audio is heard (*O que foi falado no vídeo*).
+   - [ ] Google Drive, direct mode, first try (3.25): leave the program open for more than an hour, then create one document on a day with no folder yet in Drive → it arrives on the first try, in one folder, once. Do the same with the document's folder inside an antivirus-watched place.
+   - [ ] Modelos de documento (3.25): **Mais opções** and **+ Adicionar** open the program's own menus; the arrow keys, Enter and Esc work; every arrow in the program looks the same, at 100 % and 150 %.
    - [ ] Google Drive, direct mode (3.23): create 8 documents → the footer counts *"Enviando para o Google Drive (1 de 8)…"* up to 8 while the window stays responsive; the folder opens once; Drive shows no *"(2)"*; create one of them again after changing a word → Drive keeps one copy and the old one is in Drive's trash; a file of yours with the same name that the program didn't send is never touched.
    - [ ] Modelos (3.23): on a copy, click a few color squares (the name shows next to them, the preview follows), **Outra cor…** picks any color, *Linha fina depois desta parte* draws a thin line in the preview, in Word and in Google Docs; **Duplicar parte**; the chips *Dia da semana*, *Mês*, *Ano*, *Quantos ingredientes*. **Minhas variáveis**: *Se ficar em branco, escrever*, **Testar** and **Duplicar**. The Modelo Padrão makes the same document as before.
    - [ ] On a 1024×768 screen at text size 12, 14 and 16 (Configurações → Aparência): a recipe with no list shows its note, the three ways forward and an ingredients box of at least five lines (3.23).

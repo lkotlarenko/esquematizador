@@ -128,9 +128,17 @@ paste ─▶ parse ─▶ search (YouTube) ─▶ read each recipe (Groq) ─▶
      (`sync_local`, retried while Drive holds a file) or the Drive API. A wave of API uploads is a
      `drive.DirectWave`: it finds (or makes) the day folder once, lists that folder once
      (`appProperties` included) and then sends up to `PARALLEL_UPLOADS` (3) documents at a time from
-     a small pool in `ui/workers/uploads.upload_direct`, each thread with its own Drive client (the
-     Google client isn't thread-safe). Every request uses `execute(num_retries=…)`, which waits and
-     retries on 429 and 5xx. A document carries `receitaExport` (same content → reused, never
+     a small pool in `ui/workers/uploads.upload_direct`, each thread with its own connection (the
+     Google client isn't thread-safe) but all of them sharing one `drive.Permission`: Google's
+     permission lasts an hour, so it is renewed before the wave when it is about to run out, and only
+     once when several threads notice at the same time. Every request goes through
+     `drive.patiently`: up to `TRIES` (4), doubling waits with some randomness (`Retry-After` wins),
+     only for what passes by itself (`PASSING`: no answer, 429, 5xx, a hiccup while renewing the
+     permission). When an answer is lost after the request arrived, the document or folder is looked
+     for before anything is sent again, so nothing is made twice; a folder made a moment ago may
+     still be "not found" for a second, and that is waited for too. `read_document` waits for an
+     antivirus or Word to let go of a file that was just written. One document's failure never stops
+     the others. A document carries `receitaExport` (same content → reused, never
      "(2)") and `receitaVideo` (a new version of the same video replaces the old one, which goes to
      Drive's trash); a file with the same name that isn't this video's raises the *drive_conflict*
      error instead of being touched. Only the coordinating thread emits progress events
@@ -214,13 +222,14 @@ window's state (`self.root`, `self.rows`, `self.settings`, `self.colors`…), wr
 `Topic(title, icon, summary, parts)`, each part a short heading with up to four bullets. `dialogs.help`
 draws it (topic list on the left, quoted button names in bold). `ui/helptip.HelpTip` is the small "?"
 beside a title: one click opens a short card next to it (built out of sight like every window) with
-**Ver no Como usar →**, which opens the guide at `guide.topic(title)`. Tips recolour with the theme
+**Ver no Como usar**, which opens the guide at `guide.topic(title)`. Tips recolour with the theme
 (`recolor_tips`).
 
 Shared building blocks are plain modules with typed interfaces: `feedback.py` (toasts, questions,
 the three-part error window), `modal.py`, `motion.py`, `present.py`, `redraw.py`, `scrolling.py`,
 `rowlist.py`, `cards.py`, `charts.py`, `seasonal.py`, `doc_preview.py`, `steady.py`, `assets.py`,
-`credit.py`, `background.py`, `menu_panel.py` (the **⋯ Mais opções** panel), `textfit.py` (a line
+`credit.py`, `background.py`, `menu_panel.py` (the program's own menu: **⋯ Mais opções** and the menus of
+Modelos de documento, with the arrow keys and Enter), `textfit.py` (a line
 ending in "…" instead of cut mid-letter), `system_theme.py` (the computer's light/dark setting),
 `access_code.py` (`AccessCodeBox`: the access-code field with **Colar**, **Mostrar** and **Testar**,
 used by the welcome guide, Configurações and **Corrigir código agora**; it keeps only the code from
@@ -373,6 +382,15 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
   largest text size (1024×708 at 100 %, 1366×728 at 150 %) and fails if any button, switch or
   one-line label is narrower or shorter than its own words. Rounded canvas shapes (wizard diagram, tour highlight) use `charts.rounded_points`
   and arcs.
+- **One arrow.** Every arrow is `assets._chevron`, one drawing turned four ways, 16 px at 100 %, never
+  a typed character. Buttons get it from their style, so it follows the theme, fades when disabled
+  and keeps its spacing by itself: `Down.*` opens something right below (**Mais opções**, the date,
+  **+ Adicionar**), `Next.*` goes to another place in the program, `Out.*` opens the browser
+  (`ElementsMixin._pointing_style`). Selectors and the number box use the same one.
+  `tests/test_one_arrow.py` fails if an arrow is typed on a control or a system menu comes back.
+- **Resting cards.** Cards have a soft edge under them, part of the same picture (so it costs nothing
+  to paint), a little deeper under the pointer; high contrast has none. A scrollbar's thumb is
+  invisible while everything fits, and its place stays, so nothing moves.
 - **Motion** (`ui/motion.py`). One shared timer runs only while something moves. What may move:
   canvas items and the small toast (windows appear at once). Most tweens last 120–240 ms.
   With **Menos animação** everything happens at once.
@@ -427,10 +445,18 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
     when their text differs (`layout/content._text`); a panel is gridded again only if its place
     changed (`_grid`).
   - **Cheap boxes.** Rounded boxes use a 200 px middle tile, because ttk fills a box by copying that
-    tile over and over (a 48 px tile made every scroll step about a third slower).
+    tile over and over (a 48 px tile made every scroll step about a third slower). Things one line
+    tall (buttons, fields, badges) use a tile as wide but only `LINE_MIDDLE` tall: in 3.25 that,
+    and keeping only the small drawings between themes, took the program from 162 to 95 MB.
+  - **Fonts stay open** (`StylesMixin._keep_fonts_open`). Tk drops a font with the last widget that
+    uses it, and every plain label starts with the standard font before it is given ours: without a
+    widget holding it, each row of a menu or a list opened the font again (1.4 ms instead of 0.01).
   - **Scrolling.** The mouse wheel moves three lines per notch and adds quick bursts up into one
     scroll; the recipe list follows a window resize once it settles.
-  - **Icons** (`ThemeMixin.install_icon`). The multi-size `.ico` is set as Tk's default and, through
+  - **The program's icon** is drawn by `scripts/make_icon.py` (the `.ico`, the `.icns`, the PNGs, the
+    site's SVGs and the Windows installer's pictures all come from the same shapes, with simpler
+    drawings at 16–24 px and 32–40 px). Change the script and run it; never edit the files by hand.
+  - **Icons on windows** (`ThemeMixin.install_icon`). The multi-size `.ico` is set as Tk's default and, through
     `system.desktop.set_windows_icon`, given to each window's real frame at the sizes Windows
     asks for (titlebar and taskbar), the moment each window is first mapped (`dress_window`).
   - `tests/gui_window_opening.py` opens every window and fails if anything changes after it is

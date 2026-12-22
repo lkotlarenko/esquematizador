@@ -229,7 +229,7 @@ Quer os documentos com outra letra, o nome da receita maior ou uma frase sua no 
 > 🧭 **Passo a passo:** na primeira vez, o programa mostra *"Como montar e editar seus modelos"*, cinco passos que apontam para os botões de verdade. Para ver de novo, clique em **Como funciona?**, no alto da janela. Se preferir, marque **Não mostrar novamente**.
 
 - **Modelo**, no alto: o **Modelo Padrão** vem com o programa e não muda. Clique em **Duplicar** para criar o seu, ou em **Mais opções → Começar de um modelo pronto** (*Elegante*, *Simples* ou *Para imprimir*), e depois em **Usar este modelo**. Renomear, excluir e enviar um modelo para alguém também ficam em **Mais opções**.
-- **Partes do documento**, à esquerda: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). Clique numa parte e use **↑ Subir** e **↓ Descer** (ou arraste pelos pontinhos ⋮⋮) para mudar a ordem; **+ Adicionar** coloca uma parte nova e **Remover** tira a escolhida. A lista sempre mostra pelo menos sete partes e rola com a rodinha do mouse.
+- **Partes do documento**, à esquerda: o documento é feito de partes (título, informações do vídeo, ingredientes, modo de preparo, texto livre, rodapé). Clique numa parte e use **Subir** e **Descer** (ou arraste pelos pontinhos ⋮⋮) para mudar a ordem; **+ Adicionar** coloca uma parte nova e **Remover** tira a escolhida. A lista sempre mostra pelo menos sete partes e rola com a rodinha do mouse.
 - **Texto** (primeira aba): escreva o que quiser. Para colocar uma informação da receita, clique numa das **palavras mágicas**:
 
   | Botão | No texto | Vira |

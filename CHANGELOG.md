@@ -6,6 +6,18 @@ na janela "Atualização encontrada" e na página de download.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e os números
 das versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [3.25.0] — 2026-12-22
+
+- **Google Drive de primeira.** Às vezes um documento que tinha acabado de ser criado não ia para o Google Drive na primeira tentativa e só chegava depois de clicar em **Tentar enviar novamente**. Isso acontecia por tropeços rápidos: a autorização do Google sendo renovada bem na hora, a pasta do dia nova demais para o Google encontrar, a internet piscando ou o antivírus ainda olhando o arquivo. Agora o programa espera um instantinho e tenta de novo sozinho, sem parar os outros documentos e sem criar nada repetido.
+- **Ícone novo.** O programa ganhou um ícone feito do zero: um chapéu de cozinheiro que também é uma lista de receita, com os itens marcados. Ele foi desenhado para ficar nítido em todos os tamanhos e aparece na barra de tarefas, nas janelas, no instalador e no site.
+- **Uma setinha só.** Todas as setas do programa (nos botões, na data, nas listas de escolha, nos links e nos menus) agora são o mesmo desenho, do mesmo tamanho. O que abre alguma coisa logo abaixo sempre tem a setinha para baixo.
+- **Menus do próprio programa.** Em **Modelos de documento**, **Mais opções** e **+ Adicionar** abrem menus com letras boas de ler e as cores do programa, inclusive no modo escuro. Dá para usar as setas do teclado, Enter e Esc.
+- **Visual mais calmo.** Os cartões ganharam uma borda suave embaixo, a lista de assuntos do **Como usar** ficou mais espaçosa, as abas do editor de modelos ficaram alinhadas e a barra de rolagem só aparece quando há mais para ver.
+- **Cores sempre à vista.** Em **Aparência**, os quadradinhos de **Cor das letras** ficavam em branco quando o **Modelo Padrão** estava aberto. Agora aparecem sempre.
+- **Mais leve e mais rápido.** O programa usa cerca de 40% menos memória, e os menus e o editor de modelos abrem mais depressa.
+- **Peças internas atualizadas.** As peças de outros autores que vêm dentro do programa foram conferidas e quase todas estão na versão mais nova.
+- O **Modelo Padrão** continua exatamente igual, e seus ajustes, códigos, histórico, cópias de segurança, modelos e variáveis continuam funcionando como antes.
+
 ## [3.24.0] — 2026-12-20
 
 - **Vídeos longos lidos num instante.** Quando o programa precisa ouvir um vídeo comprido, separar as falas que importam agora leva menos de um segundo. Antes, num vídeo de uns 25 minutos, essa parte podia levar quase um minuto.
@@ -279,6 +291,7 @@ das versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/)
 - A busca pode ser pausada a qualquer momento, e fechar o programa no meio da busca não perde nada.
 - Dados danificados são recuperados com cuidado, sem esconder o resto do dia.
 
+[3.25.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.25.0
 [3.24.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.24.0
 [3.23.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.23.0
 [3.22.0]: https://github.com/lkotlarenko/esquematizador/releases/tag/v3.22.0
