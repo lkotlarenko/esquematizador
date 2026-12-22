@@ -178,6 +178,9 @@ class ScrollFrame(ttk.Frame):
             self.canvas.yview_moveto(top / total)
         elif bottom > view_bottom:
             self.canvas.yview_moveto(max(0, bottom - self.canvas.winfo_height()) / total)
+            # The page moves in whole steps, which may stop just short of the widget's last pixels.
+            if self.canvas.canvasy(0) + self.canvas.winfo_height() < bottom:
+                self.canvas.yview_scroll(1, 'units')
 
     def restyle(self) -> None:
         """Take the background of the current theme."""

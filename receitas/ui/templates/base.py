@@ -69,6 +69,7 @@ class EditorFields:
     wildcard_chips: list[Any]
     case_chips: list[Any]
     standard_chips: int
+    named_chips: dict[Any, str]
     chips_frame: Any
     case_frame: Any
     wildcard_hint: tk.StringVar

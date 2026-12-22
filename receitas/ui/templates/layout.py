@@ -31,7 +31,7 @@ from receitas.ui.steady import SteadyText, fixed_width, on_width
 from receitas.ui.templates.base import EditorBase
 from receitas.ui.templates.swatches import ColorSwatches
 from receitas.ui.templates.variables import VariablesWindow
-from receitas.ui.textfit import flow_with, worded_switch, wrap_with
+from receitas.ui.textfit import fit_buttons, flow_with, worded_switch, wrap_with
 from receitas.ui.theme import bind_shortcut
 
 
@@ -490,7 +490,7 @@ class EditorLayout(EditorBase):
             self.chips.append(b)
             self.case_chips.append(b)
         self.chip_columns = None
-        page.bind('<Configure>', self.lay_chips, add='+')
+        chips.bind('<Configure>', self.lay_chips, add='+')
         self.lay_chips()
 
     def build_look_tab(self, look: Any) -> None:
@@ -602,6 +602,7 @@ class EditorLayout(EditorBase):
                 self.chips.remove(b)
             b.destroy()
         del self.wildcard_chips[self.standard_chips :]
+        self.named_chips: dict[Any, str] = {}  # her words, which can be long, whole
         for name in self.variables.names():
             word = '{' + name + '}'
             b = ttk.Button(
@@ -610,6 +611,7 @@ class EditorLayout(EditorBase):
                 style='CardChip.TButton',
                 command=partial(self.insert_wildcard, word),
             )
+            self.named_chips[b] = word
             self.hint_on(b, f'{word} — sua variável (muda em Minhas variáveis)')
             self.chips.append(b)
             self.wildcard_chips.append(b)
@@ -667,6 +669,8 @@ class EditorLayout(EditorBase):
         letters differ from computer to computer and the text size can be large)."""
         px = self.app.px
         width = event.width if event is not None else self.chips_frame.winfo_width()
+        if width > 1:  # a very long name ends in "…" (whole in the hint below the words)
+            fit_buttons(self.named_chips, self.wildcard_chips[-1], width - px(4))
         everyone = [*self.wildcard_chips, *self.case_chips]
         widest = max((b.winfo_reqwidth() for b in everyone), default=0) + px(4)
         columns = 3 if width >= px(560) else 2

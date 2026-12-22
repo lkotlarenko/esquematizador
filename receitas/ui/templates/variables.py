@@ -11,6 +11,7 @@ from __future__ import annotations
 import tkinter as tk
 from collections.abc import Callable
 from functools import partial
+from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Any
 
@@ -39,6 +40,7 @@ from receitas.ui.modal import belong_to, run_modal
 from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
 from receitas.ui.steady import SteadyText, on_width
+from receitas.ui.textfit import WordedChoice, fit_buttons, wrap_with
 
 
 def rename_everywhere(library: TemplateLibrary, old: str, new: str) -> int:
@@ -180,22 +182,38 @@ class VariablesWindow:
         left = ttk.Frame(body)
         left.grid(row=0, column=0, sticky='nsw', padx=(0, px(14)))
         self.list = RowList(left, app, rows=8)
-        self.list.canvas.configure(width=px(280))  # the names are short: more room for the options
-        self.list.pack(fill='both', expand=True)
         self.list.bind('<<ListboxSelect>>', lambda e: self.choose(), add='+')
+        # The button first, at the bottom: in a short window the list gives way, never the button.
         ttk.Button(left, text='+ Nova variável', style='Card.TButton', command=self.new).pack(
-            fill='x', pady=(px(8), 0)
+            side='bottom', fill='x', pady=(px(8), 0)
         )
+        self.list.pack(fill='both', expand=True)
+        # The names are short: more room for the options, above all in a narrow window.
+        on_width(body, lambda width: self.list.canvas.configure(width=px(280 if width >= px(880) else 190)))
         right = self.form = app.card(body, 'Card.TFrame')
         right.grid(row=0, column=1, sticky='nsew')
         right.columnconfigure(0, weight=1)
-        right.columnconfigure(1, weight=0, minsize=px(300))  # the chips wrap inside this width
         right.rowconfigure(1, weight=1)
-        # The name and every action stay at the top, always visible.
-        head = ttk.Frame(right, style='Surface.TFrame')
-        head.grid(row=0, column=0, columnspan=2, sticky='ew', pady=(0, px(10)))
+        # The name and every action stay at the top, always visible (the actions on their own line
+        # when the name leaves them no room).
+        self.head = ttk.Frame(right, style='Surface.TFrame')
+        self.head.grid(row=0, column=0, sticky='ew', pady=(0, px(10)))
+        self.head.columnconfigure(0, weight=1)
         self.name_text = tk.StringVar(master=w)
-        ttk.Label(head, textvariable=self.name_text, style='CardTitle.TLabel').pack(side='left')
+        ttk.Label(self.head, textvariable=self.name_text, style='CardTitle.TLabel').grid(
+            row=0, column=0, sticky='w'
+        )
+        head = self.actions = ttk.Frame(self.head, style='Surface.TFrame')
+        # Everything else scrolls when the window is too short for it (large letters, small screen);
+        # with room to spare the list of options takes it.
+        self.page = scrolling.ScrollFrame(right, app, 'Surface.TFrame')
+        self.page.grid(row=1, column=0, sticky='nsew')
+        page = self.page.inner
+        page.columnconfigure(0, weight=1)
+        page.rowconfigure(0, weight=1)
+        self.page.canvas.bind(
+            '<Configure>', lambda e: page.rowconfigure(0, weight=1, minsize=e.height), add='+'
+        )
         self.save_button = ttk.Button(
             head, text='Salvar', style='CardPrimary.TButton', command=self.save, width=0
         )
@@ -212,9 +230,9 @@ class VariablesWindow:
             head, text='Duplicar', style='Card.TButton', command=self.duplicate, width=0
         )
         self.copy_button.pack(side='right', padx=(0, px(4)))
+        on_width(self.head, self.fit_head)
         # Left: the options, one row each, and how one is chosen.
-        options = ttk.Frame(right, style='Surface.TFrame')
-        options.grid(row=1, column=0, sticky='nsew', padx=(0, px(16)))
+        options = ttk.Frame(page, style='Surface.TFrame')
         options.columnconfigure(0, weight=1)
         options.rowconfigure(2, weight=1)
         ttk.Label(options, text='Opções', style='CardSmall.TLabel').grid(row=0, column=0, sticky='w')
@@ -256,19 +274,19 @@ class VariablesWindow:
         ttk.Label(modes, text='Quando houver várias opções:', style='CardSmall.TLabel').pack(anchor='w')
         self.mode = tk.StringVar(master=w, value='bag')
         for key, label in MODES:
-            ttk.Radiobutton(modes, text=label, variable=self.mode, value=key, style='Card.TRadiobutton').pack(
-                anchor='w', pady=px(1)
-            )
+            self._mode_choice(modes, key, label)
         # What to write when the chosen option turns out empty (for example, it uses {perfil} and
         # there is no profile): optional; without it, the line is left out as before.
         empty = ttk.Frame(options, style='Surface.TFrame')
         empty.grid(row=5, column=0, sticky='ew', pady=(px(12), 0))
-        ttk.Label(empty, text='Se ficar em branco, escrever (opcional):', style='CardSmall.TLabel').pack(
-            anchor='w'
+        fallback_title = ttk.Label(
+            empty, text='Se ficar em branco, escrever (opcional):', style='CardSmall.TLabel', justify='left'
         )
+        wrap_with(fallback_title, empty, inset=px(8)).pack(anchor='w', fill='x')
         self.fallback = tk.StringVar(master=w)
         self.fallback_entry = ttk.Entry(empty, textvariable=self.fallback)
         self.fallback_entry.pack(fill='x', pady=(px(4), 0))
+        self.fallback_entry.bind('<FocusIn>', lambda _event: self.page.see(self.fallback_entry), add='+')
         self.fallback.trace_add('write', lambda *_: self.update_example())
         fallback_hint = ttk.Label(
             empty,
@@ -279,9 +297,20 @@ class VariablesWindow:
         fallback_hint.pack(anchor='w', fill='x', pady=(px(2), 0))
         on_width(empty, lambda width: fallback_hint.configure(wraplength=max(px(160), width - px(8))))
         # Right: words to click (no names to remember) and how the option turns out.
-        words = ttk.Frame(right, style='Surface.TFrame')
-        words.grid(row=1, column=1, sticky='nsew')
+        words = ttk.Frame(page, style='Surface.TFrame')
         words.columnconfigure(0, weight=1)
+
+        def side_by_side(width: int) -> None:
+            """The words beside the options, or below them when the two would be squeezed."""
+            beside = width >= px(560)
+            page.columnconfigure(1, weight=0, minsize=px(300) if beside else 0)  # the chips wrap inside
+            options.grid(row=0, column=0, sticky='nsew', padx=(0, px(16) if beside else px(8)))
+            if beside:
+                words.grid(row=0, column=1, sticky='nsew', padx=0, pady=0)
+            else:
+                words.grid(row=1, column=0, sticky='nsew', padx=(0, px(8)), pady=(px(16), 0))
+
+        on_width(self.page.canvas, side_by_side)
         ttk.Label(words, text='Clique para colocar na opção:', style='CardSmall.TLabel').grid(
             row=0, column=0, sticky='w', pady=(0, px(6))
         )
@@ -289,6 +318,7 @@ class VariablesWindow:
         self.chips_frame.grid(row=1, column=0, sticky='ew')
         self.chips_frame.bind('<Configure>', lambda e: self.lay_chips(e.width), add='+')
         self.chips: list[ttk.Button] = []
+        self.named_chips: dict[Any, str] = {}  # her words, which can be long, whole
         self.chip_width = 0
         preview = ttk.Frame(words, style='Inset.TFrame', padding=px(10))
         preview.grid(row=2, column=0, sticky='ew', pady=(px(12), 0))
@@ -309,6 +339,30 @@ class VariablesWindow:
         w.protocol('WM_DELETE_WINDOW', self.close)
         self.fill_list(0 if self.variables else None)
         present.present(app, w)  # appears complete, in one frame
+
+    def fit_head(self, width: int) -> None:
+        """The actions beside the name, or whole on their own line when both don't fit."""
+        style = ttk.Style(self.window).lookup('CardTitle.TLabel', 'font')
+        name = tkfont.Font(root=self.window, font=style).measure(self.name_text.get())
+        gap = self.app.px(12)
+        if name + gap + self.actions.winfo_reqwidth() <= width:
+            self.actions.grid(row=0, column=1, sticky='e', padx=(gap, 0), pady=0)
+        else:
+            self.actions.grid(row=1, column=0, sticky='w', padx=0, pady=(self.app.px(6), 0))
+
+    def _mode_choice(self, parent: tk.Misc, key: str, label: str) -> None:
+        """One way of choosing the option; its words wrap, and clicking them picks it too."""
+        px = self.app.px
+        row = ttk.Frame(parent, style='Surface.TFrame')
+        row.pack(fill='x', pady=px(1))
+        button = WordedChoice(row, variable=self.mode, value=key, style='Card.TRadiobutton')
+        button.pack(side='left', anchor='n')
+        words = ttk.Label(row, text=label, style='Card.TLabel', justify='left', cursor='hand2')
+        wrap_with(words, row, inset=px(36)).pack(
+            side='left', anchor='w', fill='x', expand=True, padx=(px(2), 0)
+        )
+        words.bind('<Button-1>', lambda _event: button.invoke())
+        button.label = words
 
     # --- the list -------------------------------------------------------------------
     def fill_list(self, select: int | None) -> None:
@@ -361,6 +415,8 @@ class VariablesWindow:
             self.set_options([])
             self.fallback.set('')
             self.status.set('Clique em "+ Nova variável" para criar a primeira.')
+        if self.head.winfo_width() > 1:
+            self.fit_head(self.head.winfo_width())  # another name, longer or shorter
         self.build_chips()
         self.update_example()
 
@@ -425,7 +481,7 @@ class VariablesWindow:
         """The magic words and her other variables, as chips."""
         for chip in self.chips:
             chip.destroy()
-        self.chips = []
+        self.chips, self.named_chips = [], {}
         current = (
             self.variables[self.index]['name']
             if self.index is not None and self.index < len(self.variables)
@@ -442,6 +498,8 @@ class VariablesWindow:
                 width=0,
             )
             self.chips.append(chip)
+            if word not in WILDCARD_NAMES:
+                self.named_chips[chip] = word
         self.chip_width = 0
         self.lay_chips(self.chips_frame.winfo_width())
 
@@ -451,6 +509,8 @@ class VariablesWindow:
             return
         self.chip_width = width
         gap = self.app.px(6)
+        if self.chips:  # a very long name ends in "…"
+            fit_buttons(self.named_chips, self.chips[0], width)
         x = y = row_height = 0
         for chip in self.chips:
             w, h = chip.winfo_reqwidth(), chip.winfo_reqheight()

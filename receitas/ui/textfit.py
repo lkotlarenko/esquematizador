@@ -17,6 +17,20 @@ def fit_text(text: object, font: tkfont.Font, width: int) -> str:
     return text.rstrip() + '…'
 
 
+def fit_buttons(buttons: dict[Any, str], like: Any, width: int) -> None:
+    """Give each button its words, ending in "…" when they are wider than ``width``.
+
+    ``like`` is a button of the same style that always shows all its words: what it needs besides
+    them (padding) is what the others need too.
+    """
+    font = tkfont.Font(root=like, font=ttk.Style(like).lookup(str(like.cget('style')), 'font'))
+    around = max(0, like.winfo_reqwidth() - font.measure(str(like.cget('text'))))
+    for button, words in buttons.items():
+        fitted = fit_text(words, font, width - around)
+        if str(button.cget('text')) != fitted:
+            button.configure(text=fitted)
+
+
 def wrap_with(label: Any, container: tk.Misc, inset: int = 0, minimum: int = 60, slack: int = 2) -> Any:
     """Keep ``label`` wrapped to ``container``'s width minus ``inset``, re-wrapping when it is resized.
 

@@ -13,9 +13,11 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
+from receitas.documents.variables import MAX_NAME, VariableLibrary
 from receitas.domain.parsing import parse_email
 from receitas.ui.app import App
 from receitas.ui.settings.window import TABS
+from receitas.ui.templates.variables import VariablesWindow
 from tests.helpers import descendants
 
 SETUPS = (
@@ -24,6 +26,18 @@ SETUPS = (
     (1.5, '1366x728+0+0'),
 )
 CHECKED = ('TButton', 'TCheckbutton', 'TRadiobutton', 'TLabel')
+# The longest name allowed (30 letters) and an option long enough to wrap.
+EXAMPLE_VARIABLES = [
+    {
+        'name': 'frase_de_abertura_das_receitas',
+        'mode': 'bag',
+        'options': [
+            'Hoje tem {receita}, uma daquelas que a casa inteira pede de novo.',
+            'Bora de {receita}?',
+        ],
+    },
+    {'name': 'despedida_carinhosa_do_dia_xxx', 'mode': 'random', 'options': ['Bom apetite!']},
+]
 SLACK = 2  # pixels: rounding between font metrics and the theme's own drawing
 
 
@@ -78,6 +92,23 @@ def rows():
     return found
 
 
+def check_variables(root, variables, where):
+    """Nothing cut, the options have room to be written, and the rest is reached by scrolling."""
+    problems = cut_widgets(variables.window, where)
+    if variables.rows_canvas.winfo_height() < variables.option_entries[0].winfo_height():
+        problems.append(f'{where}: the options are squeezed out of sight')
+    if variables.option_entries[0].winfo_width() < variables.app.px(150):
+        problems.append(f'{where}: the options are too narrow to write in')
+    variables.page.see(variables.test_button)
+    settle(root, 0.2)
+    button, view = variables.test_button, variables.page.canvas
+    below = button.winfo_rooty() + button.winfo_height() - view.winfo_rooty() - view.winfo_height()
+    if below > SLACK:
+        problems.append(f'{where}: "Testar" is {below} px out of reach')
+    view.yview_moveto(0)
+    return problems
+
+
 def check(scale, geometry):
     problems = []
     with tempfile.TemporaryDirectory() as d:
@@ -91,6 +122,7 @@ def check(scale, geometry):
         root.tk.call('tk', 'scaling', scale * 96 / 72)
         a = App(root, Path(d))
         a.settings.update(font_size=16, auto_generate=False, drive_mode='off', template_tutorial_seen=True)
+        VariableLibrary(a.home).save(EXAMPLE_VARIABLES)
         a.keys = {}  # the "codes are missing" hint is the longest one beside the buttons
         a.style()
         a.refit_layout()
@@ -140,12 +172,23 @@ def check(scale, geometry):
             editor.tabs.select(index)
             settle(root, 0.3)
             problems += cut_widgets(editor.window, f'{where}, Modelos (aba {index + 1})')
+        variables = VariablesWindow(a, editor.window)
+        settle(root, 0.4)
+        problems += check_variables(root, variables, f'{where}, Minhas variáveis')
+        smallest = '{}x{}'.format(*variables.window.minsize())
+        variables.window.geometry(smallest)
+        settle(root, 0.5)
+        problems += check_variables(
+            root, variables, f'{where}, Minhas variáveis at its smallest ({smallest})'
+        )
+        variables.window.destroy()
         editor.window.destroy()
         a.shutdown()
     return problems
 
 
 def main():
+    assert len(EXAMPLE_VARIABLES[0]['name']) == MAX_NAME
     problems, checked = [], 0
     for scale, geometry in SETUPS:
         found = check(scale, geometry)
