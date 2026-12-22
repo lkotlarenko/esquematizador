@@ -347,11 +347,9 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
 
 ## Looks: theme, motion and how Windows paints
 
-- **Theme.** `ui/theme/palette.py` has the light, dark and high-contrast palettes and the special
-  accents; `tests/test_contrast.py` computes the WCAG ratio of every text/background pair in every
-  palette (4.5:1, 7:1 for text in high contrast). A special week changes only the accents and leans
-  the quiet surfaces (`border`, `surface_alt`, `switch_off`) toward them; text, backgrounds and
-  status colours stay. Buttons come from one helper (`_button_style`): `Primary`, `Danger` (a
+- **Theme.** `ui/theme/palette.py` has the light, dark and high-contrast palettes; `tests/test_contrast.py` computes the WCAG ratio of every text/background pair in every
+  palette (4.5:1, 7:1 for text in high contrast). Text, backgrounds and
+  status colours never depend on the accent. Buttons come from one helper (`_button_style`): `Primary`, `Danger` (a
   destructive choice in a question), `Ghost`, `Chip`, `Link`, `Tip` (the small "?"), each also in a
   `Card` version for card surfaces. `style()` rebuilds every ttk style when the theme or text size
   changes. Rounded cards, fields, buttons and switches are Pillow images used as 9-slice ttk
@@ -439,18 +437,12 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
     visible, if the tour or a toast is placed twice, or if Configurações goes over its budget;
     `gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count the rest.
 - **The budget: never redraw images per frame.** Anything that animates is a canvas shape moved
-  with `move`/`coords`/`itemconfigure` (progress bar, spinner, special band). The special band has
-  a fixed set of vector shapes at three depths (about 20–60, never more than 160 canvas items),
-  one timer, colour fades in six steps changed only when the step changes, no images and nothing
-  cached between drawings; it stops when it steps aside, when the switch turns it off and on close
-  (`tests/gui_elevation.py` checks the count, that it never grows and the time per frame).
+  with `move`/`coords`/`itemconfigure` (progress bar, spinner): a fixed set of shapes, one timer, no images made while
+  it runs, and nothing left running when it is hidden or on close (`tests/gui_elevation.py` checks
+  the count, that it never grows and the time per frame).
   `tests/gui_responsive.py` runs a heavy batch and fails if the window's heartbeat gets late or the
   cards are redrawn too often; `tests/gui_layout_settles.py` fails if a window keeps resizing itself
   (wrap length ↔ size feedback loops; `steady.py` breaks them).
-- **Special weeks** use the computer's real date only (`domain.seasons`), never the day being
-  viewed. They are a surprise: user-facing texts, `docs/` and release notes never describe them
-  (`tests/test_no_spoilers.py`). The band steps aside on a short window (`BAND_ROOM`, scaled with
-  the screen and the text size), so the recipe cards keep their room.
 - **A short window for the text size** (scaled with the screen and the text size): below
   `layout/content.TIGHT_ROOM` the review panel's spacing tightens and **Abrir vídeo** moves beside
   the recipe's name (the channel's row steps aside); below `FULL_WIDTH_ROOM` the recipe being
@@ -459,11 +451,6 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
   keeps one slim line with **Pausar** (`ContentMixin.slim_progress`). The ingredients box
   keeps at least five lines, measured in its own letters, at 1024×768 and 1366×768 at any text size
   (`tests/gui_review_room.py`).
-- **Manual checks** (with the release checklist in `docs/TESTING.md`):
-  - [ ] Special weeks (set the Windows date to each one in `receitas/domain/seasons.py`): each shows
-    its own band and accents; shapes fade in and out at the edges and stop during a search;
-    changing the app's day doesn't change them; "Desativar temas especiais" removes them; a short
-    window hides the band and a taller one brings it back.
 
 ## Types, docstrings and lazy imports
 

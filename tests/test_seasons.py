@@ -1,7 +1,7 @@
 """Greetings and special weeks: real date only, warm words, tidy when there is no name."""
 
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from receitas.domain import seasons
 from receitas.ui.theme import SEASON_PALETTES, palette_for, seasonal_palette
@@ -49,18 +49,67 @@ class Greetings(unittest.TestCase):
         self.assertEqual(seasons.greeting('  ', datetime(2026, 9, 15, 8)), 'Bom dia!')
         self.assertEqual(seasons.greeting('Ana', datetime(2026, 9, 15, 14)), 'Boa tarde, Ana!')
 
-    def test_holidays(self):
-        moment = datetime(2026, 12, 24, 9)
-        expected = {
-            'natal': 'Feliz Natal, Ana!',
-            'ano_novo': 'Feliz Ano Novo, Ana!',
-            'pascoa': 'Feliz Páscoa, Ana!',
-            'maes': 'Feliz Dia das Mães, Ana!',
-            'junina': 'Bom São João, Ana!',
-        }
-        for key, text in expected.items():
-            self.assertEqual(seasons.greeting('Ana', moment, key), text)
-        self.assertEqual(seasons.greeting('', moment, 'natal'), 'Feliz Natal!')
+    def hello(self, month, day, year=2026, name='Ana', hour=9):
+        return seasons.greeting(name, datetime(year, month, day, hour))
+
+    def test_natal_only_on_the_24th_and_25th(self):
+        for day in range(18, 24):  # the decorated week before it, the 22nd included
+            with self.subTest(day=day):
+                self.assertEqual(seasons.season(date(2026, 12, day)), 'natal')
+                self.assertNotIn('Feliz Natal', self.hello(12, day))
+                self.assertEqual(self.hello(12, day), 'Bom dia, Ana! Já em clima de Natal.')
+        self.assertEqual(self.hello(12, 22, name='', hour=20), 'Boa noite! Já em clima de Natal.')
+        for day in (24, 25):
+            self.assertEqual(self.hello(12, day), 'Feliz Natal, Ana!')
+        self.assertEqual(self.hello(12, 24, name=''), 'Feliz Natal!')
+        self.assertEqual(self.hello(12, 26), 'Bom dia, Ana!')  # decorated still, but Natal is over
+        self.assertEqual(self.hello(12, 17), 'Bom dia, Ana!')
+
+    def test_ano_novo_only_on_the_31st_and_the_1st(self):
+        for day in range(27, 31):
+            self.assertEqual(self.hello(12, day), 'Bom dia, Ana! O ano novo já vem aí.')
+        self.assertEqual(self.hello(12, 31), 'Feliz Ano Novo, Ana!')
+        self.assertEqual(self.hello(1, 1, 2027), 'Feliz Ano Novo, Ana!')
+        for day in (2, 3, 4):
+            self.assertEqual(self.hello(1, day, 2027), 'Bom dia, Ana!')
+
+    def around(self, sunday, before, words, wish):
+        for ahead in range(1, before + 1):
+            day = sunday - timedelta(days=ahead)
+            self.assertEqual(self.hello(day.month, day.day, day.year), f'Bom dia, Ana! {words}', day)
+        self.assertEqual(self.hello(sunday.month, sunday.day, sunday.year), wish)
+        monday = sunday + timedelta(days=1)
+        self.assertEqual(self.hello(monday.month, monday.day, monday.year), 'Bom dia, Ana!')
+
+    def test_pascoa_only_on_the_sunday(self):
+        for year in range(2025, 2041):
+            self.around(seasons.easter(year), 7, 'A Páscoa está chegando.', 'Feliz Páscoa, Ana!')
+
+    def test_dia_das_maes_only_on_the_sunday(self):
+        for year in range(2025, 2041):
+            self.around(
+                seasons.mothers_day(year), 6, 'O Dia das Mães está chegando.', 'Feliz Dia das Mães, Ana!'
+            )
+
+    def test_festa_junina_fits_any_of_its_days(self):
+        for day in range(18, 23):
+            self.assertEqual(self.hello(6, day), 'Boa Festa Junina, Ana!')
+        for day in (23, 24):
+            self.assertEqual(self.hello(6, day), 'Viva São João, Ana!')
+        for day in (17, 25):
+            self.assertEqual(self.hello(6, day), 'Bom dia, Ana!')
+
+    def test_a_wish_is_said_only_inside_its_own_week_all_year_round(self):
+        for year in range(2025, 2036):
+            day, wishes = date(year, 1, 1), 0
+            while day.year == year:
+                words, soon = seasons.holiday_words(day), seasons.lead_up(day)
+                wishes += words.startswith('Feliz')
+                self.assertFalse(words and soon, day)
+                if words or soon:
+                    self.assertIsNotNone(seasons.season(day), day)
+                day += timedelta(days=1)
+            self.assertEqual(wishes, 6, year)  # 1 jan, Páscoa, Mães, 24, 25 and 31 dec
 
     def test_name_comes_only_from_her_settings(self):
         # One name: the first name of "Seu nome" (an old separate greeting name is ignored).

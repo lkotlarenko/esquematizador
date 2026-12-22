@@ -227,10 +227,12 @@ class HeaderMixin(AppBase):
             self.show_season()
 
     def watch_season(self) -> None:
-        """The app may stay open across midnight into (or out of) a special week."""
+        """The app may stay open across midnight into (or out of) a special week, or onto the very day."""
         if getattr(self, 'closed', False):
             return
         if seasons.season() != getattr(self, 'season_day_key', None):
             self.season_day_key = seasons.season()
             self.style()
+        if seasons.greeting(seasons.display_name(self.settings)) != getattr(self, 'greeting_shown', None):
+            self.update_view()  # "Bom dia" became "Boa tarde", or a new day began
         self.root.after(15 * 60 * 1000, self.watch_season)

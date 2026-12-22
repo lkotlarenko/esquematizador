@@ -42,13 +42,14 @@ def mothers_day(year: int) -> date:
     return first_sunday + timedelta(days=7)
 
 
-# key: (name, greeting)
+# key: name. The week decorates the window; the words of the greeting follow the exact day
+# (``holiday_words`` and ``lead_up``).
 SEASONS = {
-    'natal': ('Natal', 'Feliz Natal'),
-    'ano_novo': ('Ano Novo', 'Feliz Ano Novo'),
-    'pascoa': ('Páscoa', 'Feliz Páscoa'),
-    'maes': ('Dia das Mães', 'Feliz Dia das Mães'),
-    'junina': ('Festa Junina', 'Bom São João'),
+    'natal': 'Natal',
+    'ano_novo': 'Ano Novo',
+    'pascoa': 'Páscoa',
+    'maes': 'Dia das Mães',
+    'junina': 'Festa Junina',
 }
 
 
@@ -68,6 +69,39 @@ def season(day: date | None = None) -> str | None:
     if day.month == 6 and 18 <= day.day <= 24:
         return 'junina'
     return None
+
+
+def holiday_words(day: date) -> str:
+    """The wish that fits exactly this day ("Feliz Natal" only on the 24th and the 25th), or ""."""
+    if day.month == 12 and day.day in (24, 25):
+        return 'Feliz Natal'
+    if (day.month, day.day) in ((12, 31), (1, 1)):
+        return 'Feliz Ano Novo'
+    if day == easter(day.year):
+        return 'Feliz Páscoa'
+    if day == mothers_day(day.year):
+        return 'Feliz Dia das Mães'
+    if day.month == 6 and day.day in (23, 24):  # the eve (the night of the bonfires) and the day
+        return 'Viva São João'
+    if season(day) == 'junina':
+        return 'Boa Festa Junina'  # a season of parties: right on any of its days
+    return ''
+
+
+def lead_up(day: date) -> str:
+    """A few words said after the usual greeting while the special day hasn't come yet, or ""."""
+    if holiday_words(day):
+        return ''
+    special = season(day)
+    if special == 'natal' and day.day < 24:
+        return 'Já em clima de Natal.'
+    if special == 'ano_novo' and day.month == 12:
+        return 'O ano novo já vem aí.'
+    if special == 'pascoa' and day < easter(day.year):
+        return 'A Páscoa está chegando.'
+    if special == 'maes':
+        return 'O Dia das Mães está chegando.'
+    return ''  # the days after it: just the usual greeting
 
 
 def first_name(text: str, limit: int = 30) -> str:
@@ -94,9 +128,12 @@ def time_of_day(hour: int) -> str:
     return 'Boa noite'
 
 
-def greeting(name: str = '', moment: datetime | None = None, special: str | None = None) -> str:
-    """ "Feliz Natal, Ana!", "Boa noite, Ana!" or just "Boa noite!" when there is no name."""
+def greeting(name: str = '', moment: datetime | None = None, day: date | None = None) -> str:
+    """ "Boa noite, Ana!", or just "Boa noite!" when there is no name; on a holiday "Feliz Natal, Ana!",
+    and in the days before it "Boa noite, Ana! Já em clima de Natal."."""
+    day = day or (moment.date() if moment else today())
     moment = moment or now()
-    words = SEASONS[special][1] if special in SEASONS else time_of_day(moment.hour)
+    words = holiday_words(day) or time_of_day(moment.hour)
     name = str(name or '').strip()
-    return f'{words}, {name}!' if name else f'{words}!'
+    hello = f'{words}, {name}!' if name else f'{words}!'
+    return f'{hello} {soon}' if (soon := lead_up(day)) else hello

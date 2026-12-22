@@ -16,10 +16,15 @@ SPOILERS = re.compile(
 ENGLISH = re.compile(r'season|special[ -]week|holiday|christmas|easter', re.IGNORECASE)
 # Everything she (or anyone she shows it to) can read: the manual, the site and everything else in
 # docs/, the changelog that feeds the update window, and the texts of the in-app guides and setup
-# screens. (The developer notes, ARCHITECTURE.md and tests/README.md, may name them.)
+# screens. The developer notes are on GitHub too: they may list a file's name, nothing more.
 USER_FACING = [
     'README.md',
     'CHANGELOG.md',
+    'ARCHITECTURE.md',
+    'CONTRIBUTING.md',
+    'SECURITY.md',
+    'PRIVACY.md',
+    'tests/README.md',
     *(
         str(p.relative_to(ROOT))
         for p in (ROOT / 'docs').glob('*')
@@ -39,6 +44,7 @@ class NoSpoilers(unittest.TestCase):
         for name in USER_FACING:
             with self.subTest(file=name):
                 text = (ROOT / name).read_text(encoding='utf-8')
+                text = re.sub(r'`?\b\w+\.py\b`?', '', text)  # a file's name in a list of files
                 found = SPOILERS.findall(text) + ([] if name.endswith('.py') else ENGLISH.findall(text))
                 self.assertEqual(found, [], name)
 

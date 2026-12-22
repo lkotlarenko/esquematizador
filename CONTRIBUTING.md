@@ -75,8 +75,8 @@ Project rules that reviewers check:
 - **Typed and documented.** All code has type hints and public docstrings (mypy and ruff check
   both). A window part declares what it needs from other parts in `receitas/ui/state.py`
   (`AppState`) instead of using `# type: ignore`.
-- **The surprise stays a surprise.** User-facing docs, the site, everything in `docs/` and release
-  notes never describe the special-week looks (`tests/test_no_spoilers.py`).
+- **Some things are left for people to find.** `tests/test_no_spoilers.py` lists the words that docs,
+  release notes and commit titles must not use.
 - **Be gentle with YouTube.** Captions and audio come from YouTube's ordinary pages: every visit
   goes through `services/pace.YOUTUBE` (one at a time, spaced), and a robot check stops the rest
   of the search instead of insisting.

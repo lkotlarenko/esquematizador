@@ -1,7 +1,7 @@
 """The recipe list and the review panel, and what is visible right now (wide or compact window)."""
 
 import tkinter as tk
-from datetime import date, datetime
+from datetime import date
 from tkinter import ttk
 from types import SimpleNamespace
 from typing import Any
@@ -162,7 +162,6 @@ class ContentMixin(AppBase):
     def update_view(self) -> None:
         px = self.px
         has_rows = bool(self.rows)
-        now = datetime.now()
         if self.iso == date.today().isoformat():
             self._text(self.header_title, 'Receitas de hoje')
             self.todaybtn.pack_forget()
@@ -172,7 +171,7 @@ class ContentMixin(AppBase):
                 self.todaybtn.pack(side='left', padx=(px(4), 0))
         self.dayvar.set(friendly_date(self.iso))
         # Greeting from the real date and clock, never from the day being viewed.
-        hello = seasons.greeting(seasons.display_name(self.settings), now, seasons.season())
+        hello = self.greeting_shown = seasons.greeting(seasons.display_name(self.settings))
         self._text(self.compose_title, f'{hello} Cole aqui o e-mail com os links das receitas ♡')
         self.arrange_compose(compact=has_rows)
         # The paste card steps aside while a batch runs (the progress card takes its place) and,

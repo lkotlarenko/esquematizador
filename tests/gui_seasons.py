@@ -43,6 +43,18 @@ def main():
         settle(root)
         assert a.active_season == 'natal' and a.compose_title.cget('text').startswith('Feliz Natal, Ana!')
         a.change_day('2026-12-24')
+        # The week before the day is decorated just the same, but nobody is wished anything early;
+        # a window left open over midnight says the right words by itself.
+        with (
+            patch.object(seasons, 'today', lambda: date(2026, 12, 22)),
+            patch.object(seasons, 'now', lambda: datetime(2026, 12, 22, 9)),
+        ):
+            a.watch_season()
+            settle(root)
+            assert a.active_season == 'natal' and a.season_band.items
+            assert a.compose_title.cget('text').startswith('Bom dia, Ana! Já em clima de Natal. Cole aqui')
+        a.watch_season()
+        assert a.compose_title.cget('text').startswith('Feliz Natal, Ana! ')
         # No name: tidy, no stray comma.
         a.settings['author'] = ''
         a.update_view()

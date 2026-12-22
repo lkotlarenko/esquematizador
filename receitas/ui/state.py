@@ -60,6 +60,7 @@ class AppState:
     compact_layout: bool | None  # None until the window has its first size
     tight_review: bool | None  # short window for the text size: tighter review panel (3.23)
     short_window: bool  # the window is shorter than the welcome steps need
+    greeting_shown: str
     last_pdf: Path | None
     preview_page: Any
     _theme_generation: int  # bumped whenever the theme or text size changes
