@@ -100,6 +100,10 @@ class FakeDrive:
     def files(self) -> Files:
         return Files(self)
 
+    def client(self) -> FakeDrive:
+        """Like ``services.drive.Permission.client`` (every connection reaches this same Drive)."""
+        return self
+
     def close(self) -> None:
         self.closed += 1
 

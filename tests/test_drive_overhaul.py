@@ -137,10 +137,13 @@ class ApiFolder(unittest.TestCase):
 
     def test_every_call_is_retried(self):
         drive, files = fake_drive()
+        answer = files.create.return_value.execute.return_value
+        busy = FakeHttpError(503)
+        files.create.return_value.execute.side_effect = [busy, answer, busy, answer, busy, answer]
         with tempfile.TemporaryDirectory() as t:
             doc = Path(t) / 'Bolo.docx'
             doc.write_bytes(b'x')
-            with patch('googleapiclient.http.MediaFileUpload'):
+            with patch.object(d.time, 'sleep') as slept:
                 d.upload_drive(
                     doc,
                     {'drive_folder_name': 'Receitas', 'drive_convert': False},
@@ -151,8 +154,8 @@ class ApiFolder(unittest.TestCase):
                 )
             # Only the folder ids are remembered, next to the token (for "Abrir pasta das receitas").
             self.assertTrue((Path(t) / d.FOLDERS_FILE).is_file())
-        for call in files.create.return_value.execute.call_args_list:
-            self.assertEqual(call.kwargs.get('num_retries'), d.RETRIES)
+        self.assertEqual(files.create.return_value.execute.call_count, 6)  # two folders and the document
+        self.assertEqual(slept.call_count, 3)
 
     def test_test_api_creates_and_removes(self):
         drive, files = fake_drive()
@@ -165,7 +168,7 @@ class ApiFolder(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             doc = Path(t) / 'Bolo.docx'
             doc.write_bytes(b'x')
-            with patch('googleapiclient.http.MediaFileUpload'), self.assertRaises(ServiceError) as caught:
+            with self.assertRaises(ServiceError) as caught:
                 d.upload_drive(
                     doc,
                     {'drive_folder_name': 'Receitas', 'drive_convert': False},

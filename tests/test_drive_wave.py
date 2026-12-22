@@ -66,7 +66,7 @@ class Wave(unittest.TestCase):
 
     def run_wave(self, rows, host=None):
         host = host or Host(self.token)
-        with patch('receitas.ui.workers.uploads.connect_drive', return_value=self.drive):
+        with patch('receitas.ui.workers.uploads.sign_in', return_value=self.drive):
             host.upload_worker(rows, dict(SETTINGS), {}, ISO)
         return host
 
@@ -106,11 +106,11 @@ class Wave(unittest.TestCase):
     def test_partial_failure_then_only_the_failed_ones_again_and_never_a_copy(self):
         rows = self.docs(5)
         self.run_wave(self.docs(1, 'Antes'))  # the folders exist already
-        self.drive.fail['create'] = [1, ServiceError('busy', detail='drive status 429')]
+        self.drive.fail['create'] = [1, ServiceError('drive_full', detail='storage quota exceeded')]
         host = self.run_wave(rows)
         failed = [r for _, r in host.emitted if r['status'] == 'upload_error']
         self.assertEqual(len(failed), 1)
-        self.assertEqual(failed[0]['error_kind'], 'busy')
+        self.assertEqual(failed[0]['error_kind'], 'drive_full')
         again = [r for r in rows if r['id'] == failed[0]['id']]
         self.run_wave(again)
         names = [f['name'] for f in self.drive.in_folder(self.day_folder())]

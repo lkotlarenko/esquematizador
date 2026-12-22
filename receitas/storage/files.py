@@ -13,7 +13,7 @@ import unicodedata
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 READABLE_LIMIT = 4_000  # characters: settings stay readable; a day's history is written compact
 
@@ -33,6 +33,28 @@ def json_text(data: Any) -> str:
 
 REPLACE_TRIES = 4
 REPLACE_WAIT = 0.12  # seconds; doubled after each try
+T = TypeVar('T')
+
+
+def while_held(
+    action: Callable[[], T],
+    tries: int = REPLACE_TRIES,
+    wait: float = REPLACE_WAIT,
+    sleep: Callable[[float], None] | None = None,
+) -> T:
+    """``action()``, tried a few times while Windows says the file is in use.
+
+    An antivirus checks every brand-new document, and a sync tool or the search indexer may hold it
+    for a moment too; one refusal shouldn't become an error. Each wait is twice the one before."""
+    pause = sleep or time.sleep
+    for attempt in range(tries):
+        try:
+            return action()
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            pause(wait * 2**attempt)
+    raise AssertionError('not reached: the last try returns or raises')
 
 
 def replace_file(
@@ -43,17 +65,7 @@ def replace_file(
     An antivirus, the search indexer or a sync tool (OneDrive, Google Drive) may hold a file
     for a fraction of a second right after it changes; one refusal shouldn't become an error.
     """
-    pause = sleep or time.sleep
-    wait = REPLACE_WAIT
-    for attempt in range(REPLACE_TRIES):
-        try:
-            os.replace(source, target)
-            return
-        except PermissionError:
-            if attempt == REPLACE_TRIES - 1:
-                raise
-            pause(wait)
-            wait *= 2
+    while_held(lambda: os.replace(source, target), sleep=sleep)
 
 
 def atomic_json(path: str | Path, data: Any) -> None:
@@ -132,7 +144,7 @@ def publish_file(temp: Path | str, dest: Path) -> None:
     """Publish a complete staged file without overwriting an existing document."""
     temp, dest = Path(temp), Path(dest)
     if os.name == 'nt':
-        os.rename(temp, dest)  # Windows rename refuses existing destinations.
+        while_held(lambda: os.rename(temp, dest))  # Windows rename refuses existing destinations.
         return
     try:
         os.link(temp, dest)

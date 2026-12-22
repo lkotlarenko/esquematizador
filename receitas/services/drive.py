@@ -8,8 +8,10 @@ automatically when possible ("Meu Drive" on a G: drive on Windows, CloudStorage 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
+import random
 import re
 import shutil
 import string
@@ -23,7 +25,7 @@ from typing import Any, TypeVar
 from urllib.parse import quote_plus
 
 from receitas.services.http import ServiceError
-from receitas.storage.files import atomic_json, atomic_text, day_name, publish_file
+from receitas.storage.files import atomic_json, atomic_text, day_name, publish_file, while_held
 
 DRIVE_ROOTS = ('Meu Drive', 'My Drive')
 
@@ -143,25 +145,12 @@ def test_sync(root: str | Path) -> str:
     return describe_folder(folder)
 
 
-def _with_retries(
-    action: Callable[[], T], attempts: int = 3, wait: float = 0.6, sleep: Callable[[float], None] = time.sleep
-) -> T:
-    """Google Drive for desktop sometimes holds a file for a moment while it uploads it."""
-    for attempt in range(attempts):
-        try:
-            return action()
-        except PermissionError:
-            if attempt == attempts - 1:
-                raise
-            sleep(wait * (2**attempt))
-    raise AssertionError('not reached: the last attempt returns or raises')
-
-
 def sync_local(path: Path, root: Path, iso: str, sleep: Callable[..., Any] = time.sleep) -> str:
     """Copy a document into the Google Drive for desktop folder (day folder inside); returns where."""
     if root and not Path(root).is_dir() and Path(root).parent.is_dir() and Path(root).name == RECEITAS:
         Path(root).mkdir(exist_ok=True)  # the "Receitas" folder inside Meu Drive is ours to create
-    return _with_retries(lambda: _sync_local(path, root, iso), sleep=sleep)
+    # Google Drive for desktop sometimes holds a file for a moment while it uploads it.
+    return while_held(lambda: _sync_local(path, root, iso), tries=3, wait=0.6, sleep=sleep)
 
 
 def _sync_local(path: Path, root: Path, iso: str) -> str:
@@ -201,6 +190,8 @@ def api_error(exc: Exception) -> ServiceError:
     if isinstance(exc, ServiceError):
         return exc
     name = type(exc).__name__
+    if name == 'RefreshError' and getattr(exc, 'retryable', False):
+        return ServiceError('service_down', detail='permission renewal: Google is busy')
     if name in ('RefreshError', 'InvalidGrantError'):
         return ServiceError('drive_not_connected', detail='permission expired')
     status = getattr(getattr(exc, 'resp', None), 'status', None)
@@ -218,65 +209,166 @@ def api_error(exc: Exception) -> ServiceError:
         if status >= 500:
             return ServiceError('service_down', detail=f'drive status {status}')
         return ServiceError('drive_failed', detail=f'drive status {status}')
-    if name in (
-        'TransportError',
-        'ServerNotFoundError',
-        'ConnectionError',
-        'timeout',
-        'TimeoutError',
-    ) or isinstance(exc, OSError):
+    # A connection cut half-way arrives under many names (Google's client, httplib2, the system).
+    if (
+        name in ('TransportError', 'ServerNotFoundError', 'timeout')
+        or type(exc).__module__.partition('.')[0] == 'httplib2'
+        or isinstance(exc, (OSError, http.client.HTTPException))
+    ):
         return ServiceError('offline', detail=f'drive: {name}')
     return ServiceError('drive_failed', detail=f'drive: {name}')
 
 
-RETRIES = 3
+#: How many times one request is tried, and the wait (seconds) before the second try; each wait is
+#: twice the one before, plus a little chance so the helpers don't all come back together.
+TRIES = 4
+FIRST_WAIT = 0.8
+LONGEST_WAIT = 20.0
+PASSING = frozenset({'offline', 'service_down', 'busy'})  # worth trying again on its own
 
 
-def connect_drive(
+def patiently(
+    action: Callable[[], T],
+    again: Callable[[], T | None] | None = None,
+    reset: Callable[[], object] | None = None,
+    new_folder: bool = False,
+    sleep: Callable[[float], None] | None = None,
+) -> T:
+    """``action()``, tried again by itself when the problem is a passing one.
+
+    A connection that went stale, a hiccup of the internet or a "busy, wait a moment" from Google
+    is over in a second or two: the document simply takes a little longer, with no error shown.
+
+    * ``again`` runs before a repeated try: when Google did the job but the answer got lost, it
+      finds the result, so nothing is ever created twice;
+    * ``reset`` drops the connection that just failed;
+    * ``new_folder``: Google may need a moment to see a folder it has just created ("not found").
+    """
+    pause = sleep or time.sleep
+    for attempt in range(TRIES):
+        try:
+            if attempt and again is not None:
+                done = again()
+                if done is not None:
+                    return done
+            return action()
+        except Exception as exc:
+            error = api_error(exc)
+            passing = error.kind in PASSING or (new_folder and error.kind == 'drive_folder')
+            if not passing or attempt == TRIES - 1:
+                raise error from exc
+            if reset is not None:
+                try:
+                    reset()
+                except Exception:
+                    pass  # only tidying up: the next try opens a new connection anyway
+            pause(max(asked_wait(exc), FIRST_WAIT * 2**attempt + random.uniform(0, 0.4)))
+    raise AssertionError('not reached: the last try returns or raises')
+
+
+def asked_wait(exc: Exception) -> float:
+    """The wait Google asked for (``Retry-After``), in seconds; 0 when it didn't ask."""
+    resp = getattr(exc, 'resp', None)
+    try:
+        return min(max(float(resp.get('retry-after', 0)), 0.0), LONGEST_WAIT) if resp is not None else 0.0
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+class Permission:
+    """The Google permission every connection of a wave shares; it lasts about an hour.
+
+    It is renewed by one thread at a time: the others wait and use the new one, so several documents
+    going up together never ask Google to renew it at the same moment. It stands in for Google's own
+    credentials object in each connection (``before_request`` and ``refresh`` are what that uses)."""
+
+    def __init__(self, creds: Any, token: Path) -> None:
+        self.creds = creds
+        self.token = token
+        self.lock = threading.Lock()
+        self.used = threading.local()  # what this thread's last request was sent with
+
+    def _renew(self) -> None:
+        from functools import partial
+
+        from google.auth.transport.requests import Request
+
+        # A new connection each time: the last one may be from an hour ago.
+        patiently(lambda: self.creds.refresh(partial(Request(), timeout=30)))
+        try:
+            atomic_text(self.token, self.creds.to_json())
+        except OSError:
+            pass  # it still works for these documents; the next time renews it again
+
+    def ready(self) -> None:
+        """Renew the permission now when it is over (or about to be)."""
+        with self.lock:
+            if not self.creds.valid:
+                self._renew()
+
+    def before_request(self, request: Any, method: str, url: str, headers: dict[str, str]) -> None:
+        """Google's client asks for the permission before every request."""
+        with self.lock:
+            if not self.creds.valid:
+                self._renew()
+            self.creds.apply(headers)
+            self.used.token = self.creds.token
+
+    def refresh(self, request: Any) -> None:
+        """Google refused the permission: renew it, unless another thread has just done that."""
+        with self.lock:
+            if self.creds.token == getattr(self.used, 'token', None):
+                self._renew()
+
+    def client(self) -> Any:
+        """A new Google Drive connection (one per thread: Google's client can't be shared)."""
+        from google_auth_httplib2 import AuthorizedHttp
+        from googleapiclient.discovery import build
+        from googleapiclient.http import build_http
+
+        return build('drive', 'v3', http=AuthorizedHttp(self, http=build_http()), cache_discovery=False)
+
+
+def sign_in(
     settings: dict[str, Any], token_path: str | Path, interactive: bool = False, renew: bool = False
-) -> Any:
-    """A Google Drive client; with ``interactive`` the browser opens to sign in when needed.
+) -> Permission:
+    """Her Google permission, ready to use; with ``interactive`` the browser opens when needed.
 
     ``renew`` (with ``interactive``) signs in again even when the saved permission looks valid:
     "Reconectar Google Drive agora" after Google refused it. The saved permission is replaced
     only once the new one arrives."""
     try:
-        from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from google_auth_oauthlib.flow import InstalledAppFlow
-        from googleapiclient.discovery import build
 
         token = Path(token_path)
-        creds = None
         if token.exists() and not renew:
             try:
-                creds = Credentials.from_authorized_user_file(str(token), SCOPE)
-                if creds and creds.expired and creds.refresh_token:
-                    creds.refresh(Request())
-            except Exception:
+                creds = while_held(lambda: Credentials.from_authorized_user_file(str(token), SCOPE))
+                if creds.valid or creds.refresh_token:
+                    permission = Permission(creds, token)
+                    permission.ready()
+                    return permission
+            except Exception as exc:
                 if not interactive:
+                    # The internet failing for a moment is not a lost permission: say which it was.
+                    error = exc if isinstance(exc, ServiceError) else None
+                    if error is not None and error.kind in PASSING:
+                        raise error from None
                     raise ServiceError('drive_not_connected', detail='token refresh failed') from None
-                creds = None
-        if not creds or not creds.valid:
-            if not interactive:
-                raise ServiceError('drive_not_connected', detail='no token')
-            if not Path(settings['oauth_file']).is_file():
-                raise ServiceError(
-                    'drive_not_connected',
-                    detail='authorization file missing',
-                    message='Escolha o arquivo de autorização do Google em Configurações → Google Drive.',
-                )
-            creds = InstalledAppFlow.from_client_secrets_file(settings['oauth_file'], SCOPE).run_local_server(
-                port=0, timeout_seconds=180
+        if not interactive:
+            raise ServiceError('drive_not_connected', detail='no token')
+        if not Path(settings['oauth_file']).is_file():
+            raise ServiceError(
+                'drive_not_connected',
+                detail='authorization file missing',
+                message='Escolha o arquivo de autorização do Google em Configurações → Google Drive.',
             )
-        fresh = creds.to_json()
-        try:
-            unchanged = token.exists() and token.read_text(encoding='utf-8') == fresh
-        except OSError:
-            unchanged = False
-        if not unchanged:
-            atomic_text(token, fresh)  # only when the permission was renewed or created
-        return build('drive', 'v3', credentials=creds, cache_discovery=False)
+        creds = InstalledAppFlow.from_client_secrets_file(settings['oauth_file'], SCOPE).run_local_server(
+            port=0, timeout_seconds=180
+        )
+        atomic_text(token, creds.to_json())
+        return Permission(creds, token)
     except ServiceError:
         raise
     except Exception as exc:
@@ -284,6 +376,19 @@ def connect_drive(
         if error.kind == 'drive_failed':
             error = ServiceError('drive_not_connected', detail='authorization flow failed')
         raise error from None
+
+
+def connect_drive(
+    settings: dict[str, Any], token_path: str | Path, interactive: bool = False, renew: bool = False
+) -> Any:
+    """One Google Drive connection (see ``sign_in``)."""
+    return sign_in(settings, token_path, interactive, renew).client()
+
+
+def ask(request: Any, again: Callable[[], Any] | None = None, new_folder: bool = False) -> Any:
+    """Send one request to Google Drive and return the answer (see ``patiently``)."""
+    http_client = getattr(request, 'http', None)
+    return patiently(request.execute, again, getattr(http_client, 'close', None), new_folder)
 
 
 def quote(s: str) -> str:
@@ -296,15 +401,14 @@ def lookup(drive: Any, q: str, fields: str = 'id,name,mimeType,webViewLink') -> 
     out = []
     page = None
     while True:
-        res = (
-            drive.files()
-            .list(
+        res = ask(
+            drive.files().list(
                 q=q + ' and trashed = false',
                 fields=f'nextPageToken, files({fields})',
                 pageToken=page,
                 pageSize=100,
-            )
-            .execute(num_retries=RETRIES)
+            ),
+            new_folder=True,  # looking inside a folder made a moment ago
         )
         out += res.get('files', [])
         page = res.get('nextPageToken')
@@ -315,18 +419,19 @@ def lookup(drive: Any, q: str, fields: str = 'id,name,mimeType,webViewLink') -> 
 def folder(drive: Any, parent: str, name: str, marker: str) -> str:
     """The id of a folder inside ``parent``, created when missing (marked so it is found again)."""
     q = f"'{quote(parent)}' in parents and mimeType = '{FOLDER}' and name = '{quote(name)}'"
-    existing = lookup(drive, q)
-    if len(existing) > 1:
-        raise ServiceError(
-            'drive_conflict',
-            detail='duplicate folders',
-            message='Há duas pastas com o mesmo nome no seu Drive. Apague ou renomeie uma delas.',
-        )
-    if existing:
-        return existing[0]['id']
-    return (
-        drive.files()
-        .create(
+
+    def existing() -> dict[str, Any] | None:
+        found = lookup(drive, q)
+        if len(found) > 1:
+            raise ServiceError(
+                'drive_conflict',
+                detail='duplicate folders',
+                message='Há duas pastas com o mesmo nome no seu Drive. Apague ou renomeie uma delas.',
+            )
+        return found[0] if found else None
+
+    made = existing() or ask(
+        drive.files().create(
             body={
                 'name': name,
                 'mimeType': FOLDER,
@@ -334,9 +439,11 @@ def folder(drive: Any, parent: str, name: str, marker: str) -> str:
                 'appProperties': {'receitas': marker},
             },
             fields='id',
-        )
-        .execute(num_retries=RETRIES)['id']
+        ),
+        again=existing,  # made, but the answer got lost: use that one, never a second folder
+        new_folder=True,
     )
+    return str(made['id'])
 
 
 def target_folder(drive: Any, settings: dict[str, Any]) -> str:
@@ -351,7 +458,7 @@ def target_folder(drive: Any, settings: dict[str, Any]) -> str:
         parent = parent.split('/folders/', 1)[1].split('?', 1)[0].split('/', 1)[0]
     if parent:
         try:
-            info = drive.files().get(fileId=parent, fields='id,mimeType,trashed').execute(num_retries=RETRIES)
+            info = ask(drive.files().get(fileId=parent, fields='id,mimeType,trashed'))
             if info.get('mimeType') == FOLDER and not info.get('trashed'):
                 return parent
         except Exception as exc:
@@ -366,12 +473,11 @@ def test_api(settings: dict[str, Any], token_path: str | Path, drive: Any = None
     try:
         drive = drive if drive is not None else connect_drive(settings, token_path)
         parent = target_folder(drive, settings)
-        made = (
-            drive.files()
-            .create(body={'name': '.esquematizador-teste', 'parents': [parent]}, fields='id')
-            .execute(num_retries=RETRIES)
+        made = ask(
+            drive.files().create(body={'name': '.esquematizador-teste', 'parents': [parent]}, fields='id'),
+            new_folder=True,
         )
-        drive.files().delete(fileId=made['id']).execute(num_retries=RETRIES)
+        ask(drive.files().delete(fileId=made['id']))
         return (settings.get('drive_folder_name') or RECEITAS).strip() or RECEITAS
     except Exception as exc:
         raise api_error(exc) from None
@@ -392,6 +498,17 @@ def upload_drive(
         raise api_error(exc) from None
 
 
+def read_document(path: Path) -> bytes:
+    """A document's contents, in one reading. A brand-new one may still be held for a moment by the
+    antivirus (Windows): that is waited for, up to about four seconds."""
+    try:
+        return while_held(lambda: path.read_bytes(), tries=5, wait=0.25)
+    except FileNotFoundError:
+        raise ServiceError('file_missing') from None
+    except OSError as exc:
+        raise ServiceError('drive_failed', detail=f'reading the document: {type(exc).__name__}') from None
+
+
 def _link(found: dict[str, Any]) -> str:
     return found.get('webViewLink') or 'https://drive.google.com/open?id=' + found['id']
 
@@ -408,7 +525,9 @@ class DirectWave:
     * the day's folder is listed once, so a document already sent, or a name already used, is
       known without a search per file;
     * each sending thread has its own Drive connection (``connect``): Google's client can't be
-      shared between threads;
+      shared between threads (the permission behind them is one and the same: ``Permission``);
+    * a passing problem (internet, Google busy, a folder made a second ago) is tried again by
+      itself, file by file, before anything is called a failure (``patiently``);
     * ``(2)`` never happens: an identical document already there is simply reused; an older copy
       of the *same video* sent by this program (``receitaVideo``) is put in Drive's trash (it can
       be restored for 30 days) once the new one is up; a file with that name that is anything
@@ -424,6 +543,7 @@ class DirectWave:
         self.lock = threading.Lock()
         self.by_marker: dict[str, dict[str, Any]] = {}
         self.by_name: dict[str, dict[str, Any]] = {}
+        self.older: dict[tuple[str, str], list[dict[str, Any]]] = {}  # (video, name): copies there now
         self.taken: set[str] = set()  # names being sent right now by another thread
         self.local = threading.local()
         self.opened: list[Any] = []  # the helpers' own connections, closed with ``close``
@@ -456,7 +576,10 @@ class DirectWave:
             props = found.get('appProperties') or {}
             if props.get('receitaExport'):
                 self.by_marker[props['receitaExport']] = found
-            self.by_name.setdefault(found.get('name', ''), found)
+            name = found.get('name', '')
+            if props.get('receitaVideo'):
+                self.older.setdefault((props['receitaVideo'], name), []).append(found)
+            self.by_name.setdefault(name, found)
 
     def name_for(self, src: Path) -> str:
         """The document's name in Drive (without ".docx" when Drive turns it into a Google Doc)."""
@@ -470,21 +593,24 @@ class DirectWave:
             raise api_error(exc) from None
 
     def _send(self, src: Path, recipe_id: str, drive: Any) -> str:
-        from googleapiclient.http import MediaFileUpload
+        from googleapiclient.http import MediaInMemoryUpload
 
-        data = src.read_bytes()
+        data = read_document(src)  # once: what is sent is exactly what the marker describes
         marker = hashlib.sha256(
             (recipe_id + '|' + self.iso + '|' + src.name + '|' + hashlib.sha256(data).hexdigest()).encode()
         ).hexdigest()
         name = self.name_for(src)
         with self.lock:
-            if marker in self.by_marker:
-                return _link(self.by_marker[marker])  # this very document is already there
+            there = self.by_marker.get(marker)
             same = self.by_name.get(name)
             mine = same is not None and (same.get('appProperties') or {}).get('receitaVideo') == recipe_id
-            if (same is not None and not mine) or name in self.taken:
+            if there is None and ((same is not None and not mine) or name in self.taken):
                 raise ServiceError('drive_conflict', detail='same name in Drive folder')
-            self.taken.add(name)
+            if there is None:
+                self.taken.add(name)
+        if there is not None:  # this very document is already there
+            self.tidy(drive, recipe_id, name, there['id'])
+            return _link(there)
         try:
             body: dict[str, Any] = {
                 'name': name,
@@ -493,26 +619,49 @@ class DirectWave:
             }
             if self.settings['drive_convert']:
                 body['mimeType'] = 'application/vnd.google-apps.document'
-            made = (
-                drive.files()
-                .create(
-                    body=body,
-                    media_body=MediaFileUpload(str(src), mimetype=DOCX, resumable=False),
-                    fields='id,webViewLink',
+
+            def arrived() -> dict[str, Any] | None:
+                """Sent, but the answer got lost on the way: that copy is the one."""
+                q = (
+                    f"'{quote(self.daily)}' in parents and "
+                    f"appProperties has {{ key='receitaExport' and value='{marker}' }}"
                 )
-                .execute(num_retries=RETRIES)
+                found = lookup(drive, q, 'id,name,webViewLink')
+                return found[0] if found else None
+
+            made = ask(
+                drive.files().create(
+                    body=body,
+                    media_body=MediaInMemoryUpload(data, mimetype=DOCX, resumable=False),
+                    fields='id,webViewLink',
+                ),
+                again=arrived,
+                new_folder=True,  # the day's folder may be one second old
             )
-            if mine and same is not None:
-                # The older copy of this same video goes to Drive's trash, never deleted for good.
-                drive.files().update(fileId=same['id'], body={'trashed': True}).execute(num_retries=RETRIES)
             made = dict(made, name=name, appProperties=body['appProperties'])
             with self.lock:
                 self.by_marker[marker] = made
                 self.by_name[name] = made
+            self.tidy(drive, recipe_id, name, made['id'])
             return _link(made)
         finally:
             with self.lock:
                 self.taken.discard(name)
+
+    def tidy(self, drive: Any, recipe_id: str, name: str, keep: str) -> None:
+        """Older copies of this same video go to Drive's trash, never deleted for good.
+
+        The new document is already safe in Drive, so a problem here is never "not sent": the older
+        copy just stays until this recipe is sent again."""
+        with self.lock:
+            copies = self.older.pop((recipe_id, name), [])
+        for old in copies:
+            if old['id'] == keep:
+                continue
+            try:
+                ask(drive.files().update(fileId=old['id'], body={'trashed': True}))
+            except ServiceError:
+                pass
 
 
 FOLDERS_FILE = 'drive-pastas.json'

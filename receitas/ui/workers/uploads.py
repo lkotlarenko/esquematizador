@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from receitas.errors import technical_details
-from receitas.services.drive import PARALLEL_UPLOADS, DirectWave, api_error, connect_drive, sync_local
+from receitas.services.drive import PARALLEL_UPLOADS, DirectWave, Permission, api_error, sign_in, sync_local
 from receitas.services.http import ServiceError
 from receitas.storage.recovery import diagnostic
 from receitas.ui import feedback
@@ -37,11 +37,12 @@ class UploadsMixin(AppBase):
 
     # --- Google Drive -----------------------------------------------------------------
     def upload_worker(self, rows: list[Row], s: dict[str, Any], k: dict[str, str], iso: str) -> None:
-        # Reuse one authenticated Drive client for the entire batch.
+        # One sign-in for the whole batch, renewed here (once) before any document goes.
         drive = None
         if s['drive_mode'] == 'api':
             try:
-                drive = connect_drive(s, self.token)
+                permission = sign_in(s, self.token)
+                drive = permission.client()
             except ServiceError as exc:
                 for r in rows:
                     if self.stop.is_set():
@@ -59,7 +60,7 @@ class UploadsMixin(AppBase):
             if drive is None:
                 self.upload_rows(rows, s, k, iso, drive)
             else:
-                self.upload_direct(rows, s, iso, drive)
+                self.upload_direct(rows, s, iso, drive, permission)
         finally:
             if drive is not None:
                 try:
@@ -85,12 +86,14 @@ class UploadsMixin(AppBase):
                 self.upload_done(r, sent, s)
             self.emit(r)
 
-    def upload_direct(self, rows: list[Row], s: dict[str, Any], iso: str, drive: Any) -> None:
+    def upload_direct(
+        self, rows: list[Row], s: dict[str, Any], iso: str, drive: Any, permission: Permission
+    ) -> None:
         """Envio direto: the folders found once, then a few documents sent at the same time.
 
         Only this coordinating thread saves the progress and tells the window (``emit``); the
         helpers just send. Pausar lets the documents already on their way finish."""
-        wave = DirectWave(s, iso, Path(self.token).parent, lambda: connect_drive(s, self.token))
+        wave = DirectWave(s, iso, Path(self.token).parent, permission.client)
         total = len(rows)
         self.events.put(('working', f'Enviando para o Google Drive (1 de {total})…'))
         try:
