@@ -21,6 +21,8 @@ from receitas.ui.theme import BADGE_ICONS
 
 THUMB_URL = 'https://i.ytimg.com/vi/{}/mqdefault.jpg'
 
+# What YouTube sends; nothing else is ever decoded, whatever a file says it is.
+THUMBNAIL_FORMATS = ('JPEG', 'WEBP', 'PNG')
 MAX_READY = 200  # decoded thumbnails kept in memory (a few screens' worth)
 PRUNE_DAYS = 90  # thumbnails on disk unused this long are deleted at start-up
 Key = tuple[str, int, int, int]  # video, width, height, corner radius
@@ -75,7 +77,7 @@ class ThumbnailCache:
             if path.is_file():
                 try:
                     os.utime(path)  # recently shown: kept by prune()
-                    with Image.open(path) as img:
+                    with Image.open(path, formats=THUMBNAIL_FORMATS) as img:
                         img.load()
                         image = assets.thumbnail(img, w, h, radius)
                 except OSError:

@@ -486,7 +486,7 @@ class ReviewMixin(AppBase):
                 draft,
                 template,
                 self.iso,
-                warning=(
+                warning=bool(
                     draft.get('export_warning', False)
                     or (self.settings['auto_generate'] and needs_warning(draft))
                 ),

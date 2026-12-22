@@ -139,11 +139,14 @@ class BackupMixin(AppBase):
             return
         if path is None:
             suggestion = latest(self.settings, self.home)
-            path = filedialog.askopenfilename(
-                parent=parent or self.root,
-                title='Escolha a cópia do Esquematizador',
-                initialdir=str(suggestion.parent) if suggestion else str(Path.home()),
-                filetypes=[('Cópia do Esquematizador', '*.zip'), ('Todos os arquivos', '*.*')],
+            path = (
+                filedialog.askopenfilename(
+                    parent=parent or self.root,
+                    title='Escolha a cópia do Esquematizador',
+                    initialdir=str(suggestion.parent) if suggestion else str(Path.home()),
+                    filetypes=[('Cópia do Esquematizador', '*.zip'), ('Todos os arquivos', '*.*')],
+                )
+                or None
             )
             if not path:
                 return
