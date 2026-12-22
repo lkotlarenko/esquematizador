@@ -19,7 +19,7 @@ since that is where most path problems appear.
    - [ ] No administrator password is asked.
    - [ ] "Opções avançadas": tick it, choose `C:\Program Files\Teste` → a Portuguese message
          says that folder needs an administrator; choose a folder inside your user folder → it installs.
-   - [ ] Start Menu and Desktop shortcuts open the program; the taskbar, title bar, Start Menu and Explorer show the chef's hat icon, sharp at every size (an older icon still on the desktop refreshes after signing out and in). The installer's own pages show it too.
+   - [ ] Start Menu and Desktop shortcuts open the program; the taskbar, title bar, Start Menu and Explorer show the recipe card with a heart, sharp at every size (an older icon still on the desktop refreshes after signing out and in). The installer's own pages show it too. Switch between light, dark and high contrast with a dialog open, at 100 %, 125 % and 150 %: the title bar and taskbar icons change colour and stay sharp.
    - [ ] *Configurações → Aplicativos* lists "Esquematizador de Receitas" with the right version.
 2. **First run**
    - [ ] The welcome guide opens; the name and profile steps save.

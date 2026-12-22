@@ -453,12 +453,19 @@ English name of a button on another site is allowed when wrapped in `texts.on_si
     widget holding it, each row of a menu or a list opened the font again (1.4 ms instead of 0.01).
   - **Scrolling.** The mouse wheel moves three lines per notch and adds quick bursts up into one
     scroll; the recipe list follows a window resize once it settles.
-  - **The program's icon** is drawn by `scripts/make_icon.py` (the `.ico`, the `.icns`, the PNGs, the
-    site's SVGs and the Windows installer's pictures all come from the same shapes, with simpler
-    drawings at 16–24 px and 32–40 px). Change the script and run it; never edit the files by hand.
-  - **Icons on windows** (`ThemeMixin.install_icon`). The multi-size `.ico` is set as Tk's default and, through
-    `system.desktop.set_windows_icon`, given to each window's real frame at the sizes Windows
-    asks for (titlebar and taskbar), the moment each window is first mapped (`dress_window`).
+  - **The program's icon** is one drawing, `ui/app_icon.py`: a recipe card with a heart, on a 16 × 16
+    board, with a simpler version up to 24 px and sides that always fall on whole pixels. Its two
+    colours are the main button's (`accent`, `accent_ink`). `scripts/make_icon.py` writes the files
+    from it in the light theme's colours (`.ico`, `.icns`, PNGs, the installer's pictures) and the
+    site's (`favicon.svg` and the `i-mark` symbol, in the site's own `--plum` and `--accent-ink`).
+    Change the drawing and run the script; never edit the files by hand.
+  - **Icons on windows** (`WidgetsMixin.install_icon`, `recolor_icon`). While the program runs, the
+    icon has the colours of the theme in use. The pictures are small (64 px at most, 128 on sharp
+    screens) and repainted in place, so logos inside the windows follow by themselves; the same
+    colours draw nothing again. On Windows, `system.desktop.set_windows_icon` makes each window's two
+    icons at exactly the sizes the screen uses (20 and 40 px at 125 %, 24 and 48 at 150 %), so nothing
+    is stretched; each look is made once and shared. The shortcut, and a pinned button while the
+    program is closed, show the installed file's colours: Windows reads those from the program itself.
   - `tests/gui_window_opening.py` opens every window and fails if anything changes after it is
     visible, if the tour or a toast is placed twice, or if Configurações goes over its budget;
     `gui_render_budget.py`, `gui_atomic_windows.py` and `gui_view_switches.py` count the rest.

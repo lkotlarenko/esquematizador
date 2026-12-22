@@ -1,18 +1,17 @@
 """Small building blocks used by every window: the app icon, scaled sizes, cached icons, cards and
 text boxes, and the Ctrl+ / Ctrl− text size."""
 
-import pkgutil
 import sys
 import tkinter as tk
 from tkinter import ttk
 from typing import Any
 
-from PIL import ImageTk
+from PIL import Image, ImageTk
 
 from receitas.storage.recovery import diagnostic
 from receitas.system import compositor
-from receitas.system.desktop import ICON_NAME, icon_file, set_windows_icon
-from receitas.ui import assets
+from receitas.system.desktop import icon_file, set_windows_icon
+from receitas.ui import app_icon, assets
 from receitas.ui.state import AppBase
 
 # One spacing scale for the whole app, in pixels at 100 % (``space()`` scales them for the screen).
@@ -30,25 +29,22 @@ class TextBox(tk.Text):
 class WidgetsMixin(AppBase):
     """Small building blocks: icon, scaled sizes, spacing, cards, text boxes, text size."""
 
-    icon_data: bytes = b''  # the program's own icon, every size (empty only if the file is missing)
-
     def install_icon(self) -> None:
-        """The app icon on every window: the main one now, each dialog as it first appears.
+        """The program's icon on every window, in the colours of the theme (``recolor_icon`` follows it).
 
-        On Windows the multi-size ``.ico`` is what the titlebar and taskbar use; it is applied on its
-        own (a problem with the picture used inside the app can't leave Windows with the default
-        icon), set as the default for new windows, and given again to each window when it is shown.
+        On Windows the ``.ico`` is set first, as the icon of any window; each one then gets its own,
+        drawn at the sizes the title bar and the taskbar use, when it is shown (``dress_window``).
         """
         self._logos: dict[int, ImageTk.PhotoImage] = {}
+        self.icon_tones = app_icon.tones(self.colors)
+        # Only small ones (each place takes the one it needs); the Mac's Dock shows one, large.
+        sizes = [256] if sys.platform == 'darwin' else [64, 48, 32, 24, 16]
+        if self.px(100) > 125 and sys.platform != 'darwin':
+            sizes.insert(0, 128)
+        self.window_icons = [ImageTk.PhotoImage(self._window_icon(s), master=self.root) for s in sizes]
         try:
-            self.icon_data = pkgutil.get_data('receitas', ICON_NAME) or b''
-            # Several sizes: each place (title bar, taskbar, window switcher) takes the one it needs.
-            self.window_icons = [
-                ImageTk.PhotoImage(assets.app_mark(self.icon_data, size), master=self.root)
-                for size in (256, 64, 48, 32, 24, 16)
-            ]
             self.root.iconphoto(True, *self.window_icons)
-        except (OSError, tk.TclError) as exc:
+        except tk.TclError as exc:
             diagnostic(self.home, exc, 'ícone (imagem)')
         self.icon_path = icon_file() if sys.platform == 'win32' else None
         if self.icon_path is not None:
@@ -66,12 +62,53 @@ class WidgetsMixin(AppBase):
             for window_class in ('Tk', 'Toplevel'):
                 self.root.bind_class(window_class, '<Map>', lambda e: self.frame_theme(e.widget), add='+')
 
+    def _window_icon(self, size: int) -> Image.Image:
+        draw = app_icon.for_dock if sys.platform == 'darwin' else app_icon.picture
+        return draw(size, self.icon_tones)
+
+    def recolor_icon(self) -> None:
+        """Another theme: the same pictures, repainted, so every place that shows one follows at once."""
+        tones = app_icon.tones(self.colors)
+        if tones == getattr(self, 'icon_tones', tones):
+            return  # the same colours, or no icon yet (the first style, before the window is built)
+        self.icon_tones = tones
+        for size, logo in self._logos.items():
+            logo.paste(app_icon.picture(size, tones))
+        for photo in self.window_icons:
+            photo.paste(self._window_icon(photo.width()))
+        try:
+            self.root.iconphoto(True, *self.window_icons)  # and the windows still to come
+        except tk.TclError:
+            pass
+        for window in self.open_windows():
+            if self.icon_path is not None:
+                self.dress_window(window)
+            elif window is not self.root:
+                try:
+                    window.iconphoto(False, *self.window_icons)
+                except tk.TclError:
+                    pass
+
     def app_logo(self, size: int) -> ImageTk.PhotoImage:
         """The program's icon for the inside of a window, sharp at this screen's scale."""
         size = self.px(size)
         if size not in self._logos:
-            self._logos[size] = ImageTk.PhotoImage(assets.app_mark(self.icon_data, size), master=self.root)
+            self._logos[size] = ImageTk.PhotoImage(app_icon.picture(size, self.icon_tones), master=self.root)
         return self._logos[size]
+
+    def open_windows(self) -> list[tk.Tk | tk.Toplevel]:
+        """The main window and every other one open now."""
+        found: list[tk.Tk | tk.Toplevel] = []
+        stack: list[tk.Misc] = [self.root]
+        while stack:
+            window = stack.pop()
+            try:
+                stack.extend(window.winfo_children())
+            except tk.TclError:
+                continue
+            if isinstance(window, (tk.Tk, tk.Toplevel)):
+                found.append(window)
+        return found
 
     def frame_theme(self, window: tk.Misc, repaint: bool = False) -> bool:
         """Draw this window's title bar dark in the dark theme, light otherwise (Windows)."""
@@ -97,27 +134,31 @@ class WidgetsMixin(AppBase):
         """After switching between light and dark: every open window's title bar follows."""
         if sys.platform != 'win32':
             return
-        stack: list[tk.Misc] = [self.root]
-        while stack:
-            window = stack.pop()
-            try:
-                stack.extend(window.winfo_children())
-            except tk.TclError:
-                continue
-            if isinstance(window, (tk.Tk, tk.Toplevel)):
-                self.frame_theme(window, repaint=True)
+        for window in self.open_windows():
+            self.frame_theme(window, repaint=True)
 
     def dress_window(self, window: tk.Misc) -> None:
-        """Put the app icon on one window's titlebar (Windows); harmless to repeat."""
+        """Put the icon on one window's title bar and taskbar button (Windows); harmless to repeat."""
         if self.icon_path is None or not isinstance(window, (tk.Tk, tk.Toplevel)):
             return
-        if getattr(window, '_icon_done', False):
+        tones = self.icon_tones
+        worn = getattr(window, '_icon_tones', None)
+        if worn == tones:
             return
         try:
-            window.iconbitmap(str(self.icon_path))
+            if worn is None:
+                window.iconbitmap(str(self.icon_path))
             # Windows creates the window's frame when it is first shown; until then only Tk's icon is set.
-            done = set_windows_icon(int(window.wm_frame(), 16), self.icon_path)
-            setattr(window, '_icon_done', done)  # noqa: B010 - a mark on a Tk window, not a real attribute
+            done = set_windows_icon(
+                int(window.wm_frame(), 16),
+                ' '.join(tones),
+                lambda size: (
+                    app_icon.picture(size, tones)
+                    .transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                    .tobytes('raw', 'BGRA')
+                ),
+            )
+            setattr(window, '_icon_tones', tones if done else None)  # noqa: B010 - a mark on a Tk window
         except (tk.TclError, ValueError, OSError):
             pass
 

@@ -16,7 +16,7 @@ def main():
         root = tk.Tk()
         app = App(root, Path(d))
         root.update()
-        assert app.window_icons[0].width() == 256
+        assert app.window_icons[0].width() >= 64
         assert app.menu.entrycget(app.menu_actions['copy'], 'state') == 'disabled'
         app.input.insert('1.0', 'https://youtu.be/Abc123xyz_0 (Bolo)')
         root.clipboard_clear()

@@ -163,8 +163,8 @@ class App(
         root.minsize(760, 560)
         window_size.apply(root, self.settings.get('window_geometry', ''), 760, 560)  # as she left it
         root.configure(bg=BG)
-        self.install_icon()
         self.style()
+        self.install_icon()  # in the theme's colours
         self.build()
         self.season_day_key = seasons.season()
         self.show_season()

@@ -199,7 +199,11 @@ code {
   letter-spacing: -.01em;
   text-decoration: none;
 }
-.brand img { border-radius: 9px; }
+/* The program's icon: plum and white, or their dark versions (drawn by scripts/make_icon.py). */
+.mark { flex: none; }
+.mark-back, .mark-fold { fill: var(--plum); }
+.mark-card { fill: var(--accent-ink); }
+.mark-fold { opacity: .32; }
 .nav { display: flex; gap: 4px; margin-left: auto; }
 .nav a {
   color: var(--ink-2);
@@ -315,7 +319,6 @@ code {
 .app-body { padding: 20px; display: grid; gap: 12px; font-size: .9rem; line-height: 1.35; }
 .app-body small { display: block; color: var(--muted); font-size: .8rem; }
 .app-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.app-head img { border-radius: 8px; }
 .app-head b { font-size: 1.12rem; letter-spacing: -.01em; }
 .app-summary {
   display: flex;
@@ -674,7 +677,6 @@ code {
 .foot { border-top: 1px solid var(--line); padding: 34px 0 44px; }
 .foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
 .foot-brand { display: flex; align-items: center; gap: 12px; }
-.foot-brand img { border-radius: 8px; }
 .credit { margin: 0; color: var(--ink); font-weight: 620; }
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; font-size: .93rem; }
 .foot-links a { color: var(--muted); text-decoration: none; }

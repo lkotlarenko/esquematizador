@@ -1,8 +1,10 @@
 """Small bridges to the operating system: open files, folders and web pages; Windows DPI awareness."""
 
 import os
+import struct
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path, PurePath
 
 # Windows taskbar identity; the installer gives its shortcuts the same ID.
@@ -93,31 +95,49 @@ def icon_file(frozen_root: str | None = None, executable: str | None = None) -> 
     return next((p for p in candidates if p.is_file()), None)
 
 
-_ICONS: dict[tuple[str, int, int], int] = {}  # icons already loaded, by file and size
+_ICONS: dict[tuple[str, int], int] = {}  # icons already made, by look and size
 
 
-def set_windows_icon(hwnd: int, ico: str | Path) -> bool:
+def icon_bits(size: int, pixels: bytes) -> bytes:
+    """A picture as Windows wants an icon's: a small header, the pixels (blue, green, red and
+    see-through, from the bottom line up) and an empty mask, which such pixels make unnecessary."""
+    header = struct.pack('<IiiHHIIiiII', 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+    return header + pixels + bytes((size + 31) // 32 * 4 * size)
+
+
+def set_windows_icon(hwnd: int, look: str, draw: Callable[[int], bytes]) -> bool:
     """Give one Windows window its titlebar and taskbar icons at the screen's real sizes.
 
-    Tk's own icon call picks one size and lets Windows stretch it; loading the ``.ico`` at the
-    system's small and large icon sizes keeps it sharp at 125 % and 150 %. False outside Windows
-    or when Windows refuses (the icon Tk set stays).
+    ``draw(size)`` returns the picture's pixels (see ``icon_bits``) and is asked for exactly the sizes
+    this screen uses, 20 and 40 at 125 % or 24 and 48 at 150 %, so Windows never stretches one.
+    ``look`` names the colours: each look is drawn once and shared by every window. False outside
+    Windows or when Windows refuses (the icon Tk set stays).
     """
     if sys.platform != 'win32' or not hwnd:
         return False
     import ctypes
+    from ctypes import wintypes
 
-    user32 = ctypes.windll.user32
-    image_icon, load_from_file, wm_seticon = 1, 0x10, 0x80
+    user32 = ctypes.WinDLL('user32')  # its own copy: the types below are for these calls only
+    make = user32.CreateIconFromResourceEx
+    make.restype = wintypes.HICON
+    make.argtypes = [
+        ctypes.c_char_p, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD,
+        ctypes.c_int, ctypes.c_int, wintypes.UINT,
+    ]  # fmt: skip
+    send = user32.SendMessageW
+    send.restype = ctypes.c_ssize_t
+    send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    wm_seticon, version = 0x80, 0x00030000
     done = False
-    for which, metric_x, metric_y in ((0, 49, 50), (1, 11, 12)):  # ICON_SMALL/SM_CXSMICON, ICON_BIG/SM_CXICON
-        size = (user32.GetSystemMetrics(metric_x), user32.GetSystemMetrics(metric_y))
-        key = (str(ico), *size)
-        handle = _ICONS.get(key)
-        if handle is None:  # read from the disk once, and shared by every window
-            handle = _ICONS[key] = user32.LoadImageW(None, str(ico), image_icon, *size, load_from_file)
+    for which, metric in ((0, 49), (1, 11)):  # ICON_SMALL/SM_CXSMICON, ICON_BIG/SM_CXICON
+        size = user32.GetSystemMetrics(metric)
+        handle = _ICONS.get((look, size))
+        if handle is None:
+            bits = icon_bits(size, draw(size))
+            handle = _ICONS[look, size] = make(bits, len(bits), True, version, size, size, 0) or 0
         if handle:
-            user32.SendMessageW(hwnd, wm_seticon, which, handle)
+            send(hwnd, wm_seticon, which, handle)
             done = True
     return done
 

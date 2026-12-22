@@ -1,12 +1,15 @@
-"""The program's icon: every file is there, with every size, and is the drawing in scripts/make_icon.py."""
+"""The program's icon: every file is there, with every size, and is the drawing in receitas/ui/app_icon.py."""
 
 import importlib.util
-import re
 import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageColor, ImageStat
+
+from receitas.ui import app_icon
+from receitas.ui.menu_panel import contrast
+from receitas.ui.theme.palette import SEASON_PALETTES, palette_for, seasonal_palette
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location('make_icon', ROOT / 'scripts' / 'make_icon.py')
@@ -47,20 +50,53 @@ class IconFiles(unittest.TestCase):
                 self.same(img.convert('RGBA'), make_icon.picture(size))
         with Image.open(ROOT / 'docs' / 'apple-touch-icon.png') as touch:
             self.assertEqual((touch.size, touch.mode), ((180, 180), 'RGB'))  # Apple rounds it itself
-        for name, size in (('icon.svg', 256), ('favicon.svg', 32)):
-            self.assertEqual((ROOT / 'docs' / name).read_text(encoding='utf-8'), make_icon.svg(size))
+            self.assertEqual(touch.getpixel((0, 0)), touch.getpixel((90, 8)))
 
     def test_site_uses_them(self):
         page = (ROOT / 'docs' / 'index.html').read_text(encoding='utf-8')
         for link in ('rel="icon" href="favicon.svg"', 'rel="apple-touch-icon" href="apple-touch-icon.png"'):
             self.assertIn(link, page)
-        self.assertGreaterEqual(len(re.findall(r'<img src="icon\.svg"', page)), 3)
+        self.assertIn(make_icon.site_symbol(), page)
+        self.assertGreaterEqual(page.count('<use href="#i-mark"/>'), 3)
 
-    def test_the_check_mark_reads_at_sixteen_pixels(self):
-        """The violet mark on the white page keeps a strong contrast in the smallest size."""
-        small = on_white(make_icon.picture(16)).convert('L')
-        page = small.crop((5, 8, 12, 13))  # the page below the hat
-        dark, light = page.getextrema()
+    def test_the_tab_icon_follows_light_and_dark(self):
+        text = (ROOT / 'docs' / 'favicon.svg').read_text(encoding='utf-8')
+        self.assertEqual(text, make_icon.favicon())
+        light, dark = make_icon.site_colors()
+        before, after = text.split('@media (prefers-color-scheme:dark)')
+        for tones, rules in ((light, before), (dark, after)):
+            for color in tones:
+                self.assertIn(color, rules)
+        self.assertEqual(light.back, make_icon.TONES.back)  # the site's plum is the program's
+
+    def test_colors_come_from_the_theme(self):
+        """The colours of the main button in every palette, and never too close to each other."""
+        for dark in (False, True):
+            for strong in (False, True):
+                for season in (None, *SEASON_PALETTES):
+                    colors = seasonal_palette(palette_for(dark, strong), season, dark)
+                    tones = app_icon.tones(colors)
+                    self.assertEqual(tones, (colors['accent'], colors['accent_ink']))
+                    self.assertGreaterEqual(contrast(*tones), 4.5)
+                    icon = app_icon.picture(32, tones).convert('RGB')
+                    self.assertEqual('#{:02x}{:02x}{:02x}'.format(*icon.getpixel((2, 16))), tones.back)
+                    self.assertEqual('#{:02x}{:02x}{:02x}'.format(*icon.getpixel((9, 24))), tones.card)
+
+    def test_sharp_at_the_sizes_windows_uses(self):
+        """The card's straight sides fall between two pixels, never across one."""
+        back, card = (ImageColor.getrgb(c) for c in make_icon.TONES)
+        for size in (16, 20, 24, 32, 40, 48, 64):
+            icon = make_icon.picture(size).convert('RGB')
+            line = [icon.getpixel((x, round(size * 0.66))) for x in range(size)]
+            with self.subTest(size=size):
+                self.assertEqual(set(line[: size * 5 // 16]), {back, card})  # up to the heart
+                self.assertEqual(
+                    line[: size * 5 // 16], line[: -(size * 5 // 16) - 1 : -1]
+                )  # and it sits in the middle
+
+    def test_the_heart_reads_at_sixteen_pixels(self):
+        small = make_icon.picture(16).convert('L')
+        dark, light = small.crop((4, 6, 12, 13)).getextrema()
         self.assertLess(dark, 110)
         self.assertGreater(light, 245)
 

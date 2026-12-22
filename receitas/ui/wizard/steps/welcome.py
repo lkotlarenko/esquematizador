@@ -8,7 +8,12 @@ from typing import Any
 def build(wizard: Any) -> None:
     """Build this step into ``wizard.body``."""
     px = wizard.app.px
-    wizard.text('Que bom ter você aqui ♡', 'Section.TLabel')
+    hello = ttk.Frame(wizard.body)
+    hello.pack(fill='x', pady=(px(2), px(8)))
+    ttk.Label(hello, image=wizard.app.app_logo(40)).pack(side='left', padx=(0, px(12)))
+    greeting = ttk.Label(hello, text='Que bom ter você aqui ♡', style='Section.TLabel', justify='left')
+    greeting.pack(side='left', fill='x', expand=True)
+    wizard.wrap_inside(greeting, px(56))
     wizard.text(
         'Vamos deixar tudo pronto juntos, em poucos minutos. Você só vai precisar da sua conta Google '
         '(a do Gmail serve) e de uma pasta para guardar os documentos.'

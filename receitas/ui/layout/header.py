@@ -119,9 +119,8 @@ class HeaderMixin(AppBase):
         h = ttk.Frame(main)
         self.header = h
         h.pack(fill='x', pady=(0, px(16)))
-        self.header_logo = ttk.Label(h, image=self.app_logo(42)) if self.icon_data else None
-        if self.header_logo:
-            self.header_logo.pack(side='left', padx=(0, px(12)))
+        self.header_logo = ttk.Label(h, image=self.app_logo(42))
+        self.header_logo.pack(side='left', padx=(0, px(12)))
         titles = ttk.Frame(h)
         titles.pack(side='left')
         self.header_title = ttk.Label(titles, text='Receitas de hoje', style='Title.TLabel')

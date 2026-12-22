@@ -1,4 +1,4 @@
-<p align="center"><img src="receitas/icon.png" alt="Ícone do programa: um chapéu de cozinheiro que também é uma lista de receita, com os itens marcados" width="112"></p>
+<p align="center"><img src="receitas/icon.png" alt="Ícone do programa: uma ficha de receita com um coração" width="112"></p>
 
 # Esquematizador de Receitas ♡
 
