@@ -41,6 +41,8 @@ TITLES = [
     'Tudo pronto!',
 ]
 
+NEXT = 'next'  # in ``clicks``: an arrow between one button and the one that comes after it
+
 
 class SetupWizard:
     """The welcome guide: name, the two access codes, the folder; nothing is saved until the end."""
@@ -164,7 +166,7 @@ class SetupWizard:
 
     def link(self, label: str, key: str) -> None:
         ttk.Button(
-            self.body, text=label + '  ↗', style='Link.TButton', command=lambda: self.browser(LINKS[key])
+            self.body, text=label, style='Out.Link.TButton', command=lambda: self.browser(LINKS[key])
         ).pack(anchor='w', pady=(0, self.app.px(4)), padx=(self.app.px(30), 0))
 
     def browser(self, url: str) -> None:
@@ -224,7 +226,9 @@ class SetupWizard:
                     width=max(45, cell - 22),
                 )
                 if i < n - 1:
-                    cv.create_text(x + cell - 5, height / 2, text='›', fill=c['accent'], font=app.headingfont)
+                    cv.create_image(
+                        x + cell - 5, height / 2 - 1, image=app.icon('chevron_right', 16, c['accent'])
+                    )
 
         cv.bind('<Configure>', draw)
 
@@ -249,22 +253,31 @@ class SetupWizard:
 
     # --- access code pages -------------------------------------------------------------
     def pills(self, labels: list[str]) -> None:
-        """Small green reassurances in a row ("✓ 100% gratuito")."""
+        """Small green reassurances in a row ("100% gratuito", with a check mark)."""
         row = ttk.Frame(self.body)
         row.pack(anchor='w', pady=(self.app.px(2), self.app.px(10)))
         for label in labels:
-            ttk.Label(row, text='✓ ' + label, style='Free.TLabel').pack(side='left', padx=(0, self.app.px(6)))
+            ttk.Label(
+                row,
+                text=label,
+                image=self.app.icon('check', 14, self.app.colors['ready_ink']),
+                compound='left',
+                style='Free.TLabel',
+            ).pack(side='left', padx=(0, self.app.px(6)))
 
     def clicks(self, parts: list[str], lead: str = 'Clique em:') -> None:
         """The buttons to click on the other website, drawn like small buttons, word for word.
 
-        ``parts`` are button names (``on_site``) with '→' between steps and 'ou' between choices."""
+        ``parts`` are button names (``on_site``) with NEXT between steps and 'ou' between choices."""
         px = self.app.px
         row = ttk.Frame(self.body)
         row.pack(anchor='w', fill='x', pady=(0, px(4)), padx=(px(34), 0))
         ttk.Label(row, text=lead, style='Small.TLabel').pack(side='left', padx=(0, px(6)))
         for part in parts:
-            if part in ('→', 'ou'):
+            if part == NEXT:
+                arrow = self.app.icon('chevron_right', 16, self.app.colors['muted'])
+                ttk.Label(row, image=arrow).pack(side='left', padx=px(4))
+            elif part == 'ou':
                 ttk.Label(row, text=part, style='Small.TLabel').pack(side='left', padx=px(4))
             else:
                 ttk.Label(row, text=on_site(part), style='SiteButton.TLabel').pack(side='left')
@@ -273,8 +286,8 @@ class SetupWizard:
         """The big "Abrir site para pegar o código" button (the exact page, in the browser)."""
         ttk.Button(
             self.body,
-            text='Abrir site para pegar o código  ↗',
-            style='Primary.TButton',
+            text='Abrir site para pegar o código',
+            style='Out.Primary.TButton',
             command=lambda: self.browser(LINKS[key]),
         ).pack(anchor='w', pady=(self.app.px(2), self.app.px(10)))
 
@@ -298,8 +311,8 @@ class SetupWizard:
             self.clicks(['Ativar', 'ou', 'Enable'])
             self.step(3, 'Crie o seu código e copie (o botão de copiar fica ao lado dele).')
             self.link('Abrir a página de criar o código', 'credentials')
-            self.clicks(['Criar credenciais', '→', 'Chave de API'])
-            self.clicks(['Create credentials', '→', 'API key'], lead='Em inglês:')
+            self.clicks(['Criar credenciais', NEXT, 'Chave de API'])
+            self.clicks(['Create credentials', NEXT, 'API key'], lead='Em inglês:')
             self.text(
                 'Se o Google oferecer um teste gratuito com cartão de crédito, pode fechar: o código do '
                 'YouTube funciona sem isso.',

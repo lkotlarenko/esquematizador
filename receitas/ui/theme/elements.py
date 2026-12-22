@@ -16,6 +16,7 @@ from receitas.ui.state import AppBase
 # made scrolling about a third faster than 48 px (3.10 measurements; 2 px was very slow).
 BOX_MIDDLE = 200
 DRAWN_MIDDLE = 16  # the part actually drawn; widening it afterwards is an exact pixel copy
+CHEVRON = 16  # every arrow in the program is this size (at 100 %)
 _DRAWN: dict[tuple[object, ...], Image.Image] = {}  # the shapes already drawn, by shape and colours
 
 
@@ -35,32 +36,40 @@ class ElementsMixin(AppBase):
         outline: str | None = None,
         width: int = 1,
         middle: int | None = None,
+        lift: str | None = None,
     ) -> tuple[ImageTk.PhotoImage, int]:
         """A 9-slice rounded box image, with the parent colour baked into the corners.
 
         ttk *tiles* the middle of the image to fill the widget. A roomy middle keeps that
         to a few dozen copies per redraw (a 2 px middle made Windows redraws very slow).
+
+        ``lift`` is the colour of a soft edge under the box, part of the same picture (so a raised
+        card costs nothing more to paint than a flat one).
         """
         r = self.px(radius)
         middle = BOX_MIDDLE if middle is None else middle
         # Many styles share the same shape and colours: draw each one once per theme.
-        key = (fill, parent, r, outline, width, middle)
+        key = (fill, parent, r, outline, width, middle, lift)
         cached = self._box_cache.get(key)
         if cached is not None:
             return cached
+        depth = self.px(2) if lift else 0
+        border = r + 2 + depth
         img = _DRAWN.get(key)
         if img is None:
             # Drawn small (smoothing the corners is the costly part), then the flat middle is widened.
             drawn = min(middle, DRAWN_MIDDLE)
-            size = 2 * r + 4 + drawn
+            size = 2 * border + drawn
             img = assets.rounded(size, size, 0, parent)
-            img.alpha_composite(assets.rounded(size, size, r, fill, outline, width))
+            if lift:
+                img.alpha_composite(assets.rounded(size, size - depth, r, lift), (0, depth))
+            img.alpha_composite(assets.rounded(size, size - depth, r, fill, outline, width))
             if middle > drawn:
-                img = assets.widen_middle(img, r + 2, middle)
+                img = assets.widen_middle(img, border, middle)
             if len(_DRAWN) > 1200:
                 _DRAWN.clear()
             _DRAWN[key] = img  # kept across themes: switching back and forth draws nothing again
-        self._box_cache[key] = result = (self._image(img), r + 2)
+        self._box_cache[key] = result = (self._image(img), border)
         return result
 
     def _element(
@@ -72,6 +81,7 @@ class ElementsMixin(AppBase):
         sticky: str = 'nsew',
         kind: str | None = None,
         middle: int | None = None,
+        lift: str | None = None,
     ) -> str:
         """Create a uniquely named image element; ``states`` maps ttk state specs to (fill, outline)."""
         # ttk finds some parts by the last name segment (a progress bar's fill must end in 'pbar').
@@ -79,7 +89,7 @@ class ElementsMixin(AppBase):
         images: dict[str, ImageTk.PhotoImage] = {}
         border = 0
         for spec, (fill, outline) in states.items():
-            images[spec], border = self._box(fill, parent, radius, outline, middle=middle)
+            images[spec], border = self._box(fill, parent, radius, outline, middle=middle, lift=lift)
         default = images.pop('')
         state_args = [(spec, img) for spec, img in images.items()]
         # The slice border must not also become inner padding: styles set their own padding.
@@ -161,8 +171,9 @@ class ElementsMixin(AppBase):
         radius: float,
         outline: str | None = None,
         padding: float = 16,
+        lift: str | None = None,
     ) -> None:
-        element = self._element(style, {'': (fill, outline)}, radius, parent)
+        element = self._element(style, {'': (fill, outline)}, radius, parent, lift=lift)
         self.ttk_style.layout(style, [(element, {'sticky': 'nsew'})])
         self.ttk_style.configure(style, padding=self.px(padding), background=fill)
 
@@ -349,8 +360,106 @@ class ElementsMixin(AppBase):
             style, background=[('active', parent)], foreground=[('disabled', c['disabled_ink'])]
         )
 
+    def _pointing_style(self, prefix: str, base: str, icon: str) -> None:
+        """``prefix.base``: the ``base`` button with an arrow after its words.
+
+        The arrow belongs to the style (not to each button), so it always has the same size, line and
+        spacing, fades when the button is disabled and follows the theme by itself.
+        """
+        c, st = self.colors, self.ttk_style
+        style = f'{prefix}.{base}'
+        ink = str(st.lookup(base, 'foreground'))
+        x, y = (int(str(p)) for p in st.tk.splitlist(st.lookup(base, 'padding')))
+        gap, size = self.px(6), self.px(CHEVRON)
+        arrow = f'{style}.e{self._theme_generation}.pointer'
+        st.element_create(
+            arrow,
+            'image',
+            self.icon(icon, CHEVRON, c['muted'] if ink == c['ink'] else ink),
+            ('disabled', self.icon(icon, CHEVRON, c['disabled_ink'])),
+            ('active', self.icon(icon, CHEVRON, ink)),
+            sticky='',
+            padding=(0, 0, x, 0),
+            width=size + x,
+            height=size,
+        )
+        ((box, options),) = st.layout(base)
+        st.layout(
+            style,
+            [
+                (
+                    box,
+                    {**options, 'children': [(arrow, {'side': 'right', 'sticky': ''}), *options['children']]},
+                )
+            ],
+        )
+        sink = 1 if y > 1 else 0
+        st.configure(style, padding=(x, y, gap, y), width=0)  # the arrow stays beside the words
+        st.map(style, padding=[('pressed', (x, y + sink, gap, y - sink))])
+
+    def _spinbox_style(self, style: str, parent: str) -> None:
+        """A number box whose two arrows are the program's own, one above the other."""
+        c = self.colors
+        field = self._element(
+            style + '.Field',
+            {
+                '': (c['field'], c['border']),
+                'focus': (c['field'], c['accent']),
+                'disabled': (c['disabled_bg'], c['border']),
+            },
+            10,
+            parent,
+        )
+        size, cut = self.px(CHEVRON), self.px(3)
+        arrows = []
+        for name, icon in (('uparrow', 'chevron_up'), ('downarrow', 'chevron_down')):
+            pictures = [
+                self._image(assets.icon(icon, size, colour).crop((0, cut, size, size - cut)))
+                for colour in (c['muted'], c['disabled_ink'], c['accent'])
+            ]
+            element = f'{style}.e{self._theme_generation}.{name}'
+            self.ttk_style.element_create(
+                element,
+                'image',
+                pictures[0],
+                ('disabled', pictures[1]),
+                ('active', pictures[2]),
+                sticky='',
+                padding=(0, 0, self.px(10), 0),
+                width=size + self.px(10),
+                height=size - 2 * cut,
+            )
+            arrows.append((element, {'side': 'top' if name == 'uparrow' else 'bottom', 'sticky': 'e'}))
+        self.ttk_style.layout(
+            style,
+            [
+                (
+                    field,
+                    {
+                        'sticky': 'nswe',
+                        'children': [
+                            ('null', {'side': 'right', 'sticky': '', 'children': arrows}),
+                            (
+                                'Spinbox.padding',
+                                {'sticky': 'nswe', 'children': [('Spinbox.textarea', {'sticky': 'nswe'})]},
+                            ),
+                        ],
+                    },
+                )
+            ],
+        )
+        self.ttk_style.configure(
+            style,
+            padding=(self.px(12), self.px(8), self.px(4), self.px(8)),
+            foreground=c['ink'],
+            fieldbackground=c['field'],
+            insertcolor=c['ink'],
+            selectbackground=c['select'],
+            selectforeground=c['ink'],
+        )
+
     def _combobox_style(self, style: str, parent: str) -> None:
-        """A rounded selector with a soft chevron (no square arrow box)."""
+        """A rounded selector with the program's own arrow (no square arrow box)."""
         c = self.colors
         field = self._element(
             style + '.Field',
@@ -363,13 +472,14 @@ class ElementsMixin(AppBase):
             10,
             parent,
         )
-        size = self.px(18)
+        size = self.px(CHEVRON)
         arrow = f'{style}.e{self._theme_generation}.downarrow'
         self.ttk_style.element_create(
             arrow,
             'image',
-            self.icon('chevron_down', 18, c['accent']),
-            ('disabled', self.icon('chevron_down', 18, c['disabled_ink'])),
+            self.icon('chevron_down', CHEVRON, c['muted']),
+            ('disabled', self.icon('chevron_down', CHEVRON, c['disabled_ink'])),
+            ('active', self.icon('chevron_down', CHEVRON, c['accent'])),
             sticky='',
             padding=(0, 0, self.px(10), 0),
             width=size + self.px(10),
@@ -414,7 +524,10 @@ class ElementsMixin(AppBase):
         )
 
     def _scrollbar_styles(self, troughs: dict[str, str]) -> None:
-        """Pill-shaped thumbs; each style's trough takes the colour of what is behind it."""
+        """Pill-shaped thumbs; each style's trough takes the colour of what is behind it.
+
+        When everything already fits, the thumb is invisible (its place stays, so nothing moves).
+        """
         c = self.colors
         thick = self.px(8)
         r = thick // 2
@@ -429,12 +542,13 @@ class ElementsMixin(AppBase):
                     thumb = made[trough] = f'{axis}{len(made)}.Scrollbar.e{self._theme_generation}.thumb'
                     images = [
                         self._image(assets.long_pill(w, h, colour, trough, BOX_MIDDLE))
-                        for colour in (c['border'], c['muted'], c['accent'])
+                        for colour in (c['border'], c['muted'], c['accent'], trough)
                     ]
                     self.ttk_style.element_create(
                         thumb,
                         'image',
                         images[0],
+                        ('disabled', images[3]),
                         ('pressed', images[2]),
                         ('active', images[1]),
                         border=(0, r, 0, r) if vertical else (r, 0, r, 0),

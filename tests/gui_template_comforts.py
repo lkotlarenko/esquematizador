@@ -38,10 +38,10 @@ def main():
         e.section_text.edit_modified(True)
         e.text_changed()
         assert e.save_text.get() == 'Salvando…', e.save_text.get()
-        assert str(e.save_badge.cget('style')) == 'Queued.TFrame'
+        assert str(e.save_badge.cget('style')) == 'Window.Queued.TFrame'
         settle(root, 0.9)
         assert e.save_text.get() == 'Alterações salvas ✓', e.save_text.get()
-        assert str(e.save_badge.cget('style')) == 'Ready.TFrame'
+        assert str(e.save_badge.cget('style')) == 'Window.Ready.TFrame'
         saved = e.library.get(e.name)
         assert saved['sections'][0]['text'].endswith(' mais')
 

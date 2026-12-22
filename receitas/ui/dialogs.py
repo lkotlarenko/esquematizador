@@ -8,19 +8,18 @@ from functools import partial
 from tkinter import ttk
 from typing import Any
 
-from PIL import Image, ImageTk
-
 from receitas.documents.formatting import recipe_title
 from receitas.domain.text import plural, word
 from receitas.storage.files import atomic_json
 from receitas.storage.recovery import diagnostic
 from receitas.storage.search import search_days
 from receitas.texts import AI_NOTICE
-from receitas.ui import assets, present, window_size
+from receitas.ui import present, window_size
 from receitas.ui.background import run_in_background
 from receitas.ui.credit import CreditLine
 from receitas.ui.guide import GUIDE, Topic
 from receitas.ui.redraw import batched
+from receitas.ui.rowlist import RowList
 from receitas.ui.state import AppBase, Row, window
 from receitas.ui.theme import safe_grab
 from receitas.ui.wizard import SetupWizard
@@ -94,15 +93,6 @@ class Extras(AppBase):
             return
         SetupWizard(window(self), first=first, start=start)
 
-    def _forward_icon(self) -> Any:
-        key = ('forward', self.px(18), self.colors['ink'])
-        if key not in self._icon_cache:
-            img = assets.icon('back', self.px(18), self.colors['ink']).transpose(
-                Image.Transpose.FLIP_LEFT_RIGHT
-            )
-            self._icon_cache[key] = ImageTk.PhotoImage(img, master=self.root)
-        return self._icon_cache[key]
-
     def calendar_window(self) -> None:
         if self.busy:
             return
@@ -142,12 +132,13 @@ class Extras(AppBase):
                 render()
 
         ink = self.colors['ink']
-        ttk.Button(
-            header, image=self.button_icon('back', 18, ink), style='Icon.TButton', command=lambda: move(-1)
-        ).pack(side='left')
-        ttk.Button(header, image=self._forward_icon(), style='Icon.TButton', command=lambda: move(1)).pack(
-            side='right'
-        )
+        for icon, offset in (('chevron_left', -1), ('chevron_right', 1)):
+            ttk.Button(
+                header,
+                image=self.button_icon(icon, 16, ink),
+                style='Icon.TButton',
+                command=partial(move, offset),
+            ).pack(side='left' if offset < 0 else 'right')
         label = ttk.Label(header, style='Section.TLabel', anchor='center')
         label.pack(side='left', expand=True, fill='x')
 
@@ -361,24 +352,11 @@ class Extras(AppBase):
         bottom = ttk.Frame(frame)
         bottom.pack(side='bottom', fill='x', pady=(px(16), 0))
         # The topics: always in view, one click away (the arrow keys move through them too).
-        side = self.card(frame, 'Field.TFrame', padding=4)
-        side.pack(side='left', fill='y', padx=(0, px(16)))
-        topics = tk.Listbox(
-            side,
-            activestyle='none',
-            font=self.bodyfont,
-            bg=c['field'],
-            fg=c['ink'],
-            selectbackground=c['select'],
-            selectforeground=c['ink'],
-            highlightthickness=0,
-            borderwidth=0,
-            exportselection=False,
-            width=max(len(t.title) for t in GUIDE) + 1,
-        )
-        for t in GUIDE:
-            topics.insert('end', ' ' + t.title)
-        topics.pack(fill='y', expand=True)
+        topics = RowList(frame, window(self), rows=8, row=30, parent_style='TFrame')
+        topics.set_items([t.title for t in GUIDE])
+        topics.canvas.configure(width=max(self.bodyfont.measure(t.title) for t in GUIDE) + px(26))
+        topics.pack(side='left', fill='y', padx=(0, px(16)))
+        self.guide_topics = topics
         page = ttk.Frame(frame)
         page.pack(side='left', fill='both', expand=True)
         ttk.Label(page, textvariable=progress, style='Small.TLabel').pack(anchor='w')
@@ -440,7 +418,7 @@ class Extras(AppBase):
         w.bind('<Right>', lambda e: move(1))
         w.bind('<Left>', lambda e: move(-1))
         present.present(window(self), w)
-        w.focus_set()
+        topics.canvas.focus_set()
 
     def about(self) -> None:
         """A calm credits window: what the app is, its version, and who made it."""

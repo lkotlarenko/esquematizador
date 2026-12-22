@@ -42,12 +42,15 @@ class EditorActions(EditorBase):
         if not self.flush():
             return
         if path is None:
-            path = filedialog.asksaveasfilename(
-                parent=self.window,
-                title='Salvar o modelo para enviar',
-                initialfile=safe_filename(self.name) + '.json',
-                defaultextension='.json',
-                filetypes=[('Modelo do Esquematizador', '*.json')],
+            path = (
+                filedialog.asksaveasfilename(
+                    parent=self.window,
+                    title='Salvar o modelo para enviar',
+                    initialfile=safe_filename(self.name) + '.json',
+                    defaultextension='.json',
+                    filetypes=[('Modelo do Esquematizador', '*.json')],
+                )
+                or None
             )
             self.grab()
         if not path:
@@ -67,10 +70,13 @@ class EditorActions(EditorBase):
         if not self.flush():
             return
         if path is None:
-            path = filedialog.askopenfilename(
-                parent=self.window,
-                title='Abrir um modelo recebido',
-                filetypes=[('Modelo do Esquematizador', '*.json')],
+            path = (
+                filedialog.askopenfilename(
+                    parent=self.window,
+                    title='Abrir um modelo recebido',
+                    filetypes=[('Modelo do Esquematizador', '*.json')],
+                )
+                or None
             )
             self.grab()
         if not path:

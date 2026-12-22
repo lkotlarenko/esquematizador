@@ -1,9 +1,10 @@
-"""The "⋯ Mais opções" panel: every less-used action, grouped, readable and easy to click.
+"""The app's own menu panel ("⋯ Mais opções", and the menus of Modelos de documento).
 
 It replaces the long native menu (one narrow column of about thirty low-contrast lines) with a
 panel of a few columns: a small heading per group, generous rows, the app's own colours (dark ink
 on the card colour, a clear highlight under the pointer, a muted but readable colour when an action
-isn't available right now), in light, dark, high-contrast and special-week colours alike.
+isn't available right now), in light, dark, high-contrast and special-week colours alike. The arrow
+keys move through it and Enter chooses, like in any menu.
 
 It offers the small part of ``tk.Menu`` the window uses (``add_command``, ``add_separator``,
 ``entryconfigure``, ``entrycget``, ``invoke``, ``index``, ``configure``/``cget`` for colours), so the
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from receitas.ui import present
@@ -61,9 +63,11 @@ class _Entry:
 class MenuPanel:
     """A popover panel with grouped actions (see the module docstring)."""
 
-    def __init__(self, app: App, anchor: tk.Misc) -> None:
+    def __init__(self, app: App, anchor: tk.Misc, align: str = 'right') -> None:
         self.app = app
         self.anchor = anchor
+        self.align = align  # which edge of the button the panel lines up with
+        self.owner = anchor.winfo_toplevel()  # the window it belongs to (a dialog's menu is the dialog's)
         self.entries: list[_Entry] = []
         self.columns: list[list[int]] = [[]]
         self.window: tk.Toplevel | None = None
@@ -157,7 +161,7 @@ class MenuPanel:
         """Show the panel under the ⋯ button, inside the screen."""
         self.close()
         app, px, c = self.app, self.app.px, self.colors()
-        w = self.window = tk.Toplevel(app.root)
+        w = self.window = tk.Toplevel(self.owner)
         present.prepare(app, w)  # out of sight until it is in its place
         w.overrideredirect(True)
         w.configure(bg=c['border'])
@@ -176,14 +180,20 @@ class MenuPanel:
                 self._build_row(column, i)
         w.bind('<Escape>', lambda e: self.close())
         w.bind('<FocusOut>', lambda e: self._maybe_close(), add='+')
+        for key, across, down in (('Up', 0, -1), ('Down', 0, 1), ('Left', -1, 0), ('Right', 1, 0)):
+            w.bind(f'<{key}>', partial(self._move, across, down))
+        for key in ('Return', 'KP_Enter', 'space'):
+            w.bind(f'<{key}>', self._choose)
         if not self.watching:
-            # A click anywhere in the main window closes the panel (bound once, for good).
-            self.app.root.bind('<Button-1>', self._click_outside, add='+')
+            # A click anywhere in its window closes the panel (bound once, for good).
+            self.owner.bind('<Button-1>', self._click_outside, add='+')
             # Escape works even where the panel never gets the keyboard (macOS, some Linux desktops).
-            self.app.root.bind('<Escape>', self._escape, add='+')
+            self.owner.bind('<Escape>', self._escape, add='+')
             self.watching = True
         w.update_idletasks()
-        x = self.anchor.winfo_rootx() + self.anchor.winfo_width() - w.winfo_reqwidth()
+        x = self.anchor.winfo_rootx()
+        if self.align == 'right':
+            x += self.anchor.winfo_width() - w.winfo_reqwidth()
         y = self.anchor.winfo_rooty() + self.anchor.winfo_height() + px(4)
         x = max(0, min(x, w.winfo_screenwidth() - w.winfo_reqwidth() - 8))
         y = max(0, min(y, w.winfo_screenheight() - w.winfo_reqheight() - 48))
@@ -223,6 +233,44 @@ class MenuPanel:
             label.bind('<ButtonRelease-1>', lambda e: self.invoke(index))
         entry.widget = label
         self._paint(index)
+
+    def _choices(self, column: int) -> list[int]:
+        """The actions of a column that can be chosen now."""
+        return [
+            i
+            for i in self.columns[column]
+            if not self.entries[i].heading and self.entries[i].state != 'disabled'
+        ]
+
+    def _move(self, across: int, down: int, _event: Any = None) -> str:
+        """The arrow keys: the next action up or down (going around), or the same height in the next column."""
+        columns = [c for c in range(len(self.columns)) if self._choices(c)]
+        if not columns:
+            return 'break'
+        here = next((c for c in columns if self.hover in self._choices(c)), None)
+        if here is None:
+            self._hover(self._choices(columns[0])[0 if down >= 0 else -1])
+            return 'break'
+        choices = self._choices(here)
+        if down:
+            self._hover(choices[(choices.index(self.hover or 0) + down) % len(choices)])
+            return 'break'
+        target = self._choices(columns[(columns.index(here) + across) % len(columns)])
+        widget = self.entries[self.hover or 0].widget
+        if widget is not None:
+            y = widget.winfo_rooty()
+
+            def distance(i: int) -> int:
+                other = self.entries[i].widget
+                return abs(other.winfo_rooty() - y) if other is not None else 1 << 30
+
+            self._hover(min(target, key=distance))
+        return 'break'
+
+    def _choose(self, _event: Any = None) -> str:
+        if self.hover is not None:
+            self.invoke(self.hover)
+        return 'break'
 
     def _hover(self, index: int | None) -> None:
         previous, self.hover = self.hover, index
@@ -269,7 +317,7 @@ class MenuPanel:
         def later() -> None:
             if not self.is_open():
                 return
-            if self.app.root.focus_displayof() is None:
+            if self.owner.winfo_exists() and self.owner.focus_displayof() is None:
                 self.close()
 
         self.app.root.after(120, later)

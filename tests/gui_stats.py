@@ -181,7 +181,7 @@ def main():
         assert f'Versão {__version__}' in texts and AI_NOTICE in texts, texts
         assert any('licença MIT' in t for t in texts)
         with patch('webbrowser.open', return_value=True) as browser:
-            button(a.settings_dialog, 'Ver o código e a licença  ↗').invoke()
+            button(a.settings_dialog, 'Ver o código e a licença').invoke()
         assert browser.call_args[0][0].startswith('https://github.com/')
         a.settings_dialog.destroy()
         a.shutdown()

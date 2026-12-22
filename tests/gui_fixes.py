@@ -214,10 +214,10 @@ def welcome_codes(root, a):
     pump(root)
     assert w.index == 2
     labels = [x.cget('text') for x in descendants(w.body) if x.winfo_class() == 'TLabel']
-    assert '✓ 100% gratuito' in labels and '✓ Sem cartão de crédito' in labels, labels
+    assert '100% gratuito' in labels and 'Sem cartão de crédito' in labels, labels
     assert 'Create credentials' in labels and 'Chave de API' in labels, 'the exact names on Google'
     texts = buttons(w.body)
-    assert 'Abrir site para pegar o código  ↗' in texts and 'Colar' in texts, list(texts)
+    assert 'Abrir site para pegar o código' in texts and 'Colar' in texts, list(texts)
     box = w.boxes['YOUTUBE_API_KEY']
     with patch('receitas.ui.access_code.probe_key', return_value=(True, access_code.OK)):
         root.clipboard_clear()
@@ -265,12 +265,10 @@ def tips_and_guide(root, a):
     tip.more()
     pump(root)
     assert a.guide_dialog.winfo_exists()
-    listbox = next(x for x in descendants(a.guide_dialog) if x.winfo_class() == 'Listbox')
+    listbox = a.guide_topics
     assert listbox.size() == len(GUIDE)
     assert listbox.curselection() == (topic('Entenda as etiquetas'),)
-    listbox.selection_clear(0, 'end')
-    listbox.selection_set(topic('Google Drive'))
-    listbox.event_generate('<<ListboxSelect>>')
+    listbox._click(topic('Google Drive'))
     pump(root)
     title = next(x for x in descendants(a.guide_dialog) if x.winfo_class() == 'TLabel' and
                  str(x.cget('style')) == 'Title.TLabel')  # fmt: skip

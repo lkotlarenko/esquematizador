@@ -112,7 +112,7 @@ class AccessCodeBox:
         self.shown = tk.BooleanVar(self.frame, value=False)
         ttk.Checkbutton(
             row,
-            text='Mostrar',
+            text='  Mostrar',
             variable=self.shown,
             style='CardSwitch.TCheckbutton',
             command=lambda: self.entry.configure(show='' if self.shown.get() else '•'),
@@ -303,7 +303,7 @@ class FixAccessCode:
         self.var = tk.StringVar(w, value=app.local_keys.get(kind) or app.keys.get(kind) or '')
         self.box = AccessCodeBox(app, outer, kind, self.var, wrap=px(430))
         self.box.frame.pack(fill='x')
-        ttk.Button(outer, text='Ver passo a passo  →', style='Link.TButton', command=self.walkthrough).pack(
+        ttk.Button(outer, text='Ver passo a passo', style='Next.Link.TButton', command=self.walkthrough).pack(
             anchor='w', pady=(px(10), 0)
         )
         self.save_button = ttk.Button(buttons, text='Salvar', style='Primary.TButton', command=self.save)

@@ -102,7 +102,7 @@ def form_helpers(app: Any, w: Any, wrap: Any, vals: Any) -> Any:
             shown = tk.BooleanVar(value=False)
             ttk.Checkbutton(
                 row,
-                text='Mostrar',
+                text='  Mostrar',
                 variable=shown,
                 style='CardSwitch.TCheckbutton',
                 command=lambda: entry.configure(show='' if shown.get() else '•'),

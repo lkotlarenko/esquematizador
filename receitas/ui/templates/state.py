@@ -68,7 +68,7 @@ class EditorState(EditorBase):
             state='disabled' if in_use else 'normal',
         )
         state = 'disabled' if self.readonly else 'normal'
-        for index in (0, 1):  # Renomear, Excluir
+        for index in self.own_actions:
             self.more_menu.entryconfigure(index, state=state)
 
     def open_template(self, name: str) -> None:
@@ -145,10 +145,8 @@ class EditorState(EditorBase):
             else:
                 self.readonly_note.pack_forget()
             t.configure(state='disabled' if ro else 'normal')
-            if ro:
-                t.configure(bg=self.app.colors['surface_alt'])
-            else:
-                self.app.apply_text_style(t)
+            t.readonly = ro
+            self.app.apply_text_style(t)  # the whole box looks read-only, not just its middle
             self.fill_look()
             for b in self.chips:
                 set_state(b, 'disabled' if ro else 'normal')
@@ -377,7 +375,7 @@ class EditorState(EditorBase):
             'saved': ('Ready', 'Alterações salvas ✓'),
             'failed': ('Attention', 'Ainda não foi salvo'),
         }[state]
-        badge.configure(style=f'{tone}.TFrame')
+        badge.configure(style=f'Window.{tone}.TFrame')
         self.save_label.configure(style=f'{tone}.TLabel')
         self.save_text.set(text)
 

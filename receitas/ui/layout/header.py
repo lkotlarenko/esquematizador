@@ -132,13 +132,13 @@ class HeaderMixin(AppBase):
         self.daylabel = ttk.Button(
             dates,
             textvariable=self.dayvar,
-            style='Ghost.TButton',
+            style='Down.Day.TButton',
             compound='left',
             command=self.calendar_window,
         )
         self.daylabel.pack(side='left')
         self.todaybtn = ttk.Button(dates, text='Voltar para hoje', style='Link.TButton', command=self.today)
-        self.more = ttk.Button(h, text='Mais opções', style='Ghost.TButton', compound='left')
+        self.more = ttk.Button(h, text='Mais opções', style='Down.Ghost.TButton', compound='left')
         self.more.pack(side='right')
         self.menu = MenuPanel(window(self), self.more)
         self.more.configure(command=self.menu.toggle)
@@ -186,10 +186,8 @@ class HeaderMixin(AppBase):
         if fits == shown:
             return
         for b in buttons:
-            if fits:
-                b.configure(compound='left')
-            else:
-                b.configure(compound='image')
+            b.configure(compound='left' if fits else 'image')
+        self.more.configure(style='Down.Ghost.TButton' if fits else 'Ghost.TButton')
 
     def show_season(self) -> None:
         """Show the special week's band (or hide it), following the real date."""

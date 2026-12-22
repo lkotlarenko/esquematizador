@@ -82,6 +82,7 @@ class StylesMixin(AppBase):
             selectbackground=c['select'],
             selectforeground=c['ink'],
             focuscolor=c['accent'],
+            space=self.px(6),  # between a button's icon and its words, at every text size
         )
         self._text_styles()
         self._card_styles()
@@ -135,13 +136,26 @@ class StylesMixin(AppBase):
                 foreground=opts.get('foreground', c['ink']),
                 font=opts.get('font', self.bodyfont),
             )
-        self._frame_style('Card.TFrame', surface, bg, 16, c['border'], padding=16)
-        self._frame_style('CardSelected.TFrame', surface, bg, 16, c['accent'], padding=16)
+        # Cards rest on the window with a soft edge under them (none in high contrast: only clear lines).
+        edge = hover_edge = None
+        if not self.settings.get('high_contrast', False):
+            shade = '#000000' if self.dark_mode else c['ink']
+            edge, hover_edge = (
+                mix_colour(bg, shade, amount) for amount in ((0.32, 0.5) if self.dark_mode else (0.06, 0.12))
+            )
+        self._frame_style('Card.TFrame', surface, bg, 16, c['border'], padding=16, lift=edge)
+        self._frame_style('CardSelected.TFrame', surface, bg, 16, c['accent'], padding=16, lift=hover_edge)
         # Pointer over a card: the border warms toward the accent (one style swap, nothing redrawn per frame).
         self._frame_style(
-            'CardHover.TFrame', surface, bg, 16, mix_colour(c['border'], c['accent'], 0.45), padding=16
+            'CardHover.TFrame',
+            surface,
+            bg,
+            16,
+            mix_colour(c['border'], c['accent'], 0.45),
+            padding=16,
+            lift=hover_edge,
         )
-        self._frame_style('Hero.TFrame', surface, bg, 20, c['border'], padding=24)
+        self._frame_style('Hero.TFrame', surface, bg, 20, c['border'], padding=24, lift=edge)
         self._frame_style('Field.TFrame', c['field'], surface, 10, c['border'], padding=6)
         self._frame_style('FieldFocus.TFrame', c['field'], surface, 10, c['accent'], padding=6)
         self._frame_style('ReadonlyField.TFrame', c['surface_alt'], surface, 10, padding=6)
@@ -151,7 +165,14 @@ class StylesMixin(AppBase):
             'InsetSmall.TLabel', background=c['surface_alt'], foreground=c['muted'], font=self.smallfont
         )
         st.configure('InsetRow.TFrame', background=c['surface_alt'])  # a plain row inside an inset box
-        st.configure('Card.TNotebook', background=surface, borderwidth=0)
+        st.configure(  # no box around the page: the card is the box
+            'Card.TNotebook',
+            background=surface,
+            borderwidth=0,
+            bordercolor=surface,
+            lightcolor=surface,
+            darkcolor=surface,
+        )
         tab = self._element(
             'Card.TNotebook.Tab',
             {
@@ -190,6 +211,7 @@ class StylesMixin(AppBase):
             foreground=[('selected', c['ink'])],
             font=[('selected', self.smallboldfont)],
             expand=[('selected', (0, 0, 0, 0))],
+            padding=[('selected', (self.px(16), self.px(7)))],  # the chosen tab keeps its size
         )
         st.configure('Card.TNotebook', tabmargins=(0, 0, 0, self.px(6)), tabposition='nw')
 
@@ -201,6 +223,7 @@ class StylesMixin(AppBase):
         for kind in ('ready', 'look', 'attention', 'queued'):
             tint, ink = c[f'{kind}_bg'], c[f'{kind}_ink']
             self._frame_style(f'{kind.title()}.TFrame', tint, surface, 12, padding=12)
+            self._frame_style(f'Window.{kind.title()}.TFrame', tint, c['bg'], 12, padding=12)
             st.configure(f'{kind.title()}.TLabel', background=tint, foreground=ink, font=self.bodyfont)
             st.configure(
                 f'{kind.title()}Strong.TLabel', background=tint, foreground=ink, font=self.smallboldfont
@@ -289,6 +312,8 @@ class StylesMixin(AppBase):
             self._button_style(
                 f'{prefix}Ghost.TButton', parent, parent, c['ink'], c['hover'], c['pressed'], padding=(12, 8)
             )
+            # As wide as its words: with nothing drawn around it, extra room looks like a wrong margin.
+            st.configure(f'{prefix}Ghost.TButton', width=0)
             self._button_style(
                 f'{prefix}Icon.TButton',
                 parent,
@@ -346,11 +371,23 @@ class StylesMixin(AppBase):
             padding=(26, 13),
         )
         st.configure('Hero.TButton', font=self.headingfont)
+        # The day under the title: close to the title's own left edge, not a button's width away.
+        self._button_style(
+            'Day.TButton', bg, bg, c['ink'], c['hover'], c['pressed'], radius=9, padding=(6, 4)
+        )
+        # Buttons with an arrow: "Down" opens something right below, "Next" goes to another place in
+        # the program, "Out" opens the browser.
+        for base in ('Ghost.TButton', 'Day.TButton', 'CardChip.TButton'):
+            self._pointing_style('Down', base, 'chevron_down')
+        for base in ('Link.TButton', 'CardLink.TButton'):
+            self._pointing_style('Next', base, 'chevron_right')
+        for base in ('Link.TButton', 'CardLink.TButton', 'Primary.TButton'):
+            self._pointing_style('Out', base, 'external')
         self._progress_style('Horizontal.TProgressbar', bg)
         self._progress_style('Card.Horizontal.TProgressbar', surface)
 
     def _control_styles(self) -> None:
-        """Selectors, option buttons, check boxes, the ⋯ menu button, scrollbars."""
+        """Selectors, number boxes, option buttons, check boxes, scrollbars."""
         c, st = self.colors, self.ttk_style
         bg, surface = c['bg'], c['surface']
         # Remaining classic widgets, recoloured.
@@ -368,6 +405,7 @@ class StylesMixin(AppBase):
             foreground=[('selected', c['ink'])],
         )
         self._combobox_style('TCombobox', surface)
+        self._combobox_style('Window.TCombobox', bg)  # straight on the window, not on a card
         for kind, parent in (
             ('TRadiobutton', bg),
             ('Card.TRadiobutton', surface),
@@ -375,32 +413,7 @@ class StylesMixin(AppBase):
             ('Card.TCheckbutton', surface),
         ):
             self._choice_style(kind, parent, radio=kind.endswith('TRadiobutton'))
-        st.configure(
-            'TMenubutton',
-            padding=(self.px(10), self.px(8)),
-            background=bg,
-            borderwidth=0,
-            arrowcolor=c['accent'],
-        )
-        st.map('TMenubutton', background=[('active', c['hover']), ('disabled', bg)])
-        # The "⋯" already says "more": no extra dropdown arrow next to it.
-        st.layout(
-            'TMenubutton',
-            [
-                (
-                    'Menubutton.border',
-                    {
-                        'sticky': 'nswe',
-                        'children': [
-                            (
-                                'Menubutton.padding',
-                                {'sticky': 'nswe', 'children': [('Menubutton.label', {'sticky': ''})]},
-                            )
-                        ],
-                    },
-                )
-            ],
-        )
+        self._spinbox_style('TSpinbox', bg)
         st.configure('TSeparator', background=c['border'])
         self._scrollbar_styles(
             {'': bg, 'Surface.': surface, 'Field.': c['field'], 'Inset.': c['surface_alt']}

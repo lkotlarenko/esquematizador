@@ -73,6 +73,7 @@ class ColorSwatches:
         self.columns = 0
         self.grid.bind('<Configure>', lambda e: self.lay(e.width), add='+')
         self.lay(px(300))
+        self.set('')  # drawn from the start: "Automática" is a colour to show too
 
     # --- the squares ----------------------------------------------------------------------
     def _square(self, value: str) -> tk.Canvas:
@@ -141,7 +142,7 @@ class ColorSwatches:
             )
         if chosen or focused:
             box.create_rectangle(1, 1, s - 1, s - 1, outline=c['accent'], width=2 if chosen else 1)
-        if chosen:
+        if chosen and value:  # the ring is enough around the "A"
             mark = '#ffffff' if value and contrast_on_white(value) >= 3 else PAGE_INK
             k = s / 26
             points = [9 * k, 13.5 * k, 12 * k, 16.5 * k, 17.5 * k, 9.5 * k]

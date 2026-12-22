@@ -24,7 +24,9 @@ def ask_print(app: App, names: list[str], default: str | None) -> tuple[str | No
     ttk.Label(outer, text='Imprimir a receita', style='Section.TLabel').pack(anchor='w')
     ttk.Label(outer, text='Impressora', style='TLabel').pack(anchor='w', pady=(px(12), px(4)))
     printer = tk.StringVar(master=w, value=default or (names[0] if names else ''))
-    picker = ttk.Combobox(outer, textvariable=printer, values=names, state='readonly', width=36)
+    picker = ttk.Combobox(
+        outer, textvariable=printer, values=names, state='readonly', width=36, style='Window.TCombobox'
+    )
     picker.pack(fill='x')
     ttk.Label(outer, text='Quantas cópias', style='TLabel').pack(anchor='w', pady=(px(12), px(4)))
     copies = tk.StringVar(master=w, value='1')

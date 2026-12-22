@@ -23,6 +23,7 @@ class TextBox(tk.Text):
     """A text area that knows its rounded field (``container``) and whether it is read-only."""
 
     container: ttk.Frame
+    bar: ttk.Scrollbar | None = None
     readonly: bool = False
 
 
@@ -201,6 +202,9 @@ class WidgetsMixin(AppBase):
         container = getattr(t, 'container', None)
         if container is not None:
             container.configure(style='ReadonlyField.TFrame' if readonly else 'Field.TFrame')
+        bar = getattr(t, 'bar', None)
+        if bar is not None:  # its track takes the box's own colour
+            bar.configure(style=f'{"Inset" if readonly else "Field"}.Vertical.TScrollbar')
         t.tag_configure('evidence', background=c['highlight'], foreground=c['ink'])
         t.tag_configure('placeholder', foreground=c['muted'])
 
@@ -225,7 +229,7 @@ class WidgetsMixin(AppBase):
         t.container = container
         t.readonly = readonly
         if scroll:
-            sb = ttk.Scrollbar(container, command=t.yview, style='Field.Vertical.TScrollbar')
+            sb = t.bar = ttk.Scrollbar(container, command=t.yview)
             sb.pack(side='right', fill='y')
             t.configure(yscrollcommand=sb.set)
         t.pack(side='left', fill='both', expand=True)

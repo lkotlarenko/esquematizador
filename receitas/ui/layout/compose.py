@@ -126,6 +126,6 @@ class ComposeMixin(AppBase):
         except tk.TclError:
             return
         if empty and self.root.focus_get() is not self.input:
-            self.placeholder.place(x=self.px(12), y=self.px(8))
+            self.placeholder.place(x=self.px(6), y=self.px(4))  # exactly where the typing starts
         else:
             self.placeholder.place_forget()

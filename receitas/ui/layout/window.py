@@ -103,7 +103,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
     def apply_icons(self) -> None:
         c = self.colors
         ink, muted = c['ink'], c['muted']
-        self.daylabel.configure(image=self.icon('calendar', 16, muted))
+        self.daylabel.configure(image=self.button_icon('calendar', 16, muted))
         self.settings_btn.configure(image=self.button_icon('gear', 18, ink))
         self.helpbtn.configure(image=self.button_icon('help', 18, ink))
         self.more.configure(image=self.button_icon('more', 20, ink))
@@ -114,7 +114,7 @@ class LayoutMixin(HeaderMixin, ComposeMixin, StatusMixin, ContentMixin):
         self.clearbtn.configure(image=self.button_icon('trash', 16, muted))
         self.closepanel.configure(image=self.button_icon('close', 16, muted))
         self.summary_close.configure(image=self.button_icon('close', 16, muted))
-        self.backbtn.configure(image=self.button_icon('back', 16, ink))
+        self.backbtn.configure(image=self.button_icon('chevron_left', 16, ink))
         self.videobtn.configure(image=self.button_icon('play', 18, ink))
         self.docbtn.configure(image=self.button_icon('doc', 18, ink))
         self.printbtn.configure(image=self.button_icon('printer', 18, ink))

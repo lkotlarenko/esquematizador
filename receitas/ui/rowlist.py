@@ -21,9 +21,9 @@ if TYPE_CHECKING:
 
 
 class _Row(tk.Frame):
-    """One line of the list: the drag grip and the name."""
+    """One line of the list: the drag grip (when the rows can be dragged) and the name."""
 
-    grip: tk.Label
+    grip: tk.Label | None
     label: tk.Label
     painted: tuple[str, str, str] | None = None
 
@@ -37,11 +37,18 @@ class RowList(ttk.Frame):
     _see_index: int = 0
 
     def __init__(
-        self, parent: tk.Misc, app: App, rows: int = 7, on_drag: Callable[..., Any] | None = None
+        self,
+        parent: tk.Misc,
+        app: App,
+        rows: int = 7,
+        on_drag: Callable[..., Any] | None = None,
+        row: int = ROW,
+        parent_style: str = 'Surface.TFrame',
     ) -> None:
-        super().__init__(parent, style='Surface.TFrame')
+        super().__init__(parent, style=parent_style)
         self.app = app
         self.on_drag = on_drag
+        self.row = app.px(row)  # the height of a row
         self.items: list[str] = []
         self.rows: list[_Row] = []
         self.selected: int | None = None
@@ -52,7 +59,7 @@ class RowList(ttk.Frame):
             self.box,
             highlightthickness=0,
             borderwidth=0,
-            height=app.px(self.ROW) * rows,
+            height=self.row * rows,
             bg=app.colors['field'],
             takefocus=1,
         )
@@ -67,7 +74,7 @@ class RowList(ttk.Frame):
         self.inner.bind('<Configure>', lambda e: self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>', lambda e: self.canvas.itemconfigure(self.item, width=e.width))
         self.canvas.bind('<Configure>', self._fit, add='+')
-        scrolling.register(self.canvas, app.px(self.ROW))
+        scrolling.register(self.canvas, self.row)
         self.canvas.bind('<Up>', lambda e: self._key(-1))
         self.canvas.bind('<Down>', lambda e: self._key(1))
 
@@ -136,7 +143,7 @@ class RowList(ttk.Frame):
         if not self.items:
             return -1
         top = self.canvas.canvasy(0)
-        index = int((top + y) // self.app.px(self.ROW))
+        index = int((top + y) // self.row)
         return max(0, min(len(self.items) - 1, index))
 
     def _see_when_ready(self) -> None:
@@ -155,7 +162,7 @@ class RowList(ttk.Frame):
                 self._see_later = self.canvas.after_idle(self._see_when_ready)
             self._see_index = index
             return
-        row = self.app.px(self.ROW)
+        row = self.row
         total = max(row * len(self.items), 1)
         view_top = self.canvas.canvasy(0)
         view_height = self.canvas.winfo_height()
@@ -177,14 +184,16 @@ class RowList(ttk.Frame):
             self.rows.pop().destroy()
         while len(self.rows) < len(self.items):
             i = len(self.rows)
-            row = _Row(self.inner, height=px(self.ROW), bg=c['field'], cursor='hand2')
+            row = _Row(self.inner, height=self.row, bg=c['field'], cursor='hand2')
             row.pack_propagate(False)
             row.pack(fill='x')
-            grip = tk.Label(row, text='⋮⋮', font=self.app.smallfont, width=2, anchor='center')
-            grip.pack(side='left', padx=(px(6), px(4)))
+            grip = None
+            if self.on_drag is not None:  # the dots promise the row can be dragged
+                grip = tk.Label(row, image=self.app.icon('grip', 16, c['muted']))
+                grip.pack(side='left', padx=(px(6), px(4)))
             label = tk.Label(row, anchor='w', font=self.app.bodyfont, justify='left')
-            label.pack(side='left', fill='x', expand=True, padx=(0, px(8)))
-            for widget in (row, grip, label):
+            label.pack(side='left', fill='x', expand=True, padx=(0 if grip else px(10), px(8)))
+            for widget in filter(None, (row, grip, label)):
                 widget.bind('<Button-1>', partial(self._row_event, self._click, i), add='+')
                 widget.bind('<B1-Motion>', self._motion, add='+')
                 widget.bind('<Enter>', partial(self._row_event, self._hover, i), add='+')
@@ -197,7 +206,7 @@ class RowList(ttk.Frame):
 
     def _fit(self, _event: tk.Event | None = None) -> None:
         """Long names end in "…" instead of being cut in the middle of a word."""
-        room = self.canvas.winfo_width() - self.app.px(48)
+        room = self.canvas.winfo_width() - self.app.px(48 if self.on_drag else 22)
         for row, text in zip(self.rows, self.items, strict=True):
             shown = fit_text(text, self.app.bodyfont, room) if room > 40 else text
             if row.label.cget('text') != shown:
@@ -218,7 +227,8 @@ class RowList(ttk.Frame):
             row.painted = colours
             row.configure(bg=bg)
             row.label.configure(bg=bg, fg=fg)
-            row.grip.configure(bg=bg, fg=c['muted'])
+            if row.grip is not None:
+                row.grip.configure(bg=bg, image=self.app.icon('grip', 16, c['muted']))
 
     def restyle(self) -> None:
         """Take the colours of the current theme."""

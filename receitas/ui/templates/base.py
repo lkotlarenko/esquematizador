@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from receitas.documents.variables import VariableLibrary
     from receitas.ui.app import App
     from receitas.ui.doc_preview import DocPreview
+    from receitas.ui.theme.widgets import TextBox
 
 Template = dict[str, Any]
 
@@ -55,7 +56,7 @@ class EditorFields:
     window: tk.Toplevel
     status: tk.StringVar
     preview: DocPreview
-    section_text: tk.Text
+    section_text: TextBox
     section_list: Any
     template_var: tk.StringVar
     template_picker: Any
@@ -87,7 +88,7 @@ class EditorFields:
     remove_button: Any
     add_button: Any
     add_menu: Any
-    starter_menu: Any
+    own_actions: list[int]
     duplicate_button: Any
     tutorial_button: Any
     head_note: Any

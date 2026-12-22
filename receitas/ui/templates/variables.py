@@ -514,7 +514,7 @@ class VariablesWindow:
         )
         values = self.example_values()
         handle = brand_options(self.app.settings)['social_handle'].strip()
-        name = '{' + var['name'] + '}'
+        name = '{' + str(var['name']) + '}'
         lines = []
         for n, option in enumerate(self.library.upcoming(var), 1):
             values[name] = option

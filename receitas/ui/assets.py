@@ -12,6 +12,7 @@ from io import BytesIO
 from PIL import IcoImagePlugin, Image, ImageDraw, ImageOps
 
 SS = 4  # supersampling factor
+CHEVRON_STROKE = 2.4  # the line of every arrow, on the icons' 24-unit board
 RGBA = tuple[int, int, int, int]
 Draw = ImageDraw.ImageDraw
 
@@ -281,12 +282,30 @@ def _heart(d: Draw, c: RGBA, s: float) -> None:
     d.polygon([(3.6 * s, 10.6 * s), (20.4 * s, 10.6 * s), (12 * s, 21 * s)], fill=c)
 
 
-def _chevron_down(d: Draw, c: RGBA, s: float) -> None:
-    _stroke(d, [(6, 9.5), (12, 15.5), (18, 9.5)], c, s, 2.4)
+def _arrow_line(d: Draw, points: list[tuple[float, float]], c: RGBA, s: float) -> None:
+    """The line of every arrow: one weight, with round ends."""
+    _stroke(d, points, c, s, CHEVRON_STROKE)
+    r = CHEVRON_STROKE * s / 2
+    for x, y in (points[0], points[-1]):
+        d.ellipse((x * s - r, y * s - r, x * s + r, y * s + r), fill=c)
 
 
-def _back(d: Draw, c: RGBA, s: float) -> None:
-    _stroke(d, [(14.5, 5.5), (8, 12), (14.5, 18.5)], c, s, 2.4)
+def _chevron(d: Draw, c: RGBA, s: float) -> None:
+    """The program's one arrow, pointing down (the other directions are this drawing, turned)."""
+    _arrow_line(d, [(6, 9), (12, 15), (18, 9)], c, s)
+
+
+def _external(d: Draw, c: RGBA, s: float) -> None:
+    """Opens in the browser: the chevron's line, with a tail, leaving through the corner."""
+    _arrow_line(d, [(7, 17), (17, 7)], c, s)
+    _arrow_line(d, [(8.5, 7), (17, 7), (17, 15.5)], c, s)
+
+
+def _grip(d: Draw, c: RGBA, s: float) -> None:
+    """The six dots of a row that can be dragged."""
+    for x in (9, 15):
+        for y in (6, 12, 18):
+            d.ellipse(((x - 1.6) * s, (y - 1.6) * s, (x + 1.6) * s, (y + 1.6) * s), fill=c)
 
 
 ICONS = {
@@ -312,13 +331,25 @@ ICONS = {
     'folder': _folder,
     'download': _download,
     'heart': _heart,
-    'chevron_down': _chevron_down,
-    'back': _back,
+    'chevron_down': _chevron,
+    'external': _external,
+    'grip': _grip,
+}
+
+
+# The same drawing, turned (exactly the same pixels in the four directions).
+TURNED = {
+    'chevron_up': ('chevron_down', Image.Transpose.ROTATE_180),
+    'chevron_left': ('chevron_down', Image.Transpose.ROTATE_270),
+    'chevron_right': ('chevron_down', Image.Transpose.ROTATE_90),
 }
 
 
 def icon(name: str, size: int, color: str, rotate: int = 0) -> Image.Image:
     """A square icon of ``size`` px in ``color``."""
+    if name in TURNED:
+        name, turn = TURNED[name]
+        return icon(name, size, color, rotate).transpose(turn)
     img = _new(size, size, color)
     d = ImageDraw.Draw(img)
     ICONS[name](d, _hex(color), size * SS / 24)

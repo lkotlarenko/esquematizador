@@ -22,6 +22,7 @@ from receitas.documents.templates import (
 )
 from receitas.ui import present, window_size
 from receitas.ui.doc_preview import DocPreview
+from receitas.ui.menu_panel import MenuPanel
 from receitas.ui.modal import run_modal
 from receitas.ui.redraw import batched
 from receitas.ui.rowlist import RowList
@@ -73,7 +74,7 @@ class EditorLayout(EditorBase):
         )
         self.tutorial_button.pack(side='right', anchor='n')
         # A calm, always-visible answer to "did it save?".
-        self.save_badge = ttk.Frame(head, style='Ready.TFrame', padding=(px(12), px(5)))
+        self.save_badge = ttk.Frame(head, style='Window.Ready.TFrame', padding=(px(12), px(5)))
         self.save_badge.pack(side='right', anchor='n', padx=(0, px(10)))
         self.save_text = tk.StringVar(master=w, value='Alterações salvas ✓')
         self.save_label = ttk.Label(self.save_badge, textvariable=self.save_text, style='Ready.TLabel')
@@ -191,6 +192,7 @@ class EditorLayout(EditorBase):
             for page in (self.left, self.text_page, self.look_page):
                 page.restyle()
             self.section_list.restyle()
+            self.apply_icons()
             if getattr(self, 'swatches', None) is not None:
                 self.swatches.restyle()
             self.show_section()
@@ -221,7 +223,7 @@ class EditorLayout(EditorBase):
         self.template_picker.bind('<<ComboboxSelected>>', self.template_clicked, add='+')
         # The buttons are packed first so they keep their words whole; the picker gives way instead.
         self.more_button = ttk.Button(
-            bar, text='Mais opções ▾', style='CardChip.TButton', command=self.show_more
+            bar, text='Mais opções', style='Down.CardChip.TButton', command=lambda: self.more_menu.toggle()
         )
         self.more_button.pack(side='right')
         self.duplicate_button = ttk.Button(
@@ -231,30 +233,23 @@ class EditorLayout(EditorBase):
         self.use_button = ttk.Button(
             bar, text='Usar este modelo', style='CardPrimary.TButton', command=self.use_template
         )
-        self.use_button.pack(side='right')
+        self.use_button.pack(side='right', padx=(px(8), 0))
         self.template_picker.pack(side='left')
         self.in_use_note = ttk.Label(bar, style='CardSmall.TLabel')
         self.in_use_note.pack(side='left', padx=(px(10), px(6)))
-        self.more_menu = tk.Menu(self.window, tearoff=False)
-        self.more_menu.add_command(label='Renomear este modelo…', command=self.rename)
-        self.more_menu.add_command(label='Excluir este modelo…', command=self.delete)
-        self.more_menu.add_separator()
-        self.starter_menu = tk.Menu(self.more_menu, tearoff=False)
+        menu = self.more_menu = MenuPanel(self.app, self.more_button)
+        menu.add_heading('Este modelo')
+        self.own_actions = [  # not for the model that comes with the program
+            menu.add_command(label='Renomear este modelo…', command=self.rename),
+            menu.add_command(label='Excluir este modelo…', command=self.delete),
+        ]
+        menu.add_heading('Trocar modelos com alguém')
+        menu.add_command(label='Enviar este modelo para alguém…', command=self.export_template)
+        menu.add_command(label='Abrir um modelo recebido…', command=self.import_template)
+        menu.add_separator()
+        menu.add_heading('Começar de um modelo pronto')
         for key, (label, hint, _, _) in STARTERS.items():
-            self.starter_menu.add_command(
-                label=f'{label} — {hint}', command=lambda k=key: self.new_from_starter(k)
-            )
-        self.more_menu.add_cascade(label='Começar de um modelo pronto', menu=self.starter_menu)
-        self.more_menu.add_separator()
-        self.more_menu.add_command(label='Enviar este modelo para alguém…', command=self.export_template)
-        self.more_menu.add_command(label='Abrir um modelo recebido…', command=self.import_template)
-
-    def show_more(self) -> None:
-        b = self.more_button
-        try:
-            self.more_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
-        finally:
-            self.more_menu.grab_release()
+            menu.add_command(label=f'{label}: {hint}', command=partial(self.new_from_starter, key))
 
     def build_sections(self, parent: Any) -> None:
         px = self.app.px
@@ -278,19 +273,23 @@ class EditorLayout(EditorBase):
         tools.columnconfigure(0, weight=1, uniform='move')
         tools.columnconfigure(1, weight=1, uniform='move')
         self.up_button = ttk.Button(
-            tools, text='↑ Subir', style='Card.TButton', command=lambda: self.move(-1)
+            tools, text='Subir', compound='left', style='CardChip.TButton', command=lambda: self.move(-1)
         )
         self.up_button.grid(row=0, column=0, sticky='ew', padx=(0, px(3)))
         self.down_button = ttk.Button(
-            tools, text='↓ Descer', style='Card.TButton', command=lambda: self.move(1)
+            tools, text='Descer', compound='left', style='CardChip.TButton', command=lambda: self.move(1)
         )
         self.down_button.grid(row=0, column=1, sticky='ew', padx=(px(3), 0))
+        self.apply_icons()
         actions = ttk.Frame(card, style='Surface.TFrame')
         actions.pack(fill='x', pady=(px(6), 0))
         actions.columnconfigure(0, weight=1, uniform='edit')
         actions.columnconfigure(1, weight=1, uniform='edit')
         self.add_button = ttk.Button(
-            actions, text='+ Adicionar', style='CardChip.TButton', command=self.show_add
+            actions,
+            text='+ Adicionar',
+            style='Down.CardChip.TButton',
+            command=lambda: self.add_menu.toggle(),
         )
         self.add_button.grid(row=0, column=0, sticky='ew', padx=(0, px(3)))
         self.remove_button = ttk.Button(
@@ -331,20 +330,18 @@ class EditorLayout(EditorBase):
 
         actions.bind('<Configure>', fit_edits, add='+')
         self.section_list.bind('<<RowActivate>>', lambda e: self.rename_section(), add='+')
-        self.add_menu = tk.Menu(self.window, tearoff=False)
+        self.add_menu = MenuPanel(self.app, self.add_button, align='left')
         for kind, (label, _, _) in KINDS.items():
-            self.add_menu.add_command(label=label, command=lambda k=kind: self.add(k))
+            self.add_menu.add_command(label=label, command=partial(self.add, kind))
+
+    def apply_icons(self) -> None:
+        """The arrows of Subir and Descer, in the colours of the theme."""
+        for button, icon in ((self.up_button, 'chevron_up'), (self.down_button, 'chevron_down')):
+            button.configure(image=self.app.button_icon(icon, 16, self.app.colors['muted']))
 
     def drag_to_row(self, index: int) -> None:
         if index >= 0 and index != self.selected:
             self.drag_to(index)
-
-    def show_add(self) -> None:
-        b = self.add_button
-        try:
-            self.add_menu.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
-        finally:
-            self.add_menu.grab_release()
 
     def build_editor(self, page: Any, look: Any) -> None:
         """The Texto and Aparência tabs (labels re-wrap to the page width)."""

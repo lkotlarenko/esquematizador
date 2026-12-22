@@ -113,7 +113,10 @@ class HelpTip:
         if self.topic is not None:
             more = tk.Label(
                 body,
-                text='Ver no Como usar  →',
+                text='Ver no Como usar',
+                image=app.icon('chevron_right', 16, c['accent']),
+                compound='right',
+                padx=0,
                 font=app.smallboldfont,
                 bg=c['surface'],
                 fg=c['accent'],
